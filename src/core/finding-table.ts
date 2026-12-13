@@ -1,0 +1,39 @@
+import type { FindingView } from "./replies.ts"
+import type { FindingState } from "./review-run.ts"
+
+const HEADER = ["ファイル", "行", "観点", "重さ", "指摘の文", "状態", "理由", "対応した人", "日時"]
+
+const STATE_LABELS: Readonly<Record<FindingState, string>> = { open: "未対応", fixed: "対応済み", dropped: "対応しない" }
+
+const BOM = String.fromCodePoint(0xfe_ff)
+
+const FORMULA_START = /^[=+\-@\t\r]/u
+
+const handledBy = (view: FindingView): ReadonlyArray<string> => {
+  const change = view.state === "open" ? undefined : view.replies.findLast((reply) => reply.state !== undefined)
+
+  return change === undefined ? ["", ""] : [change.author.name, change.time]
+}
+
+const row = (view: FindingView): ReadonlyArray<string> => [
+  view.file,
+  String(view.startLine),
+  view.criterion,
+  view.level,
+  view.message,
+  STATE_LABELS[view.state],
+  view.reason ?? "",
+  ...handledBy(view)
+]
+
+export const findingTable = (views: ReadonlyArray<FindingView>): ReadonlyArray<ReadonlyArray<string>> => [
+  HEADER,
+  ...views.map((view) => row(view))
+]
+
+const asText = (value: string): string => (FORMULA_START.test(value) ? `'${value}` : value)
+
+const csvCell = (value: string): string => `"${asText(value).replaceAll('"', '""')}"`
+
+export const toCsv = (rows: ReadonlyArray<ReadonlyArray<string>>): string =>
+  `${BOM}${rows.map((cells) => cells.map((cell) => csvCell(cell)).join(",")).join("\r\n")}\r\n`
