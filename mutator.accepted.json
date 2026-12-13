@@ -131,6 +131,10 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/review-board.ts:95:27 \"loadRun\" -> \"\""
   },
+  "1smoo36syxc": {
+    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/finding-table.ts:43:22 /[\\t\\n\\r\"]/u -> /[\\t\\n\\r\"]/"
+  },
   "1txznnofmck": {
     "reason": "末尾のZの後に文字が続く日時はDate.parseがNaNを返して受け取らないので、$を外しても結果が変わらない",
     "where": "src/core/json-reader.ts:29:23 /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/u -> /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z/u"

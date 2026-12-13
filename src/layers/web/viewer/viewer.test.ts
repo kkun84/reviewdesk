@@ -5,7 +5,8 @@ import { Locator } from "effect/ui/testing"
 import { renderSarif } from "../../../core/review-run.ts"
 import { subjectLabel } from "../../../core/run-view.ts"
 import { sampleRun, toRun } from "../../test/runs.ts"
-import { CopySarif, Viewer, ViewerMessage } from "./viewer.ts"
+import { Viewer } from "./viewer.ts"
+import { CopyText, ViewerMessage } from "./viewer-model.ts"
 
 const sarif = renderSarif(sampleRun)
 const pasteBox = HtmlLocator.role("textbox", { name: "SARIFを貼り付ける" })
@@ -78,12 +79,12 @@ describe("Viewerから結果を持ち出す", () => {
       s.type(pasteBox, sarif)
         .click(show)
         .click(copy)
-        .expectExact(CopySarif.make({ text: sarif }))
-        .resolve(CopySarif, ViewerMessage.CopiedSarif())
+        .expectExact(CopyText.make({ text: sarif, target: "sarif" }))
+        .resolve(CopyText, ViewerMessage.Copied({ target: "sarif" }))
         .expect(HtmlLocator.role("status"))
         .toHaveText("コピーしました。")
         .click(copy)
-        .resolve(CopySarif, ViewerMessage.FailedCopySarif())
+        .resolve(CopyText, ViewerMessage.FailedCopy({ target: "sarif" }))
         .expect(HtmlLocator.role("textbox", { name: "SARIFの中身" }))
         .toHaveValue(sarif)
     })

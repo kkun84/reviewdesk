@@ -1,5 +1,6 @@
+import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import type { DiffPair, ReviewRun } from "../../../core/review-run.ts"
+import type { DiffPair, Finding as RunFinding, ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents, pairView, placeFindings, type PlacedFinding } from "../../../core/run-view.ts"
 import { splitLines } from "../../../core/text.ts"
 import { diffRows, type DiffRow } from "./diff-rows.ts"
@@ -17,7 +18,9 @@ const endingOn = (placed: ReadonlyArray<PlacedFinding>, line: number): ReadonlyA
 
 const lineNumber = (line: number | null): string => (line === null ? "" : String(line + 1))
 
-const Finding = <M>(h: Html.H<M>, texts: Texts, placed: PlacedFinding) =>
+export type Discuss<M> = (finding: RunFinding) => View.Content<M>
+
+const Finding = <M>(h: Html.H<M>, texts: Texts, placed: PlacedFinding, discuss: Discuss<M>) =>
   h.article
     .class(`finding level-${placed.finding.level}`)
     .children(
@@ -28,17 +31,27 @@ const Finding = <M>(h: Html.H<M>, texts: Texts, placed: PlacedFinding) =>
         .class("message")
         .children(
           placed.outOfRange ? `${texts.outOfRange(placed.finding.region.startLine)}\n\n${placed.finding.message}` : placed.finding.message
-        )
+        ),
+      discuss(placed.finding)
     )
 
-const FindingRow = <M>(h: Html.H<M>, texts: Texts, placed: ReadonlyArray<PlacedFinding>, key: string, columns: number) =>
+const FindingRow = <M>(
+  h: Html.H<M>,
+  texts: Texts,
+  placed: ReadonlyArray<PlacedFinding>,
+  discuss: Discuss<M>,
+  key: string,
+  columns: number
+) =>
   placed.length === 0
     ? null
     : h.tr
         .key(`${key}-findings`)
         .class("finding-row")
         .children(
-          h.td.attr("colspan", String(columns)).children(h.div.class("findings").children(placed.map((item) => Finding(h, texts, item))))
+          h.td
+            .attr("colspan", String(columns))
+            .children(h.div.class("findings").children(placed.map((item) => Finding(h, texts, item, discuss))))
         )
 
 const Code = <M>(h: Html.H<M>, text: string, line: number | null, placed: ReadonlyArray<PlacedFinding>) =>
@@ -53,26 +66,26 @@ const Code = <M>(h: Html.H<M>, text: string, line: number | null, placed: Readon
     ).map((segment) => (segment.marked ? h.mark(segment.text) : segment.text))
   )
 
-const OutOfRange = <M>(h: Html.H<M>, texts: Texts, placed: ReadonlyArray<PlacedFinding>) => {
+const OutOfRange = <M>(h: Html.H<M>, texts: Texts, placed: ReadonlyArray<PlacedFinding>, discuss: Discuss<M>) => {
   const outside = placed.filter((item) => item.outOfRange)
 
-  return outside.length === 0 ? null : h.div.class("out-of-range").children(outside.map((item) => Finding(h, texts, item)))
+  return outside.length === 0 ? null : h.div.class("out-of-range").children(outside.map((item) => Finding(h, texts, item, discuss)))
 }
 
-export const FileCode = <M>(h: Html.H<M>, texts: Texts, run: ReviewRun, artifact: number) => {
+export const FileCode = <M>(h: Html.H<M>, texts: Texts, run: ReviewRun, artifact: number, discuss: Discuss<M>) => {
   const placed = placedOf(run, artifact)
 
   return h.div
     .class("code-view")
     .children(
-      OutOfRange(h, texts, placed),
+      OutOfRange(h, texts, placed, discuss),
       h.table
         .class("lines")
         .children(
           h.tbody(
             linesOf(run, artifact).flatMap((text, line) => [
               h.tr.key(`line-${line}`).children(h.td.class("num").children(lineNumber(line)), Code(h, text, line, placed)),
-              FindingRow(h, texts, endingOn(placed, line), `line-${line}`, 2)
+              FindingRow(h, texts, endingOn(placed, line), discuss, `line-${line}`, 2)
             ])
           )
         )
@@ -90,21 +103,21 @@ const DiffLine = <M>(h: Html.H<M>, row: DiffRow, at: number, placed: ReadonlyArr
       Code(h, row.text, row.after, placed)
     )
 
-export const PairCode = <M>(h: Html.H<M>, texts: Texts, run: ReviewRun, pair: DiffPair) => {
+export const PairCode = <M>(h: Html.H<M>, texts: Texts, run: ReviewRun, pair: DiffPair, discuss: Discuss<M>) => {
   const view = pairView(run, pair)
   const placed = placedOf(run, view.after.artifact)
 
   return h.div
     .class("code-view")
     .children(
-      OutOfRange(h, texts, placed),
+      OutOfRange(h, texts, placed, discuss),
       h.table
         .class("lines diff")
         .children(
           h.tbody(
             diffRows(linesOf(run, view.before.artifact), linesOf(run, view.after.artifact)).flatMap((row, at) => [
               DiffLine(h, row, at, placed),
-              row.after === null ? null : FindingRow(h, texts, endingOn(placed, row.after), `row-${at}`, 4)
+              row.after === null ? null : FindingRow(h, texts, endingOn(placed, row.after), discuss, `row-${at}`, 4)
             ])
           )
         )
