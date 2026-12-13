@@ -36,6 +36,14 @@ export class MissingFindings extends Schema.TaggedError<MissingFindings, { reado
   criteria: Schema.Array(Schema.String)
 }) {}
 
+export class UnknownFindingsFile extends Schema.TaggedError<UnknownFindingsFile, { readonly brand: unique symbol }>()(
+  "UnknownFindingsFile",
+  {
+    workDirectory: Schema.String,
+    findings: Schema.String
+  }
+) {}
+
 export class InvalidCommandArguments extends Schema.TaggedError<InvalidCommandArguments, { readonly brand: unique symbol }>()(
   "InvalidCommandArguments",
   {
@@ -55,5 +63,7 @@ export class UnexpectedFailure extends Schema.TaggedError<UnexpectedFailure, { r
 export type BeginError = NoWorkspaceFolder | FileAccessFailed | NoCriteria | InvalidCriteria | InvalidTarget
 
 export type FinishError = NoWorkspaceFolder | FileAccessFailed | InvalidManifest | InvalidFindings | MissingFindings
+
+export type CheckError = NoWorkspaceFolder | FileAccessFailed | InvalidManifest | InvalidFindings | UnknownFindingsFile
 
 export type CommandError = NoWorkspaceFolder | FileAccessFailed | NotARun | InvalidCommandArguments | UnexpectedFailure

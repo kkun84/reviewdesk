@@ -1,23 +1,24 @@
-import { isAbsolute, normalize, relative, resolve } from "node:path"
+import { dirname, isAbsolute, normalize, relative, resolve } from "node:path"
 import { parseArgs } from "node:util"
 import { Cause, Effect, Exit, Match, Option } from "effect"
-import { AFTER_DIR, BEFORE_DIR, DIFF_FILE } from "../../core/manifest.ts"
+import { AFTER_DIR, BEFORE_DIR, CHANGES_FILE, DIFF_FILE } from "../../core/manifest.ts"
 import { normalizePath } from "../../core/paths.ts"
 import { beginRun } from "../../services/begin-run.ts"
-import type { BeginError, FinishError } from "../../services/errors.ts"
-import { finishRun, type FinishResult } from "../../services/finish-run.ts"
+import type { BeginError, CheckError, FinishError } from "../../services/errors.ts"
+import { checkRun, finishRun, type CheckResult, type FinishResult } from "../../services/finish-run.ts"
 import { DEFAULT_HISTORY_FOLDER } from "../../services/settings.ts"
 import { nodeFileStoreLayer } from "./file-store.ts"
 
 const USAGE = `使い方:
   swarm-review.mjs begin --criteria <観点フォルダ> [--history <履歴フォルダ>] <ファイルかフォルダ...>
   swarm-review.mjs begin --criteria <観点フォルダ> [--history <履歴フォルダ>] --diff
+  swarm-review.mjs check <作業フォルダか指摘ファイル>
   swarm-review.mjs finish [--partial] <作業フォルダ>`
 
 const EXIT_FAILED = 1
 const EXIT_USAGE = 2
 
-const explain = Match.type<BeginError | FinishError>().pipe(
+const explain = Match.type<BeginError | CheckError | FinishError>().pipe(
   Match.tagsExhaustive({
     NoWorkspaceFolder: () => "作業ディレクトリがありません",
     FileAccessFailed: (error) => `${error.path}を読み書きできません: ${error.detail}`,
@@ -28,10 +29,11 @@ const explain = Match.type<BeginError | FinishError>().pipe(
       `${error.workDirectory}の作業状態を読めません。beginが出力したworkDirectoryを指定してください: ${error.detail}`,
     InvalidFindings: (error) =>
       [
-        "指摘ファイルか変更の一覧に誤りがあります。直してからもう一度finishを実行してください:",
+        "誤りがあります。直してから、もう一度同じコマンドを実行してください:",
         ...error.errors,
         ...(error.missing.length === 0 ? [] : [`指摘ファイルが無い観点もあります: ${error.missing.join(", ")}`])
       ].join("\n"),
+    UnknownFindingsFile: (error) => `${error.findings}は、${error.workDirectory}のどの観点の指摘ファイルでもありません`,
     MissingFindings: (error) =>
       `指摘ファイルが無い観点があります。その観点のレビューを終えるか、--partialで未完了として保存してください: ${error.criteria.join(", ")}`
   })
@@ -49,10 +51,14 @@ type BeginOutput = {
   }>
 } & (
   | { readonly targets: ReadonlyArray<string> }
-  | { readonly beforeDirectory: string; readonly afterDirectory: string; readonly diffFile: string }
+  | { readonly beforeDirectory: string; readonly afterDirectory: string; readonly diffFile: string; readonly changesFile: string }
 )
 
-type CliOutput = { readonly ok: false; readonly error: string } | BeginOutput | ({ readonly ok: true } & FinishResult)
+type CliOutput =
+  | { readonly ok: false; readonly error: string }
+  | BeginOutput
+  | ({ readonly ok: true } & CheckResult)
+  | ({ readonly ok: true } & FinishResult)
 
 interface CliResult {
   readonly exitCode: number
@@ -62,7 +68,10 @@ interface CliResult {
 const usage = (detail: string): Promise<CliResult> =>
   Promise.resolve({ exitCode: EXIT_USAGE, output: { ok: false, error: `${detail}\n${USAGE}` } })
 
-const run = async <A>(effect: Effect.Effect<A, BeginError | FinishError>, render: (value: A) => CliOutput): Promise<CliResult> => {
+const run = async <A>(
+  effect: Effect.Effect<A, BeginError | CheckError | FinishError>,
+  render: (value: A) => CliOutput
+): Promise<CliResult> => {
   const exit = await Effect.runPromiseExit(effect)
 
   if (Exit.isSuccess(exit)) {
@@ -101,7 +110,7 @@ const begin = (
   }
 
   if (values.diff && positionals.length > 0) {
-    return usage("--diffには対象を指定しません。比べる状態と変更の一覧は、beginの後でdiffFileに書きます")
+    return usage("--diffには対象を指定しません。差分と変更の一覧は、beginの後でdiffFileとchangesFileに書きます")
   }
 
   const effect = beginRun({
@@ -119,7 +128,12 @@ const begin = (
       kind: manifest.kind,
       workDirectory: normalize(workDirectory),
       ...(manifest.kind === "diff"
-        ? { beforeDirectory: inWork(BEFORE_DIR), afterDirectory: inWork(AFTER_DIR), diffFile: inWork(DIFF_FILE) }
+        ? {
+            beforeDirectory: inWork(BEFORE_DIR),
+            afterDirectory: inWork(AFTER_DIR),
+            diffFile: inWork(DIFF_FILE),
+            changesFile: inWork(CHANGES_FILE)
+          }
         : { targets: manifest.targets.map((target) => target.path) }),
       criteria: manifest.criteria.map((criterion) => ({
         id: criterion.id,
@@ -143,6 +157,26 @@ const finish = ({ values, positionals }: Parsed, layer: ReturnType<typeof nodeFi
   return run(finishRun({ workDirectory, partial: values.partial }).pipe(Effect.provide(layer)), (result) => ({ ok: true, ...result }))
 }
 
+const FINDINGS_EXTENSION = ".jsonl"
+
+const check = ({ positionals }: Parsed, layer: ReturnType<typeof nodeFileStoreLayer>, cwd: string): Promise<CliResult> => {
+  const [given, ...extra] = positionals
+
+  if (given === undefined || extra.length > 0) {
+    return usage("checkには作業フォルダか指摘ファイルを1つだけ指定してください")
+  }
+
+  const path = resolve(cwd, given)
+  const isFindings = path.endsWith(FINDINGS_EXTENSION)
+  const workDirectory = isFindings ? dirname(dirname(path)) : path
+  const findings = isFindings ? normalizePath(relative(workDirectory, path)) : undefined
+
+  return run(checkRun({ workDirectory: normalizePath(workDirectory), findings }).pipe(Effect.provide(layer)), (result) => ({
+    ok: true,
+    ...result
+  }))
+}
+
 export const main = (argv: ReadonlyArray<string>, cwd: string, version: string): Promise<CliResult> => {
   const [command, ...rest] = argv
   let parsed: Parsed
@@ -157,6 +191,10 @@ export const main = (argv: ReadonlyArray<string>, cwd: string, version: string):
 
   if (command === "begin") {
     return begin(parsed, layer, version, cwd)
+  }
+
+  if (command === "check") {
+    return check(parsed, layer, cwd)
   }
 
   return command === "finish" ? finish(parsed, layer, cwd) : usage(`知らないコマンドです: ${command ?? "(なし)"}`)

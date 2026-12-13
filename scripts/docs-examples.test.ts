@@ -88,7 +88,7 @@ describe("文書の例", () => {
 
   it("SKILL.mdの変更の一覧の例を、finishが受け付ける", () => {
     expect(
-      parseDiffSpec(jsonBlockAfter("skills/swarm-review/SKILL.md", "`diffFile`に、次の形のJSONを書く"), "/tmp/swarm-review-1")
+      parseDiffSpec(jsonBlockAfter("skills/swarm-review/SKILL.md", "`changesFile`に、次の形のJSONを書く"), "/tmp/swarm-review-1")
     ).toMatchObject({ ok: true })
   })
 })

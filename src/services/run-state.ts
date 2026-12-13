@@ -2,16 +2,14 @@ import { Effect } from "effect"
 import type { Subject } from "../core/assemble.ts"
 import { parseDiffSpec, type DiffSpec } from "../core/diff-spec.ts"
 import { parseFindings, type FindingDraft } from "../core/findings.ts"
-import { DIFF_FILE, MANIFEST_FILE, parseManifest, type Manifest } from "../core/manifest.ts"
+import { CHANGES_FILE, DIFF_FILE, MANIFEST_FILE, parseManifest, type Manifest, type ManifestCriterion } from "../core/manifest.ts"
+import { parsePatch } from "../core/patch.ts"
 import { joinPath } from "../core/paths.ts"
-import type { DiffSide } from "../core/review-run.ts"
 import { decodeText } from "../core/text.ts"
 import { InvalidManifest } from "./errors.ts"
 import { FileStore } from "./ports.ts"
 
-const STATE_NAMES = { before: "変更前の状態", after: "変更後の状態" } as const
-
-export const stateName = (side: DiffSide | undefined): string => (side === undefined ? "ワークスペース" : STATE_NAMES[side])
+export const STATE_NAMES = { before: "変更前の状態", after: "変更後の状態" } as const
 
 export const readManifest = Effect.fn("readManifest")(function* (workDirectory: string) {
   const store = yield* FileStore
@@ -25,25 +23,11 @@ export const readManifest = Effect.fn("readManifest")(function* (workDirectory: 
   return parsed.ok ? parsed.manifest : yield* new InvalidManifest({ workDirectory, detail: parsed.reason })
 })
 
-export const readSubject = Effect.fn("readSubject")(function* (workDirectory: string, manifest: Manifest) {
-  if (manifest.kind === "paths") {
-    return { subject: { kind: "paths", targets: manifest.targets } satisfies Subject, errors: [] }
-  }
-
+const readWorkFile = Effect.fn("readWorkFile")(function* (workDirectory: string, name: string) {
   const store = yield* FileStore
-  const path = joinPath(workDirectory, DIFF_FILE)
+  const path = joinPath(workDirectory, name)
 
-  if (!(yield* store.exists(path))) {
-    return { subject: undefined, errors: [`${DIFF_FILE}: ありません。比べる2つの状態と、変更の一覧を書いてください`] }
-  }
-
-  const parsed = parseDiffSpec(decodeText(yield* store.read(path)), workDirectory)
-
-  if (!parsed.ok) {
-    return { subject: undefined, errors: parsed.errors.map((error) => `${DIFF_FILE}: ${error}`) }
-  }
-
-  return { subject: { kind: "diff", spec: parsed.spec } satisfies Subject, errors: yield* missingChanges(parsed.spec) }
+  return (yield* store.exists(path)) ? decodeText(yield* store.read(path)) : undefined
 })
 
 const missingChanges = Effect.fn("missingChanges")(function* (spec: DiffSpec) {
@@ -61,16 +45,60 @@ const missingChanges = Effect.fn("missingChanges")(function* (spec: DiffSpec) {
     Effect.map(store.exists(joinPath(spec.folders[side], path)), (exists) => !exists)
   )
 
-  return missing.map(({ side, path, at }) => `${DIFF_FILE}: changes[${at}].${side}: ${STATE_NAMES[side]}にありません(${path})`)
+  return missing.map(({ side, path, at }) => `${CHANGES_FILE}: changes[${at}].${side}: ${STATE_NAMES[side]}にありません(${path})`)
 })
 
-export const readAllFindings = Effect.fn("readAllFindings")(function* (workDirectory: string, manifest: Manifest) {
+const unlistedPaths = (spec: DiffSpec, changed: ReadonlyMap<string, unknown>): ReadonlyArray<string> => {
+  const afters = new Set(spec.changes.map((change) => change.after))
+
+  return [...changed.keys()].flatMap((path) =>
+    afters.has(path)
+      ? []
+      : [
+          `${DIFF_FILE}: 変更後の${path}が、${CHANGES_FILE}の変更の一覧にありません。差分のパスは、状態のフォルダからの相対パスにしてください`
+        ]
+  )
+}
+
+export const readSubject = Effect.fn("readSubject")(function* (workDirectory: string, manifest: Manifest) {
+  if (manifest.kind === "paths") {
+    return { subject: { kind: "paths", targets: manifest.targets } satisfies Subject, changedLines: undefined, errors: [] }
+  }
+
+  const changesText = yield* readWorkFile(workDirectory, CHANGES_FILE)
+  const diffText = yield* readWorkFile(workDirectory, DIFF_FILE)
+  const spec = changesText === undefined ? undefined : parseDiffSpec(changesText, workDirectory)
+  const patch = diffText === undefined ? undefined : parsePatch(diffText)
+
+  if (spec?.ok !== true || patch?.ok !== true) {
+    const errors = [
+      ...(spec === undefined ? [`${CHANGES_FILE}: ありません。比べる2つの状態と、変更の一覧を書いてください`] : []),
+      ...(spec?.ok === false ? spec.errors.map((error) => `${CHANGES_FILE}: ${error}`) : []),
+      ...(patch === undefined ? [`${DIFF_FILE}: ありません。GitかSVNで作った差分を書いてください`] : []),
+      ...(patch?.ok === false ? patch.errors.map((error) => `${DIFF_FILE}: ${error}`) : [])
+    ]
+
+    return { subject: undefined, changedLines: undefined, errors }
+  }
+
+  return {
+    subject: { kind: "diff", spec: spec.spec } satisfies Subject,
+    changedLines: patch.changed,
+    errors: [...unlistedPaths(spec.spec, patch.changed), ...(yield* missingChanges(spec.spec))]
+  }
+})
+
+export const readFindings = Effect.fn("readFindings")(function* (
+  workDirectory: string,
+  manifest: Manifest,
+  criteria: ReadonlyArray<ManifestCriterion>
+) {
   const store = yield* FileStore
   const findings: Array<FindingDraft> = []
   const missing: Array<string> = []
   const errors: Array<string> = []
 
-  for (const criterion of manifest.criteria) {
+  for (const criterion of criteria) {
     const path = joinPath(workDirectory, criterion.findings)
 
     if (!(yield* store.exists(path))) {

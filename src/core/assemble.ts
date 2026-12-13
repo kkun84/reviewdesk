@@ -1,6 +1,6 @@
 import type { DiffSpec } from "./diff-spec.ts"
 import type { FindingDraft } from "./findings.ts"
-import { DIFF_FILE, type Manifest } from "./manifest.ts"
+import { CHANGES_FILE, type Manifest } from "./manifest.ts"
 import { joinPath } from "./paths.ts"
 import {
   diffPair,
@@ -29,7 +29,7 @@ export interface LoadedArtifact extends ArtifactNeed {
   readonly contents: string
 }
 
-interface ArtifactPlan {
+export interface ArtifactPlan {
   readonly needs: ReadonlyArray<ArtifactNeed>
   readonly findingAt: ReadonlyArray<number>
   readonly pairs: ReadonlyArray<DiffPair>
@@ -70,7 +70,7 @@ export const planArtifacts = (subject: Subject, drafts: ReadonlyArray<FindingDra
 
   const changeKeys = [...changes].flatMap((at) => {
     const change = changeList[at]
-    const source = `${DIFF_FILE}: changes[${at}]`
+    const source = `${CHANGES_FILE}: changes[${at}]`
 
     return change === undefined
       ? []

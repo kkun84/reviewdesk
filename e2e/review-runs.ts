@@ -11,6 +11,7 @@ interface Begun {
   readonly workDirectory: string
   readonly beforeDirectory: string | undefined
   readonly diffFile: string | undefined
+  readonly changesFile: string | undefined
   readonly findingsFiles: ReadonlyMap<string, string>
 }
 
@@ -19,6 +20,7 @@ const BeginOutput = Schema.fromJsonString(
     workDirectory: Schema.String,
     beforeDirectory: Schema.optional(Schema.String),
     diffFile: Schema.optional(Schema.String),
+    changesFile: Schema.optional(Schema.String),
     criteria: Schema.Array(Schema.Struct({ id: Schema.String, findings: Schema.String }))
   })
 )
@@ -30,6 +32,7 @@ const begunOf = (output: string): Begun => {
     workDirectory: begun.workDirectory,
     beforeDirectory: begun.beforeDirectory,
     diffFile: begun.diffFile,
+    changesFile: begun.changesFile,
     findingsFiles: new Map(begun.criteria.map((criterion) => [criterion.id, criterion.findings]))
   }
 }
@@ -67,7 +70,7 @@ const listFiles = async (folder: string): Promise<ReadonlyArray<string>> => {
   return nested.flat()
 }
 
-interface DiffJson {
+interface ChangesJson {
   readonly before: Readonly<Record<string, string>>
   readonly after: Readonly<Record<string, string>>
   readonly changes: ReadonlyArray<{ readonly status: string; readonly before?: string; readonly after?: string }>
@@ -79,7 +82,8 @@ interface ReviewInput {
   readonly findings: Readonly<Record<string, ReadonlyArray<unknown>>>
   readonly diff?: {
     readonly before: Readonly<Record<string, string>>
-    readonly spec: DiffJson
+    readonly changes: ChangesJson
+    readonly patch: string
   }
 }
 
@@ -90,7 +94,7 @@ export const reviewedWorkspace = async (input: ReviewInput): Promise<Readonly<Re
     await writeFiles(root, input.files)
     const run = (args: ReadonlyArray<string>): string => execFileSync(process.execPath, [script, ...args], { cwd: root, encoding: "utf8" })
     const begun = begunOf(run(["begin", ...input.begin]))
-    const { beforeDirectory, diffFile } = begun
+    const { beforeDirectory, diffFile, changesFile } = begun
     await writeAbsolute({
       ...Object.fromEntries(
         Object.entries(input.findings).map(([criterion, findings]) => [
@@ -98,11 +102,12 @@ export const reviewedWorkspace = async (input: ReviewInput): Promise<Readonly<Re
           findings.map((finding) => `${JSON.stringify(finding)}\n`).join("")
         ])
       ),
-      ...(input.diff === undefined || beforeDirectory === undefined || diffFile === undefined
+      ...(input.diff === undefined || beforeDirectory === undefined || diffFile === undefined || changesFile === undefined
         ? {}
         : {
             ...Object.fromEntries(Object.entries(input.diff.before).map(([path, text]) => [join(beforeDirectory, path), text])),
-            [diffFile]: JSON.stringify(input.diff.spec)
+            [diffFile]: input.diff.patch,
+            [changesFile]: JSON.stringify(input.diff.changes)
           })
     })
     run(["finish", begun.workDirectory])
