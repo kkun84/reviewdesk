@@ -19,6 +19,13 @@ export interface Region {
   readonly endColumn?: number
 }
 
+export const coveredLines = (region: Region): ReadonlyArray<number> => {
+  const end = region.endLine ?? region.startLine
+  const last = end > region.startLine && region.endColumn === 1 ? end - 1 : end
+
+  return Array.from({ length: last - region.startLine + 1 }, (_, at) => region.startLine + at)
+}
+
 export interface Target {
   readonly path: string
   readonly directory: boolean

@@ -37,7 +37,9 @@ Effectのタグ付きの型は`_tag`で判別するので、この名前は避�
 
 ### `src`で外との通信、`process.env`、同期のファイル操作を禁止
 
-`no-restricted-globals`で`fetch`、`XMLHttpRequest`、`WebSocket`、`EventSource`を、fallowの`architecture.rules.json`(ARCH-NETWORK-001)で`node:http`などの通信のモジュールを、`node/no-process-env`で`process.env`を、`node/no-sync`で`readFileSync`などを、`src`で禁じます。この拡張機能は外と通信せず、設定はVS Codeの設定から、ファイルは`FileStore`から非同期に読みます。エージェントが手近な書き方で、この設計を迂回しないようにしました。`scripts`と`e2e`は、手元とCIで動く道具なので掛けません。`globalThis.fetch`や`const { env } = process`のように、名前を直に書かない形は止まりません。
+`no-restricted-globals`で`fetch`、`XMLHttpRequest`、`WebSocket`、`EventSource`を、fallowの`architecture.rules.json`(ARCH-NETWORK-001)で`node:http`などの通信のモジュールを、`node/no-process-env`で`process.env`を、`node/no-sync`で`readFileSync`などを、`src`で禁じます。この拡張機能は外と通信せず、設定はVS Codeの設定から、ファイルは`FileStore`から非同期に読みます。エージェントが手近な書き方で、この設計を迂回しないようにしました。
+
+例外は、スキルの書き出しスクリプトの`review-board`が、Review BoardのWeb APIを呼ぶことだけです。Effectの`effect/http`は、ARCH-NETWORK-002で`src/layers/node/review-board.ts`の外では禁じ、サービスは`ReviewBoardApi`のポートを通します。`effect/http`は`fetch`を内部で呼ぶので、`no-restricted-globals`では止まりません。APIトークンは、`process.env`ではなくEffectの`Config`で読みます。`scripts`と`e2e`は、手元とCIで動く道具なので掛けません。`globalThis.fetch`や`const { env } = process`のように、名前を直に書かない形は止まりません。
 
 ### 抜け道と書き方の規則
 
@@ -47,7 +49,7 @@ Effectのタグ付きの型は`_tag`で判別するので、この名前は避�
 
 - `unicorn/throw-new-error`: Effectの`Schema.TaggedError`のクラスの宣言を誤って違反にするため
 - テストを飛ばす時にIssueの参照を求める規則: vitestの`no-disabled-tests`と`no-focused-tests`がテストを飛ばすこと自体を止めます。Playwrightの`test.fixme`には理由の文を必須の引数として書いています
-- 外部のクライアントの直接の生成を禁じて共通のラッパーに寄せる規則、並列数の上限、エラーの分類: この拡張機能は外と通信しません。並列数は`Effect.forEach`の`concurrency`で、エラーの分類はEffectの型付きのエラーで扱います
+- 外部のクライアントの直接の生成を禁じて共通のラッパーに寄せる規則、並列数の上限、エラーの分類: 外と通信するのは`src/layers/node/review-board.ts`の1か所だけで、ARCH-NETWORK-002で守ります。並列数は`Effect.forEach`の`concurrency`で、エラーの分類はEffectの型付きのエラーで扱います
 
 ### `no-restricted-imports`: テストで`@tanstack/oracles`の`oracleProperty`を直接使うことを禁止
 
@@ -96,6 +98,8 @@ Effectのタグ付きの型は`_tag`で判別するので、この名前は避�
 `src/core/json-reader.ts`、`parse-run.ts`、`manifest.ts`、`findings.ts`と、そのテストの`parse-run.test.ts`と`manifest.test.ts`、`scripts/lint/pnpm-policy/rule.ts`で、`no-unknown-parameters`、`no-unknown-returns`、`no-runtime-typeof`、`no-unsafe-dictionary-type`を外しました。
 
 差分のレビューで、スキルが書く変更の一覧(`changes.json`)を読む`src/core/diff-spec.ts`と、そのテストの`diff-spec.test.ts`も、同じ理由で外しています。
+
+Review BoardのWeb APIの応答を読む`src/core/review-board.ts`も、同じ理由で外しています。
 
 これらは、型の無い入力を`unknown`で受け、`typeof`で確かめながら型の付いた値に変える関数です。`src/core`はEffectの`Schema`を読めないので、手書きで読む形を[docs/design.md](design.md)で決めています。`pnpm-policy`は、YAMLの設定を同じ形で読みます。読み取りの関数の外で`unknown`を受け渡す書き方は、引き続きこれらの規則で禁じます。
 

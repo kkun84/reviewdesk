@@ -4,7 +4,7 @@ import type { Manifest, ManifestCriterion } from "./manifest.ts"
 import { readRegion } from "./parse-run.ts"
 import { describeLines, type ChangedLines } from "./patch.ts"
 import { isSafeRelativePath, normalizePath } from "./paths.ts"
-import type { Level, Region } from "./review-run.ts"
+import { coveredLines, type Level, type Region } from "./review-run.ts"
 
 interface FileLocation {
   readonly side: "after" | undefined
@@ -63,12 +63,6 @@ export const parseFindings = (manifest: Manifest, criterion: ManifestCriterion, 
   return errors.length > 0 ? { ok: false, errors } : { ok: true, findings }
 }
 
-const lastLine = (region: Region): number => {
-  const end = region.endLine ?? region.startLine
-
-  return end > region.startLine && region.endColumn === 1 ? end - 1 : end
-}
-
 export const outsideChangedLines = (changed: ChangedLines, finding: FindingDraft): ReadonlyArray<string> => {
   const { path } = finding.location
   const lines = changed.get(path)
@@ -77,7 +71,7 @@ export const outsideChangedLines = (changed: ChangedLines, finding: FindingDraft
     return [`${finding.source}: ${path}には変更された行がありません。差分のレビューでは、指摘を変更された行に付けます`]
   }
 
-  const covered = Array.from({ length: lastLine(finding.region) - finding.region.startLine + 1 }, (_, at) => finding.region.startLine + at)
+  const covered = coveredLines(finding.region)
   const outside = covered.filter((line) => !lines.includes(line))
 
   return outside.length === 0

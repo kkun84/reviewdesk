@@ -1,15 +1,20 @@
 import { describe, expect, it } from "vitest"
 import {
+  DraftReviewExists,
   FileAccessFailed,
   InvalidCommandArguments,
   InvalidCriteria,
   InvalidFindings,
   InvalidManifest,
+  InvalidResultFile,
   InvalidTarget,
+  MissingApiToken,
   MissingFindings,
   NoCriteria,
   NotARun,
+  NotPostable,
   NoWorkspaceFolder,
+  ReviewBoardRequestFailed,
   UnexpectedFailure,
   UnknownFindingsFile
 } from "./errors.ts"
@@ -27,6 +32,15 @@ describe("エラーの型", () => {
     ["InvalidCommandArguments", new InvalidCommandArguments({ command: "c", detail: "d" }), { command: "c", detail: "d" }],
     ["NotARun", new NotARun({ file: "r.sarif" }), { file: "r.sarif" }],
     ["UnexpectedFailure", new UnexpectedFailure({ command: "c" }), { command: "c" }],
+    ["InvalidResultFile", new InvalidResultFile({ file: "r.sarif", detail: "d" }), { file: "r.sarif", detail: "d" }],
+    [
+      "ReviewBoardRequestFailed",
+      new ReviewBoardRequestFailed({ request: "GET /api/", detail: "d" }),
+      { request: "GET /api/", detail: "d" }
+    ],
+    ["DraftReviewExists", new DraftReviewExists({ reviewRequest: 1 }), { reviewRequest: 1 }],
+    ["NotPostable", new NotPostable({ errors: ["e"] }), { errors: ["e"] }],
+    ["MissingApiToken", new MissingApiToken({ variable: "V" }), { variable: "V" }],
     [
       "UnknownFindingsFile",
       new UnknownFindingsFile({ workDirectory: "w", findings: "findings/x.jsonl" }),

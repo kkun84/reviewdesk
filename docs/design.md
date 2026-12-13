@@ -10,6 +10,7 @@ Swarm Reviewの構成と、その構成にした理由を書く。
 - 結果は、実行1回を1つのSARIFのファイルにして、ワークスペースの履歴フォルダに保存する。形式は[review-run-format.md](review-run-format.md)にある
 - 拡張機能は、スキルの配布と、結果のビューアーを受け持つ。ビューアーはレビュー時点のスナップショットを表示するので、元のファイルを編集しても指摘の位置がずれない
 - GitHubのプルリクエストでは、リポジトリの`action.yml`がCopilot CLIでスキルを動かし、指摘をreviewdogでレビューコメントとして投稿する
+- Review Boardを使っている所では、スキルの書き出しスクリプトの`review-board`が、差分のレビューの指摘をレビュー依頼にレビューコメントとして投稿する
 - テストからモックライブラリを無くす。VS Codeとの境界はEffectの層で差し替える
 - 規約は、文書に書く前に、型、lint、fallowの境界検査、テストで機械的に守らせる。文書に書いた規約は守られないものとして扱う
 
@@ -86,6 +87,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 | 作業状態       | `core/manifest.ts`、`core/findings.ts`、`core/assemble.ts` | レビュー中の割り振りと、サブエージェントの指摘の検証とまとめ         |
 | 始める・終える | `services/begin-run.ts`、`services/finish-run.ts`          | スキルの書き出しスクリプトの`begin`、`check`、`finish`               |
 | 履歴を読む     | `services/history.ts`                                      | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる   |
+| Review Board   | `core/review-board.ts`、`services/review-board.ts`         | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿 |
 | ファイル       | `services/ports.ts`の`FileStore`                           | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する |
 | ビューアー     | `layers/vscode/viewer`                                     | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー                 |
 
@@ -119,6 +121,19 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 - Copilot CLIは既定で`GITHUB_TOKEN`に`copilot-requests: write`を付けて使う。シークレットが要らず、利用分は個人のリポジトリならその人のプランに、Organizationならポリシーを有効にしたOrganizationに請求される。請求先を変える時は、権限「Copilot Requests」を付けたトークンを`copilot-token`に渡す
 - Copilot CLIとreviewdogのバージョンは入力の既定で固定する。npmの依存と同じく、公開から7日以上経ったバージョンにする。グローバルに入れる`@github/copilot`はDependabotの更新の対象にならないので、手で上げる
 - 結果のSARIFと、Copilot CLIのセッションの記録(`--share`)を成果物に残す。レビューが失敗した時も、セッションの記録で何が起きたかを確かめられる
+
+### Review Boardへの投稿
+
+- SVNで開発する人も、GitHubのプルリクエストと同じ形で指摘を受け取れるようにする。Review BoardはSVNを扱え、MITライセンスで商用でも無料である。サーバーは利用者の所にあるものを使い、このリポジトリでは用意しない。reviewdogはReview Boardに投稿できないので、書き出しスクリプトの`review-board`で、Review BoardのWeb APIを直に呼ぶ
+- GitHubと同じく、変更された行の指摘だけをその行に付ける。差分のレビューの指摘は、`finish`の検査で変更された行にだけ付いているので、そのまま付ける
+- 投稿先は、レビュー依頼の最新の差分のリビジョンである。結果ファイルのパスは、ファイルの差分の`dest_file`から、差分の`basedir`(SVNならリポジトリの中の`/trunk`のような場所、Gitなら空)を除いたものと突き合わせる
+- 差分のコメントの`first_line`は、ファイルの行番号ではなく、Review Boardの差分ビューアーの行の番号である。RBToolsの`rbt add-diff-comment`も、この番号を受け取ってそのまま送る。そこで、ファイルの差分を`application/vnd.reviewboard.org.diff.data+json`で読み、変更後のファイルの行番号から差分ビューアーの行の番号に直す。範囲の指摘は、最初の行から最後の行までの差分ビューアーの行の数を`num_lines`にする。間に削除された行があれば、その行も数に入る
+- 差分ビューアーの行の内容(HTMLの文字参照を戻したもの)を、結果ファイルのスナップショットの行と比べ、1行でも違えば投稿しない。レビューしたのと違う差分でレビュー依頼を作った時に、指摘が別の行に付かないようにするためである
+- 全ての指摘を差分ビューアーの行に直せた時だけ投稿する。一部だけ投稿すると、直してもう一度実行した時に、同じ指摘が二重に付くためである
+- Review Boardのレビューの下書きは、ユーザーごとにレビュー依頼に1つで、`POST reviews/`は既にある下書きを使う。人が書きかけの下書きに指摘を混ぜないよう、APIトークンのユーザーの下書きがあれば投稿しない。コメントを付ける途中で失敗したら、作った下書きを消す
+- コメントは書式の無い文(`text_type`が`plain`)で、指摘の文の後に観点の題を付ける。`error`と`warning`は課題(issue)を開き、`note`は開かない
+- 認証は、ユーザーのAPIトークンを`Authorization: token`で送る。トークンは環境変数`REVIEWBOARD_API_TOKEN`から、Effectの`Config`で読む。Review Board 8のService Accountsは、Review Boardの拡張機能が持つアカウントの仕組みなので使わない
+- 拡張機能は外と通信しない。通信するのはスクリプトの`review-board`だけで、HTTPは`layers/node/review-board.ts`にまとめる。`services/review-board.ts`は`ReviewBoardApi`のポートを通して呼び、テストではインメモリの実装に差し替える
 
 ### ビューアー
 
