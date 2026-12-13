@@ -61,6 +61,8 @@ describe("main", () => {
       ["review-board", "--server", "https://rb.example.com", "--review-request", "5"],
       ["findings"],
       ["findings", "a.sarif", "b.sarif"],
+      ["table", "--output", "t.csv"],
+      ["table", "r.sarif"],
       ["reply", "--finding", "g", "--author", "a", "--message", "m"],
       ["reply", "--author", "a", "--message", "m", "r.sarif"],
       ["reply", "--finding", "g", "--message", "m", "r.sarif"],
@@ -328,6 +330,16 @@ describe("main のfindingsとreply", () => {
       }
     })
     expect(after).toMatchObject({ exitCode: 0, output: { open: 0, findings: [{ state: "fixed", requiresAction: false }] } })
+  })
+
+  it("tableで、指摘の一覧をCSVファイルに書き出す", async () => {
+    await write({ [HISTORY]: renderSarif(sampleRun) })
+
+    const exported = await cli("table", "--output", join(root, "out/review.csv"), HISTORY)
+    const csv = await readFile(join(root, "out/review.csv"), "utf8")
+
+    expect(exported).toStrictEqual({ exitCode: 0, output: { ok: true, resultFile: HISTORY, output: "out/review.csv", rows: 1 } })
+    expect(csv.split("\r\n")[1]).toContain('"src/app/main.c","42"')
   })
 
   it("--agentを付けなければ、人の返信として書く", async () => {

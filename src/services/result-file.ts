@@ -1,4 +1,5 @@
 import { DateTime, Effect, Result } from "effect"
+import { findingTable, toCsv } from "../core/finding-table.ts"
 import { parseSarif } from "../core/parse-run.ts"
 import { addReply, findingViews, mergeReplies, openCount, type FindingView } from "../core/replies.ts"
 import type { Author, FindingState, Reply, ReviewRun } from "../core/review-run.ts"
@@ -23,6 +24,10 @@ export interface Replied {
   readonly open: number
   readonly guid: string
   readonly reply: Reply
+}
+
+export interface Exported {
+  readonly rows: number
 }
 
 export interface Imported {
@@ -58,6 +63,14 @@ export const listFindings = Effect.fn("listFindings")(function* (file: string) {
 
   return { open: openCount(run), findings: findingViews(run) } satisfies FindingList
 }) satisfies (file: string) => Effect.Effect<FindingList, ResultFileError, FileStore>
+
+export const exportTable = Effect.fn("exportTable")(function* (file: string, output: string) {
+  const table = findingTable(findingViews(yield* loadRun(file)))
+
+  yield* replace(output, toCsv(table))
+
+  return { rows: table.length - 1 } satisfies Exported
+})
 
 export const replyToFinding = Effect.fn("replyToFinding")(function* (request: ReplyRequest) {
   const file = request.resultFile

@@ -19,6 +19,10 @@
     "reason": "指摘のartifactIndexは読み手が範囲を検査済みなので、artifacts[at]は必ずあり、空の文字列の既定値には届かない。型を満たすためだけの既定値",
     "where": "src/core/run-view.ts:28:64 \"\" -> \"Stryker was here!\""
   },
+  "14talcwv69a": {
+    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/finding-table.ts:10:23 /^[=+\\-@\\t\\r]/u -> /^[=+\\-@\\t\\r]/"
+  },
   "14zh2d69x4l": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/paths.ts:21:17 /\\/{2,}/gu -> /\\/{2,}/g"
@@ -210,6 +214,10 @@
   "2amdirjbzzt": {
     "reason": "Review BoardのWeb APIは成功を200、201、204で返し、fetchはリダイレクトを辿るので、1xxと300の応答は届かず、成功の範囲の端を変えても結果は変わらない",
     "where": "src/services/review-board.ts:37:60 status < 300 -> status <= 300"
+  },
+  "2b0blnhzazd": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/result-file.ts:67:38 \"exportTable\" -> \"\""
   },
   "2bletsuvnvc": {
     "reason": "ASCIIの文字のクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",

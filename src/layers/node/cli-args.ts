@@ -16,7 +16,8 @@ export const parse = (args: ReadonlyArray<string>) =>
       author: { type: "string" },
       agent: { type: "boolean", default: false },
       state: { type: "string" },
-      message: { type: "string" }
+      message: { type: "string" },
+      output: { type: "string" }
     }
   })
 

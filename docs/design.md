@@ -85,17 +85,17 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 
 ## 機能の組み立て
 
-| 部分           | 置き場所                                                            | 役割                                                                                    |
-| -------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
-| 保存形式       | `core/review-run.ts`、`core/parse-run.ts`                           | `ReviewRun`と結果ファイルの相互変換と検証                                               |
-| 作業状態       | `core/manifest.ts`、`core/findings.ts`、`core/assemble.ts`          | レビュー中の割り振りと、サブエージェントの指摘の検証とまとめ                            |
-| 始める・終える | `services/begin-run.ts`、`services/finish-run.ts`                   | スキルの書き出しスクリプトの`begin`、`check`、`finish`                                  |
-| 履歴を読む     | `services/history.ts`                                               | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる                      |
-| Review Board   | `core/review-board.ts`、`services/review-board.ts`                  | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿                    |
-| 対応の記録     | `core/replies.ts`、`services/result-file.ts`                        | スクリプトの`findings`と`reply`、拡張機能の返信と取り込み、対応スキル。返信と状態を足す |
-| ファイル       | `services/ports.ts`の`FileStore`                                    | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する                    |
-| 表示の変換     | `core/run-view.ts`、`core/run-overview.ts`                          | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置、概要を作る                      |
-| ビューアー     | `layers/vscode/viewer`、`entrypoints/extension/finding-commands.ts` | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー、返信と状態のコマンド              |
+| 部分           | 置き場所                                                              | 役割                                                                                                                   |
+| -------------- | --------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------- |
+| 保存形式       | `core/review-run.ts`、`core/parse-run.ts`                             | `ReviewRun`と結果ファイルの相互変換と検証                                                                              |
+| 作業状態       | `core/manifest.ts`、`core/findings.ts`、`core/assemble.ts`            | レビュー中の割り振りと、サブエージェントの指摘の検証とまとめ                                                           |
+| 始める・終える | `services/begin-run.ts`、`services/finish-run.ts`                     | スキルの書き出しスクリプトの`begin`、`check`、`finish`                                                                 |
+| 履歴を読む     | `services/history.ts`                                                 | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる                                                     |
+| Review Board   | `core/review-board.ts`、`services/review-board.ts`                    | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿                                                   |
+| 対応の記録     | `core/replies.ts`、`core/finding-table.ts`、`services/result-file.ts` | スクリプトの`findings`、`reply`、`table`、拡張機能の返信と取り込み、対応スキル。返信と状態を足し、指摘の一覧を表にする |
+| ファイル       | `services/ports.ts`の`FileStore`                                      | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する                                                   |
+| 表示の変換     | `core/run-view.ts`、`core/run-overview.ts`                            | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置、概要を作る                                                     |
+| ビューアー     | `layers/vscode/viewer`、`entrypoints/extension/finding-commands.ts`   | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー、返信と状態のコマンド                                             |
 
 ### スキルと書き出しスクリプト
 
