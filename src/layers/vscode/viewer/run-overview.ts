@@ -1,11 +1,11 @@
 import * as vscode from "vscode"
 import { fencedBlock, inlineText, table } from "../../../core/markdown.ts"
-import type { DiffBaseline, DiffState, DiffStatus, ReviewKind, Target } from "../../../core/review-run.ts"
+import type { DiffBaseline, DiffState, DiffStatus, ReviewKind, ReviewRun, Target } from "../../../core/review-run.ts"
 import { runIdTime } from "../../../core/run-id.ts"
 import { runOverview, type Duration, type RunOverview, type ScopeOverview } from "../../../core/run-overview.ts"
-import { localTimeLabel } from "../../../core/run-view.ts"
+import { localTimeLabel, type FileFindings } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
-import type { RunRef } from "./document-uri.ts"
+import { artifactLocation, overviewLink, pairLocations, type FileLocation, type RunRef } from "./document-uri.ts"
 
 export const kindLabel = (kind: ReviewKind): string => ({ paths: vscode.l10n.t("Files"), diff: vscode.l10n.t("Diff") })[kind]
 
@@ -83,24 +83,13 @@ const comparedStates = (before: DiffBaseline, after: DiffState): string =>
     })
   )
 
-const changeSummary = (changes: Extract<ScopeOverview, { kind: "diff" }>["changes"]): string => {
-  const total = changes.reduce((sum, change) => sum + change.files, 0)
-  const parts = changes.map((change) => vscode.l10n.t("{0}: {1}", statusLabel(change.status), change.files))
-
-  return inlineText(
-    parts.length === 0
-      ? vscode.l10n.t("Changed files: {0}", total)
-      : vscode.l10n.t("Changed files: {0} ({1})", total, parts.join(vscode.l10n.t(", ")))
-  )
-}
-
 const scopeSection = (scope: ScopeOverview): ReadonlyArray<string> =>
   scope.kind === "paths"
     ? [
         `## ${inlineText(vscode.l10n.t("Reviewed targets"))}`,
         scope.targets.map((target) => `- ${inlineText(targetLabel(target))}`).join("\n")
       ]
-    : [`## ${inlineText(vscode.l10n.t("Compared states"))}`, comparedStates(scope.before, scope.after), changeSummary(scope.changes)]
+    : [`## ${inlineText(vscode.l10n.t("Compared states"))}`, comparedStates(scope.before, scope.after)]
 
 const findingsSection = (overview: RunOverview): ReadonlyArray<string> => [
   `## ${inlineText(vscode.l10n.t("Findings"))}`,
@@ -113,19 +102,49 @@ const findingsSection = (overview: RunOverview): ReadonlyArray<string> => [
       overview.levels.warning,
       overview.levels.note
     )
-  ),
-  ...(overview.files.length === 0
-    ? []
-    : [
-        table(
-          [inlineText(vscode.l10n.t("File")), inlineText(vscode.l10n.t("Findings"))],
-          overview.files.map((file) => [
-            inlineText(file.from === undefined ? file.path : `${file.path} ← ${file.from}`),
-            String(file.findings.length)
-          ])
-        )
-      ])
+  )
 ]
+
+const locationOf = (run: ReviewRun, file: FileFindings): FileLocation | undefined => {
+  const pair = file.pair === undefined || run.kind !== "diff" ? undefined : run.diff.pairs[file.pair]
+
+  if (pair !== undefined) {
+    const { before, after } = pairLocations(run, pair)
+
+    return pair.after === null ? before : after
+  }
+
+  return file.artifact === undefined ? undefined : artifactLocation(run, file.artifact)
+}
+
+const firstLine = (file: FileFindings): number | undefined =>
+  file.findings.length === 0 ? undefined : Math.min(...file.findings.map((finding) => finding.region.startLine))
+
+const fileCell = (run: ReviewRun, file: FileFindings): string => {
+  const label = inlineText(file.from === undefined ? file.path : `${file.path} ← ${file.from}`)
+  const location = locationOf(run, file)
+
+  return location === undefined ? label : `[${label}](${overviewLink(location, firstLine(file))})`
+}
+
+const filesSection = (overview: RunOverview, run: ReviewRun): ReadonlyArray<string> => {
+  if (overview.files.length === 0) return []
+
+  const withChange = overview.kind === "diff"
+  const header = [vscode.l10n.t("File"), ...(withChange ? [vscode.l10n.t("Change")] : []), vscode.l10n.t("Findings")]
+
+  return [
+    `## ${inlineText(vscode.l10n.t("Files with findings"))}`,
+    table(
+      header.map((cell) => inlineText(cell)),
+      overview.files.map((file) => [
+        fileCell(run, file),
+        ...(withChange ? [file.status === undefined ? "" : inlineText(statusLabel(file.status))] : []),
+        String(file.findings.length)
+      ])
+    )
+  ]
+}
 
 const criteriaSection = (overview: RunOverview): ReadonlyArray<string> => [
   `## ${inlineText(vscode.l10n.t("Criteria"))}`,
@@ -140,13 +159,18 @@ const criteriaSection = (overview: RunOverview): ReadonlyArray<string> => [
   )
 ]
 
-const completeOverview = (overview: RunOverview, file: string): ReadonlyArray<string> => [
-  `# ${inlineText(overview.subject)}`,
-  facts(overview, file).join("\n"),
-  ...scopeSection(overview.scope),
-  ...findingsSection(overview),
-  ...criteriaSection(overview)
-]
+const completeOverview = (run: ReviewRun, file: string): ReadonlyArray<string> => {
+  const overview = runOverview(run)
+
+  return [
+    `# ${inlineText(overview.subject)}`,
+    facts(overview, file).join("\n"),
+    ...scopeSection(overview.scope),
+    ...findingsSection(overview),
+    ...filesSection(overview, run),
+    ...criteriaSection(overview)
+  ]
+}
 
 const invalidOverview = (entry: Extract<RunEntry, { status: "invalid" }>): ReadonlyArray<string> => [
   `# ${inlineText(vscode.l10n.t("Review {0} could not be loaded", startLabel(entry)))}`,
@@ -157,13 +181,13 @@ const invalidOverview = (entry: Extract<RunEntry, { status: "invalid" }>): Reado
 
 const missingOverview = (ref: RunRef): ReadonlyArray<string> => [
   `# ${inlineText(vscode.l10n.t("This review is no longer in the history"))}`,
-  fact(vscode.l10n.t("Result file"), inlineText(ref.file))
+  fact("ID", inlineText(ref.id))
 ]
 
 const blocksOf = (ref: RunRef, entry: RunEntry | undefined): ReadonlyArray<string> => {
   if (entry === undefined) return missingOverview(ref)
 
-  return entry.status === "complete" ? completeOverview(runOverview(entry.run), entry.file) : invalidOverview(entry)
+  return entry.status === "complete" ? completeOverview(entry.run, entry.file) : invalidOverview(entry)
 }
 
 export const overviewMarkdown = (ref: RunRef, entry: RunEntry | undefined): string => `${blocksOf(ref, entry).join("\n\n")}\n`

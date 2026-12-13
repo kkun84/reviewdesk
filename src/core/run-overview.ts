@@ -1,13 +1,4 @@
-import {
-  DIFF_STATUSES,
-  type DiffBaseline,
-  type DiffState,
-  type DiffStatus,
-  type Level,
-  type ReviewKind,
-  type ReviewRun,
-  type Target
-} from "./review-run.ts"
+import { type DiffBaseline, type DiffState, type Level, type ReviewKind, type ReviewRun, type Target } from "./review-run.ts"
 import { filesWithFindings, subjectLabel, type FileFindings } from "./run-view.ts"
 
 interface CriterionOverview {
@@ -29,7 +20,6 @@ export type ScopeOverview =
       readonly kind: "diff"
       readonly before: DiffBaseline
       readonly after: DiffState
-      readonly changes: ReadonlyArray<{ readonly status: DiffStatus; readonly files: number }>
     }
 
 export interface RunOverview {
@@ -72,18 +62,7 @@ const levelCounts = (run: ReviewRun): Readonly<Record<Level, number>> => ({
 })
 
 const scopeOf = (run: ReviewRun): ScopeOverview =>
-  run.kind === "paths"
-    ? { kind: "paths", targets: run.targets }
-    : {
-        kind: "diff",
-        before: run.diff.before,
-        after: run.diff.after,
-        changes: DIFF_STATUSES.flatMap((status) => {
-          const files = run.diff.pairs.filter((pair) => pair.status === status).length
-
-          return files === 0 ? [] : [{ status, files }]
-        })
-      }
+  run.kind === "paths" ? { kind: "paths", targets: run.targets } : { kind: "diff", before: run.diff.before, after: run.diff.after }
 
 export const runOverview = (run: ReviewRun): RunOverview => ({
   kind: run.kind,

@@ -15,3 +15,11 @@ const tableRow = (cells: ReadonlyArray<string>): string => `| ${cells.join(" | "
 
 export const table = (header: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): string =>
   [tableRow(header), tableRow(header.map(() => "---")), ...rows.map((row) => tableRow(row))].join("\n")
+
+const LINK_PARENTHESES = /[()]/gu
+
+const linkSegment = (segment: string): string =>
+  encodeURIComponent(segment).replaceAll(LINK_PARENTHESES, (character) => `%${character.charCodeAt(0).toString(16).toUpperCase()}`)
+
+export const relativeLink = (segments: ReadonlyArray<string>, fragment: string | undefined): string =>
+  `${segments.map(linkSegment).join("/")}${fragment === undefined ? "" : `#${fragment}`}`

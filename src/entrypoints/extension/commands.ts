@@ -73,12 +73,12 @@ export const refresh = (cache: RunCache): Effect.Effect<void, CommandError> =>
 
 const OpenArgs = Schema.Struct({
   folder: Schema.String,
-  file: Schema.String,
+  id: Schema.String,
   artifact: Schema.optional(Schema.Finite),
   pair: Schema.optional(Schema.Finite)
 })
 
-const RunArgs = Schema.Struct({ folder: Schema.String, file: Schema.String })
+const RunArgs = Schema.Struct({ folder: Schema.String, id: Schema.String })
 
 const RunNodeArgs = Schema.Struct({
   kind: Schema.Literal("run"),
@@ -92,12 +92,12 @@ export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Co
     Effect.promise(() => Promise.resolve(vscode.commands.executeCommand("workbench.action.openSettings", `@ext:${extensionId}`)))
   ),
   defineCommand("swarmReview.open", OpenArgs, (target) =>
-    Effect.fromNullishOr(cache.run(target.folder, target.file)).pipe(
-      Effect.mapError(() => new NotARun({ file: target.file })),
+    Effect.fromNullishOr(cache.run(target.folder, target.id)).pipe(
+      Effect.mapError(() => new NotARun({ file: target.id })),
       Effect.flatMap((run) =>
         Effect.tryPromise({
           try: () => openTarget(run, target),
-          catch: (error) => new FileAccessFailed({ path: target.file, detail: String(error) })
+          catch: (error) => new FileAccessFailed({ path: target.id, detail: String(error) })
         })
       ),
       Effect.filterOrFail(
@@ -107,8 +107,8 @@ export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Co
     )
   ),
   defineCommand("swarmReview.openRun", RunArgs, (run) =>
-    Effect.fromNullishOr(cache.entry(run.folder, run.file)).pipe(
-      Effect.mapError(() => new NotARun({ file: run.file })),
+    Effect.fromNullishOr(cache.entry(run.folder, run.id)).pipe(
+      Effect.mapError(() => new NotARun({ file: run.id })),
       Effect.flatMap((entry) => Effect.promise(() => openOverview(run, entry)))
     )
   ),

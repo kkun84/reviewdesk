@@ -9,7 +9,7 @@ import { kindLabel, startLabel } from "./run-overview.ts"
 
 interface FileTarget {
   readonly folder: string
-  readonly file: string
+  readonly id: string
   readonly artifact?: number
   readonly pair?: number
 }
@@ -28,13 +28,13 @@ interface FileValue {
 const OPEN_COMMAND = "swarmReview.open"
 const OPEN_RUN_COMMAND = "swarmReview.openRun"
 
-const fileValues = (folder: FolderRef, file: string, run: ReviewRun): ReadonlyArray<{ readonly path: string; readonly value: FileValue }> =>
+const fileValues = (folder: FolderRef, id: string, run: ReviewRun): ReadonlyArray<{ readonly path: string; readonly value: FileValue }> =>
   filesWithFindings(run).map((reviewed) => ({
     path: reviewed.path,
     value: {
       target: {
         folder: folder.key,
-        file,
+        id,
         ...(reviewed.artifact === undefined ? {} : { artifact: reviewed.artifact }),
         ...(reviewed.pair === undefined ? {} : { pair: reviewed.pair })
       },
@@ -52,11 +52,11 @@ const children = (nodes: ReadonlyArray<TreeNode<FileValue>>): ReadonlyArray<Hist
 const runItem = (folder: FolderRef, entry: RunEntry): vscode.TreeItem => {
   const item = new vscode.TreeItem(startLabel(entry), vscode.TreeItemCollapsibleState.None)
   item.contextValue = "run"
-  item.id = `${folder.key}#${entry.file}`
+  item.id = `${folder.key}#${entry.id}`
   item.command = {
     command: OPEN_RUN_COMMAND,
     title: vscode.l10n.t("Open Review Overview"),
-    arguments: [{ folder: folder.key, file: entry.file }]
+    arguments: [{ folder: folder.key, id: entry.id }]
   }
 
   if (entry.status === "invalid") {
@@ -91,7 +91,7 @@ const childrenOf = (cache: RunCache, node: HistoryNode | undefined): ReadonlyArr
     case "workspace":
       return runNodes(node.group)
     case "run":
-      return node.entry.status === "complete" ? children(buildTree(fileValues(node.folder, node.entry.file, node.entry.run))) : []
+      return node.entry.status === "complete" ? children(buildTree(fileValues(node.folder, node.entry.id, node.entry.run))) : []
     case "folder":
       return children(node.children)
     case "file":

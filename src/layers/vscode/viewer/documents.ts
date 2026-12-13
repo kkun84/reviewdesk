@@ -1,47 +1,141 @@
 import * as vscode from "vscode"
 import type { Finding, ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents, placeFindings, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
+import type { RunEntry } from "../../../services/history.ts"
+import { parseDocumentUri, resolveLocation, runLocations, SCHEME, type DocumentRef } from "./document-uri.ts"
 import type { RunCache } from "./run-cache.ts"
-import { parseArtifactUri, parseDocumentUri, SCHEME, type ArtifactRef, type DocumentRef } from "./document-uri.ts"
-import { overviewMarkdown } from "./run-overview.ts"
+import { overviewMarkdown, overviewTitle } from "./run-overview.ts"
 
-const contentsOf = (cache: RunCache, ref: DocumentRef): string => {
-  if (ref.kind === "overview") {
-    return overviewMarkdown(ref, cache.entry(ref.folder, ref.file))
+type Node =
+  | { readonly type: vscode.FileType.File; readonly contents: string }
+  | { readonly type: vscode.FileType.Directory; readonly entries: ReadonlyArray<[string, vscode.FileType]> }
+
+const file = (contents: string): Node => ({ type: vscode.FileType.File, contents })
+
+const directory = (entries: ReadonlyArray<[string, vscode.FileType]>): Node => ({ type: vscode.FileType.Directory, entries })
+
+const overviewName = (entry: RunEntry): string => `${overviewTitle(entry)}.md`
+
+const childrenUnder = (paths: ReadonlyArray<string>, prefix: string): ReadonlyArray<[string, vscode.FileType]> => {
+  const start = prefix === "" ? "" : `${prefix}/`
+  const children = new Map<string, vscode.FileType>()
+
+  for (const path of paths) {
+    if (!path.startsWith(start)) continue
+
+    const [name = "", ...rest] = path.slice(start.length).split("/")
+    children.set(name, rest.length === 0 ? vscode.FileType.File : vscode.FileType.Directory)
   }
 
-  const run = cache.run(ref.folder, ref.file)
-
-  return run === undefined ? "" : artifactContents(run, ref.artifact)
+  return [...children]
 }
+
+const runPaths = (run: ReviewRun): ReadonlyArray<string> => runLocations(run).map((location) => `${location.segment}/${location.path}`)
+
+const runNode = (entry: RunEntry): Node =>
+  directory([[overviewName(entry), vscode.FileType.File], ...(entry.status === "complete" ? childrenUnder(runPaths(entry.run), "") : [])])
+
+const fileNode = (run: ReviewRun, ref: Extract<DocumentRef, { kind: "file" }>): Node | undefined => {
+  const at = resolveLocation(run, ref)
+
+  if (at !== undefined) return file(artifactContents(run, at))
+
+  const entries = childrenUnder(runPaths(run), [ref.segment, ...(ref.path === "" ? [] : [ref.path])].join("/"))
+
+  return entries.length === 0 ? undefined : directory(entries)
+}
+
+const nodeOf = (cache: RunCache, ref: DocumentRef): Node | undefined => {
+  switch (ref.kind) {
+    case "folder":
+      return directory(cache.runs(ref.folder).map((entry): [string, vscode.FileType] => [entry.id, vscode.FileType.Directory]))
+    case "run": {
+      const entry = cache.entry(ref.folder, ref.id)
+
+      return entry === undefined ? undefined : runNode(entry)
+    }
+    case "overview":
+      return file(overviewMarkdown(ref, cache.entry(ref.folder, ref.id)))
+    case "file":
+      break
+  }
+
+  const run = cache.run(ref.folder, ref.id)
+
+  return run === undefined ? undefined : fileNode(run, ref)
+}
+
+const encoder = new TextEncoder()
 
 export const reviewDocuments = (cache: RunCache): vscode.Disposable => {
-  const changed = new vscode.EventEmitter<vscode.Uri>()
+  const changed = new vscode.EventEmitter<Array<vscode.FileChangeEvent>>()
+  let stamp = Date.now()
 
   const subscription = cache.onDidChange(() => {
-    for (const document of vscode.workspace.textDocuments) {
-      if (document.uri.scheme === SCHEME) changed.fire(document.uri)
-    }
+    stamp = Date.now()
+    changed.fire(
+      vscode.workspace.textDocuments
+        .filter((document) => document.uri.scheme === SCHEME)
+        .map((document) => ({ type: vscode.FileChangeType.Changed, uri: document.uri }))
+    )
   })
 
-  const provider: vscode.TextDocumentContentProvider = {
-    onDidChange: changed.event,
-    provideTextDocumentContent: (uri) => {
-      const ref = parseDocumentUri(uri)
+  const lookup = (uri: vscode.Uri): Node => {
+    const ref = parseDocumentUri(uri)
+    const node = ref === undefined ? undefined : nodeOf(cache, ref)
 
-      if (ref === undefined) {
-        throw new Error(`Not a swarm-review URI: ${uri.toString()}`)
-      }
+    if (node === undefined) throw vscode.FileSystemError.FileNotFound(uri)
 
-      return contentsOf(cache, ref)
-    }
+    return node
   }
 
-  return vscode.Disposable.from(vscode.workspace.registerTextDocumentContentProvider(SCHEME, provider), subscription, changed)
+  const readOnly = (uri: vscode.Uri): never => {
+    throw vscode.FileSystemError.NoPermissions(uri)
+  }
+
+  const provider: vscode.FileSystemProvider = {
+    onDidChangeFile: changed.event,
+    watch: () => new vscode.Disposable(() => undefined),
+    stat: (uri) => {
+      const node = lookup(uri)
+
+      return {
+        type: node.type,
+        ctime: stamp,
+        mtime: stamp,
+        size: node.type === vscode.FileType.File ? encoder.encode(node.contents).byteLength : 0,
+        permissions: vscode.FilePermission.Readonly
+      }
+    },
+    readDirectory: (uri) => {
+      const node = lookup(uri)
+
+      if (node.type !== vscode.FileType.Directory) throw vscode.FileSystemError.FileNotADirectory(uri)
+
+      return [...node.entries]
+    },
+    readFile: (uri) => {
+      const node = lookup(uri)
+
+      if (node.type !== vscode.FileType.File) throw vscode.FileSystemError.FileIsADirectory(uri)
+
+      return encoder.encode(node.contents)
+    },
+    createDirectory: readOnly,
+    writeFile: readOnly,
+    delete: readOnly,
+    rename: readOnly
+  }
+
+  return vscode.Disposable.from(
+    vscode.workspace.registerFileSystemProvider(SCHEME, provider, { isCaseSensitive: true, isReadonly: true }),
+    subscription,
+    changed
+  )
 }
 
-const placedOf = (run: ReviewRun, ref: ArtifactRef): ReadonlyArray<PlacedFinding> =>
-  ref.artifact === null ? [] : placeFindings(run, ref.artifact)
+const placedOf = (run: ReviewRun, artifact: number | null): ReadonlyArray<PlacedFinding> =>
+  artifact === null ? [] : placeFindings(run, artifact)
 
 const toRange = (range: TextRange): vscode.Range =>
   new vscode.Range(range.startLine, range.startCharacter, range.endLine, range.endCharacter)
@@ -89,11 +183,12 @@ export const findingComments = (cache: RunCache): vscode.Disposable => {
     borderWidth: "1px"
   })
 
-  const located = (document: vscode.TextDocument): { readonly ref: ArtifactRef; readonly run: ReviewRun } | undefined => {
-    const ref = parseArtifactUri(document.uri)
-    const run = ref === undefined ? undefined : cache.run(ref.folder, ref.file)
+  const located = (document: vscode.TextDocument): { readonly artifact: number | null; readonly run: ReviewRun } | undefined => {
+    const ref = parseDocumentUri(document.uri)
+    const run = ref?.kind === "file" ? cache.run(ref.folder, ref.id) : undefined
+    const artifact = run === undefined || ref?.kind !== "file" ? undefined : resolveLocation(run, ref)
 
-    return ref === undefined || run === undefined ? undefined : { ref, run }
+    return run === undefined || artifact === undefined ? undefined : { artifact, run }
   }
 
   const hide = (document: vscode.TextDocument): void => {
@@ -120,7 +215,7 @@ export const findingComments = (cache: RunCache): vscode.Disposable => {
 
     threads.set(document.uri.toString(), {
       key: found.run.endTime,
-      threads: placedOf(found.run, found.ref).map((placed) => createThread(controller, document, found.run.tool.name, placed))
+      threads: placedOf(found.run, found.artifact).map((placed) => createThread(controller, document, found.run.tool.name, placed))
     })
   }
 
@@ -131,7 +226,10 @@ export const findingComments = (cache: RunCache): vscode.Disposable => {
       }
 
       const found = located(editor.document)
-      editor.setDecorations(decoration, found === undefined ? [] : placedOf(found.run, found.ref).map((placed) => toRange(placed.range)))
+      editor.setDecorations(
+        decoration,
+        found === undefined ? [] : placedOf(found.run, found.artifact).map((placed) => toRange(placed.range))
+      )
     }
   }
 

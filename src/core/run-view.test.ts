@@ -27,7 +27,7 @@ describe("filesWithFindings", () => {
     expect(filesWithFindings(sampleRun)).toStrictEqual([{ path: "src/app/main.c", artifact: 0, findings: sampleRun.findings }])
   })
 
-  it("差分では、指摘を変更の組ごとにまとめる", () => {
+  it("差分では、指摘を変更の組ごとにまとめ、変更の種類を添える", () => {
     const run = toRun({
       kind: "diff",
       successful: true,
@@ -37,9 +37,11 @@ describe("filesWithFindings", () => {
       findings: [finding(0, 1), finding(1, 2), finding(2, 3)]
     })
 
-    expect(filesWithFindings(run).map((file) => [file.path, file.pair, file.findings.map((item) => item.region.startLine)])).toStrictEqual([
-      ["a.c", 0, [1, 3]],
-      ["b.c", 1, [2]]
+    expect(
+      filesWithFindings(run).map((file) => [file.path, file.pair, file.status, file.findings.map((item) => item.region.startLine)])
+    ).toStrictEqual([
+      ["a.c", 0, "modified", [1, 3]],
+      ["b.c", 1, "added", [2]]
     ])
   })
 
@@ -53,7 +55,7 @@ describe("filesWithFindings", () => {
       findings: [finding(0, 1)]
     })
 
-    expect(filesWithFindings(run)).toStrictEqual([{ path: "a.c", pair: 0, from: "old/a.c", findings: run.findings }])
+    expect(filesWithFindings(run)).toStrictEqual([{ path: "a.c", pair: 0, status: "renamed", from: "old/a.c", findings: run.findings }])
   })
 
   it("差分では、どの組にも無いファイルを1つの文書として挙げる", () => {

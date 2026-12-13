@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { fencedBlock, inlineText, table } from "./markdown.ts"
+import { fencedBlock, inlineText, relativeLink, table } from "./markdown.ts"
 
 describe("inlineText", () => {
   it("記号を文字のまま出すように、ASCIIの記号をすべてバックスラッシュで打ち消す", () => {
@@ -38,5 +38,15 @@ describe("table", () => {
         ]
       )
     ).toBe("| a | b |\n| --- | --- |\n| 1 | 2 |\n| 3 | 4 |")
+  })
+})
+
+describe("relativeLink", () => {
+  it("区切りごとにパーセント符号化し、丸括弧と縦棒も符号化して、表のセルとリンクの終わりを崩さない", () => {
+    expect(relativeLink(["after", "src", "my file (1)|x#.c"], "L6")).toBe("after/src/my%20file%20%281%29%7Cx%23.c#L6")
+  })
+
+  it("フラグメントが無ければ#を付けない", () => {
+    expect(relativeLink(["files", "日本語.c"], undefined)).toBe("files/%E6%97%A5%E6%9C%AC%E8%AA%9E.c")
   })
 })

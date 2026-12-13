@@ -77,28 +77,25 @@ describe("runOverview", () => {
     expect(overview.successful).toBe(false)
   })
 
-  it("差分のレビューでは、比べた2つの状態と、変更の種類ごとのファイルの数を、変更の種類の決まった順で挙げる", () => {
+  it("差分のレビューでは、比べた2つの状態と、指摘のあるファイルを変更の種類とともに挙げる", () => {
     const run = toRun({
       kind: "diff",
       successful: true,
       criteria: ["naming"],
-      files: ["a.c", "b.c", "c.c", "d.c"],
-      statuses: ["renamed", "added", "modified", "added"],
-      findings: []
+      files: ["a.c", "b.c", "c.c"],
+      statuses: ["renamed", "added", "modified"],
+      findings: [finding(0, 0, "warning"), finding(0, 1, "note")]
     })
 
-    expect(runOverview(run)).toMatchObject({
+    const overview = runOverview(run)
+
+    expect(overview).toMatchObject({
       subject: "v1.0 → 作業ツリー",
-      scope: {
-        kind: "diff",
-        before: { label: "v1.0" },
-        after: { workingTree: "", label: "作業ツリー" },
-        changes: [
-          { status: "added", files: 2 },
-          { status: "modified", files: 1 },
-          { status: "renamed", files: 1 }
-        ]
-      }
+      scope: { kind: "diff", before: { label: "v1.0" }, after: { workingTree: "", label: "作業ツリー" } }
     })
+    expect(overview.files.map((file) => [file.path, file.status, file.from, file.findings.length])).toStrictEqual([
+      ["a.c", "renamed", "old/a.c", 1],
+      ["b.c", "added", undefined, 1]
+    ])
   })
 })

@@ -1,5 +1,5 @@
 import { fitRange, regionToRange } from "./position.ts"
-import { isResultFile, pairWithAfter, type DiffPair, type DiffState, type Finding, type ReviewRun } from "./review-run.ts"
+import { isResultFile, pairWithAfter, type DiffPair, type DiffState, type DiffStatus, type Finding, type ReviewRun } from "./review-run.ts"
 import { splitLines } from "./text.ts"
 
 export interface FileFindings {
@@ -7,6 +7,7 @@ export interface FileFindings {
   readonly artifact?: number
   readonly pair?: number
   readonly from?: string
+  readonly status?: DiffStatus
   readonly findings: ReadonlyArray<Finding>
 }
 
@@ -31,7 +32,11 @@ const diffFiles = (
     const owner = pairWithAfter(run.diff.pairs, at)
 
     if (owner === undefined) {
-      unpaired.push({ path: run.artifacts[at]?.path ?? "", artifact: at, findings })
+      unpaired.push({
+        path: run.artifacts[at]?.path ?? "",
+        artifact: at,
+        findings
+      })
     } else {
       byPair.set(owner, [...(byPair.get(owner) ?? []), ...findings])
     }
@@ -43,7 +48,7 @@ const diffFiles = (
 
     return findings.length === 0
       ? []
-      : [{ path: pathOf(run, pair.after) ?? "", pair: at, ...(from === undefined ? {} : { from }), findings }]
+      : [{ path: pairView(run, pair).path, pair: at, status: pair.status, ...(from === undefined ? {} : { from }), findings }]
   })
 
   return [...paired, ...unpaired]
@@ -131,7 +136,10 @@ export const placeFindings = (run: ReviewRun, artifact: number): ReadonlyArray<P
       {
         finding,
         criterion: criterionLabel(run, finding.criterionId),
-        range: { ...range, endCharacter: range.endCharacter ?? lineLengths[range.endLine] ?? 0 },
+        range: {
+          ...range,
+          endCharacter: range.endCharacter ?? lineLengths[range.endLine] ?? 0
+        },
         outOfRange
       }
     ]

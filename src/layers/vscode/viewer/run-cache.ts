@@ -36,12 +36,16 @@ export class RunCache {
     for (const listener of this.listeners) listener()
   }
 
-  entry(folder: string, file: string): RunEntry | undefined {
-    return this.groups.find((group) => group.folder.key === folder)?.runs.find((candidate) => candidate.file === file)
+  runs(folder: string): ReadonlyArray<RunEntry> {
+    return this.groups.find((group) => group.folder.key === folder)?.runs ?? []
   }
 
-  run(folder: string, file: string): ReviewRun | undefined {
-    const entry = this.entry(folder, file)
+  entry(folder: string, id: string): RunEntry | undefined {
+    return this.runs(folder).find((candidate) => candidate.id === id)
+  }
+
+  run(folder: string, id: string): ReviewRun | undefined {
+    const entry = this.entry(folder, id)
 
     return entry?.status === "complete" ? entry.run : undefined
   }
