@@ -1,8 +1,10 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { Result } from "effect"
 import { assert, describe, expect, it } from "vitest"
 import { parseDiffSpec } from "../src/core/diff-spec.ts"
 import { parseFindings } from "../src/core/findings.ts"
+import { isObject, parseJson } from "../src/core/json-reader.ts"
 import { parseManifest } from "../src/core/manifest.ts"
 import { parseSarif } from "../src/core/parse-run.ts"
 import { parseCriterionFile } from "../src/services/read-criteria.ts"
@@ -16,6 +18,15 @@ const blockAfter = (path: string, heading: string, language: string): string => 
   const start = section.indexOf(fence)
 
   return start === -1 ? "" : section.slice(start + fence.length, section.indexOf("\n```", start))
+}
+
+const withResult = (logText: string, resultText: string): string => {
+  const log = Result.getOrThrow(parseJson(logText, "log"))
+  const result = Result.getOrThrow(parseJson(resultText, "result"))
+  const runs = isObject(log) && Array.isArray(log["runs"]) ? log["runs"] : []
+  const run = isObject(runs[0]) ? runs[0] : {}
+
+  return JSON.stringify({ ...(isObject(log) ? log : {}), runs: [{ ...run, results: [result] }] })
 }
 
 const jsonBlockAfter = (path: string, heading: string): string => blockAfter(path, heading, "json")
@@ -48,6 +59,19 @@ describe("文書の例", () => {
         ]
       }
     })
+  })
+
+  it("docs/review-run-format.mdの返信と状態の例を、結果ファイルの例の指摘に置くと、読み手が開ける", () => {
+    const parsed = parseSarif(
+      withResult(
+        jsonBlockAfter("docs/review-run-format.md", "## 結果ファイルの例"),
+        jsonBlockAfter("docs/review-run-format.md", "## 返信と状態")
+      )
+    )
+
+    assert(parsed.ok)
+
+    expect(parsed.run.findings.map((finding) => finding.replies.map((reply) => reply.state))).toStrictEqual([["fixed", "dropped"]])
   })
 
   it("READMEの観点ファイルの例を、beginが受け付ける", () => {

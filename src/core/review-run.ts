@@ -54,13 +54,49 @@ export interface Artifact {
   readonly contents: string
 }
 
+export type FindingState = "open" | "fixed" | "dropped"
+
+export const FINDING_STATES: ReadonlyArray<FindingState> = ["open", "fixed", "dropped"]
+
+export type AuthorKind = "person" | "agent"
+
+export const AUTHOR_KINDS: ReadonlyArray<AuthorKind> = ["person", "agent"]
+
+export interface Author {
+  readonly name: string
+  readonly kind: AuthorKind
+}
+
+export interface Reply {
+  readonly time: string
+  readonly author: Author
+  readonly text: string
+  readonly state?: FindingState
+}
+
 export interface Finding {
+  readonly guid: string
   readonly criterionId: string
   readonly level: Level
   readonly message: string
   readonly artifactIndex: number
   readonly region: Region
+  readonly replies: ReadonlyArray<Reply>
 }
+
+export type Answered = Pick<Finding, "replies">
+
+const lastStateChange = (finding: Answered): Reply | undefined => finding.replies.findLast((reply) => reply.state !== undefined)
+
+export const stateOf = (finding: Answered): FindingState => lastStateChange(finding)?.state ?? "open"
+
+export const dropReason = (finding: Answered): string | undefined => {
+  const last = lastStateChange(finding)
+
+  return last?.state === "dropped" ? last.text : undefined
+}
+
+export const requiresAction = (finding: Finding): boolean => finding.level !== "note" && stateOf(finding) === "open"
 
 export type DiffStatus = "added" | "deleted" | "modified" | "renamed" | "copied"
 
@@ -234,6 +270,24 @@ const unfinished = (run: ReviewRun) =>
       : [{ level: "error" as const, message: { text: UNFINISHED_MESSAGE }, associatedRule: { id: criterion.id, index: at } }]
   )
 
+export const replyJson = (reply: Reply) => ({
+  timeUtc: reply.time,
+  author: { name: reply.author.name, kind: reply.author.kind },
+  message: { text: reply.text },
+  ...(reply.state === undefined ? {} : { state: reply.state })
+})
+
+export const suppressionsJson = (finding: Answered) => {
+  const reason = dropReason(finding)
+
+  return reason === undefined ? [] : [{ kind: "external" as const, status: "accepted" as const, justification: reason }]
+}
+
+const repliesJson = (finding: Finding) => ({
+  suppressions: suppressionsJson(finding),
+  ...(finding.replies.length === 0 ? {} : { properties: { reviewRun: { replies: finding.replies.map((reply) => replyJson(reply)) } } })
+})
+
 const invocationJson = (run: ReviewRun) => ({
   executionSuccessful: run.successful,
   startTimeUtc: run.startTime,
@@ -263,6 +317,7 @@ export const toSarif = (run: ReviewRun<DocumentedCriterion>) => ({
         const artifact = run.artifacts[finding.artifactIndex]
 
         return {
+          guid: finding.guid,
           ruleId: finding.criterionId,
           ruleIndex: run.criteria.findIndex((criterion) => criterion.id === finding.criterionId),
           level: finding.level,
@@ -277,7 +332,8 @@ export const toSarif = (run: ReviewRun<DocumentedCriterion>) => ({
                 region: finding.region
               }
             }
-          ]
+          ],
+          ...repliesJson(finding)
         }
       }),
       ...(run.kind === "diff" ? { properties: { reviewRun: { baseRevision: run.diff.before.revision } } } : {})

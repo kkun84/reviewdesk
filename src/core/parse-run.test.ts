@@ -2,7 +2,7 @@ import { differs, pass, violation } from "@tanstack/oracles"
 import type { Log } from "sarif"
 import { assert, describe, expect, it } from "vitest"
 import { observeOutcome, oracleProperty } from "../layers/test/oracles.ts"
-import { contentsOf, rawRun, sampleRun, toRun, withoutDocuments, type RawRun, type RawStatus } from "../layers/test/runs.ts"
+import { contentsOf, findingGuid, rawRun, sampleRun, toRun, withoutDocuments, type RawRun, type RawStatus } from "../layers/test/runs.ts"
 import { isObject } from "./json-reader.ts"
 import { parseSarif } from "./parse-run.ts"
 import { renderSarif, toSarif, type DocumentedCriterion, type ReviewRun } from "./review-run.ts"
@@ -182,7 +182,7 @@ describe("toSarif", () => {
     expect(toSarif(sampleRun).runs[0]?.tool.driver.fullName).toBe("swarm-review 0.1.0")
   })
 
-  it("指摘に観点の添字を書き、guidは書かない", () => {
+  it("指摘に観点の添字と、返信の宛先にするguidを書く", () => {
     const run = toRun({
       kind: "paths",
       successful: true,
@@ -192,8 +192,8 @@ describe("toSarif", () => {
     })
 
     const result = toSarif(run).runs[0]?.results[0]
-    expect(result).toMatchObject({ ruleId: "perf", ruleIndex: 1 })
-    expect(result).not.toHaveProperty("guid")
+    expect(result).toMatchObject({ guid: findingGuid(0), ruleId: "perf", ruleIndex: 1, suppressions: [] })
+    expect(result).not.toHaveProperty("properties")
   })
 
   it("パスのレビューでは、対象のフォルダにだけdirectoryの役割を付け、実行のpropertiesは書かない", () => {
@@ -429,6 +429,16 @@ describe("parseSarif", () => {
   })
 })
 
+const REPLIED = toRun({
+  kind: "paths",
+  successful: true,
+  criteria: ["naming"],
+  files: ["src/app/main.c"],
+  findings: [{ ...finding(0), replies: [{ agent: false, text: "仕様どおりなので直さない。{0}も文字のまま", state: "dropped" }] }]
+})
+
+const REPLY = { timeUtc: "2026-12-12T01:00:00.000Z", author: { name: "suzuki", kind: "person" }, message: { text: "確かめた。" } }
+
 const REJECTED: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown, string]> = [
   [
     "範囲の外のartifact",
@@ -482,6 +492,60 @@ const REJECTED: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown, str
     "runs[0].artifacts[0].location.uriBaseId: %SRCROOT%ではありません(AFTER)"
   ],
   [
+    "大文字のguid",
+    [...RESULT, "guid"],
+    "0F8FAD5B-D9CB-469F-A165-70867728950E",
+    "runs[0].results[0].guid: 小文字の16進数のUUID(8-4-4-4-12の形)ではありません"
+  ],
+  [
+    "返信の無い指摘の抑制",
+    [...RESULT, "suppressions"],
+    [{ kind: "external", status: "accepted", justification: "理由" }],
+    "runs[0].results[0].suppressions: 対応しないと決めていない指摘に抑制があります"
+  ],
+  [
+    "対応しないとした指摘の抑制の欠け",
+    [...RESULT, "properties"],
+    { reviewRun: { replies: [{ ...REPLY, state: "dropped" }] } },
+    "runs[0].results[0].suppressions: 最後に対応しないとした返信の理由を持つ抑制が1つではありません"
+  ],
+  [
+    "状態を変えない空の返信",
+    [...RESULT, "properties"],
+    { reviewRun: { replies: [{ ...REPLY, message: { text: "" } }] } },
+    "runs[0].results[0].properties.reviewRun.replies[0].message.text: 状態を変えない返信の文が空です"
+  ],
+  [
+    "理由の無い対応しない",
+    [...RESULT, "properties"],
+    { reviewRun: { replies: [{ ...REPLY, message: { text: "" }, state: "dropped" }] } },
+    "runs[0].results[0].properties.reviewRun.replies[0].message.text: 対応しない理由が空です"
+  ],
+  [
+    "知らない状態",
+    [...RESULT, "properties"],
+    { reviewRun: { replies: [{ ...REPLY, state: "underReview" }] } },
+    "runs[0].results[0].properties.reviewRun.replies[0].state: open、fixed、droppedのどれでもありません"
+  ],
+  [
+    "前に余計な文字のあるguid",
+    [...RESULT, "guid"],
+    "x0f8fad5b-d9cb-469f-a165-70867728950e",
+    "runs[0].results[0].guid: 小文字の16進数のUUID(8-4-4-4-12の形)ではありません"
+  ],
+  [
+    "後ろに余計な文字のあるguid",
+    [...RESULT, "guid"],
+    "0f8fad5b-d9cb-469f-a165-70867728950ex",
+    "runs[0].results[0].guid: 小文字の16進数のUUID(8-4-4-4-12の形)ではありません"
+  ],
+  [
+    "文の無い返信",
+    [...RESULT, "properties"],
+    { reviewRun: { replies: [{ ...REPLY, message: {} }] } },
+    "runs[0].results[0].properties.reviewRun.replies[0].message.text: 文字列ではありません"
+  ],
+  [
     "一部の区切りだけ戻せないパーセントエンコード",
     [...ARTIFACT, "location", "uri"],
     "src/a%E3.c",
@@ -492,6 +556,28 @@ const REJECTED: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown, str
 describe("parseSarif の拒む形", () => {
   it.each(REJECTED)("%sを拒む", (_name, path, replacement, reason) => {
     expect(parseEdited(path, replacement)).toStrictEqual({ ok: false, reason })
+  })
+
+  it("対応しない理由と違う抑制と、2つ目の抑制を拒む", () => {
+    const suppression = { kind: "external", status: "accepted", justification: "仕様どおりなので直さない。{0}も文字のまま" }
+    const reason = "runs[0].results[0].suppressions: 最後に対応しないとした返信の理由を持つ抑制が1つではありません"
+
+    expect([
+      edited(REPLIED, [...RESULT, "suppressions", 0, "justification"], "別の理由"),
+      edited(REPLIED, [...RESULT, "suppressions"], [suppression, suppression])
+    ]).toStrictEqual([
+      { ok: false, reason },
+      { ok: false, reason }
+    ])
+  })
+
+  it("前の指摘と同じguidの指摘を拒む", () => {
+    const twice = toRun({ kind: "paths", successful: true, criteria: ["naming"], files: ["a.c"], findings: [finding(0), finding(0)] })
+
+    expect(edited(twice, ["runs", 0, "results", 1, "guid"], findingGuid(0))).toStrictEqual({
+      ok: false,
+      reason: "runs[0].results[1].guid: 前の指摘と同じです"
+    })
   })
 
   it("差分で、uriBaseIdがBEFOREとAFTERのどちらでもないartifactと、変更前のリビジョンの無い実行を拒む", () => {
@@ -552,6 +638,29 @@ const brokenProvenance: ReadonlyArray<readonly [string, unknown]> = [
   ["runs[0].versionControlProvenance[0]", ["x"]]
 ]
 
+const brokenReply: ReadonlyArray<readonly [ReadonlyArray<Key>, unknown]> = [
+  [[...RESULT, "properties", "reviewRun", "replies"], "x"],
+  [[...RESULT, "properties", "reviewRun", "replies", 0, "timeUtc"], DELETE],
+  [[...RESULT, "properties", "reviewRun", "replies", 0, "author"], DELETE],
+  [[...RESULT, "properties", "reviewRun", "replies", 0, "author", "name"], ""],
+  [[...RESULT, "properties", "reviewRun", "replies", 0, "author", "kind"], "bot"],
+  [[...RESULT, "properties", "reviewRun", "replies", 0, "message"], DELETE],
+  [[...RESULT, "suppressions", 0, "kind"], "inSource"],
+  [[...RESULT, "suppressions", 0, "status"], "underReview"],
+  [[...RESULT, "suppressions", 0, "justification"], DELETE]
+]
+
+describe("parseSarif の返信の誤りの場所", () => {
+  it.each(brokenReply.map(([path, replacement]) => [jsonPath(path), path, replacement] as const))(
+    "返信のある指摘で%sが壊れていれば、その場所を理由の先頭に書く",
+    (name, path, replacement) => {
+      const parsed = edited(REPLIED, path, replacement)
+      assert(!parsed.ok)
+      expect(parsed.reason.slice(0, name.length + 2)).toBe(`${name}: `)
+    }
+  )
+})
+
 describe("parseSarif の誤りの場所", () => {
   const broken: ReadonlyArray<readonly [ReadonlyArray<Key>, unknown]> = [
     [["runs"], DELETE],
@@ -582,7 +691,9 @@ describe("parseSarif の誤りの場所", () => {
     [[...LOCATION, "artifactLocation"], DELETE],
     [[...LOCATION, "region", "startColumn"], "9"],
     [[...LOCATION, "region", "endLine"], "9"],
-    [[...LOCATION, "region", "endColumn"], "9"]
+    [[...LOCATION, "region", "endColumn"], "9"],
+    [[...RESULT, "guid"], DELETE],
+    [[...RESULT, "suppressions"], DELETE]
   ]
 
   it.each(broken.map(([path, replacement]) => [jsonPath(path), path, replacement] as const))(
