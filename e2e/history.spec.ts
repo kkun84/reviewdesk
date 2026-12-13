@@ -38,15 +38,17 @@ const diffRun = await reviewedWorkspace({
 test.describe("フォルダのレビュー", () => {
   test.use({ files: folderRun })
 
-  test("履歴から指摘を開くと、レビュー時点のコードが読み取り専用で開き、指摘がコメントで出る", async ({ workbench }) => {
+  test("履歴からファイルを開くと、レビュー時点のコードが読み取り専用で開き、指摘がコメントで出る", async ({ workbench }) => {
     const view = await workbench.openHistory()
     const run = workbench.treeItem(view, /Files · 1 findings \/ 1 files/u)
     await run.click()
-    await workbench.treeItem(view, /命名規則: tmp2は役割が読み取れない。/u).click()
+    await workbench.treeItem(view, /^main\.c/u).click()
 
     await expect(workbench.editorTab(/main\.c/u)).toBeVisible()
     await expect(workbench.activeEditorText).toContainText("int tmp2 = 0;")
     await expect(workbench.commentThread("tmp2は役割が読み取れない。")).toBeVisible()
+    await expect(await workbench.commentsPanelItem("tmp2は役割が読み取れない。")).toBeVisible()
+    await expect(view.getByText("tmp2は役割が読み取れない。")).toHaveCount(0)
 
     await workbench.activeEditorText.click()
     await workbench.type("EDITED")

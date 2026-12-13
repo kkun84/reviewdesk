@@ -1,6 +1,6 @@
 import * as vscode from "vscode"
 import { buildTree, type TreeNode } from "../../../core/file-tree.ts"
-import type { DiffState, Finding, ReviewRun } from "../../../core/review-run.ts"
+import type { DiffState, ReviewRun } from "../../../core/review-run.ts"
 import { runIdTime } from "../../../core/run-id.ts"
 import { filesWithFindings, localTimeLabel } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
@@ -14,23 +14,15 @@ interface FileTarget {
   readonly pair?: number
 }
 
-type CompleteEntry = Extract<RunEntry, { status: "complete" }>
-
 type HistoryNode =
   | { readonly kind: "workspace"; readonly group: FolderRuns }
   | { readonly kind: "run"; readonly folder: FolderRef; readonly entry: RunEntry }
-  | {
-      readonly kind: "folder"
-      readonly entry: CompleteEntry
-      readonly name: string
-      readonly children: ReadonlyArray<TreeNode<FileValue>>
-    }
-  | { readonly kind: "file"; readonly entry: CompleteEntry; readonly name: string; readonly value: FileValue }
-  | { readonly kind: "finding"; readonly entry: CompleteEntry; readonly finding: Finding; readonly target: FileTarget }
+  | { readonly kind: "folder"; readonly name: string; readonly children: ReadonlyArray<TreeNode<FileValue>> }
+  | { readonly kind: "file"; readonly name: string; readonly value: FileValue }
 
 interface FileValue {
   readonly target: FileTarget
-  readonly findings: ReadonlyArray<Finding>
+  readonly findingCount: number
   readonly from: string | undefined
 }
 
@@ -46,16 +38,16 @@ const fileValues = (folder: FolderRef, file: string, run: ReviewRun): ReadonlyAr
         ...(reviewed.artifact === undefined ? {} : { artifact: reviewed.artifact }),
         ...(reviewed.pair === undefined ? {} : { pair: reviewed.pair })
       },
-      findings: reviewed.findings,
+      findingCount: reviewed.findings.length,
       from: reviewed.from
     }
   }))
 
-const children = (entry: CompleteEntry, nodes: ReadonlyArray<TreeNode<FileValue>>): ReadonlyArray<HistoryNode> =>
+const children = (nodes: ReadonlyArray<TreeNode<FileValue>>): ReadonlyArray<HistoryNode> =>
   nodes.map((node) =>
     node.kind === "folder"
-      ? { kind: "folder", entry, name: node.name, children: node.children }
-      : { kind: "file", entry, name: node.name, value: node.value }
+      ? { kind: "folder", name: node.name, children: node.children }
+      : { kind: "file", name: node.name, value: node.value }
   )
 
 const kindLabel = (run: ReviewRun): string => ({ paths: vscode.l10n.t("Files"), diff: vscode.l10n.t("Diff") })[run.kind]
@@ -70,7 +62,7 @@ const subjectLabel = (run: ReviewRun): string =>
     : run.targets.map((target) => pathLabel(target.path)).join(", ")
 
 const fileDescription = (value: FileValue): string =>
-  [String(value.findings.length), ...(value.from === undefined ? [] : [`← ${value.from}`])].join(" · ")
+  [String(value.findingCount), ...(value.from === undefined ? [] : [`← ${value.from}`])].join(" · ")
 
 const startLabel = (entry: RunEntry): string => {
   const time = entry.status === "complete" ? new Date(entry.run.startTime) : runIdTime(entry.id)
@@ -124,14 +116,6 @@ const runItem = (folder: FolderRef, entry: RunEntry): vscode.TreeItem => {
   return item
 }
 
-const findingLabel = (entry: CompleteEntry, finding: Finding): string => {
-  const criterion = entry.run.criteria.find((candidate) => candidate.id === finding.criterionId)
-
-  return `${criterion?.shortDescription ?? finding.criterionId}: ${finding.message.split("\n")[0] ?? ""}`
-}
-
-const levelIcon = { error: "error", warning: "warning", note: "info" } as const
-
 const runNodes = (group: FolderRuns): ReadonlyArray<HistoryNode> =>
   group.runs.map((entry) => ({ kind: "run", folder: group.folder, entry }))
 
@@ -146,32 +130,22 @@ const childrenOf = (cache: RunCache, node: HistoryNode | undefined): ReadonlyArr
     case "workspace":
       return runNodes(node.group)
     case "run":
-      return node.entry.status === "complete"
-        ? children(node.entry, buildTree(fileValues(node.folder, node.entry.file, node.entry.run)))
-        : []
+      return node.entry.status === "complete" ? children(buildTree(fileValues(node.folder, node.entry.file, node.entry.run))) : []
     case "folder":
-      return children(node.entry, node.children)
+      return children(node.children)
     case "file":
-      return node.value.findings
-        .toSorted((left, right) => left.region.startLine - right.region.startLine)
-        .map((finding) => ({ kind: "finding", entry: node.entry, finding, target: node.value.target }))
-    case "finding":
       break
   }
 
   return []
 }
 
-const findingItem = (node: Extract<HistoryNode, { kind: "finding" }>): vscode.TreeItem => {
-  const item = new vscode.TreeItem(findingLabel(node.entry, node.finding), vscode.TreeItemCollapsibleState.None)
-  item.description = vscode.l10n.t("line {0}", node.finding.region.startLine)
-  item.tooltip = new vscode.MarkdownString().appendText(node.finding.message)
-  item.iconPath = new vscode.ThemeIcon(levelIcon[node.finding.level])
-  item.command = {
-    command: OPEN_COMMAND,
-    title: vscode.l10n.t("Open"),
-    arguments: [{ ...node.target, finding: node.entry.run.findings.indexOf(node.finding) }]
-  }
+const fileItem = (node: Extract<HistoryNode, { kind: "file" }>): vscode.TreeItem => {
+  const item = new vscode.TreeItem(node.name, vscode.TreeItemCollapsibleState.None)
+  item.iconPath = vscode.ThemeIcon.File
+  item.resourceUri = vscode.Uri.from({ scheme: "untitled", path: node.name })
+  item.description = fileDescription(node.value)
+  item.command = { command: OPEN_COMMAND, title: vscode.l10n.t("Open"), arguments: [node.value.target] }
 
   return item
 }
@@ -195,21 +169,11 @@ const treeItem = (node: HistoryNode): vscode.TreeItem => {
       return item
     }
 
-    case "file": {
-      const item = new vscode.TreeItem(node.name, vscode.TreeItemCollapsibleState.Expanded)
-      item.iconPath = vscode.ThemeIcon.File
-      item.resourceUri = vscode.Uri.from({ scheme: "untitled", path: node.name })
-      item.description = fileDescription(node.value)
-      item.command = { command: OPEN_COMMAND, title: vscode.l10n.t("Open"), arguments: [node.value.target] }
-
-      return item
-    }
-
-    case "finding":
+    case "file":
       break
   }
 
-  return findingItem(node)
+  return fileItem(node)
 }
 
 export const historyView = (cache: RunCache): vscode.Disposable => {

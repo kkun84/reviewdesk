@@ -43,7 +43,7 @@ interface FindingRange {
   readonly outOfRange: boolean
 }
 
-export const findingRange = (
+const findingRange = (
   document: vscode.TextDocument,
   finding: Finding,
   lineLengths: ReadonlyArray<number> = lineLengthsOf(document)

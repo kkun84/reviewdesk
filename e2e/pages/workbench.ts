@@ -48,6 +48,14 @@ export class Workbench {
     return this.window.locator(".review-widget").filter({ hasText: text })
   }
 
+  async commentsPanelItem(text: string | RegExp): Promise<Locator> {
+    await this.window.keyboard.press("F1")
+    await this.window.keyboard.type("Focus on Comments View")
+    await this.window.keyboard.press("Enter")
+
+    return this.window.locator(".part.panel").getByRole("treeitem").filter({ hasText: text })
+  }
+
   setting(title: string): Locator {
     return this.window.locator(".settings-editor").getByText(title, { exact: true })
   }
