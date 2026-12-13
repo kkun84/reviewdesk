@@ -12,8 +12,6 @@ interface OpenTarget {
   readonly pair?: number | undefined
 }
 
-const uriOf = (target: OpenTarget, artifact: number | null, displayPath: string): vscode.Uri => artifactUri(target, artifact, displayPath)
-
 const openArtifact = async (run: ReviewRun, target: OpenTarget, at: number): Promise<boolean> => {
   const artifact = run.artifacts[at]
 
@@ -21,7 +19,7 @@ const openArtifact = async (run: ReviewRun, target: OpenTarget, at: number): Pro
     return false
   }
 
-  await vscode.window.showTextDocument(uriOf(target, at, artifact.path), { preview: true })
+  await vscode.window.showTextDocument(artifactUri(target, at, artifact.path), { preview: true })
 
   return true
 }
@@ -36,8 +34,8 @@ const openPair = async (run: ReviewRun, target: OpenTarget, at: number): Promise
   const { path, before, after } = pairView(run, pair)
   await vscode.commands.executeCommand(
     "vscode.diff",
-    uriOf(target, before.artifact, before.path),
-    uriOf(target, after.artifact, after.path),
+    artifactUri(target, before.artifact, before.path),
+    artifactUri(target, after.artifact, after.path),
     vscode.l10n.t("{0} (review {1})", path, localTimeLabel(new Date(run.startTime))),
     { preview: true }
   )

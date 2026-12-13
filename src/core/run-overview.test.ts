@@ -41,6 +41,16 @@ describe("runOverview", () => {
     })
   })
 
+  it("開始と終了が同じ時刻なら、所要時間は0秒にする", () => {
+    expect(
+      runOverview({ ...sampleRun, startTime: "2026-12-11T08:13:00.000Z", endTime: "2026-12-11T08:13:00.000Z" }).duration
+    ).toStrictEqual({
+      hours: 0,
+      minutes: 0,
+      seconds: 0
+    })
+  })
+
   it("終了が開始より前か、時刻を読めない時は、所要時間を出さない", () => {
     expect(
       runOverview({ ...sampleRun, startTime: "2026-12-11T08:13:00.000Z", endTime: "2026-12-11T08:12:59.000Z" }).duration
