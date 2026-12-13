@@ -1,5 +1,6 @@
 import * as vscode from "vscode"
 import { buildTree, type TreeNode } from "../../../core/file-tree.ts"
+import { openCount } from "../../../core/replies.ts"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import { fileDescription, filesWithFindings, type FileFindings } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
@@ -68,9 +69,10 @@ const runItem = (folder: FolderRef, entry: RunEntry): vscode.TreeItem => {
 
   const { run } = entry
   const files = filesWithFindings(run).length
-  item.description = `${kindLabel(run.kind)} · ${vscode.l10n.t("{0} findings / {1} files", run.findings.length, files)}${
-    run.successful ? "" : ` · ${vscode.l10n.t("Stopped")}`
-  }`
+  item.description = `${kindLabel(run.kind)} · ${vscode.l10n.t("{0} findings / {1} files", run.findings.length, files)} · ${vscode.l10n.t(
+    "{0} open",
+    openCount(run)
+  )}${run.successful ? "" : ` · ${vscode.l10n.t("Stopped")}`}`
   item.iconPath = new vscode.ThemeIcon(run.successful ? "checklist" : "warning")
   item.collapsibleState = run.findings.length > 0 ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None
 

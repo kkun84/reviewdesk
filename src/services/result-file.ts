@@ -1,9 +1,9 @@
 import { DateTime, Effect, Result } from "effect"
 import { parseSarif } from "../core/parse-run.ts"
-import { addReply, findingViews, openCount, type FindingView } from "../core/replies.ts"
-import type { Author, FindingState, Reply } from "../core/review-run.ts"
+import { addReply, findingViews, mergeReplies, openCount, type FindingView } from "../core/replies.ts"
+import type { Author, FindingState, Reply, ReviewRun } from "../core/review-run.ts"
 import { decodeText } from "../core/text.ts"
-import { InvalidResultFile, ReplyRejected, type ReplyError, type ResultFileError } from "./errors.ts"
+import { ImportRejected, InvalidResultFile, ReplyRejected, type ImportError, type ReplyError, type ResultFileError } from "./errors.ts"
 import { FileStore } from "./ports.ts"
 
 export interface FindingList {
@@ -25,10 +25,32 @@ export interface Replied {
   readonly reply: Reply
 }
 
-export const loadRun = Effect.fn("loadRun")(function* (file: string) {
-  const parsed = parseSarif(decodeText(yield* (yield* FileStore).read(file)))
+export interface Imported {
+  readonly added: number
+  readonly open: number
+}
 
-  return parsed.ok ? parsed.run : yield* new InvalidResultFile({ file, detail: parsed.reason })
+export const readResultText = Effect.fn("readResultText")(function* (file: string) {
+  return decodeText(yield* (yield* FileStore).read(file))
+})
+
+const replace = Effect.fn("replace")(function* (file: string, text: string) {
+  const store = yield* FileStore
+  const temporary = `${file}.tmp`
+  yield* store.write(temporary, new TextEncoder().encode(text))
+  yield* store.rename(temporary, file)
+})
+
+const replyCount = (run: ReviewRun): number => run.findings.reduce((sum, finding) => sum + finding.replies.length, 0)
+
+const parsedRun = (file: string, text: string): Effect.Effect<ReviewRun, InvalidResultFile> => {
+  const parsed = parseSarif(text)
+
+  return parsed.ok ? Effect.succeed(parsed.run) : Effect.fail(new InvalidResultFile({ file, detail: parsed.reason }))
+}
+
+export const loadRun = Effect.fn("loadRun")(function* (file: string) {
+  return yield* parsedRun(file, yield* readResultText(file))
 })
 
 export const listFindings = Effect.fn("listFindings")(function* (file: string) {
@@ -38,9 +60,8 @@ export const listFindings = Effect.fn("listFindings")(function* (file: string) {
 }) satisfies (file: string) => Effect.Effect<FindingList, ResultFileError, FileStore>
 
 export const replyToFinding = Effect.fn("replyToFinding")(function* (request: ReplyRequest) {
-  const store = yield* FileStore
   const file = request.resultFile
-  const text = decodeText(yield* store.read(file))
+  const text = yield* readResultText(file)
   const time = DateTime.formatIso(yield* DateTime.now)
 
   const reply = { time, author: request.author, text: request.text, ...(request.state === undefined ? {} : { state: request.state }) }
@@ -51,9 +72,21 @@ export const replyToFinding = Effect.fn("replyToFinding")(function* (request: Re
     return yield* new ReplyRejected({ file, detail: updated.failure })
   }
 
-  const temporary = `${file}.tmp`
-  yield* store.write(temporary, new TextEncoder().encode(updated.success.text))
-  yield* store.rename(temporary, file)
+  yield* replace(file, updated.success.text)
 
   return { open: openCount(updated.success.run), guid: request.guid, reply } satisfies Replied
 }) satisfies (request: ReplyRequest) => Effect.Effect<Replied, ReplyError, FileStore>
+
+export const importReplies = Effect.fn("importReplies")(function* (file: string, incoming: string) {
+  const text = yield* readResultText(file)
+  const before = yield* parsedRun(file, text)
+  const merged = mergeReplies(text, incoming)
+
+  if (Result.isFailure(merged)) {
+    return yield* new ImportRejected({ file, detail: merged.failure })
+  }
+
+  yield* replace(file, merged.success.text)
+
+  return { added: replyCount(merged.success.run) - replyCount(before), open: openCount(merged.success.run) } satisfies Imported
+}) satisfies (file: string, incoming: string) => Effect.Effect<Imported, ImportError, FileStore>

@@ -75,6 +75,27 @@ export class Workbench {
     return this.window.locator(".review-widget").filter({ hasText: text })
   }
 
+  async reply(thread: Locator, text: string): Promise<void> {
+    const button = thread.locator(".review-thread-reply-button")
+
+    if (await button.isVisible()) {
+      await button.click()
+    } else {
+      await thread.locator(".comment-form .monaco-editor").click()
+    }
+
+    await this.window.keyboard.type(text)
+  }
+
+  notification(text: string | RegExp): Locator {
+    return this.window.locator(".notifications-toasts").getByText(text)
+  }
+
+  async contextMenu(item: Locator, label: string): Promise<void> {
+    await item.click({ button: "right" })
+    await this.window.getByRole("menuitem", { name: label }).click({ delay: MENU_CLICK_DELAY_MS })
+  }
+
   async commentsPanelItem(text: string | RegExp): Promise<Locator> {
     await this.window.keyboard.press("F1")
     await this.window.keyboard.type("Focus on Comments View")
