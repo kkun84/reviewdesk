@@ -2,8 +2,10 @@ import { expect, test } from "./fixtures.ts"
 import { reviewedWorkspace } from "./review-runs.ts"
 
 const criteria = {
-  "review-criteria/naming.md": "# 命名規則\n変数名は役割を表す。\n",
-  "review-criteria/security/input.md": "# 入力検証\n"
+  "review-criteria/naming.md":
+    "---\nshortDescription: 命名規則\nfullDescription: 変数名が役割を表すかを見る。\n---\n# 命名規則\n変数名は役割を表す。\n",
+  "review-criteria/security/input.md":
+    "---\nshortDescription: 入力検証\nfullDescription: 外からの入力を確かめているかを見る。\n---\n# 入力検証\n"
 }
 
 const folderRun = await reviewedWorkspace({

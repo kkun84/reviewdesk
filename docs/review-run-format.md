@@ -47,22 +47,26 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
       "tool": {
         "driver": {
           "name": "swarm-review",
+          "fullName": "swarm-review 0.1.0",
           "version": "0.1.0",
           "informationUri": "https://github.com/kkun84/swarm-review",
           "rules": [
             {
               "id": "naming",
-              "name": "命名規則",
+              "shortDescription": { "text": "命名規則" },
+              "fullDescription": { "text": "変数や関数の名前から、その役割が読み取れるかを見る。" },
+              "helpUri": "https://example.com/review-guide/naming",
               "help": {
-                "text": "命名規則",
+                "text": "変数や関数の名前から、その役割が読み取れるかを見る。",
                 "markdown": "```markdown\n# 命名規則\n\n変数名は役割を表す。\n\n```"
               }
             },
             {
               "id": "security/input",
-              "name": "入力検証",
+              "shortDescription": { "text": "入力検証" },
+              "fullDescription": { "text": "外からの値を、使う前に検証しているかを見る。" },
               "help": {
-                "text": "入力検証",
+                "text": "外からの値を、使う前に検証しているかを見る。",
                 "markdown": "```markdown\n# 入力検証\n\n外からの値を検証する。\n\n```"
               }
             }
@@ -128,22 +132,22 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 
 ## 各項目
 
-| 項目                                        | 決まり                                                                                                                                                                                                                                                         |
-| ------------------------------------------- | -------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `runs`                                      | 要素は1つだけ                                                                                                                                                                                                                                                  |
-| `tool.driver`                               | `name`と`version`はスキルの名前とバージョン。`informationUri`はリポジトリのURL                                                                                                                                                                                 |
-| `tool.driver.rules[]`                       | レビュー観点1件につき1要素。`id`は観点フォルダからの相対パスから`.md`を除いたもの。`name`は観点ファイルの最初の見出し。`help.text`は観点の名前。`help.markdown`は観点ファイルの中身を、言語名`markdown`のコードブロックに入れたもの                            |
-| `invocations[0]`                            | 開始と終了のUTC時刻。全ての観点を終えていなければ`executionSuccessful: false`                                                                                                                                                                                  |
-| `invocations[0].toolExecutionNotifications` | 終えていない観点1件につき1要素。全て終えていれば空の配列。`level`は`error`、`associatedRule`はその観点の`id`と`index`                                                                                                                                          |
-| `columnKind`                                | `utf16CodeUnits`。VS Codeの`Position.character`と同じ単位                                                                                                                                                                                                      |
-| `artifacts[]`                               | 指摘の付いたファイルのスナップショットと、パスのレビューの対象                                                                                                                                                                                                 |
-| `artifacts[].roles`                         | `analysisTarget`はレビューを頼まれたもの。パスのレビューでは頼まれた対象とその中のファイル、差分のレビューでは変更したファイル(変更後)。`resultFile`は、それ以外で指摘の付いたファイル。パスのレビューで対象に頼まれたフォルダには`directory`も付ける(§3.24.6) |
-| `artifacts[].contents.text`                 | 元のファイルの中身。書き手はUTF-8として読んで入れる。中身の無い要素はパスのレビューの対象で、スナップショットではない                                                                                                                                          |
-| `results[].ruleId`                          | 指摘の観点の`id`。`ruleIndex`はその`rules`の添字                                                                                                                                                                                                               |
-| `results[].level`                           | `error`、`warning`、`note`のどれか                                                                                                                                                                                                                             |
-| `results[].message`                         | `text`だけを書く                                                                                                                                                                                                                                               |
-| `results[].locations`                       | 要素は1つだけ。`artifactLocation.index`は`artifacts`の添字で、指す要素には`contents.text`がある                                                                                                                                                                |
-| `region`                                    | 行と列は1始まり。`endColumn`は範囲の最後の文字の次の列。`startColumn`が無ければ行頭から、`endColumn`が無ければ終了行の末尾まで。`endLine`が無ければ`startLine`と同じ                                                                                           |
+| 項目                                        | 決まり                                                                                                                                                                                                                                                                                                                                                                                                            |
+| ------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `runs`                                      | 要素は1つだけ                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `tool.driver`                               | `name`と`version`はスキルの名前とバージョン。`fullName`は名前とバージョンを空白でつないだもの(§3.19.9)。`informationUri`はリポジトリのURL                                                                                                                                                                                                                                                                         |
+| `tool.driver.rules[]`                       | レビュー観点1件につき1要素。`id`は、観点フォルダからの相対パスから`.md`を除いたもの。`shortDescription.text`は、観点ファイルのフロントマターの`shortDescription`。`fullDescription.text`と`help.text`は、フロントマターの`fullDescription`。`helpUri`は、フロントマターに`helpUri`がある時だけ書く。`help.markdown`は、観点ファイルからフロントマターを除いた本文を、言語名`markdown`のコードブロックに入れたもの |
+| `invocations[0]`                            | 開始と終了のUTC時刻。全ての観点を終えていなければ`executionSuccessful: false`                                                                                                                                                                                                                                                                                                                                     |
+| `invocations[0].toolExecutionNotifications` | 終えていない観点1件につき1要素。全て終えていれば空の配列。`level`は`error`、`associatedRule`はその観点の`id`と`index`                                                                                                                                                                                                                                                                                             |
+| `columnKind`                                | `utf16CodeUnits`。VS Codeの`Position.character`と同じ単位                                                                                                                                                                                                                                                                                                                                                         |
+| `artifacts[]`                               | 指摘の付いたファイルのスナップショットと、パスのレビューの対象                                                                                                                                                                                                                                                                                                                                                    |
+| `artifacts[].roles`                         | `analysisTarget`はレビューを頼まれたもの。パスのレビューでは頼まれた対象とその中のファイル、差分のレビューでは変更したファイル(変更後)。`resultFile`は、それ以外で指摘の付いたファイル。パスのレビューで対象に頼まれたフォルダには`directory`も付ける(§3.24.6)                                                                                                                                                    |
+| `artifacts[].contents.text`                 | 元のファイルの中身。書き手はUTF-8として読んで入れる。中身の無い要素はパスのレビューの対象で、スナップショットではない                                                                                                                                                                                                                                                                                             |
+| `results[].ruleId`                          | 指摘の観点の`id`。`ruleIndex`はその`rules`の添字                                                                                                                                                                                                                                                                                                                                                                  |
+| `results[].level`                           | `error`、`warning`、`note`のどれか                                                                                                                                                                                                                                                                                                                                                                                |
+| `results[].message`                         | `text`だけを書く                                                                                                                                                                                                                                                                                                                                                                                                  |
+| `results[].locations`                       | 要素は1つだけ。`artifactLocation.index`は`artifacts`の添字で、指す要素には`contents.text`がある                                                                                                                                                                                                                                                                                                                   |
+| `region`                                    | 行と列は1始まり。`endColumn`は範囲の最後の文字の次の列。`startColumn`が無ければ行頭から、`endColumn`が無ければ終了行の末尾まで。`endLine`が無ければ`startLine`と同じ                                                                                                                                                                                                                                              |
 
 パスのレビューの対象は、`analysisTarget`の要素のうち、他の`analysisTarget`の要素の中に無いものである。対象のファイルに指摘があれば、そのスナップショットの要素が対象も兼ねる。
 
@@ -151,7 +155,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 
 文の書き方は、SARIFの決まりに従う。
 
-- `message.text`と`help.text`は書式の無い文で、Markdownの記号やHTMLのタグを含まない(§3.11.3)。指摘の文は、レビューの担当者が書式の無い文で書く
+- `message.text`、`shortDescription.text`、`fullDescription.text`、`help.text`は書式の無い文で、Markdownの記号やHTMLのタグを含まない(§3.11.3)。指摘の文は、レビューの担当者が書式の無い文で書く
 - `help.markdown`はGitHub Flavored Markdownで、HTMLを含めない(§3.11.4)。観点ファイルにHTMLがあってもそのまま表示されるよう、観点ファイルの中身はコードブロックに入れる。コードブロックの区切りのバッククォートは、中身にある一番長いバッククォートの並びより1つ長くし、3つ以上にする
 - 文の中の`{`と`}`は`{{`と`}}`と書く(§3.11.5)。読み手は`{0}`のような置き場所を`arguments`の要素に置き換え、`{{`と`}}`を戻して読む
 
@@ -159,7 +163,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 
 `originalUriBaseIds`に`BEFORE`があれば差分のレビュー、無ければパスのレビューである。次は、`main`ブランチの`src/old.c`を`src/new name.c`に名前を変え、`src/util.c`を変更したコミットを、`main`と比べた差分の例(`tool`と`invocations`は「結果ファイルの例」と同じ形なので一部を省く)。
 
-```json
+````json
 {
   "version": "2.1.0",
   "runs": [
@@ -167,8 +171,19 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
       "tool": {
         "driver": {
           "name": "swarm-review",
+          "fullName": "swarm-review 0.1.0",
           "version": "0.1.0",
-          "rules": [{ "id": "naming", "name": "命名規則" }]
+          "rules": [
+            {
+              "id": "naming",
+              "shortDescription": { "text": "命名規則" },
+              "fullDescription": { "text": "変数や関数の名前から、その役割が読み取れるかを見る。" },
+              "help": {
+                "text": "変数や関数の名前から、その役割が読み取れるかを見る。",
+                "markdown": "```markdown\n# 命名規則\n\n変数名は役割を表す。\n\n```"
+              }
+            }
+          ]
         }
       },
       "invocations": [
@@ -258,7 +273,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
     }
   ]
 }
-```
+````
 
 - `originalUriBaseIds`の`BEFORE`と`AFTER`は、比べた2つの状態。`description.text`は人が読むための名前で(`main (a1b2c3d)`、`r1234`など)、省略できる
 - コミットかリビジョンの状態は、レビューの間だけ一時フォルダに取り出すので、`uri`と`uriBaseId`を書かない(§3.4.3は、`originalUriBaseIds`の要素の`uri`を省くことを認める)。作業ツリーの状態だけ、`uri`にそのフォルダのワークスペースからの相対パスに`/`を付けたものを、`uriBaseId`に`%SRCROOT%`を書く。ワークスペースそのものは`./`

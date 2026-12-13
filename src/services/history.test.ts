@@ -12,14 +12,14 @@ const failureOf = <A, E>(exit: Exit.Exit<A, E>): E | undefined =>
 const RUN = ".review-history/20261210T090000Z-0001.sarif"
 
 const files = {
-  [RUN]: renderSarif(sampleRun, new Map()),
+  [RUN]: renderSarif(sampleRun),
   ".review-history/20261211T090000Z-0002.sarif.tmp": "{",
   ".review-history/20261209T090000Z-0003.sarif": "{",
   ".review-history/20261208T090000Z-0004.sarif": "unreadable",
   ".review-history/20261207T090000Z-0005.sarif": JSON.stringify({ runs: [{}] }),
-  ".review-history/20261206T090000Z-0006.sarif/x.sarif": renderSarif(sampleRun, new Map()),
+  ".review-history/20261206T090000Z-0006.sarif/x.sarif": renderSarif(sampleRun),
   ".review-history/stray.txt": "not a run",
-  "other/20261201T000000Z-0009.sarif": renderSarif(sampleRun, new Map()),
+  "other/20261201T000000Z-0009.sarif": renderSarif(sampleRun),
   "secret.txt": "outside"
 }
 

@@ -51,7 +51,7 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs begin --criteria 
 出力はJSONで、`ok`が`true`なら次の値を持つ。
 
 - `workDirectory`: 作業フォルダ
-- `criteria[]`: 観点ごとの`id`、`name`、`file`(観点ファイルのコピー)、`findings`(指摘を書くファイル)
+- `criteria[]`: 観点ごとの`id`、`shortDescription`(観点の題)、`file`(観点ファイルのコピー)、`findings`(指摘を書くファイル)
 - `targets`: パスのレビューの対象。他の対象の中にある対象は、外側の対象にまとめてある
 - `beforeDirectory`、`afterDirectory`: 差分のレビューで、変更前と変更後のコミットかリビジョンを取り出すフォルダ
 - `diffFile`: 差分のレビューで、変更の一覧を書くファイル

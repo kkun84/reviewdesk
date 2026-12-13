@@ -100,7 +100,10 @@ const readMessage = (value: unknown, path: string): Read<string> =>
 
 const readRule = (value: unknown, path: string): Read<Omit<Criterion, "completed">> =>
   Result.flatMap(object(value, path), (json) =>
-    Result.all({ id: nonEmptyString(json["id"], `${path}.id`), name: string(json["name"], `${path}.name`) })
+    Result.all({
+      id: nonEmptyString(json["id"], `${path}.id`),
+      shortDescription: readMessage(json["shortDescription"], `${path}.shortDescription`)
+    })
   )
 
 const unfinishedRule = (value: unknown, path: string): Read<string> =>
@@ -116,7 +119,7 @@ const readCriteria = (driver: JsonObject, invocation: JsonObject): Read<Readonly
     const notifications = `${RUN}.invocations[0].toolExecutionNotifications`
     const unfinished = yield* arrayOf(invocation["toolExecutionNotifications"], notifications, unfinishedRule)
 
-    return rules.map(({ id, name }) => ({ id, name, completed: !unfinished.includes(id) }))
+    return rules.map(({ id, shortDescription }) => ({ id, shortDescription, completed: !unfinished.includes(id) }))
   })
 
 interface Entry {

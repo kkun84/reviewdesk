@@ -5,6 +5,7 @@ import { parseDiffSpec } from "../src/core/diff-spec.ts"
 import { parseFindings } from "../src/core/findings.ts"
 import { parseManifest } from "../src/core/manifest.ts"
 import { parseSarif } from "../src/core/parse-run.ts"
+import { parseCriterionFile } from "../src/services/read-criteria.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
 
@@ -19,7 +20,7 @@ const blockAfter = (path: string, heading: string, language: string): string => 
 
 const jsonBlockAfter = (path: string, heading: string): string => blockAfter(path, heading, "json")
 
-const CRITERION = { id: "naming", name: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }
+const CRITERION = { id: "naming", shortDescription: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }
 
 const manifest = parseManifest(
   JSON.stringify({
@@ -37,10 +38,26 @@ describe("文書の例", () => {
     expect(parseSarif(jsonBlockAfter("docs/review-run-format.md", "## 結果ファイルの例"))).toMatchObject({
       ok: true,
       run: {
+        criteria: [
+          { id: "naming", shortDescription: "命名規則", completed: true },
+          { id: "security/input", shortDescription: "入力検証", completed: false }
+        ],
         targets: [
           { path: "README.md", directory: false },
           { path: "src/app", directory: true }
         ]
+      }
+    })
+  })
+
+  it("READMEの観点ファイルの例を、beginが受け付ける", () => {
+    expect(parseCriterionFile(blockAfter("README.md", "### 観点ファイルの書き方", "markdown"), "naming.md")).toMatchObject({
+      success: {
+        shortDescription: "命名",
+        document: {
+          fullDescription: "変数、関数、引数の名前から、その役割が読み取れるかを見る。",
+          helpUri: "https://example.com/review-guide/naming"
+        }
       }
     })
   })

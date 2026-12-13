@@ -19,7 +19,7 @@ export class InvalidTarget extends Schema.TaggedError<InvalidTarget, { readonly 
 }) {}
 
 export class InvalidCriteria extends Schema.TaggedError<InvalidCriteria, { readonly brand: unique symbol }>()("InvalidCriteria", {
-  paths: Schema.Array(Schema.String)
+  errors: Schema.Array(Schema.String)
 }) {}
 
 export class InvalidManifest extends Schema.TaggedError<InvalidManifest, { readonly brand: unique symbol }>()("InvalidManifest", {

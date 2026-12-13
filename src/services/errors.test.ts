@@ -19,7 +19,7 @@ describe("エラーの型", () => {
     ["FileAccessFailed", new FileAccessFailed({ path: "a.c", detail: "d" }), { path: "a.c", detail: "d" }],
     ["NoCriteria", new NoCriteria({ folder: "rc" }), { folder: "rc" }],
     ["InvalidTarget", new InvalidTarget({ detail: "d" }), { detail: "d" }],
-    ["InvalidCriteria", new InvalidCriteria({ paths: ["a"] }), { paths: ["a"] }],
+    ["InvalidCriteria", new InvalidCriteria({ errors: ["e"] }), { errors: ["e"] }],
     ["InvalidManifest", new InvalidManifest({ workDirectory: "w", detail: "d" }), { workDirectory: "w", detail: "d" }],
     ["InvalidFindings", new InvalidFindings({ errors: ["e"], missing: ["m"] }), { errors: ["e"], missing: ["m"] }],
     ["MissingFindings", new MissingFindings({ criteria: ["c"] }), { criteria: ["c"] }],

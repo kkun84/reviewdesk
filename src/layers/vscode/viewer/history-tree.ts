@@ -86,7 +86,7 @@ const runTooltip = (run: ReviewRun): vscode.MarkdownString => {
 
   for (const criterion of run.criteria) {
     tooltip.appendMarkdown("- ")
-    tooltip.appendText(criterion.name)
+    tooltip.appendText(criterion.shortDescription)
 
     if (!criterion.completed) {
       tooltip.appendMarkdown(" ")
@@ -127,7 +127,7 @@ const runItem = (folder: FolderRef, entry: RunEntry): vscode.TreeItem => {
 const findingLabel = (entry: CompleteEntry, finding: Finding): string => {
   const criterion = entry.run.criteria.find((candidate) => candidate.id === finding.criterionId)
 
-  return `${criterion?.name ?? finding.criterionId}: ${finding.message.split("\n")[0] ?? ""}`
+  return `${criterion?.shortDescription ?? finding.criterionId}: ${finding.message.split("\n")[0] ?? ""}`
 }
 
 const levelIcon = { error: "error", warning: "warning", note: "info" } as const

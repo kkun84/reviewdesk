@@ -12,7 +12,7 @@ export const CRITERIA_DIR = "criteria"
 
 export interface ManifestCriterion {
   readonly id: string
-  readonly name: string
+  readonly shortDescription: string
   readonly snapshot: string
   readonly findings: string
 }
@@ -49,7 +49,7 @@ const readCriterion = (value: unknown, path: string): Read<ManifestCriterion> =>
 
     return {
       id: yield* nonEmptyString(json["id"], `${path}.id`),
-      name: yield* string(json["name"], `${path}.name`),
+      shortDescription: yield* string(json["shortDescription"], `${path}.shortDescription`),
       snapshot: yield* pathUnder(json["snapshot"], CRITERIA_DIR, `${path}.snapshot`),
       findings: yield* pathUnder(json["findings"], FINDINGS_DIR, `${path}.findings`)
     }

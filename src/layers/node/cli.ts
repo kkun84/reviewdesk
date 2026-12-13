@@ -22,7 +22,7 @@ const explain = Match.type<BeginError | FinishError>().pipe(
     NoWorkspaceFolder: () => "作業ディレクトリがありません",
     FileAccessFailed: (error) => `${error.path}を読み書きできません: ${error.detail}`,
     NoCriteria: (error) => `${error.folder}に観点ファイル(*.md)がありません。--criteriaで観点のフォルダを指定してください`,
-    InvalidCriteria: (error) => `指摘ファイルの名前が重なる観点があります。観点ファイルの名前を変えてください: ${error.paths.join(", ")}`,
+    InvalidCriteria: (error) => ["観点ファイルに誤りがあります。直してからもう一度beginを実行してください:", ...error.errors].join("\n"),
     InvalidTarget: (error) => error.detail,
     InvalidManifest: (error) =>
       `${error.workDirectory}の作業状態を読めません。beginが出力したworkDirectoryを指定してください: ${error.detail}`,
@@ -41,7 +41,12 @@ type BeginOutput = {
   readonly ok: true
   readonly kind: "paths" | "diff"
   readonly workDirectory: string
-  readonly criteria: ReadonlyArray<{ readonly id: string; readonly name: string; readonly file: string; readonly findings: string }>
+  readonly criteria: ReadonlyArray<{
+    readonly id: string
+    readonly shortDescription: string
+    readonly file: string
+    readonly findings: string
+  }>
 } & (
   | { readonly targets: ReadonlyArray<string> }
   | { readonly beforeDirectory: string; readonly afterDirectory: string; readonly diffFile: string }
@@ -118,7 +123,7 @@ const begin = (
         : { targets: manifest.targets.map((target) => target.path) }),
       criteria: manifest.criteria.map((criterion) => ({
         id: criterion.id,
-        name: criterion.name,
+        shortDescription: criterion.shortDescription,
         file: inWork(criterion.snapshot),
         findings: inWork(criterion.findings)
       }))
