@@ -13,6 +13,7 @@ import {
   parseJson,
   positiveInteger,
   string,
+  utcDateTime,
   type JsonObject,
   type Read
 } from "./json-reader.ts"
@@ -312,8 +313,8 @@ const readRun = (log: JsonObject): Read<ReviewRun> =>
         name: yield* nonEmptyString(driver["name"], `${RUN}.tool.driver.name`),
         version: yield* string(driver["version"], `${RUN}.tool.driver.version`)
       },
-      startTime: yield* nonEmptyString(invocation["startTimeUtc"], `${RUN}.invocations[0].startTimeUtc`),
-      endTime: yield* nonEmptyString(invocation["endTimeUtc"], `${RUN}.invocations[0].endTimeUtc`),
+      startTime: yield* utcDateTime(invocation["startTimeUtc"], `${RUN}.invocations[0].startTimeUtc`),
+      endTime: yield* utcDateTime(invocation["endTimeUtc"], `${RUN}.invocations[0].endTimeUtc`),
       successful: yield* boolean(invocation["executionSuccessful"], `${RUN}.invocations[0].executionSuccessful`),
       criteria,
       artifacts: artifacts.artifacts,

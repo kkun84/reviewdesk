@@ -54,7 +54,9 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
             {
               "id": "naming",
               "shortDescription": { "text": "命名規則" },
-              "fullDescription": { "text": "変数や関数の名前から、その役割が読み取れるかを見る。" },
+              "fullDescription": {
+                "text": "変数や関数の名前から、その役割が読み取れるかを見る。"
+              },
               "helpUri": "https://example.com/review-guide/naming",
               "help": {
                 "text": "変数や関数の名前から、その役割が読み取れるかを見る。",
@@ -64,7 +66,9 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
             {
               "id": "security/input",
               "shortDescription": { "text": "入力検証" },
-              "fullDescription": { "text": "外からの値を、使う前に検証しているかを見る。" },
+              "fullDescription": {
+                "text": "外からの値を、使う前に検証しているかを見る。"
+              },
               "help": {
                 "text": "外からの値を、使う前に検証しているかを見る。",
                 "markdown": "```markdown\n# 入力検証\n\n外からの値を検証する。\n\n```"
@@ -137,7 +141,7 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 | `runs`                                      | 要素は1つだけ                                                                                                                                                                                                                                                                                                                                                                                                     |
 | `tool.driver`                               | `name`と`version`はスキルの名前とバージョン。`fullName`は名前とバージョンを空白でつないだもの(§3.19.9)。`informationUri`はリポジトリのURL                                                                                                                                                                                                                                                                         |
 | `tool.driver.rules[]`                       | レビュー観点1件につき1要素。`id`は、観点フォルダからの相対パスから`.md`を除いたもの。`shortDescription.text`は、観点ファイルのフロントマターの`shortDescription`。`fullDescription.text`と`help.text`は、フロントマターの`fullDescription`。`helpUri`は、フロントマターに`helpUri`がある時だけ書く。`help.markdown`は、観点ファイルからフロントマターを除いた本文を、言語名`markdown`のコードブロックに入れたもの |
-| `invocations[0]`                            | 開始と終了のUTC時刻。全ての観点を終えていなければ`executionSuccessful: false`                                                                                                                                                                                                                                                                                                                                     |
+| `invocations[0]`                            | 開始(`startTimeUtc`)と終了(`endTimeUtc`)の時刻。SARIFの日時の形(§3.9、UTCのISO 8601で末尾が`Z`)で書く。終了の時刻は、ビューアーが指摘のコメントの日時に使う。全ての観点を終えていなければ`executionSuccessful: false`                                                                                                                                                                                             |
 | `invocations[0].toolExecutionNotifications` | 終えていない観点1件につき1要素。全て終えていれば空の配列。`level`は`error`、`associatedRule`はその観点の`id`と`index`                                                                                                                                                                                                                                                                                             |
 | `columnKind`                                | `utf16CodeUnits`。VS Codeの`Position.character`と同じ単位                                                                                                                                                                                                                                                                                                                                                         |
 | `artifacts[]`                               | 指摘の付いたファイルのスナップショットと、パスのレビューの対象                                                                                                                                                                                                                                                                                                                                                    |
@@ -177,7 +181,9 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
             {
               "id": "naming",
               "shortDescription": { "text": "命名規則" },
-              "fullDescription": { "text": "変数や関数の名前から、その役割が読み取れるかを見る。" },
+              "fullDescription": {
+                "text": "変数や関数の名前から、その役割が読み取れるかを見る。"
+              },
               "help": {
                 "text": "変数や関数の名前から、その役割が読み取れるかを見る。",
                 "markdown": "```markdown\n# 命名規則\n\n変数名は役割を表す。\n\n```"
@@ -218,7 +224,11 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
           "contents": { "text": "int count;\n" },
           "properties": {
             "reviewRun": {
-              "previous": { "uri": "src/old.c", "uriBaseId": "BEFORE", "index": 2 }
+              "previous": {
+                "uri": "src/old.c",
+                "uriBaseId": "BEFORE",
+                "index": 2
+              }
             }
           }
         },
@@ -228,7 +238,11 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
           "contents": { "text": "int b;\n" },
           "properties": {
             "reviewRun": {
-              "previous": { "uri": "src/util.c", "uriBaseId": "BEFORE", "index": 3 }
+              "previous": {
+                "uri": "src/util.c",
+                "uriBaseId": "BEFORE",
+                "index": 3
+              }
             }
           }
         },

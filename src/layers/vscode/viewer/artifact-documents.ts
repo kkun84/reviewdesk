@@ -43,7 +43,7 @@ const levelLabel = (finding: Finding): string =>
 const createThread = (
   controller: vscode.CommentController,
   document: vscode.TextDocument,
-  toolName: string,
+  run: ReviewRun,
   placed: PlacedFinding
 ): vscode.CommentThread => {
   const { finding, criterion, range, outOfRange } = placed
@@ -55,10 +55,11 @@ const createThread = (
   )
 
   const comment: vscode.Comment = {
-    author: { name: toolName },
+    author: { name: run.tool.name },
     body,
     mode: vscode.CommentMode.Preview,
-    label: levelLabel(finding)
+    label: levelLabel(finding),
+    timestamp: new Date(run.endTime)
   }
 
   const thread = controller.createCommentThread(document.uri, toRange(range), [comment])
@@ -111,7 +112,7 @@ export const findingComments = (cache: RunCache): vscode.Disposable => {
 
     threads.set(document.uri.toString(), {
       key: found.run.endTime,
-      threads: placedOf(found.run, found.ref).map((placed) => createThread(controller, document, found.run.tool.name, placed))
+      threads: placedOf(found.run, found.ref).map((placed) => createThread(controller, document, found.run, placed))
     })
   }
 
