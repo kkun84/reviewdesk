@@ -85,17 +85,17 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 
 ## 機能の組み立て
 
-| 部分           | 置き場所                                                                                | 役割                                                                                                                                                 |
-| -------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 保存形式       | `core/review-run.ts`、`core/parse-run.ts`                                               | `ReviewRun`と結果ファイルの相互変換と検証                                                                                                            |
-| 作業状態       | `core/manifest.ts`、`core/findings.ts`、`core/assemble.ts`                              | レビュー中の割り振りと、サブエージェントの指摘の検証とまとめ                                                                                         |
-| 始める・終える | `services/begin-run.ts`、`services/finish-run.ts`                                       | スキルの書き出しスクリプトの`begin`、`check`、`finish`                                                                                               |
-| 履歴を読む     | `services/history.ts`                                                                   | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる                                                                                   |
-| Review Board   | `core/review-board.ts`、`services/review-board.ts`                                      | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿                                                                                 |
-| 対応の記録     | `core/replies.ts`、`core/finding-table.ts`、`core/anchor.ts`、`services/result-file.ts` | スクリプトの`findings`、`reply`、`table`、拡張機能の返信と取り込み、対応スキル。返信と状態を足し、指摘の一覧を表にし、今のファイルとの対応を判定する |
-| ファイル       | `services/ports.ts`の`FileStore`                                                        | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する                                                                                 |
-| 表示の変換     | `core/run-view.ts`、`core/run-overview.ts`                                              | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置、概要を作る                                                                                   |
-| ビューアー     | `layers/vscode/viewer`、`entrypoints/extension/finding-commands.ts`                     | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー、返信と状態のコマンド                                                                           |
+| 部分           | 置き場所                                                                                | 役割                                                                                                                                                                                     |
+| -------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 保存形式       | `core/review-run.ts`、`core/parse-run.ts`                                               | `ReviewRun`と結果ファイルの相互変換と検証                                                                                                                                                |
+| 作業状態       | `core/manifest.ts`、`core/findings.ts`、`core/assemble.ts`                              | レビュー中の割り振りと、サブエージェントの指摘の検証とまとめ                                                                                                                             |
+| 始める・終える | `services/begin-run.ts`、`services/finish-run.ts`                                       | スキルの書き出しスクリプトの`begin`、`check`、`finish`                                                                                                                                   |
+| 履歴を読む     | `services/history.ts`                                                                   | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる                                                                                                                       |
+| Review Board   | `core/review-board.ts`、`services/review-board.ts`                                      | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿                                                                                                                     |
+| 対応の記録     | `core/replies.ts`、`core/finding-table.ts`、`core/anchor.ts`、`services/result-file.ts` | スクリプトの`findings`、`reply`、`table`、拡張機能の返信と取り込み、HTMLのビューアーの返信と表のコピー、対応スキル。返信と状態を足し、指摘の一覧を表にし、今のファイルとの対応を判定する |
+| ファイル       | `services/ports.ts`の`FileStore`                                                        | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する                                                                                                                     |
+| 表示の変換     | `core/run-view.ts`、`core/run-overview.ts`                                              | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置、概要を作る                                                                                                                       |
+| ビューアー     | `layers/vscode/viewer`、`entrypoints/extension/finding-commands.ts`                     | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー、返信と状態のコマンド                                                                                                               |
 
 ### スキルと書き出しスクリプト
 
@@ -162,7 +162,10 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 
 結果のSARIFファイルを、VS Codeを使わずにブラウザーで見るための、1つのHTMLファイル(`dist/swarm-review-viewer.html`)。静的なホスティングに置いて配る。
 
-- SARIFから表示する値を作る処理は、拡張機能のビューアーと同じ`core/run-view.ts`、`core/run-overview.ts`、`core/parse-run.ts`を使う。`layers/web/viewer`は、その値をHTMLにするだけにする。SARIFを書き換えることはしない
+- SARIFから表示する値を作る処理は、拡張機能のビューアーと同じ`core/run-view.ts`、`core/run-overview.ts`、`core/parse-run.ts`を使う。`layers/web/viewer`は、その値をHTMLにするだけにする
+- 返信と状態の変更は、拡張機能やスクリプトと同じ`core/replies.ts`の`addReply`で、ページの中のSARIFの文字列に足す。返信の時刻はコマンドの中で`DateTime.now`から取り、モデルの更新は時刻を受け取ってから行う。状態を変えるボタンは、名前が空の間は押せない。返信と「対応しない」は、文が空の間は押せない。ページの中で足した返信はSARIFをコピーするまで持ち出されないので、コピーするまで、そのことを知らせる一文を出す
+- 古い指摘(今のファイルとの対応)は出さない。ブラウザーからは作業ツリーのファイルを読めないため
+- 「表をコピー」は、スクリプトの`table`と同じ`core/finding-table.ts`の一覧を、タブ区切り(`toTsv`)にしてクリップボードに写す。Excelに貼った時に1つのセルに収まるよう、タブ、改行、二重引用符を含むセルだけを二重引用符で囲む。式として読まれる文字で始まるセルは、CSVと同じく先頭に`'`を付ける
 - 画面はEffectの`effect/ui`で書く。貼り付ける前または読めなかった時と、読めた時を、モデルの判別共用体で表す
 - SARIFは中身の貼り付けだけで読み込み、クリップボードへのコピーだけで持ち出す。ファイルの選択とダウンロードは持たない。Boxなど、HTMLの中のJavaScriptでファイルのダウンロードができない配り方があり、受け渡しをコピーと貼り付けの1つの方法にそろえるため。クリップボードへ書けなかった時は、中身を選んでコピーできる欄を出す
 - 1つのファイルを開くと、レビュー時点のコードに行番号を付けて並べ、指摘の範囲に印を付け、指摘の終わりの行の下に指摘を出す。差分のレビューで変更の組にあるファイルは、変更前と変更後の行を差分の順に並べ、変更後の側に指摘を出す。行の差分は`diff`(jsdiff)で求める

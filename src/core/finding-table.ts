@@ -33,7 +33,20 @@ export const findingTable = (views: ReadonlyArray<FindingView>): ReadonlyArray<R
 
 const asText = (value: string): string => (FORMULA_START.test(value) ? `'${value}` : value)
 
-const csvCell = (value: string): string => `"${asText(value).replaceAll('"', '""')}"`
+const quoted = (value: string): string => `"${value.replaceAll('"', '""')}"`
+
+const csvCell = (value: string): string => quoted(asText(value))
 
 export const toCsv = (rows: ReadonlyArray<ReadonlyArray<string>>): string =>
   `${BOM}${rows.map((cells) => cells.map((cell) => csvCell(cell)).join(",")).join("\r\n")}\r\n`
+
+const NEEDS_QUOTES = /[\t\n\r"]/u
+
+const tsvCell = (value: string): string => {
+  const text = asText(value)
+
+  return NEEDS_QUOTES.test(text) ? quoted(text) : text
+}
+
+export const toTsv = (rows: ReadonlyArray<ReadonlyArray<string>>): string =>
+  `${rows.map((cells) => cells.map((cell) => tsvCell(cell)).join("\t")).join("\r\n")}\r\n`
