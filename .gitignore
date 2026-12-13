@@ -11,5 +11,5 @@ playwright-report/
 .fallow/
 .mutator/
 .oracle-gaps/
-skills/swarm-review/scripts/
+skills/*/scripts/
 .review-history/

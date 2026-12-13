@@ -24,6 +24,7 @@ export interface RawRun {
   readonly files: ReadonlyArray<string>
   readonly statuses?: ReadonlyArray<RawStatus>
   readonly afterRevision?: boolean
+  readonly workingTree?: string
   readonly findings: ReadonlyArray<{
     readonly criterion: number
     readonly file: number
@@ -157,7 +158,7 @@ const BEFORE = {
   revision: { repositoryUri: REPOSITORY, revisionId: "1111111111111111111111111111111111111111" }
 }
 
-const states = (afterRevision: boolean): Omit<DiffInfo, "pairs"> =>
+const states = (afterRevision: boolean, workingTree: string): Omit<DiffInfo, "pairs"> =>
   afterRevision
     ? {
         before: BEFORE,
@@ -166,7 +167,7 @@ const states = (afterRevision: boolean): Omit<DiffInfo, "pairs"> =>
           revision: { repositoryUri: REPOSITORY, revisionId: "2222222222222222222222222222222222222222", branch: "main" }
         }
       }
-    : { before: BEFORE, after: { workingTree: "", label: "作業ツリー" } }
+    : { before: BEFORE, after: { workingTree, label: "作業ツリー" } }
 
 const FENCE = "`".repeat(4)
 
@@ -209,7 +210,7 @@ export const toRun = (raw: RawRun): ReviewRun<DocumentedCriterion> => {
   }
 
   return raw.kind === "diff"
-    ? { ...record, kind: raw.kind, diff: { ...states(raw.afterRevision === true), pairs } }
+    ? { ...record, kind: raw.kind, diff: { ...states(raw.afterRevision === true, raw.workingTree ?? ""), pairs } }
     : {
         ...record,
         kind: raw.kind,

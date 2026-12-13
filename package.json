@@ -290,6 +290,9 @@
     "chatSkills": [
       {
         "path": "./skills/swarm-review/SKILL.md"
+      },
+      {
+        "path": "./skills/swarm-review-respond/SKILL.md"
       }
     ]
   },

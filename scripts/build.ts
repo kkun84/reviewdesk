@@ -9,14 +9,16 @@ interface Source {
 }
 
 interface Target extends Source {
-  readonly output: string
+  readonly outputs: ReadonlyArray<string>
 }
 
+const SKILLS = ["swarm-review", "swarm-review-respond"]
+
 const targets: ReadonlyArray<Target> = [
-  { input: "src/entrypoints/extension/extension.ts", output: "dist/extension.js", minify: true, platform: "node" },
+  { input: "src/entrypoints/extension/extension.ts", outputs: ["dist/extension.js"], minify: true, platform: "node" },
   {
     input: "src/entrypoints/cli/swarm-review.ts",
-    output: "skills/swarm-review/scripts/swarm-review.mjs",
+    outputs: SKILLS.map((skill) => `skills/${skill}/scripts/swarm-review.mjs`),
     minify: false,
     platform: "node"
   }
@@ -49,7 +51,9 @@ const write = async (output: string, contents: string): Promise<void> => {
 }
 
 const bundle = async (target: Target): Promise<void> => {
-  await write(target.output, await bundleCode(target))
+  const code = await bundleCode(target)
+
+  await Promise.all(target.outputs.map((output) => write(output, code)))
 }
 
 const buildViewer = async (): Promise<void> => {
@@ -66,6 +70,6 @@ const buildViewer = async (): Promise<void> => {
 
 await rm(path("dist"), { recursive: true, force: true })
 
-await rm(path("skills/swarm-review/scripts"), { recursive: true, force: true })
+await Promise.all(SKILLS.map((skill) => rm(path(`skills/${skill}/scripts`), { recursive: true, force: true })))
 
 await Promise.all([...targets.map((target) => bundle(target)), buildViewer()])
