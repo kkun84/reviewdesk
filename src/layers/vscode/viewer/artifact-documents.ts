@@ -1,11 +1,8 @@
 import * as vscode from "vscode"
-import { fitRange, regionToRange } from "../../../core/position.ts"
 import type { Finding, ReviewRun } from "../../../core/review-run.ts"
+import { artifactContents, placeFindings, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
 import type { RunCache } from "./run-cache.ts"
 import { parseArtifactUri, SCHEME, type ArtifactRef } from "./artifact-uri.ts"
-
-const contentsOf = (cache: RunCache, ref: ArtifactRef): string =>
-  ref.artifact === null ? "" : (cache.run(ref.folder, ref.file)?.artifacts[ref.artifact]?.contents ?? "")
 
 export const artifactDocuments = (cache: RunCache): vscode.Disposable => {
   const changed = new vscode.EventEmitter<vscode.Uri>()
@@ -25,50 +22,26 @@ export const artifactDocuments = (cache: RunCache): vscode.Disposable => {
         throw new Error(`Not a swarm-review URI: ${uri.toString()}`)
       }
 
-      return contentsOf(cache, ref)
+      const run = cache.run(ref.folder, ref.file)
+
+      return run === undefined ? "" : artifactContents(run, ref.artifact)
     }
   }
 
   return vscode.Disposable.from(vscode.workspace.registerTextDocumentContentProvider(SCHEME, provider), subscription, changed)
 }
 
-const findingsOf = (run: ReviewRun, ref: ArtifactRef): ReadonlyArray<Finding> =>
-  run.findings.filter((finding) => finding.artifactIndex === ref.artifact)
+const placedOf = (run: ReviewRun, ref: ArtifactRef): ReadonlyArray<PlacedFinding> =>
+  ref.artifact === null ? [] : placeFindings(run, ref.artifact)
 
-const lineLengthsOf = (document: vscode.TextDocument): ReadonlyArray<number> =>
-  Array.from({ length: document.lineCount }, (_, line) => document.lineAt(line).text.length)
-
-interface FindingRange {
-  readonly range: vscode.Range
-  readonly outOfRange: boolean
-}
-
-const findingRange = (
-  document: vscode.TextDocument,
-  finding: Finding,
-  lineLengths: ReadonlyArray<number> = lineLengthsOf(document)
-): FindingRange => {
-  const fitted = fitRange(regionToRange(finding.region), lineLengths)
-  const end = fitted.range.endCharacter ?? lineLengths[fitted.range.endLine] ?? 0
-
-  return {
-    range: new vscode.Range(fitted.range.startLine, fitted.range.startCharacter, fitted.range.endLine, end),
-    outOfRange: fitted.outOfRange
-  }
-}
+const toRange = (range: TextRange): vscode.Range =>
+  new vscode.Range(range.startLine, range.startCharacter, range.endLine, range.endCharacter)
 
 const levelLabel = (finding: Finding): string =>
   ({ error: vscode.l10n.t("Error"), warning: vscode.l10n.t("Warning"), note: vscode.l10n.t("Note") })[finding.level]
 
-const createThread = (
-  controller: vscode.CommentController,
-  document: vscode.TextDocument,
-  run: ReviewRun,
-  finding: Finding,
-  lineLengths: ReadonlyArray<number>
-): vscode.CommentThread => {
-  const { range, outOfRange } = findingRange(document, finding, lineLengths)
-  const criterion = run.criteria.find((candidate) => candidate.id === finding.criterionId)
+const createThread = (controller: vscode.CommentController, document: vscode.TextDocument, placed: PlacedFinding): vscode.CommentThread => {
+  const { finding, criterion, range, outOfRange } = placed
 
   const body = new vscode.MarkdownString().appendText(
     outOfRange
@@ -77,15 +50,15 @@ const createThread = (
   )
 
   const comment: vscode.Comment = {
-    author: { name: criterion?.shortDescription ?? finding.criterionId },
+    author: { name: criterion },
     body,
     mode: vscode.CommentMode.Preview,
     label: levelLabel(finding)
   }
 
-  const thread = controller.createCommentThread(document.uri, range, [comment])
+  const thread = controller.createCommentThread(document.uri, toRange(range), [comment])
   thread.canReply = false
-  thread.label = criterion?.shortDescription ?? finding.criterionId
+  thread.label = criterion
   thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded
 
   return thread
@@ -131,10 +104,9 @@ export const findingComments = (cache: RunCache): vscode.Disposable => {
       return
     }
 
-    const lineLengths = lineLengthsOf(document)
     threads.set(document.uri.toString(), {
       key: found.run.endTime,
-      threads: findingsOf(found.run, found.ref).map((finding) => createThread(controller, document, found.run, finding, lineLengths))
+      threads: placedOf(found.run, found.ref).map((placed) => createThread(controller, document, placed))
     })
   }
 
@@ -145,13 +117,7 @@ export const findingComments = (cache: RunCache): vscode.Disposable => {
       }
 
       const found = located(editor.document)
-      const lineLengths = lineLengthsOf(editor.document)
-      editor.setDecorations(
-        decoration,
-        found === undefined
-          ? []
-          : findingsOf(found.run, found.ref).map((finding) => findingRange(editor.document, finding, lineLengths).range)
-      )
+      editor.setDecorations(decoration, found === undefined ? [] : placedOf(found.run, found.ref).map((placed) => toRange(placed.range)))
     }
   }
 

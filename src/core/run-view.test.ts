@@ -1,6 +1,15 @@
 import { assert, describe, expect, it } from "vitest"
 import { sampleRun, toRun } from "../layers/test/runs.ts"
-import { affectsRunList, filesWithFindings, localTimeLabel } from "./run-view.ts"
+import {
+  affectsRunList,
+  criterionLabel,
+  fileDescription,
+  filesWithFindings,
+  localTimeLabel,
+  pairView,
+  placeFindings,
+  subjectLabel
+} from "./run-view.ts"
 
 const finding = (file: number, startLine: number) => ({
   criterion: 0,
@@ -88,6 +97,111 @@ describe("filesWithFindings", () => {
       ["b.c", 0, "a.c"],
       ["a.c", 1, undefined]
     ])
+  })
+})
+
+describe("fileDescription", () => {
+  it("指摘の数を書き、名前を変えたファイルには元のパスを添える", () => {
+    expect([
+      fileDescription({ path: "a.c", artifact: 0, findings: sampleRun.findings }),
+      fileDescription({ path: "a.c", pair: 0, from: "old/a.c", findings: [...sampleRun.findings, ...sampleRun.findings] })
+    ]).toStrictEqual(["1", "2 · ← old/a.c"])
+  })
+})
+
+describe("subjectLabel", () => {
+  it("パスのレビューでは対象のパスを並べる", () => {
+    expect(subjectLabel(toRun({ kind: "paths", successful: true, criteria: ["naming"], files: ["README.md"], findings: [] }))).toBe(
+      "README.md, src"
+    )
+  })
+
+  it("ルートのパスは.と書く", () => {
+    assert(sampleRun.kind === "paths")
+
+    expect(subjectLabel({ ...sampleRun, targets: [{ path: "", directory: true }] })).toBe(".")
+  })
+
+  it("差分のレビューでは変更前と変更後を矢印でつなぐ", () => {
+    const raw = { kind: "diff" as const, successful: true, criteria: ["naming"], files: ["a.c"], findings: [] }
+
+    expect([subjectLabel(toRun(raw)), subjectLabel(toRun({ ...raw, afterRevision: true }))]).toStrictEqual([
+      "v1.0 → 作業ツリー",
+      "v1.0 → main"
+    ])
+  })
+})
+
+describe("pairView", () => {
+  it("片側の無い組では、無い側もある側のパスで表す", () => {
+    const run = toRun({ kind: "diff", successful: true, criteria: ["naming"], files: ["a.c"], statuses: ["added"], findings: [] })
+    assert(run.kind === "diff")
+    const pair = run.diff.pairs[0]
+    assert(pair !== undefined)
+
+    expect(pairView(run, pair)).toStrictEqual({ path: "a.c", before: { artifact: null, path: "a.c" }, after: { artifact: 0, path: "a.c" } })
+  })
+
+  it("名前を変えた組では、それぞれの側のパスを持つ", () => {
+    const run = toRun({ kind: "diff", successful: true, criteria: ["naming"], files: ["a.c"], statuses: ["renamed"], findings: [] })
+    assert(run.kind === "diff")
+    const pair = run.diff.pairs[0]
+    assert(pair !== undefined)
+
+    expect(pairView(run, pair)).toStrictEqual({
+      path: "a.c",
+      before: { artifact: 0, path: "old/a.c" },
+      after: { artifact: 1, path: "a.c" }
+    })
+  })
+})
+
+describe("criterionLabel", () => {
+  it("観点の短い説明を使い、知らない観点はidのまま書く", () => {
+    expect([criterionLabel(sampleRun, "naming"), criterionLabel(sampleRun, "unknown")]).toStrictEqual(["観点 naming", "unknown"])
+  })
+})
+
+const withContents = (contents: string) => ({
+  ...sampleRun,
+  artifacts: sampleRun.artifacts.map((artifact, at) => (at === 0 ? { ...artifact, contents } : artifact))
+})
+
+describe("placeFindings", () => {
+  it("指摘の範囲を0始まりの行と文字に直し、終わりの列が無ければ行末までにする", () => {
+    const run = withContents("int a;\r\n  tmp2 = 1;\n")
+
+    const placed = placeFindings(
+      {
+        ...run,
+        findings: [
+          {
+            criterionId: "naming",
+            level: "warning",
+            message: "m",
+            artifactIndex: 0,
+            region: { startLine: 2, startColumn: 3, endColumn: 7 }
+          },
+          { criterionId: "naming", level: "note", message: "n", artifactIndex: 0, region: { startLine: 2 } }
+        ]
+      },
+      0
+    )
+
+    expect(placed.map(({ criterion, range, outOfRange }) => ({ criterion, range, outOfRange }))).toStrictEqual([
+      { criterion: "観点 naming", range: { startLine: 1, startCharacter: 2, endLine: 1, endCharacter: 6 }, outOfRange: false },
+      { criterion: "観点 naming", range: { startLine: 1, startCharacter: 0, endLine: 1, endCharacter: 11 }, outOfRange: false }
+    ])
+  })
+
+  it("ファイルの外を指す指摘は、先頭に置いて範囲外と示す", () => {
+    expect(placeFindings(withContents("a\n"), 0).map(({ range, outOfRange }) => ({ range, outOfRange }))).toStrictEqual([
+      { range: { startLine: 0, startCharacter: 0, endLine: 0, endCharacter: 1 }, outOfRange: true }
+    ])
+  })
+
+  it("ほかのファイルの指摘は含めない", () => {
+    expect(placeFindings(sampleRun, 1)).toStrictEqual([])
   })
 })
 

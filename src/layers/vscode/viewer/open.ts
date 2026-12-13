@@ -1,6 +1,6 @@
 import * as vscode from "vscode"
-import type { DiffPair, ReviewRun } from "../../../core/review-run.ts"
-import { localTimeLabel } from "../../../core/run-view.ts"
+import type { ReviewRun } from "../../../core/review-run.ts"
+import { localTimeLabel, pairView } from "../../../core/run-view.ts"
 import { artifactUri } from "./artifact-uri.ts"
 
 interface OpenTarget {
@@ -25,20 +25,6 @@ const openArtifact = async (run: ReviewRun, target: OpenTarget, at: number): Pro
   return true
 }
 
-const pathAt = (run: ReviewRun, index: number | null): string | undefined => (index === null ? undefined : run.artifacts[index]?.path)
-
-const pairUris = (run: ReviewRun, target: OpenTarget, pair: DiffPair) => {
-  const beforePath = pathAt(run, pair.before)
-  const afterPath = pathAt(run, pair.after)
-  const path = afterPath ?? beforePath ?? ""
-
-  return {
-    path,
-    beforeUri: uriOf(target, pair.before, beforePath ?? path),
-    afterUri: uriOf(target, pair.after, afterPath ?? path)
-  }
-}
-
 const openPair = async (run: ReviewRun, target: OpenTarget, at: number): Promise<boolean> => {
   const pair = run.kind === "diff" ? run.diff.pairs[at] : undefined
 
@@ -46,11 +32,11 @@ const openPair = async (run: ReviewRun, target: OpenTarget, at: number): Promise
     return false
   }
 
-  const { path, beforeUri, afterUri } = pairUris(run, target, pair)
+  const { path, before, after } = pairView(run, pair)
   await vscode.commands.executeCommand(
     "vscode.diff",
-    beforeUri,
-    afterUri,
+    uriOf(target, before.artifact, before.path),
+    uriOf(target, after.artifact, after.path),
     vscode.l10n.t("{0} (review {1})", path, localTimeLabel(new Date(run.startTime))),
     { preview: true }
   )
