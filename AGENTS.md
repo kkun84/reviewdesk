@@ -63,6 +63,7 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 - コードは、今ある機能と今起きている問題のためだけに書きます
 - 結果ファイル(`<実行ID>.sarif`)の形を変えたら、`docs/review-run-format.md`も同じ変更で直します
 - スキルの指摘ファイル(`findings/<観点>.jsonl`)、変更の一覧(`changes.json`)、差分(`diff.patch`)の形と読み方を変えたら、`skills/swarm-review/SKILL.md`も直します
+- 書き出しスクリプトの`findings`と`reply`の入出力を変えたら、`skills/swarm-review-respond/SKILL.md`も直します
 - `src/entrypoints`には、`activate`とコマンドの登録だけを書きます
 - 型付きのエラーを利用者への通知に変えるのは、`src/entrypoints/extension/commands.ts`だけです
 - インストールが通らないときは、`pnpm-workspace.yaml`の設定もコマンドの引数も緩めずに報告します
