@@ -53,7 +53,7 @@
     "@tanstack/oracles": "0.0.1",
     "@types/node": "24.19.4",
     "@types/sarif": "2.1.7",
-    "@types/vscode": "1.116.0",
+    "@types/vscode": "1.140.0",
     "@vitest/coverage-v8": "5.1.2",
     "@vscode/test-electron": "3.1.0",
     "@vscode/vsce": "4.1.1",
@@ -197,9 +197,9 @@
     "onStartupFinished"
   ],
   "engines": {
-    "node": "^24.22.1",
+    "node": "^24.22.3",
     "pnpm": "12.9.0",
-    "vscode": "^1.116.0"
+    "vscode": "^1.143.0"
   },
   "packageManager": "pnpm@12.9.0",
   "capabilities": {
