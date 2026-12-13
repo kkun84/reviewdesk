@@ -68,7 +68,12 @@ export const artifactLocation = (run: ReviewRun, at: number): FileLocation | und
   return artifact === undefined ? undefined : { segment: artifact.side ?? "files", path: artifact.path }
 }
 
-export const pairLocations = (run: ReviewRun, pair: DiffPair): { readonly before: FileLocation; readonly after: FileLocation } => {
+interface PairLocations {
+  readonly before: FileLocation
+  readonly after: FileLocation
+}
+
+export const pairLocations = (run: ReviewRun, pair: DiffPair): PairLocations => {
   const { before, after } = pairView(run, pair)
 
   return { before: { segment: "before", path: before.path }, after: { segment: "after", path: after.path } }

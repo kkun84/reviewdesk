@@ -27,6 +27,10 @@
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/patch.ts:157:51 /\\r?\\n/u -> /\\r?\\n/"
   },
+  "1a73yirx411": {
+    "reason": "パターンにサロゲートペアの文字もUnicodeの属性も無く、uフラグの有無で一致する文字列が変わらない",
+    "where": "src/core/json-reader.ts:29:23 /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/u -> /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/"
+  },
   "1bcyaa5bjhd": {
     "reason": "readFailureは読めなかった理由を捨て、読めたmsgの文だけを返すので、読む項目の名前は呼び出す側から見えない",
     "where": "src/core/review-board.ts:114:60 \"応答\" -> \"\""
@@ -94,6 +98,10 @@
   "1scp9l0t70a": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/review-board.ts:95:27 \"loadRun\" -> \"\""
+  },
+  "1txznnofmck": {
+    "reason": "末尾のZの後に文字が続く日時はDate.parseがNaNを返して受け取らないので、$を外しても結果が変わらない",
+    "where": "src/core/json-reader.ts:29:23 /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/u -> /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z/u"
   },
   "1v21miqomgt": {
     "reason": "添字が長さと等しい時のcharAtは空の文字列で、何も足さずに抜けるので、引用符が閉じていないという結果は変わらない",

@@ -57,6 +57,12 @@ export class Workbench {
     return this.markdownPreview
   }
 
+  async openOverviewLink(run: RegExp, link: string): Promise<void> {
+    const view = await this.openHistory()
+    const preview = await this.openRunOverview(view, run)
+    await preview.getByRole("link", { name: link }).click()
+  }
+
   get markdownPreview(): FrameLocator {
     return this.window.frameLocator("iframe.webview.ready").frameLocator("#active-frame")
   }

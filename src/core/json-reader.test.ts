@@ -12,6 +12,7 @@ import {
   parseJson,
   positiveInteger,
   string,
+  utcDateTime,
   type Read
 } from "./json-reader.ts"
 
@@ -32,6 +33,20 @@ describe("json-reader", () => {
     expect(failure(index(-1, "a"))).toBe("a: 0以上の整数ではありません")
     expect(failure(index("0", "a"))).toBe("a: 0以上の整数ではありません")
     expect(failure(oneOf("x", ["a", "b"], "k"))).toBe("k: a、bのどれでもありません")
+  })
+
+  it("日時はSARIFの日時の形(UTCのISO 8601)だけを受け取る", () => {
+    const expected = "t: UTCの日時(2026-12-13T07:35:03.000Z の形)ではありません"
+    expect(["2026-12-13T07:35:03Z", "2026-12-13T07:35:03.000Z"].map((text) => utcDateTime(text, "t"))).toStrictEqual([
+      Result.succeed("2026-12-13T07:35:03Z"),
+      Result.succeed("2026-12-13T07:35:03.000Z")
+    ])
+    expect(
+      ["2026-12-13", "2026-12-13T16:35:03+09:00", "2026-12-13 07:35:03Z", "2026-13-40T07:35:03Z", "+002026-12-13T07:35:03Z"].map((text) =>
+        failure(utcDateTime(text, "t"))
+      )
+    ).toStrictEqual([expected, expected, expected, expected, expected])
+    expect(failure(utcDateTime(1, "t"))).toBe("t: 文字列ではありません")
   })
 
   it("正しい値はそのまま返す", () => {

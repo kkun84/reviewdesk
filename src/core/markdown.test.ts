@@ -47,6 +47,6 @@ describe("relativeLink", () => {
   })
 
   it("フラグメントが無ければ#を付けない", () => {
-    expect(relativeLink(["files", "日本語.c"], undefined)).toBe("files/%E6%97%A5%E6%9C%AC%E8%AA%9E.c")
+    expect(relativeLink(["files", "日本語.c"])).toBe("files/%E6%97%A5%E6%9C%AC%E8%AA%9E.c")
   })
 })
