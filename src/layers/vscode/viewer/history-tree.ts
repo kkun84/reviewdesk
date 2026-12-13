@@ -9,7 +9,7 @@ import type { FolderRuns, RunCache } from "./run-cache.ts"
 
 export interface FileTarget {
   readonly folder: string
-  readonly directory: string
+  readonly file: string
   readonly artifact?: number
   readonly pair?: number
 }
@@ -36,22 +36,18 @@ interface FileValue {
 
 const OPEN_COMMAND = "swarmReview.open"
 
-const fileValues = (
-  folder: FolderRef,
-  directory: string,
-  run: ReviewRun
-): ReadonlyArray<{ readonly path: string; readonly value: FileValue }> =>
-  filesWithFindings(run).map((file) => ({
-    path: file.path,
+const fileValues = (folder: FolderRef, file: string, run: ReviewRun): ReadonlyArray<{ readonly path: string; readonly value: FileValue }> =>
+  filesWithFindings(run).map((reviewed) => ({
+    path: reviewed.path,
     value: {
       target: {
         folder: folder.key,
-        directory,
-        ...(file.artifact === undefined ? {} : { artifact: file.artifact }),
-        ...(file.pair === undefined ? {} : { pair: file.pair })
+        file,
+        ...(reviewed.artifact === undefined ? {} : { artifact: reviewed.artifact }),
+        ...(reviewed.pair === undefined ? {} : { pair: reviewed.pair })
       },
-      findings: file.findings,
-      from: file.from
+      findings: reviewed.findings,
+      from: reviewed.from
     }
   }))
 
@@ -66,10 +62,12 @@ const kindLabel = (run: ReviewRun): string => ({ paths: vscode.l10n.t("Files"), 
 
 const pathLabel = (path: string): string => (path === "" ? "." : path)
 
-const stateLabel = (state: DiffState): string => state.label ?? state.revision?.revisionId ?? pathLabel(state.path)
+const stateLabel = (state: DiffState): string => state.label ?? state.revision?.revisionId ?? pathLabel(state.workingTree ?? "")
 
 const subjectLabel = (run: ReviewRun): string =>
-  run.kind === "diff" ? `${stateLabel(run.diff.before)} → ${stateLabel(run.diff.after)}` : run.targets.map(pathLabel).join(", ")
+  run.kind === "diff"
+    ? `${stateLabel(run.diff.before)} → ${stateLabel(run.diff.after)}`
+    : run.targets.map((target) => pathLabel(target.path)).join(", ")
 
 const fileDescription = (value: FileValue): string =>
   [String(value.findings.length), ...(value.from === undefined ? [] : [`← ${value.from}`])].join(" · ")
@@ -104,19 +102,11 @@ const runTooltip = (run: ReviewRun): vscode.MarkdownString => {
 const runItem = (folder: FolderRef, entry: RunEntry): vscode.TreeItem => {
   const item = new vscode.TreeItem(startLabel(entry), vscode.TreeItemCollapsibleState.None)
   item.contextValue = "run"
-  item.id = `${folder.key}#${entry.directory}`
-
-  if (entry.status === "incomplete") {
-    item.description = vscode.l10n.t("Incomplete")
-    item.tooltip = vscode.l10n.t("results.sarif is missing. The review may still be running, or it was abandoned.")
-    item.iconPath = new vscode.ThemeIcon("circle-large-outline")
-
-    return item
-  }
+  item.id = `${folder.key}#${entry.file}`
 
   if (entry.status === "invalid") {
-    item.description = entry.newerFormat ? vscode.l10n.t("Newer format") : vscode.l10n.t("Could not load")
-    item.tooltip = entry.newerFormat ? vscode.l10n.t("Update Swarm Review to open this review.") : entry.reason
+    item.description = vscode.l10n.t("Could not load")
+    item.tooltip = entry.reason
     item.iconPath = new vscode.ThemeIcon("error")
 
     return item
@@ -157,7 +147,7 @@ const childrenOf = (cache: RunCache, node: HistoryNode | undefined): ReadonlyArr
       return runNodes(node.group)
     case "run":
       return node.entry.status === "complete"
-        ? children(node.entry, buildTree(fileValues(node.folder, node.entry.directory, node.entry.run)))
+        ? children(node.entry, buildTree(fileValues(node.folder, node.entry.file, node.entry.run)))
         : []
     case "folder":
       return children(node.entry, node.children)
@@ -177,7 +167,11 @@ const findingItem = (node: Extract<HistoryNode, { kind: "finding" }>): vscode.Tr
   item.description = vscode.l10n.t("line {0}", node.finding.region.startLine)
   item.tooltip = new vscode.MarkdownString().appendText(node.finding.message)
   item.iconPath = new vscode.ThemeIcon(levelIcon[node.finding.level])
-  item.command = { command: OPEN_COMMAND, title: vscode.l10n.t("Open"), arguments: [{ ...node.target, finding: node.finding.guid }] }
+  item.command = {
+    command: OPEN_COMMAND,
+    title: vscode.l10n.t("Open"),
+    arguments: [{ ...node.target, finding: node.entry.run.findings.indexOf(node.finding) }]
+  }
 
   return item
 }

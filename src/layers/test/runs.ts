@@ -109,10 +109,7 @@ const layout = (raw: RawRun): Layout => {
 
 const REPOSITORY = "https://github.com/example/app.git"
 
-const WORK = ".review-history/20261211T081300Z-3fa9/.work"
-
 const BEFORE = {
-  path: `${WORK}/before`,
   label: "v1.0",
   revision: { repositoryUri: REPOSITORY, revisionId: "1111111111111111111111111111111111111111" }
 }
@@ -122,12 +119,11 @@ const states = (afterRevision: boolean): Omit<DiffInfo, "pairs"> =>
     ? {
         before: BEFORE,
         after: {
-          path: `${WORK}/after`,
           label: "main",
           revision: { repositoryUri: REPOSITORY, revisionId: "2222222222222222222222222222222222222222", branch: "main" }
         }
       }
-    : { before: BEFORE, after: { path: "", label: "作業ツリー" } }
+    : { before: BEFORE, after: { workingTree: "", label: "作業ツリー" } }
 
 export const toRun = (raw: RawRun): ReviewRun => {
   const { artifacts, pairs } = layout(raw)
@@ -141,12 +137,10 @@ export const toRun = (raw: RawRun): ReviewRun => {
     criteria: raw.criteria.map((id, at) => ({
       id,
       name: `観点 ${id}`,
-      help: at === 0 ? `# 観点 ${id}\n\n**太字**の説明\n\n${"`".repeat(4)}c\nif (a) { b }\n${"`".repeat(4)}\n` : "",
       completed: raw.successful || at > 0
     })),
     artifacts,
-    findings: (findable.length === 0 ? [] : raw.findings).map((finding, at) => ({
-      guid: `00000000-0000-4000-8000-${String(at).padStart(12, "0")}`,
+    findings: (findable.length === 0 ? [] : raw.findings).map((finding) => ({
       criterionId: raw.criteria[finding.criterion % raw.criteria.length] ?? "",
       level: finding.level,
       message: finding.message,
@@ -157,7 +151,17 @@ export const toRun = (raw: RawRun): ReviewRun => {
 
   return raw.kind === "diff"
     ? { ...record, kind: raw.kind, diff: { ...states(raw.afterRevision === true), pairs } }
-    : { ...record, kind: raw.kind, targets: ["src", ...raw.files.slice(0, 1).filter((path) => !isWithin(path, "src"))].toSorted() }
+    : {
+        ...record,
+        kind: raw.kind,
+        targets: [
+          { path: "src", directory: true },
+          ...raw.files
+            .slice(0, 1)
+            .filter((path) => !isWithin(path, "src"))
+            .map((path) => ({ path, directory: false }))
+        ].toSorted((left, right) => (left.path < right.path ? -1 : 1))
+      }
 }
 
 export const sampleRun: ReviewRun = toRun({

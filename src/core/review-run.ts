@@ -1,8 +1,10 @@
 import { folderUri, isWithin, pathToUri } from "./paths.ts"
 
-export const FORMAT_VERSION = 1
+export const RESULT_EXTENSION = ".sarif"
 
-export const RESULTS_FILE = "results.sarif"
+export const resultFile = (historyFolder: string, runId: string): string => `${historyFolder}/${runId}${RESULT_EXTENSION}`
+
+export const isResultFile = (name: string): boolean => name.length > RESULT_EXTENSION.length && name.endsWith(RESULT_EXTENSION)
 
 export type ReviewKind = "paths" | "diff"
 
@@ -17,10 +19,14 @@ export interface Region {
   readonly endColumn?: number
 }
 
+export interface Target {
+  readonly path: string
+  readonly directory: boolean
+}
+
 export interface Criterion {
   readonly id: string
   readonly name: string
-  readonly help: string
   readonly completed: boolean
 }
 
@@ -31,7 +37,6 @@ export interface Artifact {
 }
 
 export interface Finding {
-  readonly guid: string
   readonly criterionId: string
   readonly level: Level
   readonly message: string
@@ -70,28 +75,20 @@ export interface Revision {
   readonly branch?: string
 }
 
-export interface DiffState {
-  readonly path: string
+export interface DiffBaseline {
   readonly label?: string
-  readonly revision?: Revision
-}
-
-export interface DiffBaseline extends DiffState {
   readonly revision: Revision
 }
+
+export type DiffState =
+  | (DiffBaseline & { readonly workingTree?: never })
+  | { readonly label?: string; readonly workingTree: string; readonly revision?: never }
 
 export interface DiffInfo {
   readonly before: DiffBaseline
   readonly after: DiffState
   readonly pairs: ReadonlyArray<DiffPair>
 }
-
-const SNAPSHOT_DIR = "snapshot"
-
-export const snapshotPath = (side: DiffSide | undefined, path: string): string =>
-  side === undefined ? `${SNAPSHOT_DIR}/${path}` : `${SNAPSHOT_DIR}/${side}/${path}`
-
-export const artifactKey = (artifact: Artifact): string => snapshotPath(artifact.side, artifact.path)
 
 export const SOURCE_ROOT = "%SRCROOT%"
 
@@ -112,7 +109,7 @@ interface RunRecord {
 }
 
 export type ReviewRun =
-  | (RunRecord & { readonly kind: "paths"; readonly targets: ReadonlyArray<string> })
+  | (RunRecord & { readonly kind: "paths"; readonly targets: ReadonlyArray<Target> })
   | (RunRecord & { readonly kind: "diff"; readonly diff: DiffInfo })
 
 const SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -127,13 +124,15 @@ const fenced = (markdown: string): string => {
   return `${fence}markdown\n${markdown}\n${fence}`
 }
 
-const helpJson = (criterion: Criterion) => ({ text: escapeBraces(criterion.name), markdown: escapeBraces(fenced(criterion.help)) })
+const helpJson = (criterion: Criterion, markdown: string) => ({
+  text: escapeBraces(criterion.name),
+  markdown: escapeBraces(fenced(markdown))
+})
 
 const locationOf = (side: DiffSide | undefined, path: string) => ({ uri: pathToUri(path), uriBaseId: baseIdOf(side) })
 
 const stateJson = (state: DiffState) => ({
-  uri: folderUri(state.path),
-  uriBaseId: SOURCE_ROOT,
+  ...(state.workingTree === undefined ? {} : { uri: folderUri(state.workingTree), uriBaseId: SOURCE_ROOT }),
   ...(state.label === undefined ? {} : { description: { text: state.label } })
 })
 
@@ -166,11 +165,16 @@ const pairOf = (run: ReviewRun, artifact: Artifact, at: number): DiffPair | unde
   return owner === undefined ? undefined : run.diff.pairs[owner]
 }
 
-const previousOf = (run: ReviewRun, artifact: Artifact, pair: DiffPair | undefined) => {
+const previousOf = (run: ReviewRun, pair: DiffPair | undefined) => {
   const before = pair?.before ?? null
-  const source = before === null ? undefined : run.artifacts[before]
 
-  if (before === null || source === undefined || source.path === artifact.path) {
+  if (before === null) {
+    return {}
+  }
+
+  const source = run.artifacts[before]
+
+  if (source === undefined) {
     return {}
   }
 
@@ -178,7 +182,7 @@ const previousOf = (run: ReviewRun, artifact: Artifact, pair: DiffPair | undefin
 }
 
 const isScanned = (run: ReviewRun, artifact: Artifact, pair: DiffPair | undefined): boolean =>
-  run.kind === "paths" ? run.targets.some((target) => isWithin(artifact.path, target)) : pair !== undefined
+  run.kind === "paths" ? run.targets.some((target) => isWithin(artifact.path, target.path)) : pair !== undefined
 
 const scanRole = (run: ReviewRun, artifact: Artifact, pair: DiffPair | undefined, at: number) => {
   if (isScanned(run, artifact, pair)) return ["analysisTarget" as const]
@@ -195,15 +199,18 @@ const artifactJson = (run: ReviewRun, artifact: Artifact, at: number) => {
     location: locationOf(artifact.side, artifact.path),
     ...(roles.length === 0 ? {} : { roles }),
     contents: { text: artifact.contents },
-    ...previousOf(run, artifact, pair)
+    ...previousOf(run, pair)
   }
 }
 
 const targetArtifacts = (run: ReviewRun) =>
   run.kind === "paths"
     ? run.targets
-        .filter((target) => !run.artifacts.some((artifact) => artifact.path === target))
-        .map((target) => ({ location: locationOf(undefined, target), roles: ["analysisTarget" as const] }))
+        .filter((target) => !run.artifacts.some((artifact) => artifact.path === target.path))
+        .map((target) => ({
+          location: locationOf(undefined, target.path),
+          roles: target.directory ? ["analysisTarget" as const, "directory" as const] : ["analysisTarget" as const]
+        }))
     : []
 
 const unfinished = (run: ReviewRun) =>
@@ -220,7 +227,7 @@ const invocationJson = (run: ReviewRun) => ({
   toolExecutionNotifications: unfinished(run)
 })
 
-export const toSarif = (run: ReviewRun) => ({
+export const toSarif = (run: ReviewRun, help: ReadonlyMap<string, string>) => ({
   $schema: SCHEMA_URI,
   version: "2.1.0" as const,
   runs: [
@@ -230,11 +237,11 @@ export const toSarif = (run: ReviewRun) => ({
           name: run.tool.name,
           version: run.tool.version,
           informationUri: INFORMATION_URI,
-          rules: run.criteria.map((criterion) => ({
-            id: criterion.id,
-            name: criterion.name,
-            ...(criterion.help === "" ? {} : { help: helpJson(criterion) })
-          }))
+          rules: run.criteria.map((criterion) => {
+            const markdown = help.get(criterion.id) ?? ""
+
+            return { id: criterion.id, name: criterion.name, ...(markdown === "" ? {} : { help: helpJson(criterion, markdown) }) }
+          })
         }
       },
       invocations: [invocationJson(run)],
@@ -245,7 +252,6 @@ export const toSarif = (run: ReviewRun) => ({
         const artifact = run.artifacts[finding.artifactIndex]
 
         return {
-          guid: finding.guid,
           ruleId: finding.criterionId,
           ruleIndex: run.criteria.findIndex((criterion) => criterion.id === finding.criterionId),
           level: finding.level,
@@ -263,14 +269,10 @@ export const toSarif = (run: ReviewRun) => ({
           ]
         }
       }),
-      properties: {
-        reviewRun: {
-          formatVersion: FORMAT_VERSION,
-          ...(run.kind === "diff" ? { baseRevision: run.diff.before.revision } : {})
-        }
-      }
+      ...(run.kind === "diff" ? { properties: { reviewRun: { baseRevision: run.diff.before.revision } } } : {})
     }
   ]
 })
 
-export const renderSarif = (run: ReviewRun): string => `${JSON.stringify(toSarif(run), undefined, 2)}\n`
+export const renderSarif = (run: ReviewRun, help: ReadonlyMap<string, string>): string =>
+  `${JSON.stringify(toSarif(run, help), undefined, 2)}\n`
