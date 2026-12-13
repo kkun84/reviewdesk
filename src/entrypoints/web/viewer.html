@@ -1,0 +1,267 @@
+<!doctype html>
+<html>
+  <head>
+    <meta charset="utf-8" />
+    <meta name="viewport" content="width=device-width, initial-scale=1" />
+    <meta name="color-scheme" content="light dark" />
+    <title>swarm-review</title>
+    <style>
+      :root {
+        --bg: Canvas;
+        --fg: CanvasText;
+        --muted: color-mix(in srgb, CanvasText 60%, Canvas);
+        --line: color-mix(in srgb, CanvasText 15%, Canvas);
+        --panel: color-mix(in srgb, CanvasText 4%, Canvas);
+        --accent: #0969da;
+        --added: color-mix(in srgb, #1a7f37 14%, Canvas);
+        --removed: color-mix(in srgb, #cf222e 14%, Canvas);
+        --mark: color-mix(in srgb, #d4a72c 45%, Canvas);
+        --error: #cf222e;
+        --warning: #9a6700;
+        --note: #0969da;
+        font-family: system-ui, sans-serif;
+        font-size: 14px;
+        line-height: 1.5;
+        color: var(--fg);
+        background: var(--bg);
+      }
+      body {
+        margin: 0;
+      }
+      button {
+        font: inherit;
+        cursor: pointer;
+      }
+      textarea {
+        display: block;
+        width: 100%;
+        box-sizing: border-box;
+        margin-top: 4px;
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+      }
+      .start {
+        max-width: 720px;
+        margin: 0 auto;
+        padding: 24px 16px;
+      }
+      .start label {
+        display: block;
+        margin: 16px 0 8px;
+        font-weight: 600;
+      }
+      .start input[type="file"] {
+        display: block;
+        margin-top: 4px;
+        font-weight: normal;
+      }
+      [role="alert"] {
+        color: var(--error);
+      }
+      .toolbar {
+        position: sticky;
+        top: 0;
+        z-index: 1;
+        display: flex;
+        flex-wrap: wrap;
+        align-items: center;
+        gap: 8px;
+        padding: 8px 16px;
+        border-bottom: 1px solid var(--line);
+        background: var(--bg);
+      }
+      .toolbar h1 {
+        margin: 0 auto 0 0;
+        font-size: 16px;
+        overflow-wrap: anywhere;
+      }
+      .copy-failed,
+      .summary {
+        padding: 8px 16px;
+        border-bottom: 1px solid var(--line);
+      }
+      .summary p {
+        margin: 0 0 4px;
+      }
+      .summary .subject {
+        font-weight: 600;
+        overflow-wrap: anywhere;
+      }
+      .summary .facts {
+        color: var(--muted);
+      }
+      .summary ul {
+        margin: 4px 0;
+      }
+      .panes {
+        display: grid;
+        grid-template-columns: minmax(200px, 280px) 1fr;
+        align-items: start;
+      }
+      .files {
+        position: sticky;
+        top: 49px;
+        max-height: calc(100vh - 49px);
+        overflow: auto;
+        padding: 8px;
+        border-right: 1px solid var(--line);
+        background: var(--panel);
+      }
+      .files h2 {
+        margin: 0 0 4px;
+        font-size: 13px;
+        color: var(--muted);
+      }
+      .files ul {
+        margin: 0;
+        padding-left: 12px;
+        list-style: none;
+      }
+      .files > ul {
+        padding-left: 0;
+      }
+      .files .folder-name {
+        color: var(--muted);
+      }
+      .files button {
+        display: flex;
+        gap: 8px;
+        justify-content: space-between;
+        width: 100%;
+        padding: 2px 6px;
+        border: 0;
+        border-radius: 4px;
+        text-align: left;
+        color: inherit;
+        background: none;
+      }
+      .files button:hover {
+        background: var(--line);
+      }
+      .files button[aria-current="true"] {
+        color: Canvas;
+        background: var(--accent);
+      }
+      .files .file-name {
+        overflow-wrap: anywhere;
+      }
+      .files .count {
+        flex: none;
+        opacity: 0.75;
+      }
+      .code-pane {
+        min-width: 0;
+      }
+      .code-pane .path {
+        margin: 0;
+        padding: 8px 16px;
+        font-size: 14px;
+        font-family: ui-monospace, monospace;
+        overflow-wrap: anywhere;
+      }
+      .code-pane .from {
+        font-weight: normal;
+        color: var(--muted);
+      }
+      .hint {
+        padding: 16px;
+        color: var(--muted);
+      }
+      .code-view {
+        overflow-x: auto;
+      }
+      .lines {
+        width: 100%;
+        border-collapse: collapse;
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+      }
+      .lines td {
+        padding: 0 8px;
+        vertical-align: top;
+      }
+      .lines .num {
+        width: 1%;
+        text-align: right;
+        color: var(--muted);
+        user-select: none;
+        white-space: nowrap;
+      }
+      .lines .sign {
+        width: 1%;
+        padding: 0 4px;
+        user-select: none;
+      }
+      .lines .code {
+        white-space: pre;
+      }
+      .lines .added {
+        background: var(--added);
+      }
+      .lines .removed {
+        background: var(--removed);
+      }
+      mark {
+        color: inherit;
+        background: var(--mark);
+      }
+      .finding-row td {
+        padding: 4px 8px 8px;
+      }
+      .findings {
+        display: grid;
+        gap: 8px;
+      }
+      .finding,
+      .out-of-range .finding {
+        max-width: 720px;
+        margin: 0;
+        padding: 6px 10px;
+        border: 1px solid var(--line);
+        border-left: 4px solid var(--note);
+        border-radius: 4px;
+        font-family: system-ui, sans-serif;
+        font-size: 13px;
+        background: var(--bg);
+      }
+      .out-of-range {
+        display: grid;
+        gap: 8px;
+        padding: 8px 16px;
+      }
+      .finding.level-error {
+        border-left-color: var(--error);
+      }
+      .finding.level-warning {
+        border-left-color: var(--warning);
+      }
+      .finding-head {
+        display: flex;
+        gap: 8px;
+        font-weight: 600;
+      }
+      .finding .level {
+        color: var(--muted);
+      }
+      .finding .message {
+        margin: 4px 0 0;
+        white-space: pre-wrap;
+      }
+      @media (max-width: 720px) {
+        .panes {
+          grid-template-columns: 1fr;
+        }
+        .files {
+          position: static;
+          max-height: none;
+          border-right: 0;
+          border-bottom: 1px solid var(--line);
+        }
+      }
+    </style>
+  </head>
+  <body>
+    <div id="app"></div>
+    <script type="module" src="./viewer.ts"></script>
+  </body>
+</html>

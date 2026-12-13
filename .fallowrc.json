@@ -1,7 +1,7 @@
 // 既定から変えた設定の理由はdocs/lint-history.mdにある。
 {
   "$schema": "./node_modules/fallow/schema.json",
-  "entry": ["src/entrypoints/extension/extension.ts", "src/entrypoints/cli/swarm-review.ts"],
+  "entry": ["src/entrypoints/extension/extension.ts", "src/entrypoints/cli/swarm-review.ts", "src/entrypoints/web/viewer.ts"],
   // 拡張機能の外で動く道具。テスト、E2E、ビルドやlintのスクリプト。
   "supportEntry": ["scripts/*.ts", "scripts/lint/*/cli.ts", "e2e/**/*.spec.ts", "*.config.ts", "src/**/*.test.ts", "scripts/**/*.test.ts"],
   "ignorePatterns": [
@@ -16,7 +16,7 @@
     ".ref/**",
     "tools/oxlint/anti-slop/**"
   ],
-  // @effect/language-serviceはtsconfig.jsonのプラグインとして読み込むので、fallowからは使っているように見えない。
+  // @effect/language-serviceはtsconfig.base.jsonのプラグインとして読み込むので、fallowからは使っているように見えない。
   // @oxlint/pluginsは.oxlintrc.jsonのjsPluginsが読む、tools/oxlint/anti-slopのルールが使う。
   "ignoreDependencies": ["@effect/language-service", "@oxlint/plugins"],
   "rulePacks": ["architecture.rules.json"],
@@ -55,6 +55,11 @@
         "name": "layers-test",
         "patterns": ["src/layers/test/**"]
       },
+      // HTMLのビューアー。ブラウザーで動く。
+      {
+        "name": "layers-web",
+        "patterns": ["src/layers/web/**"]
+      },
       {
         "name": "entrypoints-extension",
         "patterns": ["src/entrypoints/extension/**"]
@@ -63,6 +68,10 @@
       {
         "name": "entrypoints-cli",
         "patterns": ["src/entrypoints/cli/**"]
+      },
+      {
+        "name": "entrypoints-web",
+        "patterns": ["src/entrypoints/web/**"]
       },
       {
         "name": "e2e",
@@ -95,6 +104,10 @@
         "allow": ["services", "core", "layers-test"]
       },
       {
+        "from": "layers-web",
+        "allow": ["core", "layers-web"]
+      },
+      {
         "from": "entrypoints-extension",
         "allow": ["layers-vscode", "services", "core"]
       },
@@ -103,8 +116,12 @@
         "allow": ["layers-node", "services", "core"]
       },
       {
+        "from": "entrypoints-web",
+        "allow": ["layers-web", "core"]
+      },
+      {
         "from": "unit-tests",
-        "allow": ["core", "services", "layers-test", "layers-node", "unit-tests"]
+        "allow": ["core", "services", "layers-test", "layers-node", "layers-web", "unit-tests"]
       },
       {
         "from": "e2e",

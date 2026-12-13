@@ -1,44 +1,71 @@
-import { mkdir, rm, writeFile } from "node:fs/promises"
+import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
 import { fileURLToPath } from "node:url"
 import { rolldown } from "rolldown"
 
-interface Target {
+interface Source {
   readonly input: string
-  readonly output: string
   readonly minify: boolean
+  readonly platform: "node" | "browser"
+}
+
+interface Target extends Source {
+  readonly output: string
 }
 
 const targets: ReadonlyArray<Target> = [
-  { input: "src/entrypoints/extension/extension.ts", output: "dist/extension.js", minify: true },
+  { input: "src/entrypoints/extension/extension.ts", output: "dist/extension.js", minify: true, platform: "node" },
   {
     input: "src/entrypoints/cli/swarm-review.ts",
     output: "skills/swarm-review/scripts/swarm-review.mjs",
-    minify: false
+    minify: false,
+    platform: "node"
   }
 ]
 
 const path = (relative: string): string => fileURLToPath(new URL(`../${relative}`, import.meta.url))
 
-const bundle = async (target: Target): Promise<void> => {
-  const build = await rolldown({ input: path(target.input), platform: "node", external: ["vscode"], logLevel: "warn" })
+const VIEWER_SCRIPT = '<script type="module" src="./viewer.ts"></script>'
+
+const bundleCode = async (source: Source): Promise<string> => {
+  const build = await rolldown({ input: path(source.input), platform: source.platform, external: ["vscode"], logLevel: "warn" })
 
   try {
     const { output } = await build.generate({
       format: "esm",
-      minify: target.minify,
+      minify: source.minify,
       comments: { legal: false },
       codeSplitting: false
     })
 
-    await mkdir(path(target.output.replace(/\/[^/]+$/u, "")), { recursive: true })
-    await writeFile(path(target.output), output[0].code)
+    return output[0].code
   } finally {
     await build.close()
   }
+}
+
+const write = async (output: string, contents: string): Promise<void> => {
+  await mkdir(path(output.replace(/\/[^/]+$/u, "")), { recursive: true })
+  await writeFile(path(output), contents)
+}
+
+const bundle = async (target: Target): Promise<void> => {
+  await write(target.output, await bundleCode(target))
+}
+
+const buildViewer = async (): Promise<void> => {
+  const template = await readFile(path("src/entrypoints/web/viewer.html"), "utf8")
+  const code = await bundleCode({ input: "src/entrypoints/web/viewer.ts", minify: true, platform: "browser" })
+
+  if (!template.includes(VIEWER_SCRIPT)) throw new Error(`src/entrypoints/web/viewer.htmlに${VIEWER_SCRIPT}がありません`)
+
+  await write(
+    "dist/swarm-review-viewer.html",
+    template.replace(VIEWER_SCRIPT, () => `<script type="module">${code.replaceAll("</script", "<\\/script")}</script>`)
+  )
 }
 
 await rm(path("dist"), { recursive: true, force: true })
 
 await rm(path("skills/swarm-review/scripts"), { recursive: true, force: true })
 
-await Promise.all(targets.map((target) => bundle(target)))
+await Promise.all([...targets.map((target) => bundle(target)), buildViewer()])
