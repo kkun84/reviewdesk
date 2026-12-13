@@ -21,7 +21,7 @@ export const rangeToRegion = (range: EditorRange): Region => ({
   ...(range.endCharacter === undefined ? {} : { endColumn: range.endCharacter + 1 })
 })
 
-export interface FittedRange {
+interface FittedRange {
   readonly range: EditorRange
   readonly outOfRange: boolean
 }

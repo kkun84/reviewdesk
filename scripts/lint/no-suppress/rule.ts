@@ -1,7 +1,7 @@
 import { lineColumnAt } from "../shared/text.ts"
 import { extname } from "node:path"
 
-export interface Finding {
+interface Finding {
   readonly file: string
   readonly line: number
   readonly column: number

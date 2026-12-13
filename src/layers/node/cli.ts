@@ -49,7 +49,7 @@ type BeginOutput = {
 
 type CliOutput = { readonly ok: false; readonly error: string } | BeginOutput | ({ readonly ok: true } & FinishResult)
 
-export interface CliResult {
+interface CliResult {
   readonly exitCode: number
   readonly output: CliOutput
 }

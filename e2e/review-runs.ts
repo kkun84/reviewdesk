@@ -73,7 +73,7 @@ interface DiffJson {
   readonly changes: ReadonlyArray<{ readonly status: string; readonly before?: string; readonly after?: string }>
 }
 
-export interface ReviewInput {
+interface ReviewInput {
   readonly files: Readonly<Record<string, string>>
   readonly begin: ReadonlyArray<string>
   readonly findings: Readonly<Record<string, ReadonlyArray<unknown>>>

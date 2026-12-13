@@ -7,7 +7,7 @@ import { parseArtifactUri, SCHEME, type ArtifactRef } from "./artifact-uri.ts"
 const contentsOf = (cache: RunCache, ref: ArtifactRef): string =>
   ref.artifact === null ? "" : (cache.run(ref.folder, ref.file)?.artifacts[ref.artifact]?.contents ?? "")
 
-export const artifactContentProvider = (cache: RunCache): vscode.TextDocumentContentProvider & vscode.Disposable => {
+export const artifactDocuments = (cache: RunCache): vscode.Disposable => {
   const changed = new vscode.EventEmitter<vscode.Uri>()
 
   const subscription = cache.onDidChange(() => {
@@ -16,7 +16,7 @@ export const artifactContentProvider = (cache: RunCache): vscode.TextDocumentCon
     }
   })
 
-  return {
+  const provider: vscode.TextDocumentContentProvider = {
     onDidChange: changed.event,
     provideTextDocumentContent: (uri) => {
       const ref = parseArtifactUri(uri)
@@ -26,12 +26,10 @@ export const artifactContentProvider = (cache: RunCache): vscode.TextDocumentCon
       }
 
       return contentsOf(cache, ref)
-    },
-    dispose: () => {
-      subscription.dispose()
-      changed.dispose()
     }
   }
+
+  return vscode.Disposable.from(vscode.workspace.registerTextDocumentContentProvider(SCHEME, provider), subscription, changed)
 }
 
 const findingsOf = (run: ReviewRun, ref: ArtifactRef): ReadonlyArray<Finding> =>
@@ -40,7 +38,7 @@ const findingsOf = (run: ReviewRun, ref: ArtifactRef): ReadonlyArray<Finding> =>
 const lineLengthsOf = (document: vscode.TextDocument): ReadonlyArray<number> =>
   Array.from({ length: document.lineCount }, (_, line) => document.lineAt(line).text.length)
 
-export interface FindingRange {
+interface FindingRange {
   readonly range: vscode.Range
   readonly outOfRange: boolean
 }
@@ -165,22 +163,16 @@ export const findingComments = (cache: RunCache): vscode.Disposable => {
     decorate()
   }
 
-  const disposables: ReadonlyArray<vscode.Disposable> = [
+  const disposable = vscode.Disposable.from(
     vscode.workspace.onDidOpenTextDocument(show),
     vscode.workspace.onDidCloseTextDocument(hide),
     vscode.window.onDidChangeVisibleTextEditors(decorate),
     cache.onDidChange(refresh),
     controller,
     decoration
-  ]
+  )
 
   refresh()
 
-  return {
-    dispose: () => {
-      for (const disposable of disposables) disposable.dispose()
-    }
-  }
+  return disposable
 }
-
-export { SCHEME }

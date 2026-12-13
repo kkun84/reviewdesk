@@ -13,7 +13,7 @@ import {
   type Target
 } from "./review-run.ts"
 
-export interface ArtifactLocation {
+interface ArtifactLocation {
   readonly side: DiffSide | undefined
   readonly path: string
 }
@@ -28,7 +28,7 @@ export interface LoadedArtifact extends ArtifactNeed {
   readonly contents: string
 }
 
-export interface ArtifactPlan {
+interface ArtifactPlan {
   readonly needs: ReadonlyArray<ArtifactNeed>
   readonly findingAt: ReadonlyArray<number>
   readonly pairs: ReadonlyArray<DiffPair>
@@ -111,7 +111,7 @@ export const planArtifacts = (subject: Subject, drafts: ReadonlyArray<FindingDra
   }
 }
 
-export interface AssembleInput {
+interface AssembleInput {
   readonly manifest: Manifest
   readonly subject: Subject
   readonly plan: ArtifactPlan

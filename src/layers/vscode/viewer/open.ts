@@ -4,7 +4,7 @@ import { localTimeLabel } from "../../../core/run-view.ts"
 import { findingRange } from "./artifact-documents.ts"
 import { artifactUri } from "./artifact-uri.ts"
 
-export interface OpenTarget {
+interface OpenTarget {
   readonly folder: string
   readonly file: string
   readonly artifact?: number | undefined

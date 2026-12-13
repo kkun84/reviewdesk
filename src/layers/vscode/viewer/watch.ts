@@ -58,12 +58,10 @@ export const watchHistory = (reload: () => void): vscode.Disposable => {
     vscode.workspace.onDidChangeWorkspaceFolders(watch)
   ]
 
-  return {
-    dispose: () => {
-      clearTimeout(timer)
-      unwatch()
+  return new vscode.Disposable(() => {
+    clearTimeout(timer)
+    unwatch()
 
-      for (const subscription of subscriptions) subscription.dispose()
-    }
-  }
+    for (const subscription of subscriptions) subscription.dispose()
+  })
 }

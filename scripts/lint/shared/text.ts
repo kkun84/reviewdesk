@@ -1,4 +1,4 @@
-export interface LineColumn {
+interface LineColumn {
   readonly line: number
   readonly column: number
 }

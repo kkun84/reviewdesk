@@ -111,7 +111,7 @@ oxlintの`ignorePatterns`の`examples`と同じ理由です。サンプルはど
 
 ### `ignoreDependencies`
 
-`@effect/language-service`、`@effect/tsgo`、`@oxlint/plugins`だけを入れています。1つ目はtsconfigのプラグイン、2つ目は`scripts/typecheck.ts`が実行ファイルとして呼びます。3つ目は、`.oxlintrc.json`の`jsPlugins`が読み込むanti-slopのルールが使います。どれもimportの解析では使用を検出できません。
+`@effect/language-service`と`@oxlint/plugins`だけを入れています。1つ目はtsconfigのプラグインです。2つ目は、`.oxlintrc.json`の`jsPlugins`が読み込むanti-slopのルールが使います。どちらもimportの解析では使用を検出できません。
 
 ここに依存を足すと未使用の依存を見逃すので、importで検出できないものだけを入れます。
 

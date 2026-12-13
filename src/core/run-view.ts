@@ -1,6 +1,6 @@
 import { isResultFile, pairWithAfter, type Finding, type ReviewRun } from "./review-run.ts"
 
-export interface FileFindings {
+interface FileFindings {
   readonly path: string
   readonly artifact?: number
   readonly pair?: number

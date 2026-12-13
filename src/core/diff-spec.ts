@@ -22,7 +22,7 @@ export interface DiffSpec {
   readonly changes: ReadonlyArray<DiffChange>
 }
 
-export type DiffSpecResult = { readonly ok: true; readonly spec: DiffSpec } | { readonly ok: false; readonly errors: ReadonlyArray<string> }
+type DiffSpecResult = { readonly ok: true; readonly spec: DiffSpec } | { readonly ok: false; readonly errors: ReadonlyArray<string> }
 
 export const readRevision = (json: JsonObject, path: string): Read<Revision> =>
   Result.gen(function* () {
