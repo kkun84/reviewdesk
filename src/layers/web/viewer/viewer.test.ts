@@ -1,28 +1,24 @@
 import { describe, it } from "@effect/vitest"
 import { Effect } from "effect"
-import { Component } from "effect/ui"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import { renderSarif } from "../../../core/review-run.ts"
+import { subjectLabel } from "../../../core/run-view.ts"
 import { sampleRun, toRun } from "../../test/runs.ts"
-import { CopySarif, DownloadSarif, ReadRun, Viewer, ViewerMessage } from "./viewer.ts"
+import { CopySarif, Viewer, ViewerMessage } from "./viewer.ts"
 
 const sarif = renderSarif(sampleRun)
-const file = new File([sarif], "run.sarif", { type: "application/sarif+json" })
-const chooser = HtmlLocator.label("SARIFファイルを選ぶ")
 const pasteBox = HtmlLocator.role("textbox", { name: "SARIFを貼り付ける" })
+const show = HtmlLocator.role("button", { name: "表示する" })
 
 describe("Viewerで結果を読み込む", () => {
-  it.effect("選んだファイルを読み、実行の概要と最初のファイルの指摘を見せる", () =>
+  it.effect("貼り付けたSARIFの実行の概要と最初のファイルの指摘を見せ、別のSARIFを貼り付ける画面に戻れる", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
-      s.change(chooser, { files: [file] })
-        .expectExact(ReadRun.make({ file }))
-        .expect(HtmlLocator.role("status"))
-        .toHaveText("run.sarifを読み込んでいます…")
-        .resolve(ReadRun, ViewerMessage.ReadRun({ name: "run.sarif", text: sarif }))
-        .expect(HtmlLocator.role("heading", { name: "run.sarif" }))
+      s.type(pasteBox, sarif)
+        .click(show)
+        .expect(HtmlLocator.role("heading", { name: subjectLabel(sampleRun) }))
         .toExist()
         .expect(HtmlLocator.role("heading", { name: "src/app/main.c" }))
         .toExist()
@@ -30,31 +26,7 @@ describe("Viewerで結果を読み込む", () => {
         .toExist()
         .expect(Locator.text("(記録された位置がこのファイルの外です: 42行目)"))
         .toExist()
-    })
-  )
-
-  it.effect("読めないファイルなら、理由を出して選び直せるようにする", () =>
-    Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
-
-      s.change(chooser, { files: [file] })
-        .resolve(ReadRun, ViewerMessage.FailedReadRun({ name: "run.sarif" }))
-        .expect(HtmlLocator.role("alert"))
-        .toHaveText("run.sarifを読み込めませんでした。")
-        .expect(chooser)
-        .toExist()
-    })
-  )
-
-  it.effect("貼り付けたSARIFを見せ、別の結果を開くと最初の画面に戻る", () =>
-    Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
-
-      s.type(pasteBox, sarif)
-        .click(HtmlLocator.role("button", { name: "表示する" }))
-        .expect(HtmlLocator.role("heading", { name: "review.sarif" }))
-        .toExist()
-        .click(HtmlLocator.role("button", { name: "別の結果を開く" }))
+        .click(HtmlLocator.role("button", { name: "別のSARIFを貼り付ける" }))
         .expect(pasteBox)
         .toHaveValue("")
     })
@@ -64,12 +36,7 @@ describe("Viewerで結果を読み込む", () => {
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
-      s.type(pasteBox, "{}")
-        .click(HtmlLocator.role("button", { name: "表示する" }))
-        .expect(HtmlLocator.role("alert"))
-        .toExist()
-        .expect(pasteBox)
-        .toHaveValue("{}")
+      s.type(pasteBox, "{}").click(show).expect(HtmlLocator.role("alert")).toExist().expect(pasteBox).toHaveValue("{}")
     })
   )
 })
@@ -91,7 +58,7 @@ describe("Viewerで差分のレビューを見る", () => {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, diffSarif)
-        .click(HtmlLocator.role("button", { name: "表示する" }))
+        .click(show)
         .expect(Locator.text("// before/a.c"))
         .toExist()
         .expect(Locator.tag("mark"))
@@ -109,7 +76,7 @@ describe("Viewerから結果を持ち出す", () => {
       const copy = HtmlLocator.role("button", { name: "SARIFをコピー" })
 
       s.type(pasteBox, sarif)
-        .click(HtmlLocator.role("button", { name: "表示する" }))
+        .click(show)
         .click(copy)
         .expectExact(CopySarif.make({ text: sarif }))
         .resolve(CopySarif, ViewerMessage.CopiedSarif())
@@ -119,18 +86,6 @@ describe("Viewerから結果を持ち出す", () => {
         .resolve(CopySarif, ViewerMessage.FailedCopySarif())
         .expect(HtmlLocator.role("textbox", { name: "SARIFの中身" }))
         .toHaveValue(sarif)
-    })
-  )
-
-  it.effect("ダウンロードは、読み込んだ時の名前と中身でSARIFのファイルを渡す", () =>
-    Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
-
-      s.change(chooser, { files: [file] })
-        .resolve(ReadRun, ViewerMessage.ReadRun({ name: "run.sarif", text: sarif }))
-        .click(HtmlLocator.role("button", { name: "SARIFをダウンロード" }))
-        .expectExact(DownloadSarif.make({ name: "run.sarif", text: sarif }))
-        .resolve(DownloadSarif, Component.noop)
     })
   )
 })
