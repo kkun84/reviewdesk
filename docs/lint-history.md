@@ -159,12 +159,18 @@ oxlintの`ignorePatterns`の`examples`と同じ理由です。サンプルはど
 
 ### DOMの型を使うコードを`tsconfig.web.json`で検査する
 
-HTMLのビューアーはブラウザーで動くので、DOMの型が要ります。1つの設定の`lib`にDOMを足すと、拡張機能やスキルの書き出しスクリプトのコードからも`document`などの型が見え、Node.jsで動くコードがブラウザーのAPIを使っても型の検査で止まりません。そこで、TypeScriptのプロジェクト参照で設定を分けました。Viteの雛形と同じ形です。
+HTMLのビューアーはブラウザーで動くので、DOMの型が要ります。1つの設定の`lib`にDOMを足すと、拡張機能やスキルの書き出しスクリプトのコードからも`document`などの型が見え、Node.jsで動くコードがブラウザーのAPIを使っても型の検査で止まりません。そこで、TypeScriptのプロジェクト参照で設定を分けました。
 
-- `tsconfig.json`: ファイルを持たず、次の2つを参照するだけ
-- `tsconfig.node.json`: Node.jsで動くコード、テスト、スクリプト。DOMを含めない
+- `tsconfig.json`: Node.jsで動くコード、テスト、スクリプト。DOMを含めない。`tsconfig.web.json`を参照する
 - `tsconfig.web.json`: `src/layers/web`と`src/entrypoints/web`。DOMを含める
 - `tsconfig.base.json`: 2つが共有するコンパイラーの設定と、Effectの診断の設定
+
+ルートの`tsconfig.json`を、ファイルを持たず参照だけを書く形にせず、Node.jsのコードの設定にしているのは、ミューテーションテストの`@mizchi/mutator`が、ミュータントの型検査にいつもルートの`tsconfig.json`を使うためです。参照だけの形では、型検査が`src/core`のファイルを見つけられずに止まります。
+
+参照される側のプロジェクトは`composite`を有効にする決まりです([Project References](https://www.typescriptlang.org/docs/handbook/project-references))。`composite`は宣言ファイルの出力と、使うファイルをすべて`include`に書くことを求めるので、`tsconfig.web.json`は次のようにしています。
+
+- 宣言ファイルだけを`node_modules/.tmp/web`に出す。どこからも使わない
+- ビューアーが読む`src/core`と、ビューアーのテストが読む`src/layers/test/runs.ts`も`include`に書く。`src/core`はDOMを含む設定でも検査されるが、DOMを使えば`tsconfig.json`の検査で止まる
 
 `pnpm typecheck`は`tsgo -b`で両方を検査します。oxlintの型を使う規則も、参照をたどって各ファイルの設定を使います。
 
