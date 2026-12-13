@@ -26,8 +26,18 @@ export interface Target {
 
 export interface Criterion {
   readonly id: string
-  readonly name: string
+  readonly shortDescription: string
   readonly completed: boolean
+}
+
+export interface CriterionDocument {
+  readonly fullDescription: string
+  readonly helpUri?: string
+  readonly body: string
+}
+
+export interface DocumentedCriterion extends Criterion {
+  readonly document: CriterionDocument
 }
 
 export interface Artifact {
@@ -98,19 +108,19 @@ const baseIdOf = (side: DiffSide | undefined): string => (side === undefined ? S
 
 const UNFINISHED_MESSAGE = "この観点のレビューを終えていません"
 
-interface RunRecord {
+interface RunRecord<C extends Criterion> {
   readonly tool: { readonly name: string; readonly version: string }
   readonly startTime: string
   readonly endTime: string
   readonly successful: boolean
-  readonly criteria: ReadonlyArray<Criterion>
+  readonly criteria: ReadonlyArray<C>
   readonly artifacts: ReadonlyArray<Artifact>
   readonly findings: ReadonlyArray<Finding>
 }
 
-export type ReviewRun =
-  | (RunRecord & { readonly kind: "paths"; readonly targets: ReadonlyArray<Target> })
-  | (RunRecord & { readonly kind: "diff"; readonly diff: DiffInfo })
+export type ReviewRun<C extends Criterion = Criterion> =
+  | (RunRecord<C> & { readonly kind: "paths"; readonly targets: ReadonlyArray<Target> })
+  | (RunRecord<C> & { readonly kind: "diff"; readonly diff: DiffInfo })
 
 const SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
 const INFORMATION_URI = "https://github.com/kkun84/swarm-review"
@@ -124,9 +134,12 @@ const fenced = (markdown: string): string => {
   return `${fence}markdown\n${markdown}\n${fence}`
 }
 
-const helpJson = (criterion: Criterion, markdown: string) => ({
-  text: escapeBraces(criterion.name),
-  markdown: escapeBraces(fenced(markdown))
+const ruleJson = ({ id, shortDescription, document }: DocumentedCriterion) => ({
+  id,
+  shortDescription: { text: escapeBraces(shortDescription) },
+  fullDescription: { text: escapeBraces(document.fullDescription) },
+  ...(document.helpUri === undefined ? {} : { helpUri: document.helpUri }),
+  help: { text: escapeBraces(document.fullDescription), markdown: escapeBraces(fenced(document.body)) }
 })
 
 const locationOf = (side: DiffSide | undefined, path: string) => ({ uri: pathToUri(path), uriBaseId: baseIdOf(side) })
@@ -227,7 +240,7 @@ const invocationJson = (run: ReviewRun) => ({
   toolExecutionNotifications: unfinished(run)
 })
 
-export const toSarif = (run: ReviewRun, help: ReadonlyMap<string, string>) => ({
+export const toSarif = (run: ReviewRun<DocumentedCriterion>) => ({
   $schema: SCHEMA_URI,
   version: "2.1.0" as const,
   runs: [
@@ -236,12 +249,9 @@ export const toSarif = (run: ReviewRun, help: ReadonlyMap<string, string>) => ({
         driver: {
           name: run.tool.name,
           version: run.tool.version,
+          fullName: `${run.tool.name} ${run.tool.version}`,
           informationUri: INFORMATION_URI,
-          rules: run.criteria.map((criterion) => {
-            const markdown = help.get(criterion.id) ?? ""
-
-            return { id: criterion.id, name: criterion.name, ...(markdown === "" ? {} : { help: helpJson(criterion, markdown) }) }
-          })
+          rules: run.criteria.map((criterion) => ruleJson(criterion))
         }
       },
       invocations: [invocationJson(run)],
@@ -274,5 +284,4 @@ export const toSarif = (run: ReviewRun, help: ReadonlyMap<string, string>) => ({
   ]
 })
 
-export const renderSarif = (run: ReviewRun, help: ReadonlyMap<string, string>): string =>
-  `${JSON.stringify(toSarif(run, help), undefined, 2)}\n`
+export const renderSarif = (run: ReviewRun<DocumentedCriterion>): string => `${JSON.stringify(toSarif(run), undefined, 2)}\n`

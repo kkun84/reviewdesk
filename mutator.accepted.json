@@ -159,6 +159,10 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/begin-run.ts:49:28 \"newRunId\" -> \"\""
   },
+  "va6sfv7s4a": {
+    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/front-matter.ts:5:22 /^---\\r?\\n(?:([\\s\\S]*?)\\r?\\n)?---[ \\t]*(?:\\r?\\n|$)/u -> /^---\\r?\\n(?:([\\s\\S]*?)\\r?\\n)?---[ \\t]*(?:\\r?\\n|$)/"
+  },
   "xauwnsahn8": {
     "reason": "Effect.forEachの結果を使わないので、discardの有無で呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/begin-run.ts:109:14 true -> false"

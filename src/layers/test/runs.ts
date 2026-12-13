@@ -1,6 +1,16 @@
 import * as fc from "fast-check"
 import { isWithin } from "../../core/paths.ts"
-import type { Artifact, DiffInfo, DiffPair, DiffStatus, Region, ReviewKind, ReviewRun } from "../../core/review-run.ts"
+import type {
+  Artifact,
+  CriterionDocument,
+  DiffInfo,
+  DiffPair,
+  DiffStatus,
+  Region,
+  ReviewKind,
+  ReviewRun,
+  DocumentedCriterion
+} from "../../core/review-run.ts"
 
 export type RawStatus = DiffStatus | "unchanged"
 
@@ -125,7 +135,20 @@ const states = (afterRevision: boolean): Omit<DiffInfo, "pairs"> =>
       }
     : { before: BEFORE, after: { workingTree: "", label: "作業ツリー" } }
 
-export const toRun = (raw: RawRun): ReviewRun => {
+const FENCE = "`".repeat(4)
+
+const documentOf = (id: string): CriterionDocument => ({
+  fullDescription: `${id}の観点で問題を探す。{0}のような波括弧も文字のまま書く。`,
+  ...(id === "naming" ? { helpUri: "https://example.com/rules/naming" } : {}),
+  body: id === "naming" ? `# 観点 naming\n\n${FENCE}c\nif (a) { b }\n${FENCE}\n` : `# 観点 ${id}\n\n本文\n`
+})
+
+export const withoutDocuments = (run: ReviewRun<DocumentedCriterion>): ReviewRun => ({
+  ...run,
+  criteria: run.criteria.map(({ id, shortDescription, completed }) => ({ id, shortDescription, completed }))
+})
+
+export const toRun = (raw: RawRun): ReviewRun<DocumentedCriterion> => {
   const { artifacts, pairs } = layout(raw)
   const findable = artifacts.flatMap((artifact, at) => (artifact.side === "before" ? [] : [at]))
 
@@ -136,8 +159,9 @@ export const toRun = (raw: RawRun): ReviewRun => {
     successful: raw.successful,
     criteria: raw.criteria.map((id, at) => ({
       id,
-      name: `観点 ${id}`,
-      completed: raw.successful || at > 0
+      shortDescription: `観点 ${id}`,
+      completed: raw.successful || at > 0,
+      document: documentOf(id)
     })),
     artifacts,
     findings: (findable.length === 0 ? [] : raw.findings).map((finding) => ({
@@ -164,7 +188,7 @@ export const toRun = (raw: RawRun): ReviewRun => {
       }
 }
 
-export const sampleRun: ReviewRun = toRun({
+export const sampleRun: ReviewRun<DocumentedCriterion> = toRun({
   kind: "paths",
   successful: true,
   criteria: ["naming"],

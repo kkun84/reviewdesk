@@ -2,10 +2,10 @@ import { differs, pass, violation } from "@tanstack/oracles"
 import type { Log } from "sarif"
 import { assert, describe, expect, it } from "vitest"
 import { observeOutcome, oracleProperty } from "../layers/test/oracles.ts"
-import { contentsOf, rawRun, sampleRun, toRun, type RawRun, type RawStatus } from "../layers/test/runs.ts"
+import { contentsOf, rawRun, sampleRun, toRun, withoutDocuments, type RawRun, type RawStatus } from "../layers/test/runs.ts"
 import { isObject } from "./json-reader.ts"
 import { parseSarif } from "./parse-run.ts"
-import { renderSarif, toSarif, type ReviewRun } from "./review-run.ts"
+import { renderSarif, toSarif, type DocumentedCriterion, type ReviewRun } from "./review-run.ts"
 
 oracleProperty(
   {
@@ -47,14 +47,14 @@ oracleProperty(
       ]
     },
     resolve: toRun,
-    model: (run) => ({ ok: true, run }),
+    model: (run) => ({ ok: true, run: withoutDocuments(run) }),
     driver: (run, observe) => {
       if (run.kind === "diff") observe("reach", "diff")
 
       if (run.findings.length === 0) observe("reach", "no-findings")
 
       if (run.findings.some((finding) => finding.region.startColumn === undefined)) observe("reach", "partial-region")
-      observeOutcome(observe, "parsed", () => parseSarif(renderSarif(run, new Map())))
+      observeOutcome(observe, "parsed", () => parseSarif(renderSarif(run)))
     },
     check: (_run, observations, expected) => {
       const parsed = observations.find((entry) => entry.checkpoint === "parsed")?.value
@@ -76,7 +76,10 @@ oracleProperty(
           entry.checkpoint === "parsed"
             ? {
                 ...entry,
-                value: { ok: true, run: { ...run, findings: run.findings.map((finding) => ({ ...finding, criterionId: "other" })) } }
+                value: {
+                  ok: true,
+                  run: { ...withoutDocuments(run), findings: run.findings.map((finding) => ({ ...finding, criterionId: "other" })) }
+                }
               }
             : entry
         )
@@ -86,7 +89,8 @@ oracleProperty(
       law: "round trip",
       history: { constructed: "差分" },
       corrupt: (trace, run) => {
-        const withoutDiff = run.kind === "diff" ? { ...run, diff: { ...run.diff, pairs: [] } } : run
+        const plain = withoutDocuments(run)
+        const withoutDiff = plain.kind === "diff" ? { ...plain, diff: { ...plain.diff, pairs: [] } } : plain
 
         return trace.map((entry) => (entry.checkpoint === "parsed" ? { ...entry, value: { ok: true, run: withoutDiff } } : entry))
       }
@@ -122,15 +126,13 @@ const setAt = (value: unknown, path: ReadonlyArray<Key>, replacement: unknown): 
   return value
 }
 
-const NO_HELP = new Map<string, string>()
-
-const sarifOf = (run: ReviewRun): unknown => {
-  const parsed: unknown = JSON.parse(renderSarif(run, NO_HELP))
+const sarifOf = (run: ReviewRun<DocumentedCriterion>): unknown => {
+  const parsed: unknown = JSON.parse(renderSarif(run))
 
   return parsed
 }
 
-const edited = (run: ReviewRun, path: ReadonlyArray<Key>, replacement: unknown) =>
+const edited = (run: ReviewRun<DocumentedCriterion>, path: ReadonlyArray<Key>, replacement: unknown) =>
   parseSarif(JSON.stringify(setAt(sarifOf(run), path, replacement)))
 
 const parseEdited = (path: ReadonlyArray<Key>, replacement: unknown) => edited(sampleRun, path, replacement)
@@ -167,13 +169,17 @@ const diffRun = (statuses: ReadonlyArray<RawStatus>, findings: RawRun["findings"
 
 describe("toSarif", () => {
   it("SARIF 2.1.0の型に合い、スキーマとリポジトリのURLを書く", () => {
-    const log: Log = toSarif(sampleRun, NO_HELP)
+    const log: Log = toSarif(sampleRun)
     expect([log.version, log.$schema, log.runs[0]?.tool.driver.informationUri, log.runs[0]?.columnKind]).toStrictEqual([
       "2.1.0",
       "https://json.schemastore.org/sarif-2.1.0.json",
       "https://github.com/kkun84/swarm-review",
       "utf16CodeUnits"
     ])
+  })
+
+  it("道具の名前とバージョンをfullNameに書く", () => {
+    expect(toSarif(sampleRun).runs[0]?.tool.driver.fullName).toBe("swarm-review 0.1.0")
   })
 
   it("指摘に観点の添字を書き、guidは書かない", () => {
@@ -185,7 +191,7 @@ describe("toSarif", () => {
       findings: [{ ...finding(0), criterion: 1 }]
     })
 
-    const result = toSarif(run, NO_HELP).runs[0]?.results[0]
+    const result = toSarif(run).runs[0]?.results[0]
     expect(result).toMatchObject({ ruleId: "perf", ruleIndex: 1 })
     expect(result).not.toHaveProperty("guid")
   })
@@ -200,9 +206,9 @@ describe("toSarif", () => {
     })
 
     assert(written.kind === "paths")
-    const run: ReviewRun = { ...written, targets: [...written.targets, { path: "docs/guide.md", directory: false }] }
+    const run: ReviewRun<DocumentedCriterion> = { ...written, targets: [...written.targets, { path: "docs/guide.md", directory: false }] }
 
-    const [sarifRun] = toSarif(run, NO_HELP).runs
+    const [sarifRun] = toSarif(run).runs
     expect(sarifRun?.artifacts.map((artifact) => [artifact.location.uri, artifact.roles])).toStrictEqual([
       ["README.md", ["analysisTarget"]],
       ["src/app/main.c", ["analysisTarget"]],
@@ -222,23 +228,10 @@ describe("toSarif", () => {
       findings: []
     })
 
-    expect(toSarif(run, NO_HELP).runs[0]?.artifacts.map((artifact) => artifact.location.uri)).toStrictEqual([
+    expect(toSarif(run).runs[0]?.artifacts.map((artifact) => artifact.location.uri)).toStrictEqual([
       "src/lib/a%20b.ts",
       "%E6%97%A5%E6%9C%AC%E8%AA%9E/%E3%83%95%E3%82%A1%E3%82%A4%E3%83%AB.txt",
       "src"
-    ])
-  })
-
-  it("観点ファイルをhelpのmarkdownのコードブロックに、終えていない観点をerrorの通知に書く", () => {
-    const run = toRun({ kind: "paths", successful: false, criteria: ["naming", "perf"], files: ["a.c"], findings: [] })
-    const help = new Map([["naming", `# 命名\n\n${"`".repeat(4)}c\nif (a) { b }\n${"`".repeat(4)}\n`]])
-    const [sarifRun] = toSarif(run, help).runs
-    expect(sarifRun?.tool.driver.rules.map((rule) => rule.help)).toStrictEqual([
-      { text: "観点 naming", markdown: "`````markdown\n# 命名\n\n````c\nif (a) {{ b }}\n````\n\n`````" },
-      undefined
-    ])
-    expect(sarifRun?.invocations[0]?.toolExecutionNotifications).toStrictEqual([
-      { level: "error", message: { text: "この観点のレビューを終えていません" }, associatedRule: { id: "naming", index: 0 } }
     ])
   })
 
@@ -251,13 +244,48 @@ describe("toSarif", () => {
       findings: [{ ...finding(0), message: "if (a) { b }" }]
     })
 
-    expect(toSarif(run, NO_HELP).runs[0]?.results[0]?.message).toStrictEqual({ text: "if (a) {{ b }}" })
+    expect(toSarif(run).runs[0]?.results[0]?.message).toStrictEqual({ text: "if (a) {{ b }}" })
+  })
+})
+
+describe("toSarif の観点", () => {
+  it("観点のIDと、題を短い説明に、説明を詳しい説明とhelpのtextに、本文をhelpのmarkdownのコードブロックに書く", () => {
+    const run = toRun({ kind: "paths", successful: true, criteria: ["naming", "perf"], files: ["a.c"], findings: [] })
+
+    expect(toSarif(run).runs[0]?.tool.driver.rules).toStrictEqual([
+      {
+        id: "naming",
+        shortDescription: { text: "観点 naming" },
+        fullDescription: { text: "namingの観点で問題を探す。{{0}}のような波括弧も文字のまま書く。" },
+        helpUri: "https://example.com/rules/naming",
+        help: {
+          text: "namingの観点で問題を探す。{{0}}のような波括弧も文字のまま書く。",
+          markdown: "`````markdown\n# 観点 naming\n\n````c\nif (a) {{ b }}\n````\n\n`````"
+        }
+      },
+      {
+        id: "perf",
+        shortDescription: { text: "観点 perf" },
+        fullDescription: { text: "perfの観点で問題を探す。{{0}}のような波括弧も文字のまま書く。" },
+        help: {
+          text: "perfの観点で問題を探す。{{0}}のような波括弧も文字のまま書く。",
+          markdown: "```markdown\n# 観点 perf\n\n本文\n\n```"
+        }
+      }
+    ])
+  })
+
+  it("終えていない観点をerrorの通知に書く", () => {
+    const run = toRun({ kind: "paths", successful: false, criteria: ["naming", "perf"], files: ["a.c"], findings: [] })
+    expect(toSarif(run).runs[0]?.invocations[0]?.toolExecutionNotifications).toStrictEqual([
+      { level: "error", message: { text: "この観点のレビューを終えていません" }, associatedRule: { id: "naming", index: 0 } }
+    ])
   })
 })
 
 describe("toSarif の差分", () => {
   it("状態をoriginalUriBaseIdsに、変更の種類をrolesに、変更前のファイルをpreviousに書く", () => {
-    const [sarifRun] = toSarif(diffRun(["renamed", "modified", "unchanged"]), NO_HELP).runs
+    const [sarifRun] = toSarif(diffRun(["renamed", "modified", "unchanged"])).runs
     expect(sarifRun?.originalUriBaseIds).toStrictEqual({
       BEFORE: { description: { text: "v1.0" } },
       AFTER: { uri: "./", uriBaseId: "%SRCROOT%", description: { text: "作業ツリー" } }
@@ -296,7 +324,7 @@ describe("toSarif の差分", () => {
       findings: []
     })
 
-    expect(toSarif(run, NO_HELP).runs[0]?.versionControlProvenance).toStrictEqual([
+    expect(toSarif(run).runs[0]?.versionControlProvenance).toStrictEqual([
       {
         repositoryUri: REPOSITORY,
         revisionId: "2222222222222222222222222222222222222222",
@@ -304,7 +332,7 @@ describe("toSarif の差分", () => {
         mappedTo: { uriBaseId: "AFTER" }
       }
     ])
-    expect(toSarif(run, NO_HELP).runs[0]?.originalUriBaseIds).toStrictEqual({
+    expect(toSarif(run).runs[0]?.originalUriBaseIds).toStrictEqual({
       BEFORE: { description: { text: "v1.0" } },
       AFTER: { description: { text: "main" } }
     })
@@ -321,7 +349,7 @@ describe("parseSarif", () => {
 
   it("パスのレビューの対象を、analysisTargetの役割のうち他の対象の中に無いものから読み、directoryの役割でフォルダと分かる", () => {
     const run = toRun({ kind: "paths", successful: true, criteria: ["naming"], files: ["README.md", "src/app/main.c"], findings: [] })
-    expect(parseSarif(renderSarif(run, NO_HELP))).toMatchObject({
+    expect(parseSarif(renderSarif(run))).toMatchObject({
       ok: true,
       run: {
         targets: [
@@ -334,14 +362,14 @@ describe("parseSarif", () => {
 
   it("uriはパーセントエンコードを戻して読む", () => {
     const run = toRun({ kind: "paths", successful: true, criteria: ["naming"], files: ["a b:c.ts"], findings: [] })
-    const parsed = parseSarif(renderSarif(run, NO_HELP))
+    const parsed = parseSarif(renderSarif(run))
     assert(parsed.ok)
     expect(parsed.run.artifacts.map((artifact) => artifact.path)).toStrictEqual(["a b:c.ts"])
   })
 
   it("errorの通知が付いた観点を、終えていないと読む", () => {
     const run = toRun({ kind: "paths", successful: false, criteria: ["naming", "perf"], files: ["a.c"], findings: [] })
-    const parsed = parseSarif(renderSarif(run, NO_HELP))
+    const parsed = parseSarif(renderSarif(run))
     assert(parsed.ok)
     expect(parsed.run.criteria.map((criterion) => criterion.completed)).toStrictEqual([false, true])
   })
@@ -361,7 +389,7 @@ describe("parseSarif", () => {
   })
 
   it("差分で、組の無い変更後のファイルへの指摘と、削除した変更前のファイルを読む", () => {
-    const parsed = parseSarif(renderSarif(diffRun(["added", "deleted", "unchanged"], [finding(1)]), NO_HELP))
+    const parsed = parseSarif(renderSarif(diffRun(["added", "deleted", "unchanged"], [finding(1)])))
     assert(parsed.ok)
     assert(parsed.run.kind === "diff")
     expect([
@@ -380,7 +408,7 @@ describe("parseSarif", () => {
   })
 
   it("差分で、previousのあるaddedをcopiedとして読み、状態の./をワークスペースそのものとして読む", () => {
-    const parsed = parseSarif(renderSarif(diffRun(["copied"]), NO_HELP))
+    const parsed = parseSarif(renderSarif(diffRun(["copied"])))
     assert(parsed.ok)
     assert(parsed.run.kind === "diff")
     expect([parsed.run.diff.pairs, parsed.run.diff.after.workingTree]).toStrictEqual([[{ status: "copied", before: 0, after: 1 }], ""])
@@ -531,7 +559,7 @@ describe("parseSarif の誤りの場所", () => {
     [["runs", 0, "tool", "driver", "name"], DELETE],
     [["runs", 0, "tool", "driver", "version"], DELETE],
     [[...RULE, "id"], DELETE],
-    [[...RULE, "name"], DELETE],
+    [[...RULE, "shortDescription"], DELETE],
     [["runs", 0, "invocations"], "x"],
     [["runs", 0, "invocations", 0], "x"],
     [["runs", 0, "invocations", 0, "startTimeUtc"], DELETE],

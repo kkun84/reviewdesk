@@ -1,10 +1,11 @@
-import { DateTime, Effect } from "effect"
+import { DateTime, Effect, Result } from "effect"
 import { assemble, planArtifacts, type LoadedArtifact, type ArtifactNeed } from "../core/assemble.ts"
 import { joinPath } from "../core/paths.ts"
 import { renderSarif, resultFile } from "../core/review-run.ts"
 import { decodeText, isBinary } from "../core/text.ts"
-import { InvalidFindings, MissingFindings, type FinishError } from "./errors.ts"
+import { InvalidFindings, InvalidManifest, MissingFindings, type FinishError } from "./errors.ts"
 import { FileStore } from "./ports.ts"
+import { parseCriterionFile } from "./read-criteria.ts"
 import { readAllFindings, readManifest, readSubject, stateName } from "./run-state.ts"
 
 export interface FinishOptions {
@@ -69,19 +70,24 @@ export const finishRun = Effect.fn("finishRun")(function* (options: FinishOption
     return yield* new InvalidFindings({ errors: problems, missing: [] })
   }
 
-  const help = new Map(
-    yield* Effect.forEach(manifest.criteria, (criterion) =>
-      store.read(joinPath(workDirectory, criterion.snapshot)).pipe(Effect.map((bytes) => [criterion.id, decodeText(bytes)] as const))
+  const criteria = yield* Effect.forEach(manifest.criteria, (criterion) =>
+    store.read(joinPath(workDirectory, criterion.snapshot)).pipe(
+      Effect.flatMap((bytes) =>
+        Result.match(parseCriterionFile(decodeText(bytes), criterion.snapshot), {
+          onSuccess: ({ document }) => Effect.succeed({ id: criterion.id, shortDescription: criterion.shortDescription, document }),
+          onFailure: (reasons) => Effect.fail(new InvalidManifest({ workDirectory, detail: reasons.join("\n") }))
+        })
+      )
     )
   )
 
   const endTime = DateTime.formatIso(yield* DateTime.now)
   const artifacts = loaded.flatMap((item) => item.loaded)
-  const run = assemble({ manifest, subject, plan, loaded: artifacts, findings, endTime, missing })
+  const run = assemble({ manifest, criteria, subject, plan, loaded: artifacts, findings, endTime, missing })
 
   const file = resultFile(manifest.historyFolder, manifest.runId)
   const temporary = `${file}.tmp`
-  yield* store.write(temporary, new TextEncoder().encode(renderSarif(run, help)))
+  yield* store.write(temporary, new TextEncoder().encode(renderSarif(run)))
   yield* store.rename(temporary, file)
   yield* store.remove(workDirectory)
 

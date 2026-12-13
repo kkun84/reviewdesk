@@ -8,6 +8,7 @@ import {
   type DiffInfo,
   type DiffPair,
   type DiffSide,
+  type DocumentedCriterion,
   type Finding,
   type ReviewRun,
   type Target
@@ -113,6 +114,7 @@ export const planArtifacts = (subject: Subject, drafts: ReadonlyArray<FindingDra
 
 interface AssembleInput {
   readonly manifest: Manifest
+  readonly criteria: ReadonlyArray<Omit<DocumentedCriterion, "completed">>
   readonly subject: Subject
   readonly plan: ArtifactPlan
   readonly loaded: ReadonlyArray<LoadedArtifact>
@@ -123,7 +125,16 @@ interface AssembleInput {
 
 const diffInfo = ({ before, after }: DiffSpec, pairs: ReadonlyArray<DiffPair>): DiffInfo => ({ before, after, pairs })
 
-export const assemble = ({ manifest, subject, plan, loaded, findings, endTime, missing }: AssembleInput): ReviewRun => {
+export const assemble = ({
+  manifest,
+  criteria,
+  subject,
+  plan,
+  loaded,
+  findings,
+  endTime,
+  missing
+}: AssembleInput): ReviewRun<DocumentedCriterion> => {
   const assembled: ReadonlyArray<Finding> = findings.map((finding, at) => ({
     criterionId: finding.criterionId,
     level: finding.level,
@@ -137,7 +148,7 @@ export const assemble = ({ manifest, subject, plan, loaded, findings, endTime, m
     startTime: manifest.startTime,
     endTime,
     successful: missing.length === 0,
-    criteria: manifest.criteria.map(({ id, name }) => ({ id, name, completed: !missing.includes(id) })),
+    criteria: criteria.map((criterion) => ({ ...criterion, completed: !missing.includes(criterion.id) })),
     artifacts: loaded.map(({ location, contents }) => ({ side: location.side, path: location.path, contents })),
     findings: assembled
   }

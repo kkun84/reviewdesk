@@ -37,7 +37,7 @@ const begun = async (...argv: ReadonlyArray<string>) => {
 
 beforeEach(async () => {
   root = await mkdtemp(join(tmpdir(), "swarm-review-cli-"))
-  await write({ "rc/naming.md": "# 命名\n", "src/a.c": "int a;\n" })
+  await write({ "rc/naming.md": "---\nshortDescription: 命名\nfullDescription: 名前を見る。\n---\n# 命名\n", "src/a.c": "int a;\n" })
 })
 
 afterEach(async () => {
@@ -62,7 +62,7 @@ describe("main", () => {
     expect(started.output).toMatchObject({ ok: true, kind: "paths", targets: [""] })
     expect(started.workDirectory.startsWith(tmpdir())).toBe(true)
     expect(started.output.criteria).toStrictEqual([
-      { id: "naming", name: "命名", file: join(started.workDirectory, "criteria/naming.md"), findings: started.findings }
+      { id: "naming", shortDescription: "命名", file: join(started.workDirectory, "criteria/naming.md"), findings: started.findings }
     ])
     await writeFile(started.findings, `${JSON.stringify({ file: "src/a.c", startLine: 1, message: "m" })}\n`)
     const finished = await cli("finish", started.workDirectory)

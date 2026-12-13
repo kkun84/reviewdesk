@@ -13,8 +13,9 @@ const RESULT = ".review-history/20261211T081300Z-0001.sarif"
 const WORK = "/tmp/swarm-review-1"
 
 const workspace: TestOptions["files"] = {
-  "review-criteria/naming.md": "# 命名規則\n",
-  "review-criteria/security/input.md": "# 入力検証\n",
+  "review-criteria/naming.md": "---\nshortDescription: 命名規則\nfullDescription: 名前が役割を表すかを見る。\n---\n# 命名規則\n",
+  "review-criteria/security/input.md":
+    "---\nshortDescription: 入力検証\nfullDescription: 外からの入力を確かめているかを見る。\n---\n# 入力検証\n",
   "src/app/main.c": "int tmp2;\n",
   "src/app/clean.c": "int ok;\n",
   "src/app/logo.png": new Uint8Array([0x89, 0x50, 0, 1]),
@@ -133,8 +134,8 @@ describe("finishRun", () => {
         startTime: "2026-12-11T08:13:00.000Z",
         endTime: "2026-12-11T08:21:00.000Z",
         criteria: [
-          { id: "naming", name: "命名規則", completed: true },
-          { id: "security/input", name: "入力検証", completed: true }
+          { id: "naming", shortDescription: "命名規則", completed: true },
+          { id: "security/input", shortDescription: "入力検証", completed: true }
         ],
         artifacts: [
           { side: undefined, path: "lib/util.c", contents: "int util;\n" },
@@ -345,6 +346,29 @@ describe("finishRun の作業状態", () => {
       const outside = yield* Effect.exit(finishRun({ workDirectory: "/elsewhere", partial: false }))
       expect(failureOf(outside)).toBeInstanceOf(InvalidManifest)
       expect(failureOf(outside)).toMatchObject({ workDirectory: "/elsewhere" })
+    }).pipe(Effect.provide(testLayer({ files: workspace })))
+  )
+
+  it.effect("書き換えられた観点の控えは、誤りを全部挙げて拒む", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(START)
+
+      const started = yield* beginRun({
+        subject: PATHS,
+        criteriaFolder: "review-criteria",
+        historyFolder: ".review-history",
+        tool: { name: "swarm-review", version: "0.1.0" }
+      })
+
+      yield* writeFile(`${started.workDirectory}/criteria/naming.md`, "---\nshortDescription: ''\nfullDescription: ''\n---\n")
+      yield* writeFile(`${started.workDirectory}/findings/naming.jsonl`, "")
+      yield* writeFile(`${started.workDirectory}/findings/security__input.jsonl`, "")
+
+      const exit = yield* Effect.exit(finishRun({ workDirectory: started.workDirectory, partial: false }))
+
+      expect(failureOf(exit)).toMatchObject({
+        detail: "criteria/naming.md: shortDescription: 空の文字列です\ncriteria/naming.md: fullDescription: 空の文字列です"
+      })
     }).pipe(Effect.provide(testLayer({ files: workspace })))
   )
 })

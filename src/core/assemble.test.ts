@@ -142,8 +142,12 @@ const manifest: Manifest = {
   historyFolder: ".review-history",
   targets: [{ path: "src", directory: true }],
   tool: { name: "swarm-review", version: "0.1.0" },
-  criteria: [{ id: "naming", name: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }]
+  criteria: [{ id: "naming", shortDescription: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }]
 }
+
+const document = { fullDescription: "名前が役割を表すかを見る。", body: "# 命名\n" }
+
+const criteria = [{ id: "naming", shortDescription: "命名", document }]
 
 const draft = (location: FindingDraft["location"], source = "findings[0]"): FindingDraft => ({
   criterionId: "naming",
@@ -247,6 +251,7 @@ describe("assemble", () => {
 
     const run = assemble({
       manifest,
+      criteria,
       subject,
       plan,
       loaded: plan.needs.map((need) => Object.assign({ contents: "int main(void);\n" }, need)),
@@ -262,7 +267,7 @@ describe("assemble", () => {
       startTime: manifest.startTime,
       endTime: "2026-12-11T08:20:00.000Z",
       successful: false,
-      criteria: [{ id: "naming", name: "命名", completed: false }],
+      criteria: [{ id: "naming", shortDescription: "命名", completed: false, document }],
       artifacts: [{ side: undefined, path: "src/b.c", contents: "int main(void);\n" }],
       findings: [{ criterionId: "naming", level: "error", message: "m", artifactIndex: 0, region: { startLine: 2 } }]
     })
@@ -285,6 +290,7 @@ describe("assemble", () => {
 
     const run = assemble({
       manifest: { ...manifest, kind: "diff" },
+      criteria,
       subject,
       plan,
       loaded: plan.needs.map((need) => Object.assign({ contents: "" }, need)),

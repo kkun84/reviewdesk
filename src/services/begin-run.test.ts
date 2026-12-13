@@ -10,8 +10,9 @@ const RUN_ID = "20261211T081300Z-0001"
 const WORK = "/tmp/swarm-review-1"
 
 const workspace: TestOptions["files"] = {
-  "review-criteria/naming.md": "# 命名規則\n",
-  "review-criteria/security/input.md": "# 入力検証\n",
+  "review-criteria/naming.md": "---\nshortDescription: 命名規則\nfullDescription: 名前が役割を表すかを見る。\n---\n# 命名規則\n",
+  "review-criteria/security/input.md":
+    "---\nshortDescription: 入力検証\nfullDescription: 外からの入力を確かめているかを見る。\n---\n# 入力検証\n",
   "review-criteria/notes.txt": "観点ではない",
   "src/app/main.c": "int tmp2;\n",
   "src/app/clean.c": "int ok;\n",
@@ -49,13 +50,18 @@ describe("beginRun", () => {
         historyFolder: ".review-history",
         tool: { name: "swarm-review", version: "0.1.0" },
         criteria: [
-          { id: "naming", name: "命名規則", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" },
-          { id: "security/input", name: "入力検証", snapshot: "criteria/security/input.md", findings: "findings/security__input.jsonl" }
+          { id: "naming", shortDescription: "命名規則", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" },
+          {
+            id: "security/input",
+            shortDescription: "入力検証",
+            snapshot: "criteria/security/input.md",
+            findings: "findings/security__input.jsonl"
+          }
         ],
         kind: "paths",
         targets: [{ path: "src", directory: true }]
       })
-      expect(text(files, `${WORK}/criteria/security/input.md`)).toBe("# 入力検証\n")
+      expect(text(files, `${WORK}/criteria/security/input.md`)).toBe(workspace["review-criteria/security/input.md"])
       expect(text(files, `${WORK}/manifest.json`)).toContain(`"runId": "${RUN_ID}"`)
       expect([...files.keys()].some((path) => path.startsWith(".review-history"))).toBe(false)
       expect((yield* (yield* TestFiles).state).directories.has(`${WORK}/findings`)).toBe(true)
@@ -122,22 +128,10 @@ describe("beginRun の観点とパスの検証", () => {
       const result = yield* beginRun(options({}))
       expect(result.manifest.criteria.map((criterion) => criterion.id)).toStrictEqual(["naming", "security/input"])
     }).pipe(
-      Effect.provide(testLayer({ files: { ...workspace, "review-criteria/a\\b.md": "# 名前\n" }, others: ["review-criteria/link.md"] }))
-    )
-  )
-
-  it.effect("指摘ファイルの名前が重なる観点を拒む", () =>
-    Effect.gen(function* () {
-      const conflict = yield* Effect.exit(beginRun(options({ criteriaFolder: "dup" })))
-      expect(failureOf(conflict)).toStrictEqual(new InvalidCriteria({ paths: ["dup/a/b", "dup/a__b"] }))
-    }).pipe(
       Effect.provide(
         testLayer({
-          files: {
-            ...workspace,
-            "dup/a/b.md": "# 1\n",
-            "dup/a__b.md": "# 2\n"
-          }
+          files: { ...workspace, "review-criteria/a\\b.md": "---\nshortDescription: 名前\nfullDescription: x\n---\n# 名前\n" },
+          others: ["review-criteria/link.md"]
         })
       )
     )
@@ -198,5 +192,53 @@ describe("beginRun の実行IDの作り直し", () => {
       expect(failureOf(failed)).toBeInstanceOf(FileAccessFailed)
       expect(failureOf(failed)).toMatchObject({ detail: "新しい実行IDを決められませんでした" })
     })
+  )
+})
+
+describe("beginRun の観点ファイル", () => {
+  it.effect("指摘ファイルの名前が重なる観点を拒む", () =>
+    Effect.gen(function* () {
+      const conflict = yield* Effect.exit(beginRun(options({ criteriaFolder: "dup" })))
+      expect(failureOf(conflict)).toStrictEqual(
+        new InvalidCriteria({
+          errors: [
+            "dup/a/b: 指摘ファイルの名前が重なる観点があります。観点ファイルの名前を変えてください",
+            "dup/a__b: 指摘ファイルの名前が重なる観点があります。観点ファイルの名前を変えてください"
+          ]
+        })
+      )
+    }).pipe(
+      Effect.provide(
+        testLayer({
+          files: {
+            ...workspace,
+            "dup/a/b.md": "---\nshortDescription: 一\nfullDescription: x\n---\n# 1\n",
+            "dup/a__b.md": "---\nshortDescription: 二\nfullDescription: x\n---\n# 2\n"
+          }
+        })
+      )
+    )
+  )
+
+  it.effect("観点ファイルの誤りを、ファイルをまたいで全部挙げて拒む", () =>
+    Effect.gen(function* () {
+      const failure = failureOf(yield* Effect.exit(beginRun(options({ criteriaFolder: "bad" }))))
+      const errors = failure?._tag === "InvalidCriteria" ? failure.errors : []
+      expect(errors[0]).toMatch(/^bad\/broken\.md: フロントマターをYAMLとして読めません\(/u)
+      expect(errors.slice(1)).toStrictEqual([
+        "bad/empty.md: fullDescription: 空の文字列です",
+        "bad/plain.md: 先頭にYAMLのフロントマターがありません。shortDescriptionとfullDescriptionを書いてください"
+      ])
+    }).pipe(
+      Effect.provide(
+        testLayer({
+          files: {
+            "bad/broken.md": "---\nshortDescription: [\n---\n本文\n",
+            "bad/empty.md": "---\nshortDescription: 空\nfullDescription: ''\n---\n",
+            "bad/plain.md": "# 見出しだけ\n"
+          }
+        })
+      )
+    )
   )
 })

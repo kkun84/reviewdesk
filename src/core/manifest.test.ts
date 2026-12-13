@@ -16,7 +16,7 @@ const diff: Manifest = {
   startTime: "2026-12-11T08:13:00.000Z",
   historyFolder: ".review-history",
   tool: { name: "swarm-review", version: "0.1.0" },
-  criteria: [{ id: "naming", name: "", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }]
+  criteria: [{ id: "naming", shortDescription: "", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }]
 }
 
 const paths: Manifest = {
@@ -79,12 +79,12 @@ describe("manifest の誤りの場所", () => {
 
   const withCriterion = (field: string, value: unknown) => ({
     ...written,
-    criteria: [{ id: "naming", name: "", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl", [field]: value }]
+    criteria: [{ id: "naming", shortDescription: "", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl", [field]: value }]
   })
 
   it.each([
     ["criteria[0].id", withCriterion("id", "")],
-    ["criteria[0].name", withCriterion("name", 1)],
+    ["criteria[0].shortDescription", withCriterion("shortDescription", 1)],
     ["runId", { ...written, runId: "" }],
     ["startTime", { ...written, startTime: "" }],
     ["historyFolder", { ...written, historyFolder: "" }],

@@ -2,7 +2,7 @@ import { assert, describe, expect, it } from "vitest"
 import { parseFindings } from "./findings.ts"
 import type { Manifest } from "./manifest.ts"
 
-const criterion = { id: "naming", name: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }
+const criterion = { id: "naming", shortDescription: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }
 
 const paths: Manifest = {
   runId: "20261211T081300Z-0001",

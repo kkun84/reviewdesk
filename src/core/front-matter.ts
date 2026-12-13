@@ -1,0 +1,63 @@
+import { Result } from "effect"
+import { isObject, nonEmptyString, optional, string, type Read } from "./json-reader.ts"
+import type { CriterionDocument } from "./review-run.ts"
+
+const FRONT_MATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/u
+
+export const splitFrontMatter = (markdown: string): { readonly frontMatter: string | undefined; readonly body: string } => {
+  const found = FRONT_MATTER.exec(markdown)
+
+  return found === null
+    ? { frontMatter: undefined, body: markdown }
+    : { frontMatter: found[1] ?? "", body: markdown.slice(found[0].length) }
+}
+
+const DESCRIPTION_LIMIT = 1024
+
+const FRONT_MATTER_KEYS = ["shortDescription", "fullDescription", "helpUri"]
+
+const description = (value: unknown, path: string): Read<string> =>
+  Result.flatMap(nonEmptyString(value, path), (text) =>
+    text.length <= DESCRIPTION_LIMIT ? Result.succeed(text) : Result.fail(`${path}: ${DESCRIPTION_LIMIT}文字を超えています`)
+  )
+
+const absoluteUri = (value: unknown, path: string): Read<string> =>
+  Result.flatMap(string(value, path), (text) =>
+    URL.canParse(text) ? Result.succeed(text) : Result.fail(`${path}: 絶対URIではありません(${text})`)
+  )
+
+const failures = (results: ReadonlyArray<Read<unknown>>): ReadonlyArray<string> =>
+  results.flatMap((result) => (Result.isFailure(result) ? [result.failure] : []))
+
+export interface CriterionFile {
+  readonly shortDescription: string
+  readonly document: CriterionDocument
+}
+
+interface FrontMatter extends Omit<CriterionDocument, "body"> {
+  readonly shortDescription: string
+}
+
+export const readFrontMatter = (value: unknown, file: string): Result.Result<FrontMatter, ReadonlyArray<string>> => {
+  if (!isObject(value)) {
+    return Result.fail([`${file}: フロントマターがYAMLのマッピングではありません`])
+  }
+
+  const unknownKeys = Object.keys(value).filter((key) => !FRONT_MATTER_KEYS.includes(key))
+  const shortDescription = description(value["shortDescription"], `${file}: shortDescription`)
+  const fullDescription = description(value["fullDescription"], `${file}: fullDescription`)
+  const helpUri = optional(value["helpUri"], (uri) => absoluteUri(uri, `${file}: helpUri`))
+
+  if (unknownKeys.length === 0 && Result.isSuccess(shortDescription) && Result.isSuccess(fullDescription) && Result.isSuccess(helpUri)) {
+    return Result.succeed({
+      shortDescription: shortDescription.success,
+      fullDescription: fullDescription.success,
+      ...(helpUri.success === undefined ? {} : { helpUri: helpUri.success })
+    })
+  }
+
+  return Result.fail([
+    ...unknownKeys.map((key) => `${file}: ${key}: 書ける項目は${FRONT_MATTER_KEYS.join("、")}だけです`),
+    ...failures([shortDescription, fullDescription, helpUri])
+  ])
+}
