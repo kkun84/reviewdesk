@@ -9,3 +9,11 @@ def total_price(unit_price: Decimal, quantity: int) -> Decimal:
     if quantity < 0:
         raise ValueError("数量は0以上にしてください")
     return unit_price * quantity
+
+
+def parse_price(s):
+    try:
+        x = int(s)
+    except Exception:
+        pass
+    return x
