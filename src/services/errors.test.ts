@@ -10,7 +10,8 @@ import {
   NoCriteria,
   NotARun,
   NoWorkspaceFolder,
-  UnexpectedFailure
+  UnexpectedFailure,
+  UnknownFindingsFile
 } from "./errors.ts"
 
 describe("エラーの型", () => {
@@ -25,7 +26,12 @@ describe("エラーの型", () => {
     ["MissingFindings", new MissingFindings({ criteria: ["c"] }), { criteria: ["c"] }],
     ["InvalidCommandArguments", new InvalidCommandArguments({ command: "c", detail: "d" }), { command: "c", detail: "d" }],
     ["NotARun", new NotARun({ file: "r.sarif" }), { file: "r.sarif" }],
-    ["UnexpectedFailure", new UnexpectedFailure({ command: "c" }), { command: "c" }]
+    ["UnexpectedFailure", new UnexpectedFailure({ command: "c" }), { command: "c" }],
+    [
+      "UnknownFindingsFile",
+      new UnknownFindingsFile({ workDirectory: "w", findings: "findings/x.jsonl" }),
+      { workDirectory: "w", findings: "findings/x.jsonl" }
+    ]
   ])("%sは、catchTagで受けられる名前と、渡した項目を持つ", (tag, error, fields) => {
     expect(error._tag).toBe(tag)
     expect(error).toMatchObject(fields)

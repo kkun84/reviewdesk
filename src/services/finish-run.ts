@@ -1,12 +1,42 @@
 import { DateTime, Effect, Result } from "effect"
-import { assemble, planArtifacts, type LoadedArtifact, type ArtifactNeed } from "../core/assemble.ts"
+import { assemble } from "../core/assemble.ts"
 import { joinPath } from "../core/paths.ts"
 import { renderSarif, resultFile } from "../core/review-run.ts"
-import { decodeText, isBinary } from "../core/text.ts"
-import { InvalidFindings, InvalidManifest, MissingFindings, type FinishError } from "./errors.ts"
+import { decodeText } from "../core/text.ts"
+import { InvalidFindings, InvalidManifest, MissingFindings, UnknownFindingsFile, type CheckError, type FinishError } from "./errors.ts"
 import { FileStore } from "./ports.ts"
 import { parseCriterionFile } from "./read-criteria.ts"
-import { readAllFindings, readManifest, readSubject, stateName } from "./run-state.ts"
+import { inspectRun } from "./inspect-run.ts"
+import { readManifest } from "./run-state.ts"
+
+interface CheckOptions {
+  readonly workDirectory: string
+  readonly findings: string | undefined
+}
+
+export interface CheckResult {
+  readonly findings: number
+}
+
+export const checkRun = Effect.fn("checkRun")(function* (options: CheckOptions) {
+  const { workDirectory, findings } = options
+  const manifest = yield* readManifest(workDirectory)
+  const criteria = manifest.criteria.filter((criterion) => criterion.findings === findings)
+
+  if (findings !== undefined && criteria.length === 0) {
+    return yield* new UnknownFindingsFile({ workDirectory, findings })
+  }
+
+  const inspection = yield* inspectRun(workDirectory, manifest, criteria)
+  const missing = criteria.filter((criterion) => inspection.missing.includes(criterion.id))
+  const errors = [...missing.map((criterion) => `${criterion.findings}: ありません`), ...(inspection.ok ? [] : inspection.errors)]
+
+  if (errors.length > 0) {
+    return yield* new InvalidFindings({ errors, missing: [] })
+  }
+
+  return { findings: inspection.ok ? inspection.findings.length : 0 } satisfies CheckResult
+}) satisfies (options: CheckOptions) => Effect.Effect<CheckResult, CheckError, FileStore>
 
 export interface FinishOptions {
   readonly workDirectory: string
@@ -20,54 +50,20 @@ export interface FinishResult {
   readonly missing: ReadonlyArray<string>
 }
 
-interface Loaded {
-  readonly loaded: ReadonlyArray<LoadedArtifact>
-  readonly problems: ReadonlyArray<string>
-}
-
-const loadNeed = Effect.fn("loadNeed")(function* (need: ArtifactNeed) {
-  const store = yield* FileStore
-  const where = `${stateName(need.location.side)}の${need.location.path}`
-  const problemAt = (text: string): Loaded => ({ loaded: [], problems: need.sources.map((source) => `${source}: ${text}`) })
-
-  if (!(yield* store.exists(need.file))) {
-    return problemAt(`${where}がありません(${need.file})`)
-  }
-
-  return yield* store.read(need.file).pipe(
-    Effect.map((bytes): Loaded =>
-      isBinary(bytes)
-        ? problemAt(`${where}はバイナリなので、スナップショットを取れません`)
-        : { loaded: [{ ...need, contents: decodeText(bytes) }], problems: [] }
-    ),
-    Effect.catchTag("FileAccessFailed", (error) =>
-      Effect.succeed(problemAt(`${where}をファイルとして読めません(${need.file}): ${error.detail}`))
-    )
-  )
-})
-
 export const finishRun = Effect.fn("finishRun")(function* (options: FinishOptions) {
   const store = yield* FileStore
   const { workDirectory } = options
   const manifest = yield* readManifest(workDirectory)
-  const { subject, errors: subjectErrors } = yield* readSubject(workDirectory, manifest)
-  const { findings, missing, errors } = yield* readAllFindings(workDirectory, manifest)
-  const reported = options.partial ? [] : missing
+  const inspection = yield* inspectRun(workDirectory, manifest, manifest.criteria)
 
-  if (subject === undefined || subjectErrors.length > 0 || errors.length > 0) {
-    return yield* new InvalidFindings({ errors: [...subjectErrors, ...errors], missing: reported })
+  if (!inspection.ok) {
+    return yield* new InvalidFindings({ errors: inspection.errors, missing: options.partial ? [] : inspection.missing })
   }
+
+  const { subject, findings, missing, plan, loaded } = inspection
 
   if (missing.length > 0 && !options.partial) {
     return yield* new MissingFindings({ criteria: missing })
-  }
-
-  const plan = planArtifacts(subject, findings)
-  const loaded = yield* Effect.forEach(plan.needs, (need) => loadNeed(need))
-  const problems = loaded.flatMap((item) => item.problems)
-
-  if (problems.length > 0) {
-    return yield* new InvalidFindings({ errors: problems, missing: [] })
   }
 
   const criteria = yield* Effect.forEach(manifest.criteria, (criterion) =>
@@ -82,8 +78,7 @@ export const finishRun = Effect.fn("finishRun")(function* (options: FinishOption
   )
 
   const endTime = DateTime.formatIso(yield* DateTime.now)
-  const artifacts = loaded.flatMap((item) => item.loaded)
-  const run = assemble({ manifest, criteria, subject, plan, loaded: artifacts, findings, endTime, missing })
+  const run = assemble({ manifest, criteria, subject, plan, loaded, findings, endTime, missing })
 
   const file = resultFile(manifest.historyFolder, manifest.runId)
   const temporary = `${file}.tmp`

@@ -2,6 +2,7 @@ import { Array as Arr, Result } from "effect"
 import { fail, nonEmptyString, object, oneOf, optional, parseJson, positiveInteger, type Read } from "./json-reader.ts"
 import type { Manifest, ManifestCriterion } from "./manifest.ts"
 import { readRegion } from "./parse-run.ts"
+import { describeLines, type ChangedLines } from "./patch.ts"
 import { isSafeRelativePath, normalizePath } from "./paths.ts"
 import type { Level, Region } from "./review-run.ts"
 
@@ -60,4 +61,28 @@ export const parseFindings = (manifest: Manifest, criterion: ManifestCriterion, 
   const [findings, errors] = Arr.separate(lines)
 
   return errors.length > 0 ? { ok: false, errors } : { ok: true, findings }
+}
+
+const lastLine = (region: Region): number => {
+  const end = region.endLine ?? region.startLine
+
+  return end > region.startLine && region.endColumn === 1 ? end - 1 : end
+}
+
+export const outsideChangedLines = (changed: ChangedLines, finding: FindingDraft): ReadonlyArray<string> => {
+  const { path } = finding.location
+  const lines = changed.get(path)
+
+  if (lines === undefined) {
+    return [`${finding.source}: ${path}には変更された行がありません。差分のレビューでは、指摘を変更された行に付けます`]
+  }
+
+  const covered = Array.from({ length: lastLine(finding.region) - finding.region.startLine + 1 }, (_, at) => finding.region.startLine + at)
+  const outside = covered.filter((line) => !lines.includes(line))
+
+  return outside.length === 0
+    ? []
+    : [
+        `${finding.source}: ${path}の${describeLines(outside)}行目は変更された行ではありません。${path}で変更された行は${describeLines(lines)}行目です`
+      ]
 }

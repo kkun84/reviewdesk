@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from "vitest"
-import { parseFindings } from "./findings.ts"
+import { outsideChangedLines, parseFindings } from "./findings.ts"
 import type { Manifest } from "./manifest.ts"
 
 const criterion = { id: "naming", shortDescription: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }
@@ -112,5 +112,26 @@ describe("parseFindings の行", () => {
     const result = parseFindings(paths, criterion, `\r\n${JSON.stringify({ file: "src/a.c", startLine: 1, message: "m" })}\r\n  \n`)
     assert(result.ok)
     expect(result.findings.map((finding) => finding.source)).toStrictEqual(["findings/naming.jsonl: 2行目"])
+  })
+})
+
+describe("outsideChangedLines", () => {
+  const changed = new Map([["a.c", [3, 4, 5]]])
+
+  const outside = (region: Readonly<Record<string, number>>) => {
+    const parsed = parse(diff, [{ file: "a.c", message: "m", ...region }])
+    assert(parsed.ok)
+
+    return parsed.findings.flatMap((finding) => outsideChangedLines(changed, finding))
+  }
+
+  it("範囲の行が全て変更された行なら通し、次の行の1列目で終わる範囲は前の行までとみなす", () => {
+    expect([outside({ startLine: 3, endLine: 5 }), outside({ startLine: 4, endLine: 6, endColumn: 1 })]).toStrictEqual([[], []])
+  })
+
+  it("1行の範囲は、終わりの列が1でもその行を見る", () => {
+    expect(outside({ startLine: 2, endLine: 2, endColumn: 1 })).toStrictEqual([
+      "findings/naming.jsonl: 1行目: a.cの2行目は変更された行ではありません。a.cで変更された行は3〜5行目です"
+    ])
   })
 })

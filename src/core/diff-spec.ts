@@ -1,6 +1,6 @@
 import { Array as Arr, Result } from "effect"
 import { array, fail, nonEmptyString, object, oneOf, optional, parseJson, string, type JsonObject, type Read } from "./json-reader.ts"
-import { AFTER_DIR, BEFORE_DIR, DIFF_FILE } from "./manifest.ts"
+import { AFTER_DIR, BEFORE_DIR, CHANGES_FILE } from "./manifest.ts"
 import { isSafeRelativePath, isWorkspacePath, joinPath, normalizePath } from "./paths.ts"
 import {
   DIFF_STATUSES,
@@ -135,7 +135,7 @@ const readSpec = (
 
 export const parseDiffSpec = (text: string, workDirectory: string): DiffSpecResult => {
   const read = Result.flatMap(
-    Result.flatMap(parseJson(text, DIFF_FILE), (json) => object(json, DIFF_FILE)),
+    Result.flatMap(parseJson(text, CHANGES_FILE), (json) => object(json, CHANGES_FILE)),
     (json) => readSpec(json, workDirectory)
   )
 

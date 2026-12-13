@@ -22,11 +22,12 @@ const diffRun = await reviewedWorkspace({
   begin: ["--criteria", "review-criteria", "--diff"],
   diff: {
     before: { "mod.c": "int old;\n" },
-    spec: {
+    changes: {
       before: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d", label: "main" },
       after: { workingTree: "v2" },
       changes: [{ status: "modified", before: "mod.c", after: "mod.c" }]
-    }
+    },
+    patch: "--- mod.c\n+++ mod.c\n@@ -1 +1 @@\n-int old;\n+int renamed;\n"
   },
   findings: {
     naming: [{ file: "mod.c", startLine: 1, message: "renamedの意味が広い。" }],
