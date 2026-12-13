@@ -1,7 +1,9 @@
 import { Order, Result } from "effect"
+import { anchorIn, type Anchor } from "./anchor.ts"
 import { array, fail, isObject, object, parseJson, type JsonObject, type Read } from "./json-reader.ts"
 import { parseSarif } from "./parse-run.ts"
 import { joinPath, normalizePath } from "./paths.ts"
+import { artifactContents } from "./run-view.ts"
 import {
   dropReason,
   replyJson,
@@ -11,6 +13,7 @@ import {
   type FindingState,
   type Level,
   type Artifact,
+  type Finding,
   type Reply,
   type ReviewRun
 } from "./review-run.ts"
@@ -112,6 +115,7 @@ export interface FindingView {
   readonly reason?: string
   readonly requiresAction: boolean
   readonly replies: ReadonlyArray<Reply>
+  readonly anchor?: Anchor
 }
 
 const workspaceFileOf = (run: ReviewRun, path: string): string | undefined => {
@@ -129,13 +133,24 @@ const fileOf = (run: ReviewRun, artifact: Artifact | undefined) => {
   return { file: path, ...(workspaceFile === undefined ? {} : { workspaceFile }) }
 }
 
-export const findingViews = (run: ReviewRun): ReadonlyArray<FindingView> =>
+const anchorOf = (run: ReviewRun, finding: Finding, workspaceFile: string | undefined, currents: CurrentFiles) => {
+  if (workspaceFile === undefined || !currents.has(workspaceFile)) return {}
+
+  const { startLine, endLine = startLine } = finding.region
+
+  return { anchor: anchorIn(artifactContents(run, finding.artifactIndex), currents.get(workspaceFile), startLine, endLine) }
+}
+
+export type CurrentFiles = ReadonlyMap<string, string | undefined>
+
+export const findingViews = (run: ReviewRun, currents: CurrentFiles = new Map()): ReadonlyArray<FindingView> =>
   run.findings.map((finding) => {
     const reason = dropReason(finding)
+    const file = fileOf(run, run.artifacts[finding.artifactIndex])
 
     return {
       guid: finding.guid,
-      ...fileOf(run, run.artifacts[finding.artifactIndex]),
+      ...file,
       startLine: finding.region.startLine,
       endLine: finding.region.endLine ?? finding.region.startLine,
       criterion: finding.criterionId,
@@ -144,6 +159,7 @@ export const findingViews = (run: ReviewRun): ReadonlyArray<FindingView> =>
       state: stateOf(finding),
       ...(reason === undefined ? {} : { reason }),
       requiresAction: requiresAction(finding),
-      replies: finding.replies
+      replies: finding.replies,
+      ...anchorOf(run, finding, file.workspaceFile, currents)
     }
   })

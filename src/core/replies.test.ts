@@ -337,6 +337,17 @@ describe("findingViews", () => {
     expect(view).not.toHaveProperty("workspaceFile")
   })
 
+  it("今のファイルを渡すと、指摘の行が今のファイルのどこにあるか、古い指摘か、ファイルが消えたかを示す", () => {
+    const run = read(renderSarif(threeLevels))
+    const anchors = (current?: string) => findingViews(run, new Map([["src/app/main.c", current]]))[0]?.anchor
+
+    expect(anchors("// src/app/main.c\n")).toStrictEqual({ kind: "current", startLine: 1, endLine: 1 })
+    expect(anchors("#include <stdio.h>\n// src/app/main.c\n")).toStrictEqual({ kind: "current", startLine: 2, endLine: 2 })
+    expect(anchors("// 書き換えた\n")).toStrictEqual({ kind: "outdated" })
+    expect(anchors()).toStrictEqual({ kind: "deleted" })
+    expect(findingViews(run, new Map([["src/other.c", ""]]))[0]).not.toHaveProperty("anchor")
+  })
+
   it("未対応のerrorとwarningには対応を求める", () => {
     expect(findingViews(read(renderSarif(threeLevels))).map((view) => view.requiresAction)).toStrictEqual([true, true, false])
   })
