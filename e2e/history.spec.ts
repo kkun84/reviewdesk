@@ -48,6 +48,7 @@ test.describe("フォルダのレビュー", () => {
     await expect(workbench.activeEditorText).toContainText("int tmp2 = 0;")
     await expect(workbench.commentThread("tmp2は役割が読み取れない。")).toBeVisible()
     await expect(workbench.commentThread("tmp2は役割が読み取れない。").getByText("命名規則", { exact: true })).toHaveCount(1)
+    await expect(workbench.commentThread("tmp2は役割が読み取れない。").getByText("swarm-review", { exact: true })).toBeVisible()
     await expect(await workbench.commentsPanelItem("tmp2は役割が読み取れない。")).toBeVisible()
     await expect(view.getByText("tmp2は役割が読み取れない。")).toHaveCount(0)
 

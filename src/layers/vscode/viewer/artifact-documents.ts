@@ -77,7 +77,7 @@ const createThread = (
   )
 
   const comment: vscode.Comment = {
-    author: { name: criterion?.shortDescription ?? finding.criterionId },
+    author: { name: run.tool.name },
     body,
     mode: vscode.CommentMode.Preview,
     label: levelLabel(finding)
@@ -85,6 +85,7 @@ const createThread = (
 
   const thread = controller.createCommentThread(document.uri, range, [comment])
   thread.canReply = false
+  thread.label = criterion?.shortDescription ?? finding.criterionId
   thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded
 
   return thread
