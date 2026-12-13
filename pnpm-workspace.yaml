@@ -10,7 +10,7 @@ minimumReleaseAge: 10080
 
 # 2. Fail installs when the local Node/pnpm does not satisfy `engines` in
 #    package.json. This keeps every contributor and CI runner on the pinned
-#    toolchain (Node 24.22.1 / pnpm 12.9.0).
+#    toolchain (Node 24.22.3 / pnpm 12.9.0).
 engineStrict: true
 
 # 3. Refuse dependency downgrades (e.g. a malicious "newer" version that is
