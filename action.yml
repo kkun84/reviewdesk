@@ -87,11 +87,12 @@ runs:
         mkdir -p "$history"
         before=$(find "$history" -maxdepth 1 -name '*.sarif' | sort)
 
-        prompt="/swarm-review 差分のレビュー。変更前はコミット${merge_base}、変更後はコミット${head}で、作業ツリーではない。変更の一覧は git diff ${merge_base} ${head} の判定に従う。観点フォルダは${CRITERIA}。利用者には質問できないので、決まらないことや失敗があれば推測で進めずに、理由を書いて止まる。"
-        args=(-p "$prompt" --no-ask-user --allow-all-tools --add-dir "$GITHUB_ACTION_PATH/skills" --deny-tool 'shell(git push)' --share "$RUNNER_TEMP/swarm-review-session.md")
+        skill="$GITHUB_ACTION_PATH/skills/swarm-review"
+        prompt="${skill}/SKILL.md を読み、その手順で差分をレビューしてください。スキルのフォルダは${skill}です。変更前はコミット${merge_base}、変更後はコミット${head}で、作業ツリーではありません。変更の一覧は git diff ${merge_base} ${head} の判定に従います。観点フォルダは${CRITERIA}です。利用者には質問できないので、決まらないことや失敗があれば、推測で進めず、結果ファイルを手で作らずに、理由を書いて止まってください。"
+        args=(-p "$prompt" --no-ask-user --allow-all-tools --add-dir "$skill" --deny-tool 'shell(git push)' --share "$RUNNER_TEMP/swarm-review-session.md")
         if [ -n "$MODEL" ]; then args+=(--model "$MODEL"); fi
         if [ -n "$MAX_AI_CREDITS" ]; then args+=(--max-ai-credits "$MAX_AI_CREDITS"); fi
-        COPILOT_SKILLS_DIRS="$GITHUB_ACTION_PATH/skills" copilot "${args[@]}"
+        copilot "${args[@]}"
 
         created=$(comm -13 <(printf '%s\n' "$before") <(find "$history" -maxdepth 1 -name '*.sarif' | sort) | sed '/^$/d')
         if [ "$(printf '%s\n' "$created" | sed '/^$/d' | wc -l)" -ne 1 ]; then
