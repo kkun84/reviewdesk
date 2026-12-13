@@ -90,6 +90,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 | 始める・終える | `services/begin-run.ts`、`services/finish-run.ts`          | スキルの書き出しスクリプトの`begin`、`check`、`finish`               |
 | 履歴を読む     | `services/history.ts`                                      | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる   |
 | Review Board   | `core/review-board.ts`、`services/review-board.ts`         | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿 |
+| 対応の記録     | `core/replies.ts`、`services/result-file.ts`               | スキルの書き出しスクリプトの`findings`と`reply`。返信と状態を足す    |
 | ファイル       | `services/ports.ts`の`FileStore`                           | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する |
 | 表示の変換     | `core/run-view.ts`、`core/run-overview.ts`                 | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置、概要を作る   |
 | ビューアー     | `layers/vscode/viewer`                                     | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー                 |

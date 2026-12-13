@@ -51,6 +51,10 @@
     "reason": "runIdTimeは読んだ時刻からIDを作り直して先頭16文字を比べるので、正規表現の検査を弱めても受け付ける値は変わらない",
     "where": "src/core/run-id.ts:8:16 /^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})Z-[0-9a-f]{4}$… -> /(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})Z-[0-9a-f]{4}$/u"
   },
+  "1cq86xu48r2": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/result-file.ts:34:39 \"listFindings\" -> \"\""
+  },
   "1cw2c26u7rh": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/begin-run.ts:26:29 \"entryType\" -> \"\""
@@ -126,6 +130,10 @@
   "1vkoxhjmumv": {
     "reason": "結果ファイルの指摘の数とparseSarifの指摘の数は同じなので、添字の指摘が無い場合には届かない",
     "where": "src/core/replies.ts:81:121 [] -> [\"Stryker was here!\"]"
+  },
+  "1wmtv7qa35j": {
+    "reason": "読み込みで指摘のartifactIndexが成果物の範囲にあることを確かめているので、成果物が無い場合の分岐には来ない",
+    "where": "src/core/replies.ts:120:49 ?. -> ."
   },
   "1xj0nihswl1": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
@@ -211,6 +219,10 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/inspect-run.ts:17:28 \"loadNeed\" -> \"\""
   },
+  "2fu9l9aq1lg": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/result-file.ts:40:41 \"replyToFinding\" -> \"\""
+  },
   "2g6qtm8njst": {
     "reason": "Effect.forEachの結果を使わないので、discardの有無で呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/begin-run.ts:108:126 { discard: true } -> {}"
@@ -263,9 +275,17 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/review-board.ts:137:33 \"publishReview\" -> \"\""
   },
+  "g98r24dlwq": {
+    "reason": "読み込みで指摘のartifactIndexが成果物の範囲にあることを確かめているので、成果物が無い場合の分岐には来ない",
+    "where": "src/core/replies.ts:120:59 \"\" -> \"Stryker was here!\""
+  },
   "gaae430wxc": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/run-id.ts:8:16 /^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})Z-[0-9a-f]{4}$… -> /^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})Z-[0-9a-f]{4}$/"
+  },
+  "h0mub1z8gt": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/result-file.ts:28:34 \"loadRun\" -> \"\""
   },
   "jdmvey3h24": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
