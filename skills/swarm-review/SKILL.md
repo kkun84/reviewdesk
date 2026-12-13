@@ -13,8 +13,9 @@ disable-model-invocation: true
 
 - 観点ファイル: レビューの観点を書いたMarkdownファイル。観点フォルダの下に置く。1ファイルが1観点
 - 書き出しスクリプト: このSKILL.mdと同じフォルダの`scripts/swarm-review.mjs`。Node.jsで動き、依存パッケージは要らない
-- 実行ディレクトリ: 1回のレビューの結果を置くフォルダ。履歴フォルダ(既定は`.review-history`)の下に、書き出しスクリプトが作る
-- 状態: 差分レビューで比べる、変更前と変更後のファイルの集まり。フォルダとして読めるもの。変更前はGitのコミットかSVNのリビジョン、変更後はコミットかリビジョンか作業ツリー
+- 作業フォルダ: 1回のレビューの間だけ使うフォルダ。書き出しスクリプトがOSの一時フォルダの下に作り、`finish`が成功すると消す
+- 結果ファイル: 1回のレビューの結果。履歴フォルダ(既定は`.review-history`)の直下の`<実行ID>.sarif`
+- 状態: 差分レビューで比べる、変更前と変更後のファイルの集まり。変更前はGitのコミットかSVNのリビジョン、変更後はコミットかリビジョンか作業ツリー
 
 ## 手順
 
@@ -26,8 +27,6 @@ disable-model-invocation: true
 | -------------- | ------------------------------------------------------------------------------ |
 | パスのレビュー | ファイルやフォルダを見てほしい                                                 |
 | 差分のレビュー | ブランチとmainの違い、未コミットの変更、コミットやリビジョンの範囲を見てほしい |
-
-2つのフォルダを比べる依頼は、差分のレビューにしない。差分のレビューの変更の種類(追加、変更、名前の変更)は、変更前のコミットやリビジョンの時点からの変化を表すので、時点の無いフォルダ同士には使えない。利用者にそう伝え、どうするかを尋ねる。
 
 何をレビューするかが依頼から決まらない時は、推測で始めない。ワークスペースの状態(バージョン管理の種類、今のブランチ、未コミットの変更の有無など)から候補を挙げ、利用者に選んでもらう。次のような時が当たる。
 
@@ -51,38 +50,33 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs begin --criteria 
 
 出力はJSONで、`ok`が`true`なら次の値を持つ。
 
-- `runDirectory`: 実行ディレクトリ
+- `workDirectory`: 作業フォルダ
 - `criteria[]`: 観点ごとの`id`、`name`、`file`(観点ファイルのコピー)、`findings`(指摘を書くファイル)
 - `targets`: パスのレビューの対象。他の対象の中にある対象は、外側の対象にまとめてある
-- `workDirectory`、`diffFile`: 差分のレビューで、作業に使えるフォルダと、変更の一覧を書くファイル
+- `beforeDirectory`、`afterDirectory`: 差分のレビューで、変更前と変更後のコミットかリビジョンを取り出すフォルダ
+- `diffFile`: 差分のレビューで、変更の一覧を書くファイル
 
 `ok`が`false`なら、`error`の文に従って直し、実行し直す。終了コードは、成功が0、レビューの準備や指摘ファイルの誤りが1、引数の誤りが2である。どの場合も、出力はJSONである。
 
 ### 差分のレビューでは、比べる状態と変更の一覧を用意する
 
-1. 変更前と変更後の状態を、それぞれフォルダとして読めるようにする。変更後が作業ツリーなら、そのまま使う。コミットとリビジョンは`workDirectory`の中に取り出す。`finish`が一緒に片付ける
+1. 変更前のコミットかリビジョンを、`beforeDirectory`に取り出す。変更後がコミットかリビジョンなら`afterDirectory`に取り出し、作業ツリーならそのまま使う。`begin`はこの2つのフォルダを作らないので、取り出す道具に作らせる。`finish`が`workDirectory`ごと片付ける
 2. 変更の一覧と、サブエージェントに渡す差分の本文を、GitやSVNで作る。どのファイルが変わったか、名前が変わったかは、その道具の判定に従う。改行コードなど、変更していない所が変わったように見える差分になっていないかを確かめる。差分の本文は`workDirectory`に置く
 3. `diffFile`に、次の形のJSONを書く
 
 ```json
 {
   "before": {
-    "path": ".review-history/20261211T081300Z-3fa9/.work/before",
-    "label": "main (a1b2c3d)",
-    "versionControl": {
-      "repositoryUri": "https://github.com/example/app.git",
-      "revisionId": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
-      "branch": "main"
-    }
+    "repositoryUri": "https://github.com/example/app.git",
+    "revisionId": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+    "branch": "main",
+    "label": "main (a1b2c3d)"
   },
   "after": {
-    "path": ".review-history/20261211T081300Z-3fa9/.work/after",
-    "label": "feature/rename (e5f6a7b)",
-    "versionControl": {
-      "repositoryUri": "https://github.com/example/app.git",
-      "revisionId": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4",
-      "branch": "feature/rename"
-    }
+    "repositoryUri": "https://github.com/example/app.git",
+    "revisionId": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4",
+    "branch": "feature/rename",
+    "label": "feature/rename (e5f6a7b)"
   },
   "changes": [
     { "status": "modified", "before": "src/app/main.c", "after": "src/app/main.c" },
@@ -93,11 +87,11 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs begin --criteria 
 }
 ```
 
-- `before.path`と`after.path`は状態のフォルダ。ワークスペースの中のフォルダを、ワークスペースからの相対パスで書く。`before.path`は`workDirectory`の中に取り出したフォルダに限る
-- `before.label`は必須で、変更前のコミットかリビジョンを書く(`main (a1b2c3d)`、`r1234`など)。`after.label`は省略でき、利用者が見て何と比べたか分かる短い名前を書く
-- `versionControl`は、その状態がGitやSVNのリビジョンそのものである時だけ書く。未コミットの変更を含む作業ツリーには書かない
-  - `repositoryUri`はリポジトリの絶対URI。Gitならリモートの、SVNならリポジトリの根のURLを書く。`git@host:owner/app.git`の形は`ssh://git@host/owner/app.git`に直す。URLに利用者名やトークンが含まれていれば取り除く。リポジトリのURLが分からなければ、`versionControl`ごと省く
-  - `revisionId`は、GitならコミットのIDを省略せずに、SVNならリビジョン番号を書く。`branch`は、ブランチから取り出した時だけ書く
+- `before`は変更前のコミットかリビジョンで、`beforeDirectory`に取り出したものとして読まれる
+- `after`は、コミットかリビジョンなら`before`と同じ形で書き、`afterDirectory`に取り出したものとして読まれる。作業ツリーなら`{ "workingTree": ".", "label": "作業ツリー" }`のように、`workingTree`に作業ツリーの根のフォルダをワークスペースからの相対パスで書く。ワークスペースそのものは`.`
+- `repositoryUri`はリポジトリの絶対URI。Gitならリモートの、SVNならリポジトリの根のURLを書く。`git@host:owner/app.git`の形は`ssh://git@host/owner/app.git`に直す。URLに利用者名やトークンが含まれていれば取り除く。リモートの無いGitのリポジトリは、リポジトリの根のフォルダの`file:`のURI(`file:///home/me/app`など)を書く
+- `revisionId`は必須で、GitならコミットのIDを省略せずに、SVNならリビジョン番号を書く。`branch`は、ブランチから取り出した時だけ書く
+- `label`は省略でき、利用者が見て何と比べたか分かる短い名前を書く(`main (a1b2c3d)`、`r1234`など)
 - `changes[]`の`before`と`after`は、それぞれの状態のフォルダからの相対パス
 - `status`は`added`、`deleted`、`modified`、`renamed`、`copied`のどれか。`added`は`after`だけ、`deleted`は`before`だけ、他は両方を書く
 - 変更前と変更後のどちらかがバイナリのファイルは、一覧に載せない。載せると、その変更に指摘が付いた時に`finish`がスナップショットを取れずに失敗する
@@ -121,29 +115,17 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs begin --criteria 
 - <差分のレビューの時だけ入れる> 他のファイルも、状態のフォルダの中で読んでください。指摘は変更後の状態のファイルに付け、位置はそのファイルの行番号で書きます。変更前の状態は、何が変わったかを知るために読みます。消したコードに問題があれば、その影響を受ける変更後の箇所に指摘を付けてください
 - 指摘の位置は、ファイルの行番号(1始まり)で書きます
 - 指摘の文は書式の無い文で書きます。Markdownの記号やHTMLのタグ、字下げや箇条書きは使いません
-- 結果を次のファイルに、下の形式のJSONで書いてください。フォルダは用意してあります: <criteria[].findings>
-- 指摘が無ければ、findingsを空の配列にしたファイルを書いてください
+- 指摘を次のファイルに、1行に1件ずつ、下の形式のJSONで書いてください。フォルダは用意してあります: <criteria[].findings>
+- 指摘が無ければ、空のファイルを作ってください
 - 他のファイルは変更しないでください
 - 終わったら、指摘の件数だけを報告してください
 ```
 
-指摘ファイルの形式は次のとおり。
+指摘ファイルの形式は、1行に指摘1件のJSONを書くJSON Linesである。空の行は読み飛ばす。
 
-```json
-{
-  "criterion": "<criteria[].id>",
-  "findings": [
-    {
-      "file": "src/app/main.c",
-      "startLine": 42,
-      "startColumn": 5,
-      "endLine": 42,
-      "endColumn": 9,
-      "level": "warning",
-      "message": "変数名tmp2は役割が読み取れない。"
-    }
-  ]
-}
+```jsonl
+{"file": "src/app/main.c", "startLine": 42, "startColumn": 5, "endLine": 42, "endColumn": 9, "level": "warning", "message": "変数名tmp2は役割が読み取れない。"}
+{"file": "src/app/util.c", "startLine": 7, "message": "戻り値を確かめていない。"}
 ```
 
 - `file`は、パスのレビューではワークスペースからの相対パス、差分のレビューでは変更後の状態のフォルダからの相対パス
@@ -154,18 +136,19 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs begin --criteria 
 
 ### レビューを終える
 
-全てのサブエージェントが終わったら、`finish`を実行する。`finish`は、指摘の付いたファイルのスナップショットを取り、`results.sarif`にまとめる。
+全てのサブエージェントが終わったら、`finish`を実行する。`finish`は、指摘の付いたファイルのスナップショットを取り、結果ファイルにまとめる。
 
 ```sh
-node <このスキルのフォルダ>/scripts/swarm-review.mjs finish <runDirectory>
+node <このスキルのフォルダ>/scripts/swarm-review.mjs finish <workDirectory>
 ```
 
-`begin`と同じく、ワークスペースの最上位のフォルダを作業ディレクトリにして実行し、`begin`が出力した`runDirectory`をそのまま渡す。
+`begin`と同じく、ワークスペースの最上位のフォルダを作業ディレクトリにして実行し、`begin`が出力した`workDirectory`をそのまま渡す。
 
-- 指摘ファイルと`diffFile`の誤り、無いファイルへの指摘、指摘ファイルが無い観点があると、スクリプトはそれを全部挙げて失敗する。誤りはその観点のサブエージェントに直させるか自分で直し、指摘ファイルが無い観点はレビューし直して、もう一度`finish`を実行する
+- 指摘ファイルと`diffFile`の誤り、無いファイルへの指摘、指摘ファイルが無い観点があると、スクリプトはそれを全部挙げて失敗する。誤りは`<指摘ファイル>: <行番号>行目`の形で場所を示す。誤りはその観点のサブエージェントに直させるか自分で直し、指摘ファイルが無い観点はレビューし直して、もう一度`finish`を実行する。失敗した時は作業フォルダが残る
 - 2回試しても終わらない観点があれば、`--partial`を付けて未完了の実行として保存し、終わらなかった観点を利用者に伝える
-- 成功すると、実行ディレクトリに`results.sarif`ができ、`workDirectory`は消える。他の場所に取り出した状態は、自分で片付ける
+- 成功すると、出力の`resultFile`に結果ファイルができ、作業フォルダは消える
+- `finish`まで進めずにレビューをやめる時は、作業フォルダを消す
 
 ### 利用者に報告する
 
-実行ディレクトリ、観点の数、指摘の件数を報告する。指摘の中身は、Swarm Reviewの「レビュー履歴」ビューで読み取り専用で見られると伝える。指摘を1件ずつ書き並べない。
+結果ファイル、観点の数、指摘の件数を報告する。指摘の中身は、Swarm Reviewの「レビュー履歴」ビューで読み取り専用で見られると伝える。指摘を1件ずつ書き並べない。

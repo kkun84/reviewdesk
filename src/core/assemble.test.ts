@@ -1,8 +1,8 @@
 import { differs, pass } from "@tanstack/oracles"
 import * as fc from "fast-check"
-import { describe, expect, it } from "vitest"
+import { assert, describe, expect, it } from "vitest"
 import { observeOutcome, oracleProperty } from "../layers/test/oracles.ts"
-import { assemble, planSnapshots, type Subject } from "./assemble.ts"
+import { assemble, planArtifacts, type Subject } from "./assemble.ts"
 import type { DiffChange } from "./diff-spec.ts"
 import type { FindingDraft } from "./findings.ts"
 import type { Manifest } from "./manifest.ts"
@@ -36,7 +36,15 @@ const toCase = (raw: RawDiff): Case => {
   const changes = raw.changes.map((status, at) => pathsOf(status, at))
 
   return {
-    subject: { kind: "diff", spec: { before: { path: "v1", label: "main" }, after: { path: "v2" }, changes } },
+    subject: {
+      kind: "diff",
+      spec: {
+        before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
+        after: { workingTree: "v2" },
+        folders: { before: "v1", after: "v2" },
+        changes
+      }
+    },
     drafts: raw.findings.map((finding, at) => ({
       criterionId: "naming",
       level: "warning",
@@ -53,13 +61,13 @@ const keptModel = ({ subject, drafts }: Case): ReadonlyArray<string> => {
   const kept = new Set<string>()
 
   for (const draft of drafts) {
-    kept.add(`snapshot/after/${draft.location.path}`)
+    kept.add(`after/${draft.location.path}`)
     const change = changes.find((candidate) => candidate.after === draft.location.path)
 
     for (const pairSide of ["before", "after"] as const) {
       const path = change?.[pairSide]
 
-      if (path !== undefined && path !== null) kept.add(`snapshot/${pairSide}/${path}`)
+      if (path !== undefined && path !== null) kept.add(`${pairSide}/${path}`)
     }
   }
 
@@ -68,14 +76,14 @@ const keptModel = ({ subject, drafts }: Case): ReadonlyArray<string> => {
 
 oracleProperty(
   {
-    id: "assemble/kept-snapshots",
+    id: "assemble/kept-artifacts",
     law: {
       statement:
         "指摘が付いたファイルのスナップショットを残し、そのファイルが変更の一覧にあれば、変更前と変更後の両側を残す。指摘の無いファイルは残さない",
       authority: "docs/review-run-format.md「スナップショット」",
       limits: "パスを指定したレビュー(側の無いもの)と、copiedが同じ変更前のファイルを共有する場合は単体テストで確かめる"
     },
-    owns: ["src/core/assemble.ts#planSnapshots"],
+    owns: ["src/core/assemble.ts#planArtifacts"],
     histories: {
       arbitrary: rawDiff,
       runs: 150,
@@ -104,21 +112,23 @@ oracleProperty(
         observe("reach", touched ? "changed-file-finding" : "unchanged-file-finding")
       }
 
-      observeOutcome(observe, "kept", () => planSnapshots(plan.subject, plan.drafts).needs.map((need) => need.snapshot))
+      observeOutcome(observe, "kept", () =>
+        planArtifacts(plan.subject, plan.drafts).needs.map((need) => `${need.location.side}/${need.location.path}`)
+      )
     },
     check: (_plan, observations, expected) =>
-      differs("kept", "kept snapshots", observations.find((entry) => entry.checkpoint === "kept")?.value, expected) ?? pass
+      differs("kept", "kept artifacts", observations.find((entry) => entry.checkpoint === "kept")?.value, expected) ?? pass
   },
   [
     {
       name: "指摘のある側だけを残した答え",
-      law: "kept snapshots",
+      law: "kept artifacts",
       history: { constructed: "変更したファイルの変更後だけに指摘" },
-      corrupt: (trace) => trace.map((entry) => (entry.checkpoint === "kept" ? { ...entry, value: ["snapshot/after/f0.c"] } : entry))
+      corrupt: (trace) => trace.map((entry) => (entry.checkpoint === "kept" ? { ...entry, value: ["after/f0.c"] } : entry))
     },
     {
       name: "変更していないファイルを残さない答え",
-      law: "kept snapshots",
+      law: "kept artifacts",
       history: { constructed: "変更していないファイルに指摘" },
       corrupt: (trace) => trace.map((entry) => (entry.checkpoint === "kept" ? { ...entry, value: [] } : entry))
     }
@@ -129,9 +139,10 @@ const manifest: Manifest = {
   runId: "20261211T081300Z-0001",
   kind: "paths",
   startTime: "2026-12-11T08:13:00.000Z",
-  targets: ["src"],
+  historyFolder: ".review-history",
+  targets: [{ path: "src", directory: true }],
   tool: { name: "swarm-review", version: "0.1.0" },
-  criteria: [{ id: "naming", name: "命名", snapshot: ".work/criteria/naming.md", findings: ".work/findings/naming.json" }]
+  criteria: [{ id: "naming", name: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }]
 }
 
 const draft = (location: FindingDraft["location"], source = "findings[0]"): FindingDraft => ({
@@ -143,9 +154,9 @@ const draft = (location: FindingDraft["location"], source = "findings[0]"): Find
   source
 })
 
-describe("planSnapshots", () => {
+describe("planArtifacts", () => {
   it("パスを指定したレビューでは、指摘のあるファイルを、ワークスペースから読んでスナップショットにする", () => {
-    const plan = planSnapshots({ kind: "paths", targets: ["src"] }, [
+    const plan = planArtifacts({ kind: "paths", targets: [{ path: "src", directory: true }] }, [
       draft({ side: undefined, path: "src/b.c" }, "a"),
       draft({ side: undefined, path: "lib/a.c" }, "b"),
       draft({ side: undefined, path: "src/b.c" }, "c")
@@ -153,8 +164,8 @@ describe("planSnapshots", () => {
 
     expect(plan).toStrictEqual({
       needs: [
-        { location: { side: undefined, path: "lib/a.c" }, file: "lib/a.c", snapshot: "snapshot/lib/a.c", sources: ["b"] },
-        { location: { side: undefined, path: "src/b.c" }, file: "src/b.c", snapshot: "snapshot/src/b.c", sources: ["a", "c"] }
+        { location: { side: undefined, path: "lib/a.c" }, file: "lib/a.c", sources: ["b"] },
+        { location: { side: undefined, path: "src/b.c" }, file: "src/b.c", sources: ["a", "c"] }
       ],
       findingAt: [1, 0, 1],
       pairs: []
@@ -165,8 +176,9 @@ describe("planSnapshots", () => {
     const subject: Subject = {
       kind: "diff",
       spec: {
-        before: { path: "base", label: "main" },
-        after: { path: "" },
+        before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
+        after: { workingTree: "" },
+        folders: { before: "base", after: "" },
         changes: [
           { status: "renamed", before: "old.c", after: "new.c" },
           { status: "copied", before: "old.c", after: "copy.c" }
@@ -174,10 +186,10 @@ describe("planSnapshots", () => {
       }
     }
 
-    const plan = planSnapshots(subject, [draft({ side: "after", path: "new.c" })])
-    expect(plan.needs.map((need) => [need.file, need.snapshot, need.sources])).toStrictEqual([
-      ["new.c", "snapshot/after/new.c", ["findings[0]", ".work/diff.json: changes[0]"]],
-      ["base/old.c", "snapshot/before/old.c", [".work/diff.json: changes[0]"]]
+    const plan = planArtifacts(subject, [draft({ side: "after", path: "new.c" })])
+    expect(plan.needs.map((need) => [need.file, need.location.side, need.sources])).toStrictEqual([
+      ["new.c", "after", ["findings[0]", "diff.json: changes[0]"]],
+      ["base/old.c", "before", ["diff.json: changes[0]"]]
     ])
     expect(plan.pairs).toStrictEqual([{ status: "renamed", before: 1, after: 0 }])
   })
@@ -186,8 +198,9 @@ describe("planSnapshots", () => {
     const subject: Subject = {
       kind: "diff",
       spec: {
-        before: { path: "v1", label: "main" },
-        after: { path: "v2" },
+        before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
+        after: { workingTree: "v2" },
+        folders: { before: "v1", after: "v2" },
         changes: [
           { status: "modified", before: "a.c", after: "a.c" },
           { status: "modified", before: "b.c", after: "b.c" }
@@ -195,7 +208,7 @@ describe("planSnapshots", () => {
       }
     }
 
-    const plan = planSnapshots(subject, [draft({ side: "after", path: "b.c" }), draft({ side: "after", path: "a.c" })])
+    const plan = planArtifacts(subject, [draft({ side: "after", path: "b.c" }), draft({ side: "after", path: "a.c" })])
     expect(plan.pairs).toStrictEqual([
       { status: "modified", before: 2, after: 0 },
       { status: "modified", before: 3, after: 1 }
@@ -206,8 +219,9 @@ describe("planSnapshots", () => {
     const subject: Subject = {
       kind: "diff",
       spec: {
-        before: { path: "v1", label: "main" },
-        after: { path: "v2" },
+        before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
+        after: { workingTree: "v2" },
+        folders: { before: "v1", after: "v2" },
         changes: [
           { status: "modified", before: "a.c", after: "a.c" },
           { status: "copied", before: "a.c", after: "b.c" }
@@ -215,60 +229,66 @@ describe("planSnapshots", () => {
       }
     }
 
-    const plan = planSnapshots(subject, [draft({ side: "after", path: "b.c" })])
-    expect(plan.needs.map((need) => need.snapshot)).toStrictEqual(["snapshot/after/b.c", "snapshot/before/a.c"])
+    const plan = planArtifacts(subject, [draft({ side: "after", path: "b.c" })])
+    expect(plan.needs.map((need) => need.location)).toStrictEqual([
+      { side: "after", path: "b.c" },
+      { side: "before", path: "a.c" }
+    ])
     expect(plan.pairs).toStrictEqual([{ status: "copied", before: 1, after: 0 }])
   })
 })
 
 describe("assemble", () => {
   it("読んだスナップショットの中身を結果に入れ、指摘をその添字につなぐ", () => {
-    const subject: Subject = { kind: "paths", targets: ["src"] }
+    const subject: Subject = { kind: "paths", targets: [{ path: "src", directory: true }] }
     const drafts = [draft({ side: undefined, path: "src/b.c" })]
 
-    const plan = planSnapshots(subject, drafts)
+    const plan = planArtifacts(subject, drafts)
 
     const run = assemble({
       manifest,
       subject,
       plan,
-      snapshots: plan.needs.map((need) => Object.assign({ text: "int main(void);\n" }, need)),
-      findings: drafts.map((finding) => Object.assign({ guid: "g0" }, finding)),
-      help: new Map([["naming", "# 命名\n"]]),
+      loaded: plan.needs.map((need) => Object.assign({ contents: "int main(void);\n" }, need)),
+      findings: drafts,
       endTime: "2026-12-11T08:20:00.000Z",
       missing: ["naming"]
     })
 
     expect(run).toStrictEqual({
       kind: "paths",
-      targets: ["src"],
+      targets: [{ path: "src", directory: true }],
       tool: manifest.tool,
       startTime: manifest.startTime,
       endTime: "2026-12-11T08:20:00.000Z",
       successful: false,
-      criteria: [{ id: "naming", name: "命名", help: "# 命名\n", completed: false }],
+      criteria: [{ id: "naming", name: "命名", completed: false }],
       artifacts: [{ side: undefined, path: "src/b.c", contents: "int main(void);\n" }],
-      findings: [{ guid: "g0", criterionId: "naming", level: "error", message: "m", artifactIndex: 0, region: { startLine: 2 } }]
+      findings: [{ criterionId: "naming", level: "error", message: "m", artifactIndex: 0, region: { startLine: 2 } }]
     })
   })
 
   it("差分のレビューでは、状態と組を結果に書く", () => {
     const subject: Subject = {
       kind: "diff",
-      spec: { before: { path: "v1", label: "main" }, after: { path: "v2" }, changes: [{ status: "added", before: null, after: "n.c" }] }
+      spec: {
+        before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
+        after: { workingTree: "v2" },
+        folders: { before: "v1", after: "v2" },
+        changes: [{ status: "added", before: null, after: "n.c" }]
+      }
     }
 
     const drafts = [draft({ side: "after", path: "n.c" })]
 
-    const plan = planSnapshots(subject, drafts)
+    const plan = planArtifacts(subject, drafts)
 
     const run = assemble({
       manifest: { ...manifest, kind: "diff" },
       subject,
       plan,
-      snapshots: plan.needs.map((need) => Object.assign({ text: "" }, need)),
-      findings: drafts.map((finding) => Object.assign({ guid: "g0" }, finding)),
-      help: new Map(),
+      loaded: plan.needs.map((need) => Object.assign({ contents: "" }, need)),
+      findings: drafts,
       endTime: "2026-12-11T08:20:00.000Z",
       missing: []
     })
@@ -276,7 +296,13 @@ describe("assemble", () => {
     expect(run).toMatchObject({
       kind: "diff",
       successful: true,
-      diff: { before: { path: "v1", label: "main" }, after: { path: "v2" }, pairs: [{ status: "added", before: null, after: 0 }] }
+      diff: {
+        before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
+        after: { workingTree: "v2" },
+        pairs: [{ status: "added", before: null, after: 0 }]
+      }
     })
+    assert(run.kind === "diff")
+    expect(Object.keys(run.diff)).toStrictEqual(["before", "after", "pairs"])
   })
 })

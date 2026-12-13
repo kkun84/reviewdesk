@@ -10,7 +10,7 @@ export interface RawRun {
   readonly criteria: ReadonlyArray<string>
   readonly files: ReadonlyArray<string>
   readonly statuses?: ReadonlyArray<RawStatus>
-  readonly versionControl?: boolean
+  readonly afterRevision?: boolean
   readonly findings: ReadonlyArray<{
     readonly criterion: number
     readonly file: number
@@ -35,7 +35,7 @@ export const rawRun: fc.Arbitrary<RawRun> = fc.record({
     minLength: 4,
     maxLength: 4
   }),
-  versionControl: fc.boolean(),
+  afterRevision: fc.boolean(),
   findings: fc.array(
     fc.record({
       criterion: fc.nat(10),
@@ -109,15 +109,21 @@ const layout = (raw: RawRun): Layout => {
 
 const REPOSITORY = "https://github.com/example/app.git"
 
-const states = (versionControl: boolean): Omit<DiffInfo, "pairs"> =>
-  versionControl
+const BEFORE = {
+  label: "v1.0",
+  revision: { repositoryUri: REPOSITORY, revisionId: "1111111111111111111111111111111111111111" }
+}
+
+const states = (afterRevision: boolean): Omit<DiffInfo, "pairs"> =>
+  afterRevision
     ? {
-        before: { path: "v1", label: "v1.0" },
-        after: { path: "v2", label: "main" },
-        beforeRevision: { repositoryUri: REPOSITORY, revisionId: "1111111111111111111111111111111111111111" },
-        afterRevision: { repositoryUri: REPOSITORY, revisionId: "2222222222222222222222222222222222222222", branch: "main" }
+        before: BEFORE,
+        after: {
+          label: "main",
+          revision: { repositoryUri: REPOSITORY, revisionId: "2222222222222222222222222222222222222222", branch: "main" }
+        }
       }
-    : { before: { path: "v1", label: "main" }, after: { path: "v2", label: "作業ツリー" } }
+    : { before: BEFORE, after: { workingTree: "", label: "作業ツリー" } }
 
 export const toRun = (raw: RawRun): ReviewRun => {
   const { artifacts, pairs } = layout(raw)
@@ -131,12 +137,10 @@ export const toRun = (raw: RawRun): ReviewRun => {
     criteria: raw.criteria.map((id, at) => ({
       id,
       name: `観点 ${id}`,
-      help: at === 0 ? `# 観点 ${id}\n\n**太字**の説明\n\n${"`".repeat(4)}c\nif (a) { b }\n${"`".repeat(4)}\n` : "",
       completed: raw.successful || at > 0
     })),
     artifacts,
-    findings: (findable.length === 0 ? [] : raw.findings).map((finding, at) => ({
-      guid: `00000000-0000-4000-8000-${String(at).padStart(12, "0")}`,
+    findings: (findable.length === 0 ? [] : raw.findings).map((finding) => ({
       criterionId: raw.criteria[finding.criterion % raw.criteria.length] ?? "",
       level: finding.level,
       message: finding.message,
@@ -146,8 +150,18 @@ export const toRun = (raw: RawRun): ReviewRun => {
   }
 
   return raw.kind === "diff"
-    ? { ...record, kind: raw.kind, diff: { ...states(raw.versionControl === true), pairs } }
-    : { ...record, kind: raw.kind, targets: ["src", ...raw.files.slice(0, 1).filter((path) => !isWithin(path, "src"))].toSorted() }
+    ? { ...record, kind: raw.kind, diff: { ...states(raw.afterRevision === true), pairs } }
+    : {
+        ...record,
+        kind: raw.kind,
+        targets: [
+          { path: "src", directory: true },
+          ...raw.files
+            .slice(0, 1)
+            .filter((path) => !isWithin(path, "src"))
+            .map((path) => ({ path, directory: false }))
+        ].toSorted((left, right) => (left.path < right.path ? -1 : 1))
+      }
 }
 
 export const sampleRun: ReviewRun = toRun({

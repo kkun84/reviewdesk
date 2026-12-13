@@ -3,9 +3,9 @@
 レビュー観点のMarkdownファイルを全部使って、エージェントのスキルでソースコードを並列にレビューし、結果を保存して後から見るためのVS Code拡張機能です。
 
 - チャットで`/swarm-review`を送ると、観点ファイル1件につきサブエージェントを1体起動し、同時に最大10体でレビューします
-- 結果は実行1回を1つのフォルダにして、ワークスペースの`.review-history`に保存します。形式はSARIF 2.1.0で、[docs/review-run-format.md](docs/review-run-format.md)にあります
+- 結果は実行1回を1つのファイル(`.review-history/<実行ID>.sarif`)にして、ワークスペースに保存します。レビュー中の作業ファイルはOSの一時フォルダに置き、終わったら消します。形式はSARIF 2.1.0で、[docs/review-run-format.md](docs/review-run-format.md)にあります
 - 「レビュー履歴」ビューで、レビュー時点のコードを読み取り専用で開き、指摘をコメントで見られます。元のファイルを編集しても、指摘の位置はずれません
-- ファイルやフォルダのほか、GitやSVNのブランチ、コミット、リビジョン、未コミットの変更の差分をレビューできます。2つのフォルダ同士は比べません。差分は差分ビューで開き、変更後の側に指摘を出します
+- ファイルやフォルダのほか、GitやSVNのブランチ、コミット、リビジョン、未コミットの変更の差分をレビューできます。差分は差分ビューで開き、変更後の側に指摘を出します
 
 ## 使い方
 
@@ -17,21 +17,17 @@
 - マルチルートのワークスペースでは、フォルダごとに履歴を表示します。スキルは、エージェントが作業するフォルダに保存します
 - 履歴フォルダは設定`swarmReview.historyFolder`で変えられます。フォルダごとに設定できます。バージョン管理には入れないでください(SVNは`svn:ignore`、gitは`.gitignore`)
 - スキルはNode.jsで書き出しスクリプトを動かします。エージェントのターミナルで`node`が使える必要があります
-- スキルは他の道具からも使えます。結果の形式は[docs/review-run-format.md](docs/review-run-format.md)に従えば、どの道具が書いても履歴ビューで見られます
 
 ### 既知の問題
 
-- web版(vscode.devなど)では、指摘のコメントが表示されません。範囲の強調と読み取り専用の表示は動きます
 - 拡張機能から配布したスキルが同梱のスクリプトを実行できるかは、エージェント製品がスキルのフォルダの場所をエージェントに渡すかによります。VS CodeのCopilotで動くことは、実機で確かめていません
 
 ## 構成
 
-[vscode-ext-template](https://github.com/kkun84/vscode-ext-template)から作りました。
-
 | 分類             | 採用したもの                                                                                                                 |
 | ---------------- | ---------------------------------------------------------------------------------------------------------------------------- |
 | 言語とライブラリ | TypeScript 7、Effect 4                                                                                                       |
-| ビルド           | rolldown（デスクトップ版はESM、Web版はCJS、スキルのスクリプトはESM）                                                         |
+| ビルド           | rolldown（拡張機能とスキルのスクリプトはESM）                                                                                |
 | 型検査           | `@effect/tsgo`（Effectの診断を含む）                                                                                         |
 | lintと整形       | oxlint（型情報あり）、oxfmt、fallow、rumdl、カスタムlint 6種                                                                 |
 | テスト           | Vitest（単体と結合）、TanStack Oracles（法則のテスト）、Playwright（実際のエディタでE2E）、mutator（ミューテーションテスト） |
@@ -65,21 +61,6 @@ pnpm package         # .vsixを作る
 - 全件は時間がかかるので、毎回は動かしません。手元とPRでは`pnpm mutation:diff`（`mutator --since origin/main --include-test-changes`）で、変えた行と、変えたテストが届くコードだけを動かします
 - 全件は`.github/workflows/mutation.yml`が1日1回動かし、スコアをジョブの概要に書きます。手動でも動かせます
 - 検出できなかったミュータントの扱いは、[AGENTS.md](AGENTS.md)の完了の条件と[docs/design.md](docs/design.md)のミューテーションテストの節にあります
-
-### やめるとき
-
-次を消し、`pnpm remove @mizchi/mutator`を実行します。
-
-- `package.json`の`mutation`と`mutation:diff`
-- `.github/workflows/ci.yml`の`Mutation tests (changed lines)`と`fetch-depth: 0`、`.github/workflows/mutation.yml`の`Mutation tests (all)`
-- `scripts/lint/no-suppress/rule.ts`の`mutator-disable`と`Stryker disable`、そのテストとREADMEの記述（残しても害はない）
-- `mutator.config.json`と`mutator.accepted.json`
-- `.mutator`の除外（`.gitignore`、`.oxlintrc.json`、`.rumdl.toml`、`.fallowrc.json`、`scripts/lint/shared/files.ts`）
-- `AGENTS.md`の完了の条件、`docs/design.md`、このREADMEにあるミューテーションテストの記述
-
-## Web版をやめるとき
-
-`package.json`の`browser`、`scripts/build.ts`のWeb版の出力、`src/entrypoints/web`、`playwright.config.ts`の`web`プロジェクトを消します。Node.jsの組み込みモジュールは`src/layers/node`の中でだけ使う、という境界は残しておくと、後でWeb版に戻しやすくなります。
 
 ## リリース
 
