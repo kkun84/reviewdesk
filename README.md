@@ -111,6 +111,18 @@ jobs:
 
 エージェントは、プルリクエストの中身を読み、ツールを確認なしで使い(`--allow-all-tools`)、Copilot CLIのトークンを環境変数に持って動きます。フォークからのプルリクエストでは、`GITHUB_TOKEN`は読み取りの権限だけになり、`pull-requests: write`と`copilot-requests: write`が付きません。`pull_request_target`に変えると、外部の人が書いた変更をこの条件のエージェントに読ませることになるので、変えないでください。
 
+## 指摘への対応を記録する
+
+指摘ごとに、未対応、対応済み、対応しない(理由が要る)の状態と、返信を結果ファイルに書き足せます。対応を求めるのは`error`と`warning`の未対応の指摘で、`note`は求めません。書き出しスクリプトでは次のとおりです。
+
+```sh
+node <スキルのフォルダ>/scripts/swarm-review.mjs findings .review-history/<実行ID>.sarif
+node <スキルのフォルダ>/scripts/swarm-review.mjs reply --finding <指摘のguid> --author <名前> --state dropped --message <対応しない理由> .review-history/<実行ID>.sarif
+```
+
+- `findings`は、指摘ごとのguid、ファイル、行、観点、重さ、状態、理由、返信と、対応を求める指摘の数をJSONで出します
+- `reply`は、指摘に返信を1つ足して、同じ結果ファイルを置き換えます。`--state`に`open`、`fixed`、`dropped`を付けると状態も変わります。エージェントが書く時は`--agent`を付けます
+
 ## Review Boardのレビュー依頼に投稿する
 
 差分のレビューの結果を、Review Boardのレビュー依頼にレビューとして投稿できます。指摘は1件ずつ、レビュー依頼の差分の変更された行にコメントとして付きます。`error`と`warning`の指摘は課題(issue)を開き、`note`は開きません。Review Board 8.1で、SVNとGitのリポジトリで確かめました。Review Boardのサーバーは、このリポジトリでは用意しません。

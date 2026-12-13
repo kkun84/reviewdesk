@@ -3,7 +3,7 @@ import { assert, describe, expect, it } from "vitest"
 import { findingGuid, sampleRun, toRun } from "../layers/test/runs.ts"
 import { array, object, parseJson, type JsonObject } from "./json-reader.ts"
 import { parseSarif } from "./parse-run.ts"
-import { addReply, mergeReplies, openCount } from "./replies.ts"
+import { addReply, findingViews, mergeReplies, openCount } from "./replies.ts"
 import { dropReason, renderSarif, replyJson, stateOf, suppressionsJson, type Reply, type ReviewRun } from "./review-run.ts"
 
 const finding = (level: "error" | "warning" | "note") => ({
@@ -55,7 +55,7 @@ const read = (text: string): ReviewRun => {
   return parsed.run
 }
 
-const added = (text: string, guid: string, reply: Reply): string => Result.getOrThrow(addReply(text, guid, reply))
+const added = (text: string, guid: string, reply: Reply): string => Result.getOrThrow(addReply(text, guid, reply)).text
 
 const runOf = (text: string): { readonly log: JsonObject; readonly run: JsonObject; readonly results: ReadonlyArray<JsonObject> } =>
   Result.getOrThrow(
@@ -159,6 +159,12 @@ describe("addReply", () => {
     expect(resultsOf(added(odd, guid, fixed))[0]).not.toHaveProperty("properties.reviewRun.0")
   })
 
+  it("書き換えた文と、その文を読んだ実行を返す", () => {
+    const rewritten = Result.getOrThrow(addReply(sample, guid, fixed))
+
+    expect(rewritten.run).toEqual(read(rewritten.text))
+  })
+
   it("結果ファイルに無いguidには返信を足さない", () => {
     expect(addReply(sample, findingGuid(5), fixed)).toStrictEqual(
       Result.fail(`guid: 結果ファイルにこの指摘がありません(${findingGuid(5)})`)
@@ -183,7 +189,7 @@ describe("mergeReplies", () => {
   it("両方の返信を重ねずに合わせ、時刻の順に並べる", () => {
     const local = added(added(sample, guid, comment), guid, dropped)
     const incoming = added(added(sample, guid, comment), guid, fixed)
-    const target = read(Result.getOrThrow(mergeReplies(local, incoming))).findings[0]
+    const target = Result.getOrThrow(mergeReplies(local, incoming)).run.findings[0]
     assert(target !== undefined)
 
     expect(target.replies).toEqual([comment, fixed, dropped])
@@ -195,7 +201,7 @@ describe("mergeReplies", () => {
     const sameTime: Reply = { ...fixed, text: "取り込む側の返信" }
     const local = added(added(sample, guid, fixed), guid, late)
     const incoming = added(added(added(sample, guid, comment), guid, sameTime), guid, dropped)
-    const target = read(Result.getOrThrow(mergeReplies(local, incoming))).findings[0]
+    const target = Result.getOrThrow(mergeReplies(local, incoming)).run.findings[0]
 
     expect(target?.replies).toEqual([comment, fixed, sameTime, dropped, late])
   })
@@ -205,7 +211,7 @@ describe("mergeReplies", () => {
     const fraction: Reply = { ...comment, time: "2026-12-13T04:00:01.500Z", text: "1.5秒" }
     const merged = mergeReplies(added(sample, guid, fraction), added(sample, guid, whole))
 
-    expect(read(Result.getOrThrow(merged)).findings[0]?.replies).toEqual([whole, fraction])
+    expect(Result.getOrThrow(merged).run.findings[0]?.replies).toEqual([whole, fraction])
   })
 
   it("指摘の数が同じでも、guidが違えば合わせない", () => {
@@ -262,5 +268,51 @@ describe("指摘の状態", () => {
       suppressionsJson({ replies: [fixed] }),
       suppressionsJson({ replies: [dropped, { ...dropped, text: "最後の理由" }] })
     ]).toStrictEqual([[], [{ kind: "external", status: "accepted", justification: "最後の理由" }]])
+  })
+})
+
+describe("findingViews", () => {
+  const spanning = toRun({
+    kind: "paths",
+    successful: true,
+    criteria: ["naming"],
+    files: ["src/app/main.c"],
+    findings: [finding("error"), { ...finding("note"), startLine: 3, lines: 2 }]
+  })
+
+  it("指摘ごとに、ファイル、行の範囲、観点、重さ、文、状態、返信を並べる", () => {
+    const answered = read(added(added(renderSarif(spanning), findingGuid(0), comment), findingGuid(0), dropped))
+
+    expect(findingViews(answered)).toStrictEqual([
+      {
+        guid: findingGuid(0),
+        file: "src/app/main.c",
+        startLine: 1,
+        endLine: 1,
+        criterion: "naming",
+        level: "error",
+        message: "m",
+        state: "dropped",
+        reason: dropped.text,
+        requiresAction: false,
+        replies: [comment, dropped]
+      },
+      {
+        guid: findingGuid(1),
+        file: "src/app/main.c",
+        startLine: 3,
+        endLine: 5,
+        criterion: "naming",
+        level: "note",
+        message: "m",
+        state: "open",
+        requiresAction: false,
+        replies: []
+      }
+    ])
+  })
+
+  it("未対応のerrorとwarningには対応を求める", () => {
+    expect(findingViews(read(renderSarif(threeLevels))).map((view) => view.requiresAction)).toStrictEqual([true, true, false])
   })
 })

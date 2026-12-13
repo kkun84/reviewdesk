@@ -85,6 +85,11 @@ export class MissingApiToken extends Schema.TaggedError<MissingApiToken, { reado
   variable: Schema.String
 }) {}
 
+export class ReplyRejected extends Schema.TaggedError<ReplyRejected, { readonly brand: unique symbol }>()("ReplyRejected", {
+  file: Schema.String,
+  detail: Schema.String
+}) {}
+
 export type BeginError = NoWorkspaceFolder | FileAccessFailed | NoCriteria | InvalidCriteria | InvalidTarget
 
 export type FinishError = NoWorkspaceFolder | FileAccessFailed | InvalidManifest | InvalidFindings | MissingFindings
@@ -93,10 +98,8 @@ export type CheckError = NoWorkspaceFolder | FileAccessFailed | InvalidManifest 
 
 export type CommandError = NoWorkspaceFolder | FileAccessFailed | NotARun | InvalidCommandArguments | UnexpectedFailure
 
-export type ReviewBoardError =
-  | NoWorkspaceFolder
-  | FileAccessFailed
-  | InvalidResultFile
-  | ReviewBoardRequestFailed
-  | DraftReviewExists
-  | NotPostable
+export type ReviewBoardError = ResultFileError | ReviewBoardRequestFailed | DraftReviewExists | NotPostable
+
+export type ResultFileError = NoWorkspaceFolder | FileAccessFailed | InvalidResultFile
+
+export type ReplyError = ResultFileError | ReplyRejected
