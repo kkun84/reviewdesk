@@ -88,7 +88,7 @@ runs:
         before=$(find "$history" -maxdepth 1 -name '*.sarif' | sort)
 
         skill="$GITHUB_ACTION_PATH/skills/swarm-review"
-        prompt="${skill}/SKILL.md を読み、その手順で差分をレビューしてください。スキルのフォルダは${skill}です。変更前はコミット${merge_base}、変更後はコミット${head}で、作業ツリーではありません。変更の一覧は git diff ${merge_base} ${head} の判定に従います。観点フォルダは${CRITERIA}です。利用者には質問できないので、決まらないことや失敗があれば、推測で進めず、結果ファイルを手で作らずに、理由を書いて止まってください。"
+        prompt="${skill}/SKILL.md を読み、その手順で差分をレビューしてください。スキルのフォルダは${skill}です。変更前はコミット${merge_base}、変更後はコミット${head}で、作業ツリーではありません。変更の一覧は git diff ${merge_base} ${head} の判定に従います。観点フォルダは${CRITERIA}です。この環境ではtaskツールでサブエージェントを起動できます。利用者には質問できないので、決まらないことや失敗があれば、推測で進めず、結果ファイルを手で作らずに、理由を書いて止まってください。"
         args=(-p "$prompt" --no-ask-user --allow-all-tools --add-dir "$skill" --deny-tool 'shell(git push)' --share "$RUNNER_TEMP/swarm-review-session.md")
         if [ -n "$MODEL" ]; then args+=(--model "$MODEL"); fi
         if [ -n "$MAX_AI_CREDITS" ]; then args+=(--max-ai-credits "$MAX_AI_CREDITS"); fi
