@@ -31,9 +31,9 @@ Effectのタグ付きの型は`_tag`で判別するので、この名前は避�
 
 ### `no-restricted-properties`: `src/core`と`src/services`で、型付きのエラーを握りつぶすEffectの関数を禁止
 
-`Effect.catch`、`catchCause`、`catchDefect`、`ignore`、`ignoreCause`、`orElseSucceed`、`orDie`、`option`、`result`、`exit`を禁止します。サービスの関数はエラーをそのまま返し、利用者への通知に変えるのは`src/entrypoints/shared/commands.ts`だけにするためです。別のエラーや値に移す時は、`catchTag`で種類を名指しします。テストでは`Effect.exit`で失敗を確かめるので、テストファイルには掛けません。
+`Effect.catch`、`catchCause`、`catchDefect`、`ignore`、`ignoreCause`、`orElseSucceed`、`orDie`、`option`、`result`、`exit`を禁止します。サービスの関数はエラーをそのまま返し、利用者への通知に変えるのは`src/entrypoints/extension/commands.ts`だけにするためです。別のエラーや値に移す時は、`catchTag`で種類を名指しします。テストでは`Effect.exit`で失敗を確かめるので、テストファイルには掛けません。
 
-`src/layers`と`src/entrypoints`にも同じ禁止を掛け、`src/entrypoints/shared/commands.ts`では、使っている`catchCause`だけを許しています。`AGENTS.md`の「型付きのエラーを利用者への通知に変えるのは`commands.ts`だけ」という決まりに近づけるためです。ただし、`catchTag`で受けて通知を出す書き方や、`effect/Effect`から関数を直に読む書き方は止められないので、この決まりは`AGENTS.md`の文章にも残しています。
+`src/layers`と`src/entrypoints`にも同じ禁止を掛け、`src/entrypoints/extension/commands.ts`では、使っている`catchCause`だけを許しています。`AGENTS.md`の「型付きのエラーを利用者への通知に変えるのは`commands.ts`だけ」という決まりに近づけるためです。ただし、`catchTag`で受けて通知を出す書き方や、`effect/Effect`から関数を直に読む書き方は止められないので、この決まりは`AGENTS.md`の文章にも残しています。
 
 ### `src`で外との通信、`process.env`、同期のファイル操作を禁止
 
@@ -95,7 +95,7 @@ Effectのタグ付きの型は`_tag`で判別するので、この名前は避�
 
 `src/core/json-reader.ts`、`parse-run.ts`、`manifest.ts`、`findings.ts`と、そのテストの`parse-run.test.ts`と`manifest.test.ts`、`scripts/lint/pnpm-policy/rule.ts`で、`no-unknown-parameters`、`no-unknown-returns`、`no-runtime-typeof`、`no-unsafe-dictionary-type`を外しました。
 
-差分のレビューで、スキルが書く変更の一覧(`.work/diff.json`)を読む`src/core/diff-spec.ts`と、そのテストの`diff-spec.test.ts`も、同じ理由で外しています。
+差分のレビューで、スキルが書く変更の一覧(`diff.json`)を読む`src/core/diff-spec.ts`と、そのテストの`diff-spec.test.ts`も、同じ理由で外しています。
 
 これらは、型の無い入力を`unknown`で受け、`typeof`で確かめながら型の付いた値に変える関数です。`src/core`はEffectの`Schema`を読めないので、手書きで読む形を[docs/design.md](design.md)で決めています。`pnpm-policy`は、YAMLの設定を同じ形で読みます。読み取りの関数の外で`unknown`を受け渡す書き方は、引き続きこれらの規則で禁じます。
 
