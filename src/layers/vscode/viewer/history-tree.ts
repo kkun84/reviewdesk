@@ -1,8 +1,8 @@
 import * as vscode from "vscode"
 import { buildTree, type TreeNode } from "../../../core/file-tree.ts"
-import type { DiffState, ReviewRun } from "../../../core/review-run.ts"
+import type { ReviewRun } from "../../../core/review-run.ts"
 import { runIdTime } from "../../../core/run-id.ts"
-import { filesWithFindings, localTimeLabel } from "../../../core/run-view.ts"
+import { fileDescription, filesWithFindings, localTimeLabel, subjectLabel, type FileFindings } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
 import type { FolderRef } from "../workspace.ts"
 import type { FolderRuns, RunCache } from "./run-cache.ts"
@@ -22,8 +22,7 @@ type HistoryNode =
 
 interface FileValue {
   readonly target: FileTarget
-  readonly findingCount: number
-  readonly from: string | undefined
+  readonly file: FileFindings
 }
 
 const OPEN_COMMAND = "swarmReview.open"
@@ -38,8 +37,7 @@ const fileValues = (folder: FolderRef, file: string, run: ReviewRun): ReadonlyAr
         ...(reviewed.artifact === undefined ? {} : { artifact: reviewed.artifact }),
         ...(reviewed.pair === undefined ? {} : { pair: reviewed.pair })
       },
-      findingCount: reviewed.findings.length,
-      from: reviewed.from
+      file: reviewed
     }
   }))
 
@@ -51,18 +49,6 @@ const children = (nodes: ReadonlyArray<TreeNode<FileValue>>): ReadonlyArray<Hist
   )
 
 const kindLabel = (run: ReviewRun): string => ({ paths: vscode.l10n.t("Files"), diff: vscode.l10n.t("Diff") })[run.kind]
-
-const pathLabel = (path: string): string => (path === "" ? "." : path)
-
-const stateLabel = (state: DiffState): string => state.label ?? state.revision?.revisionId ?? pathLabel(state.workingTree ?? "")
-
-const subjectLabel = (run: ReviewRun): string =>
-  run.kind === "diff"
-    ? `${stateLabel(run.diff.before)} → ${stateLabel(run.diff.after)}`
-    : run.targets.map((target) => pathLabel(target.path)).join(", ")
-
-const fileDescription = (value: FileValue): string =>
-  [String(value.findingCount), ...(value.from === undefined ? [] : [`← ${value.from}`])].join(" · ")
 
 const startLabel = (entry: RunEntry): string => {
   const time = entry.status === "complete" ? new Date(entry.run.startTime) : runIdTime(entry.id)
@@ -144,7 +130,7 @@ const fileItem = (node: Extract<HistoryNode, { kind: "file" }>): vscode.TreeItem
   const item = new vscode.TreeItem(node.name, vscode.TreeItemCollapsibleState.None)
   item.iconPath = vscode.ThemeIcon.File
   item.resourceUri = vscode.Uri.from({ scheme: "untitled", path: node.name })
-  item.description = fileDescription(node.value)
+  item.description = fileDescription(node.value.file)
   item.command = { command: OPEN_COMMAND, title: vscode.l10n.t("Open"), arguments: [node.value.target] }
 
   return item
