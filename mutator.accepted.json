@@ -27,6 +27,10 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/walk.ts:8:31 \"walk\" -> \"\""
   },
+  "18dmq7bcqq2": {
+    "reason": "Effect.fnのspan名で、動作には効かない",
+    "where": "src/services/result-file.ts:80:40 \"importReplies\" -> \"\""
+  },
   "19wqma7ut01": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/patch.ts:157:51 /\\r?\\n/u -> /\\r?\\n/"
@@ -255,6 +259,10 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/review-board.ts:77:28 \"allFiles\" -> \"\""
   },
+  "c6tzcyp0re": {
+    "reason": "Effect.fnのspan名で、動作には効かない",
+    "where": "src/services/result-file.ts:33:41 \"readResultText\" -> \"\""
+  },
   "cit9itp3i4": {
     "reason": "readFailureは読めなかった理由を捨て、読めたmsgの文だけを返すので、読む項目の名前は呼び出す側から見えない",
     "where": "src/core/review-board.ts:114:75 \"err\" -> \"\""
@@ -298,6 +306,10 @@
   "ljshwzz9ov": {
     "reason": "ASCIIの文字だけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/parse-run.ts:237:84 /\\/$/u -> /\\/$/"
+  },
+  "lzc1vmd9a5": {
+    "reason": "Effect.fnのspan名で、動作には効かない",
+    "where": "src/services/result-file.ts:37:27 \"replace\" -> \"\""
   },
   "mlopo4ol2n": {
     "reason": "結果ファイルの指摘の数とparseSarifの指摘の数は同じなので、添字の指摘が無い場合には届かない",

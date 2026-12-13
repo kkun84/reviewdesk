@@ -5,8 +5,8 @@ import { parseSarif } from "../core/parse-run.ts"
 import { renderSarif } from "../core/review-run.ts"
 import { TestFiles, testLayer } from "../layers/test/index.ts"
 import { findingGuid, sampleRun } from "../layers/test/runs.ts"
-import { InvalidResultFile, ReplyRejected } from "./errors.ts"
-import { listFindings, replyToFinding } from "./result-file.ts"
+import { ImportRejected, InvalidResultFile, ReplyRejected } from "./errors.ts"
+import { importReplies, listFindings, readResultText, replyToFinding } from "./result-file.ts"
 
 const RESULT = ".review-history/20261213T073503Z-e688.sarif"
 const NOW = Date.parse("2026-12-14T01:02:03.000Z")
@@ -75,5 +75,61 @@ describe("replyToFinding", () => {
       )
       expect(new TextDecoder().decode(files.get(RESULT))).toBe(renderSarif(sampleRun))
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
+  )
+})
+
+describe("readResultText", () => {
+  it.effect("結果ファイルの文をそのまま返す", () =>
+    Effect.gen(function* () {
+      expect(yield* readResultText(RESULT)).toBe(renderSarif(sampleRun))
+    }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
+  )
+})
+
+describe("importReplies", () => {
+  const reply = {
+    time: "2026-12-14T01:02:03.000Z",
+    author: { name: "tanaka", kind: "person" as const },
+    text: "対象外。",
+    state: "dropped" as const
+  }
+
+  const [finding] = sampleRun.findings
+  assert(finding !== undefined)
+  const answered = renderSarif({ ...sampleRun, findings: [{ ...finding, replies: [reply] }] })
+
+  it.effect("同じ実行の結果ファイルから返信を取り込み、足した数と対応を求める数を返す", () =>
+    Effect.gen(function* () {
+      const imported = yield* importReplies(RESULT, answered)
+      const { run, names } = yield* writtenRun
+
+      expect(imported).toStrictEqual({ added: 1, open: 0 })
+      expect(names).toStrictEqual([RESULT])
+      expect(run.findings.map((written) => written.replies)).toStrictEqual([[reply]])
+    }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
+  )
+
+  it.effect("取り込み済みの返信は足さない", () =>
+    Effect.gen(function* () {
+      expect(yield* importReplies(RESULT, answered)).toStrictEqual({ added: 0, open: 0 })
+    }).pipe(Effect.provide(layer(answered)))
+  )
+
+  it.effect("別の実行の結果ファイルは理由を返し、手元の結果ファイルを変えない", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(importReplies(RESULT, renderSarif({ ...sampleRun, findings: [] })))
+      const files = yield* (yield* TestFiles).read
+
+      expect(error).toStrictEqual(
+        new ImportRejected({ file: RESULT, detail: "results: 指摘のguidの並びが違うので、別の実行の結果ファイルです" })
+      )
+      expect(new TextDecoder().decode(files.get(RESULT))).toBe(renderSarif(sampleRun))
+    }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
+  )
+
+  it.effect("手元の結果ファイルが読めなければ、理由を返す", () =>
+    Effect.gen(function* () {
+      expect(yield* Effect.flip(importReplies(RESULT, answered))).toBeInstanceOf(InvalidResultFile)
+    }).pipe(Effect.provide(layer("{")))
   )
 })

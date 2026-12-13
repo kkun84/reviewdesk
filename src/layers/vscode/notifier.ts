@@ -8,6 +8,13 @@ export const errorMessage = Match.type<CommandError>().pipe(
     FileAccessFailed: (error) => vscode.l10n.t("Could not access {0}.", error.path),
     NotARun: (error) => vscode.l10n.t("{0} is not a review in the history folder.", error.file),
     InvalidCommandArguments: () => vscode.l10n.t("Invalid arguments for this command."),
-    UnexpectedFailure: () => vscode.l10n.t("The command failed. See the log for details.")
+    UnexpectedFailure: () => vscode.l10n.t("The command failed. See the log for details."),
+    InvalidResultFile: (error) => vscode.l10n.t("{0} is not a valid review result: {1}", error.file, error.detail),
+    ReplyRejected: (error) => vscode.l10n.t("Could not write the reply to {0}: {1}", error.file, error.detail),
+    ImportRejected: (error) => vscode.l10n.t("Could not import the clipboard into {0}: {1}", error.file, error.detail),
+    MissingReplyText: (error) =>
+      error.dropping
+        ? vscode.l10n.t("Write the reason for not fixing it in the reply box.")
+        : vscode.l10n.t("Write a reply in the reply box.")
   })
 )

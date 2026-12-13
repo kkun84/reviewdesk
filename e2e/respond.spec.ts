@@ -1,0 +1,132 @@
+import { readdir, readFile } from "node:fs/promises"
+import { join } from "node:path"
+import { Schema } from "effect"
+import { expect, test } from "./fixtures.ts"
+import type { Workbench } from "./pages/workbench.ts"
+import { reviewedWorkspace } from "./review-runs.ts"
+
+const MESSAGE = "tmp2は役割が読み取れない。"
+
+const run = await reviewedWorkspace({
+  files: {
+    "review-criteria/naming.md": "---\nshortDescription: 命名規則\nfullDescription: 変数名が役割を表すかを見る。\n---\n# 命名規則\n",
+    "src/main.c": "int main() {\n  int tmp2 = 0;\n  return tmp2;\n}\n"
+  },
+  begin: ["--criteria", "review-criteria", "src"],
+  findings: { naming: [{ file: "src/main.c", startLine: 2, startColumn: 7, endColumn: 11, message: MESSAGE }] }
+})
+
+const Sarif = Schema.fromJsonString(
+  Schema.Struct({
+    runs: Schema.Tuple([
+      Schema.Struct({
+        results: Schema.Tuple([
+          Schema.Struct({
+            suppressions: Schema.Array(Schema.Struct({ justification: Schema.String })),
+            properties: Schema.optional(
+              Schema.Struct({
+                reviewRun: Schema.Struct({ replies: Schema.Array(Schema.Struct({ state: Schema.optional(Schema.String) })) })
+              })
+            )
+          })
+        ])
+      })
+    ])
+  })
+)
+
+interface ElectronClipboard {
+  readonly clipboard: { readonly readText: () => string; readonly writeText: (text: string) => void }
+}
+
+const resultFile = async (workspace: string): Promise<string> => {
+  const history = join(workspace, ".review-history")
+  const name = (await readdir(history)).find((file) => file.endsWith(".sarif")) ?? ""
+
+  return join(history, name)
+}
+
+const savedResult = async (workspace: string) => {
+  const [saved] = Schema.decodeSync(Sarif)(await readFile(await resultFile(workspace), "utf8")).runs[0].results
+
+  return { reasons: saved.suppressions.map((suppression) => suppression.justification), replies: saved.properties?.reviewRun.replies ?? [] }
+}
+
+const openFinding = async (workbench: Workbench) => {
+  const view = await workbench.openHistory()
+  await workbench.openRunFile(view, /Files · 1 findings \/ 1 files · 1 open/u, /^main\.c/u)
+  const thread = workbench.commentThread(MESSAGE)
+  await expect(thread).toBeVisible()
+
+  return { view, thread }
+}
+
+test.use({ files: run })
+
+test("返信欄に理由を書いて「Won't Fix」を押すと、結果ファイルに理由が残り、スレッドが対応しないになる", async ({
+  workbench,
+  workspace
+}) => {
+  const { view, thread } = await openFinding(workbench)
+
+  await workbench.reply(thread, "テスト用のコードなので対象外。")
+  await thread.getByRole("button", { name: "Won't Fix" }).click()
+
+  await expect(workbench.commentThread(MESSAGE).getByText("テスト用のコードなので対象外。")).toBeVisible()
+  await expect(workbench.commentThread(MESSAGE).getByText(/Marked as won't fix/u)).toBeVisible()
+  await expect(workbench.commentThread(MESSAGE).getByRole("button", { name: "Reopen" })).toBeVisible()
+  await expect(workbench.commentThread(MESSAGE).getByRole("button", { name: "Won't Fix" })).toHaveCount(0)
+  await expect(workbench.treeItem(view, /Files · 1 findings \/ 1 files · 0 open/u)).toBeVisible()
+  expect(await savedResult(workspace)).toStrictEqual({ reasons: ["テスト用のコードなので対象外。"], replies: [{ state: "dropped" }] })
+})
+
+test("理由を書かずに「Won't Fix」を押すと、理由を求め、結果ファイルを変えない", async ({ workbench, workspace }) => {
+  const { thread } = await openFinding(workbench)
+  const before = await readFile(await resultFile(workspace), "utf8")
+
+  await workbench.reply(thread, "")
+  await thread.getByRole("button", { name: "Won't Fix" }).click()
+
+  await expect(workbench.notification(/Write the reason for not fixing it in the reply box/u)).toBeVisible()
+  expect(await readFile(await resultFile(workspace), "utf8")).toBe(before)
+})
+
+test("「Mark as Fixed」で対応済みにし、「Reopen」で未対応に戻せる", async ({ workbench, workspace }) => {
+  const { view } = await openFinding(workbench)
+
+  const press = async (button: string, open: RegExp, change: RegExp) => {
+    await workbench.commentThread(MESSAGE).getByRole("button", { name: button }).click()
+    await expect(workbench.treeItem(view, open)).toBeVisible()
+    await expect(workbench.commentThread(MESSAGE).getByText(change)).toBeVisible()
+  }
+
+  await press("Mark as Fixed", /· 0 open/u, /Marked as fixed/u)
+  await press("Reopen", /· 1 open/u, /Reopened/u)
+
+  expect((await savedResult(workspace)).replies).toStrictEqual([{ state: "fixed" }, { state: "open" }])
+})
+
+test("実行の右クリックで結果をクリップボードにコピーし、書き足した結果を取り込める", async ({ editor, workbench, workspace }) => {
+  const { view } = await openFinding(workbench)
+  const runItem = workbench.treeItem(view, /Files · 1 findings/u)
+
+  await workbench.contextMenu(runItem, "Copy Review Result")
+  await expect(workbench.notification(/Copied the review result/u)).toBeVisible()
+
+  const copied = await editor.app.evaluate(({ clipboard }: ElectronClipboard) => clipboard.readText())
+  expect(copied).toBe(await readFile(await resultFile(workspace), "utf8"))
+
+  const answered = copied.replace(
+    '"suppressions": []',
+    '"suppressions": [{ "kind": "external", "status": "accepted", "justification": "対象外。" }], "properties": { "reviewRun": { "replies": [{ "timeUtc": "2026-12-14T01:02:03Z", "author": { "name": "tanaka", "kind": "person" }, "message": { "text": "対象外。" }, "state": "dropped" }] } }'
+  )
+
+  await editor.app.evaluate(({ clipboard }: ElectronClipboard, text: string) => {
+    clipboard.writeText(text)
+  }, answered)
+  await workbench.contextMenu(runItem, "Import Replies from Clipboard")
+
+  await expect(workbench.notification(/Imported 1 replies\. 0 findings still need action\./u)).toBeVisible()
+  await expect(workbench.treeItem(view, /· 0 open/u)).toBeVisible()
+  expect(await savedResult(workspace)).toStrictEqual({ reasons: ["対象外。"], replies: [{ state: "dropped" }] })
+})

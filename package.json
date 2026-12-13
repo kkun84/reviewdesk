@@ -108,6 +108,38 @@
         "title": "%command.revealRun.title%",
         "category": "%command.category%",
         "icon": "$(folder-opened)"
+      },
+      {
+        "command": "swarmReview.reply",
+        "title": "%command.reply.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "swarmReview.markFixed",
+        "title": "%command.markFixed.title%",
+        "category": "%command.category%",
+        "icon": "$(check)"
+      },
+      {
+        "command": "swarmReview.markDropped",
+        "title": "%command.markDropped.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "swarmReview.reopen",
+        "title": "%command.reopen.title%",
+        "category": "%command.category%",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "swarmReview.copyRun",
+        "title": "%command.copyRun.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "swarmReview.importRun",
+        "title": "%command.importRun.title%",
+        "category": "%command.category%"
       }
     ],
     "viewsContainers": {
@@ -159,6 +191,30 @@
         {
           "command": "swarmReview.revealRun",
           "when": "false"
+        },
+        {
+          "command": "swarmReview.reply",
+          "when": "false"
+        },
+        {
+          "command": "swarmReview.markFixed",
+          "when": "false"
+        },
+        {
+          "command": "swarmReview.markDropped",
+          "when": "false"
+        },
+        {
+          "command": "swarmReview.reopen",
+          "when": "false"
+        },
+        {
+          "command": "swarmReview.copyRun",
+          "when": "false"
+        },
+        {
+          "command": "swarmReview.importRun",
+          "when": "false"
         }
       ],
       "view/title": [
@@ -183,6 +239,40 @@
           "command": "swarmReview.deleteRun",
           "when": "view == swarmReview.history && viewItem == run",
           "group": "inline@2"
+        },
+        {
+          "command": "swarmReview.copyRun",
+          "when": "view == swarmReview.history && viewItem == run",
+          "group": "1_clipboard@1"
+        },
+        {
+          "command": "swarmReview.importRun",
+          "when": "view == swarmReview.history && viewItem == run",
+          "group": "1_clipboard@2"
+        }
+      ],
+      "comments/commentThread/context": [
+        {
+          "command": "swarmReview.reply",
+          "when": "commentController == swarmReview",
+          "group": "inline@1"
+        },
+        {
+          "command": "swarmReview.markDropped",
+          "when": "commentController == swarmReview && commentThread == open",
+          "group": "inline@2"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "swarmReview.markFixed",
+          "when": "commentController == swarmReview && commentThread == open",
+          "group": "inline@1"
+        },
+        {
+          "command": "swarmReview.reopen",
+          "when": "commentController == swarmReview && commentThread != open",
+          "group": "inline@1"
         }
       ]
     },
