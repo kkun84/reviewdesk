@@ -85,7 +85,6 @@ const createThread = (
 
   const thread = controller.createCommentThread(document.uri, range, [comment])
   thread.canReply = false
-  thread.label = criterion?.shortDescription ?? finding.criterionId
   thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded
 
   return thread
