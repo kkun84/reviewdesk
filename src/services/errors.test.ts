@@ -2,6 +2,7 @@ import { describe, expect, it } from "vitest"
 import {
   DraftReviewExists,
   FileAccessFailed,
+  ImportRejected,
   InvalidCommandArguments,
   InvalidCriteria,
   InvalidFindings,
@@ -10,6 +11,7 @@ import {
   InvalidTarget,
   MissingApiToken,
   MissingFindings,
+  MissingReplyText,
   NoCriteria,
   NotARun,
   NotPostable,
@@ -41,6 +43,8 @@ describe("エラーの型", () => {
     ["DraftReviewExists", new DraftReviewExists({ reviewRequest: 1 }), { reviewRequest: 1 }],
     ["NotPostable", new NotPostable({ errors: ["e"] }), { errors: ["e"] }],
     ["MissingApiToken", new MissingApiToken({ variable: "V" }), { variable: "V" }],
+    ["ImportRejected", new ImportRejected({ file: "r.sarif", detail: "d" }), { file: "r.sarif", detail: "d" }],
+    ["MissingReplyText", new MissingReplyText({ dropping: true }), { dropping: true }],
     [
       "UnknownFindingsFile",
       new UnknownFindingsFile({ workDirectory: "w", findings: "findings/x.jsonl" }),

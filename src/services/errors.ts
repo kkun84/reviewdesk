@@ -90,16 +90,36 @@ export class ReplyRejected extends Schema.TaggedError<ReplyRejected, { readonly 
   detail: Schema.String
 }) {}
 
+export class ImportRejected extends Schema.TaggedError<ImportRejected, { readonly brand: unique symbol }>()("ImportRejected", {
+  file: Schema.String,
+  detail: Schema.String
+}) {}
+
+export class MissingReplyText extends Schema.TaggedError<MissingReplyText, { readonly brand: unique symbol }>()("MissingReplyText", {
+  dropping: Schema.Boolean
+}) {}
+
 export type BeginError = NoWorkspaceFolder | FileAccessFailed | NoCriteria | InvalidCriteria | InvalidTarget
 
 export type FinishError = NoWorkspaceFolder | FileAccessFailed | InvalidManifest | InvalidFindings | MissingFindings
 
 export type CheckError = NoWorkspaceFolder | FileAccessFailed | InvalidManifest | InvalidFindings | UnknownFindingsFile
 
-export type CommandError = NoWorkspaceFolder | FileAccessFailed | NotARun | InvalidCommandArguments | UnexpectedFailure
+export type CommandError =
+  | NoWorkspaceFolder
+  | FileAccessFailed
+  | NotARun
+  | InvalidCommandArguments
+  | UnexpectedFailure
+  | InvalidResultFile
+  | ReplyRejected
+  | ImportRejected
+  | MissingReplyText
 
 export type ReviewBoardError = ResultFileError | ReviewBoardRequestFailed | DraftReviewExists | NotPostable
 
 export type ResultFileError = NoWorkspaceFolder | FileAccessFailed | InvalidResultFile
 
 export type ReplyError = ResultFileError | ReplyRejected
+
+export type ImportError = ResultFileError | ImportRejected
