@@ -23,7 +23,7 @@ jobs:
           fetch-depth: 0
       # 利用する側のリポジトリに似せるため、作業ツリーからスキルを消し、Actionは別の場所から読む。
       - run: rm -rf skills
-      - uses: kkun84/swarm-review@6f41de7d7d5fae9dae6eaae85e411e45cb851807
+      - uses: kkun84/swarm-review@50b37f97e395edc55b5e8b438c26c5def9db462e
         with:
           criteria: examples/python-inventory/review-criteria
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
