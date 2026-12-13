@@ -24,9 +24,11 @@ src/
     vscode/      VS Code APIで書いたLive実装。拡張機能で使う
     node/        Node.jsの組み込みモジュールを使うLive実装。スキルの書き出しスクリプトで使う
     test/        インメモリのTest実装
+    web/         ブラウザーで動くHTMLのビューアーの画面
   entrypoints/
     extension/   拡張機能の入口。実行環境の組み立て、ビュー、コマンドの登録
     cli/         スキルの書き出しスクリプトの入口
+    web/         HTMLのビューアーの入口と、1つのHTMLにまとめる元の雛形
 skills/
   swarm-review/  スキル。scripts/はpnpm buildが作る
 e2e/
@@ -89,6 +91,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 | 履歴を読む     | `services/history.ts`                                      | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる   |
 | Review Board   | `core/review-board.ts`、`services/review-board.ts`         | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿 |
 | ファイル       | `services/ports.ts`の`FileStore`                           | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する |
+| 表示の変換     | `core/run-view.ts`                                         | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置を作る         |
 | ビューアー     | `layers/vscode/viewer`                                     | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー                 |
 
 ### スキルと書き出しスクリプト
@@ -137,6 +140,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 
 ### ビューアー
 
+- 実行から表示する値を作る処理(指摘の付いたファイルの一覧と件数、対象の名前、変更の組の両側、指摘の行と文字の位置)は、VS Codeに依存しない`core/run-view.ts`に置く。`layers/vscode/viewer`は、その値をVS CodeのAPIに渡すだけにする。指摘の位置は、スナップショットの文字列を`\r\n`、`\r`、`\n`で行に分けて求める。VS Codeの文書と同じ分け方である
 - 利用者には、コマンドパレットに慣れていない人も含む。操作はすべて画面のボタンと右クリックのメニューに置き、値を変えるものは設定画面に置く。履歴ビューのタイトルの歯車のボタンで、この拡張の設定だけを絞り込んで開く。拡張のコマンドは、画面のボタンから呼ぶためだけに登録し、コマンドパレットには出さない。キーボードショートカットも割り当てない。`scripts/command-palette.test.ts`で確かめる
 - スナップショットは、結果ファイルの`artifacts[].contents.text`に入っている。専用のURIスキーム(`swarm-review:`)の`TextDocumentContentProvider`が、履歴の一覧を読んだ時に解析済みの実行から、URIのクエリの`artifacts`の添字で中身を返す。文書を開くたびに結果ファイルを読み直さない。URIのパスは実行IDと元のファイルのパスで、タブとパンくずにはこれが出る。この文書は編集できない。`finish`が指摘の付いたファイルをUTF-8として読んで入れる
 - 履歴ツリーには、実行と、その実行で指摘の付いたファイルを並べる。ファイルには指摘の件数を出し、選ぶとレビュー時点のコードを開く。個々の指摘はツリーに並べず、開いた文書のComments APIのスレッドとして、エディタとコメントパネルに出す
@@ -145,6 +149,17 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 - 履歴ルートを`FileSystemWatcher`で見張り、直下の`.sarif`のファイルが増減したら読み直す。書き手は`.sarif.tmp`に書いてから名前を変えるので、書きかけの結果は一覧に出ない
 - マルチルートのワークスペースでは、フォルダごとに履歴を読み、見張る。ツリーは、フォルダが2つ以上ある時だけフォルダの節を挟む。読み直しには世代の番号を付け、古い読み込みの結果で新しい結果を上書きしない
 - 実行の削除は、確認してからごみ箱へ移す。ごみ箱が使えない環境(リモートなど)では、もう一度確認してから完全に消す。履歴フォルダの直下の`.sarif`のファイル以外は消さない
+
+### HTMLのビューアー
+
+結果のSARIFファイルを、VS Codeを使わずにブラウザーで見るための、1つのHTMLファイル(`dist/swarm-review-viewer.html`)。静的なホスティングに置いて配る。
+
+- SARIFから表示する値を作る処理は、拡張機能のビューアーと同じ`core/run-view.ts`と`core/parse-run.ts`を使う。`layers/web/viewer`は、その値をHTMLにするだけにする。SARIFを書き換えることはしない
+- 画面はEffectの`effect/ui`で書く。貼り付ける前または読めなかった時と、読めた時を、モデルの判別共用体で表す
+- SARIFは中身の貼り付けだけで読み込み、クリップボードへのコピーだけで持ち出す。ファイルの選択とダウンロードは持たない。Boxなど、HTMLの中のJavaScriptでファイルのダウンロードができない配り方があり、受け渡しをコピーと貼り付けの1つの方法にそろえるため。クリップボードへ書けなかった時は、中身を選んでコピーできる欄を出す
+- 1つのファイルを開くと、レビュー時点のコードに行番号を付けて並べ、指摘の範囲に印を付け、指摘の終わりの行の下に指摘を出す。差分のレビューで変更の組にあるファイルは、変更前と変更後の行を差分の順に並べ、変更後の側に指摘を出す。行の差分は`diff`(jsdiff)で求める
+- 文言は日本語と英語を用意し、ブラウザーの言語で選ぶ
+- 型は`tsconfig.web.json`で検査する。DOMの型を使うので、拡張機能のコードとは別の設定にした
 
 ## 文言の翻訳
 
@@ -161,6 +176,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 
 - 拡張機能は`dist/extension.js`にESMで出力する。VS Code 1.100以降は、`"type": "module"`の拡張をESMとして読み込む
 - スキルの書き出しスクリプトは`skills/swarm-review/scripts/swarm-review.mjs`にESMで出力する。生成物なのでGitには入れない
+- HTMLのビューアーは、`src/entrypoints/web/viewer.ts`をブラウザー向けにバンドルし、`src/entrypoints/web/viewer.html`の`<script>`の所に埋め込んで、`dist/swarm-review-viewer.html`に出力する。外のファイルを読まないので、このファイル1つを置けば動く
 - `scripts/package.ts`が配布用の`.vsix`を作る。`scripts/check-vsix.ts`が、`.vsix`に`dist/extension.js`、スキルの2ファイル、文言と説明書以外が入っていないことを検査する
 - `budgets.json`に、バンドルの大きさの上限を書く
 

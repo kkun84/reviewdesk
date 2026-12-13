@@ -8,5 +8,5 @@ if (located.status !== 0 || tsgo === "") {
   process.stderr.write(located.stderr)
   process.exitCode = 1
 } else {
-  process.exitCode = spawnSync(tsgo, ["-p", "tsconfig.json"], { stdio: "inherit" }).status === 0 ? 0 : 1
+  process.exitCode = spawnSync(tsgo, ["-b"], { stdio: "inherit" }).status === 0 ? 0 : 1
 }

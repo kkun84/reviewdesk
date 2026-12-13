@@ -42,6 +42,7 @@
     "prepare": "node scripts/install-hooks.ts"
   },
   "dependencies": {
+    "diff": "9.0.0",
     "effect": "4.2.0",
     "yaml": "2.9.1"
   },
