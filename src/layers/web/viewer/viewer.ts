@@ -1,6 +1,6 @@
 import { Effect, Schema } from "effect"
-import { Command, Component, UiSchema, type View } from "effect/ui"
-import { Html, HtmlFiles } from "effect/ui/html"
+import { Command, UiSchema, type View } from "effect/ui"
+import { Html } from "effect/ui/html"
 import { buildTree, type TreeNode } from "../../../core/file-tree.ts"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import { fileDescription, filesWithFindings, localTimeLabel, subjectLabel, type FileFindings } from "../../../core/run-view.ts"
@@ -9,29 +9,18 @@ import { parseOnce } from "./parse-once.ts"
 import { Language, TEXTS, type Texts } from "./texts.ts"
 
 export const ViewerMessage = UiSchema.TaggedEnum({
-  ChoseFiles: { files: Schema.Array(Schema.instanceOf(File)) },
-  ReadRun: { name: Schema.String, text: Schema.String },
-  FailedReadRun: { name: Schema.String },
   UpdatedPaste: { text: Schema.String },
   SubmittedPaste: {},
   SelectedFile: { index: Schema.Int },
   ClickedCopy: {},
   CopiedSarif: {},
   FailedCopySarif: {},
-  ClickedDownload: {},
   ClickedOpenAnother: {}
 })
 
-const Problem = UiSchema.TaggedEnum({
-  FailedRead: { name: Schema.String },
-  Invalid: { reason: Schema.String }
-})
-
 const ViewerModel = UiSchema.TaggedEnum({
-  Empty: { pasted: Schema.String, problem: Schema.NullOr(Problem) },
-  Reading: { name: Schema.String },
+  Empty: { pasted: Schema.String, invalid: Schema.NullOr(Schema.String) },
   Loaded: {
-    name: Schema.String,
     text: Schema.String,
     selected: Schema.NullOr(Schema.Int),
     copy: Schema.Literals(["idle", "copied", "failed"])
@@ -46,33 +35,18 @@ const isEmpty = ViewerModel.is("Empty")
 
 const isLoaded = ViewerModel.is("Loaded")
 
-export const ReadRun = Command.make("swarm-review/ReadRun", { args: { file: Schema.instanceOf(File) }, mode: "switch" }, ({ file }) =>
-  Effect.tryPromise({ try: () => file.text(), catch: () => "not read" }).pipe(
-    Effect.match({
-      onSuccess: (text) => ViewerMessage.ReadRun({ name: file.name, text }),
-      onFailure: () => ViewerMessage.FailedReadRun({ name: file.name })
-    })
-  )
-)
-
 export const CopySarif = Command.make("swarm-review/CopySarif", { args: { text: Schema.String } }, ({ text }) =>
   Effect.tryPromise({ try: () => navigator.clipboard.writeText(text), catch: () => "not copied" }).pipe(
     Effect.match({ onSuccess: () => ViewerMessage.CopiedSarif(), onFailure: () => ViewerMessage.FailedCopySarif() })
   )
 )
 
-export const DownloadSarif = Command.make(
-  "swarm-review/DownloadSarif",
-  { args: { name: Schema.String, text: Schema.String } },
-  ({ name, text }) => HtmlFiles.download(new File([text], name, { type: "application/sarif+json" })).pipe(Effect.as(Component.noop))
-)
-
-const load = (name: string, text: string, pasted: string): Model => {
+const load = (text: string): Model => {
   const parsed = parseOnce(text)
 
-  if (!parsed.ok) return ViewerModel.Empty({ pasted, problem: Problem.Invalid({ reason: parsed.reason }) })
+  if (!parsed.ok) return ViewerModel.Empty({ pasted: text, invalid: parsed.reason })
 
-  return ViewerModel.Loaded({ name, text, selected: filesWithFindings(parsed.run).length > 0 ? 0 : null, copy: "idle" })
+  return ViewerModel.Loaded({ text, selected: filesWithFindings(parsed.run).length > 0 ? 0 : null, copy: "idle" })
 }
 
 const onLoaded = (model: Model, change: (loaded: Loaded) => Model): Model => (isLoaded(model) ? change(model) : model)
@@ -81,13 +55,6 @@ const Start = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model: Extrac
   h.main.class("start").children(
     h.h1(texts.title),
     h.p(texts.intro),
-    h.label.class("choose").children(
-      texts.chooseFile,
-      h.input
-        .attrs({ type: "file", accept: ".sarif,.json,application/sarif+json,application/json" })
-        .value("")
-        .on("change", ({ files }) => ViewerMessage.ChoseFiles({ files }))
-    ),
     h.form
       .class("paste")
       .on("submit", ViewerMessage.SubmittedPaste())
@@ -104,12 +71,7 @@ const Start = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model: Extrac
           .disabled(model.pasted.trim() === "")
           .children(texts.showPasted)
       ),
-    model.problem &&
-      h.p
-        .attr("role", "alert")
-        .children(
-          Problem.match(model.problem, { FailedRead: ({ name }) => texts.readFailed(name), Invalid: ({ reason }) => texts.invalid(reason) })
-        )
+    model.invalid !== null && h.p.attr("role", "alert").children(texts.invalid(model.invalid))
   )
 
 interface FileEntry {
@@ -160,7 +122,6 @@ const Summary = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, run: Review
   h.section
     .class("summary")
     .children(
-      h.p.class("subject").children(subjectLabel(run)),
       h.p
         .class("facts")
         .children(
@@ -192,9 +153,8 @@ const Result = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model: Loade
     h.header
       .class("toolbar")
       .children(
-        h.h1.class("name").children(model.name),
+        h.h1.children(subjectLabel(run)),
         h.button.attrs({ type: "button" }).on("click", ViewerMessage.ClickedCopy()).children(texts.copy),
-        h.button.attrs({ type: "button" }).on("click", ViewerMessage.ClickedDownload()).children(texts.download),
         h.button.attrs({ type: "button" }).on("click", ViewerMessage.ClickedOpenAnother()).children(texts.openAnother),
         model.copy === "copied" && h.span.attr("role", "status").children(texts.copied)
       ),
@@ -225,30 +185,21 @@ export const Viewer = Html.component({
   model: ViewerModel,
   message: ViewerMessage
 }).make({
-  init: () => ViewerModel.Empty({ pasted: "", problem: null }),
+  init: () => ViewerModel.Empty({ pasted: "", invalid: null }),
   update: {
-    ChoseFiles: ($, { files }) => {
-      const file = files[0]
-
-      return file === undefined ? $.model : $.set(ViewerModel.Reading({ name: file.name })).run(ReadRun.make({ file }))
-    },
-    ReadRun: (_, { name, text }) => load(name, text, ""),
-    FailedReadRun: (_, { name }) => ViewerModel.Empty({ pasted: "", problem: Problem.FailedRead({ name }) }),
     UpdatedPaste: ($, { text }) => (isEmpty($.model) ? { ...$.model, pasted: text } : $.model),
-    SubmittedPaste: ($) => (isEmpty($.model) ? load(TEXTS[$.props.language].pastedName, $.model.pasted, $.model.pasted) : $.model),
+    SubmittedPaste: ($) => (isEmpty($.model) ? load($.model.pasted) : $.model),
     SelectedFile: ($, { index }) => onLoaded($.model, (loaded) => ({ ...loaded, selected: index })),
     ClickedCopy: ($) => (isLoaded($.model) ? $.run(CopySarif.make({ text: $.model.text })) : $.model),
     CopiedSarif: ($) => onLoaded($.model, (loaded) => ({ ...loaded, copy: "copied" })),
     FailedCopySarif: ($) => onLoaded($.model, (loaded) => ({ ...loaded, copy: "failed" })),
-    ClickedDownload: ($) => (isLoaded($.model) ? $.run(DownloadSarif.make({ name: $.model.name, text: $.model.text })) : $.model),
-    ClickedOpenAnother: () => ViewerModel.Empty({ pasted: "", problem: null })
+    ClickedOpenAnother: () => ViewerModel.Empty({ pasted: "", invalid: null })
   },
   view: (h, model) => {
     const texts = TEXTS[h.props.language]
 
     return ViewerModel.match(model, {
       Empty: (empty) => Start(h, texts, empty),
-      Reading: ({ name }) => h.main.class("start").children(h.p.attr("role", "status").children(texts.reading(name))),
       Loaded: (loaded) => h.main.children(Result(h, texts, loaded))
     })
   }
