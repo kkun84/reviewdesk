@@ -6,6 +6,7 @@
 - 結果は実行1回を1つのファイル(`.review-history/<実行ID>.sarif`)にして、ワークスペースに保存します。レビュー中の作業ファイルはOSの一時フォルダに置き、終わったら消します。形式はSARIF 2.1.0で、[docs/review-run-format.md](docs/review-run-format.md)にあります
 - 「レビュー履歴」ビューで、レビュー時点のコードを読み取り専用で開き、指摘をコメントで見られます。元のファイルを編集しても、指摘の位置はずれません
 - ファイルやフォルダのほか、GitやSVNのブランチ、コミット、リビジョン、未コミットの変更の差分をレビューできます。差分は差分ビューで開き、変更後の側の変更された行に指摘を出します
+- GitHubのプルリクエストでは、GitHub Actionsでレビューし、変更された行にレビューコメントを付けられます。使い方は「GitHubのプルリクエストでレビューする」にあります
 
 ## 使い方
 
@@ -47,6 +48,67 @@ helpUri: https://example.com/review-guide/naming
 ### 既知の問題
 
 - 拡張機能から配布したスキルが同梱のスクリプトを実行できるかは、エージェント製品がスキルのフォルダの場所をエージェントに渡すかによります。VS CodeのCopilotで動くことは、実機で確かめていません
+
+## GitHubのプルリクエストでレビューする
+
+このリポジトリは、GitHub Actionsのアクション(`action.yml`)にもなっています。プルリクエストを作ると、Copilot CLIを非対話で動かしてスキルを呼び、マージ先との分岐点からプルリクエストの先頭までの変更をレビューします。GitHubのプルリクエストの「Files changed」と同じ三点の差分です。指摘は[reviewdog](https://github.com/reviewdog/reviewdog)が、変更された行へのレビューコメントとして`github-actions[bot]`の名前で投稿します。コメントには返信でき、1件ずつ解決にできます。結果のSARIFとCopilot CLIのセッションの記録は、Actionsの成果物(`swarm-review-<実行のID>-<試行の回数>`)に残ります。
+
+レビューするリポジトリに、次のワークフローを置きます。観点ファイルは、そのリポジトリの`review-criteria`フォルダに置きます。
+
+```yaml
+name: Swarm Review
+on:
+  pull_request:
+    types: [opened]
+jobs:
+  review:
+    runs-on: ubuntu-latest
+    permissions:
+      contents: read
+      pull-requests: write
+      copilot-requests: write
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          ref: ${{ github.event.pull_request.head.sha }}
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: kkun84/swarm-review@<mainのコミットのハッシュ>
+```
+
+- `actions/checkout`には、プルリクエストの先頭のコミット(`head.sha`)と、全ての履歴(`fetch-depth: 0`)を指定します。既定のマージコミットでは、指摘の行番号がプルリクエストの差分の行番号と合わなくなります。分岐点を求めるには、マージ先の履歴が要ります
+- プルリクエストを作った時だけ動かします。もう一度レビューする時は、Actionsの画面でジョブを再実行します。reviewdogは、前の実行で付けたコメントのうち、今回の結果に無く返信も無いものを消し、返信の付いたものは残します
+- `pull-requests: write`はレビューコメントの投稿に、`copilot-requests: write`は`GITHUB_TOKEN`でCopilot CLIを使うのに要ります
+
+### Copilotの利用分の請求先
+
+既定では、Copilot CLIは`GITHUB_TOKEN`で動きます。この時の請求先はリポジトリの持ち主によって変わります。
+
+| リポジトリの持ち主 | 請求先と条件                                                                                                          |
+| ------------------ | --------------------------------------------------------------------------------------------------------------------- |
+| 個人のアカウント   | その人のCopilotのプラン。Copilotのプランを持っている必要があります                                                    |
+| Organization       | Organization。Organizationのポリシー「Allow use of Copilot CLI billed to the organization」を有効にする必要があります |
+
+請求先を別の人にする時は、Copilotのプランを持つ人が、権限「Copilot Requests」を付けたfine-grained personal access tokenを作り、リポジトリのシークレットに登録して`copilot-token`に渡します。この時は`copilot-requests: write`は要りません。
+
+### 入力
+
+| 入力                | 既定                                 | 内容                                                                           |
+| ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
+| `criteria`          | `review-criteria`                    | 観点フォルダ。ワークスペースからの相対パス                                     |
+| `base`              | `github.event.pull_request.base.sha` | マージ先のコミット。このコミットとHEADの分岐点からHEADまでの変更をレビューする |
+| `copilot-token`     | `github.token`                       | Copilot CLIが使うトークン                                                      |
+| `github-token`      | `github.token`                       | reviewdogがレビューコメントを投稿するトークン                                  |
+| `model`             | 空(Copilot CLIの既定)                | Copilot CLIのモデル                                                            |
+| `max-ai-credits`    | 空(上限なし)                         | 1回のレビューで使うAIクレジットの上限                                          |
+| `copilot-version`   | `1.0.120`                            | `@github/copilot`のバージョン                                                  |
+| `reviewdog-version` | `v0.21.3`                            | reviewdogのバージョン                                                          |
+
+出力`result-file`は、ワークスペースに保存した結果ファイルのパスです。
+
+### 安全のための注意
+
+エージェントは、プルリクエストの中身を読み、ツールを確認なしで使い(`--allow-all-tools`)、Copilot CLIのトークンを環境変数に持って動きます。フォークからのプルリクエストでは、`GITHUB_TOKEN`は読み取りの権限だけになり、`pull-requests: write`と`copilot-requests: write`が付きません。`pull_request_target`に変えると、外部の人が書いた変更をこの条件のエージェントに読ませることになるので、変えないでください。
 
 ## 構成
 
