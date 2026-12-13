@@ -89,6 +89,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 | 履歴を読む     | `services/history.ts`                                      | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる   |
 | Review Board   | `core/review-board.ts`、`services/review-board.ts`         | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿 |
 | ファイル       | `services/ports.ts`の`FileStore`                           | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する |
+| 表示の変換     | `core/run-view.ts`                                         | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置を作る         |
 | ビューアー     | `layers/vscode/viewer`                                     | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー                 |
 
 ### スキルと書き出しスクリプト
@@ -137,6 +138,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 
 ### ビューアー
 
+- 実行から表示する値を作る処理(指摘の付いたファイルの一覧と件数、対象の名前、変更の組の両側、指摘の行と文字の位置)は、VS Codeに依存しない`core/run-view.ts`に置く。`layers/vscode/viewer`は、その値をVS CodeのAPIに渡すだけにする。指摘の位置は、スナップショットの文字列を`\r\n`、`\r`、`\n`で行に分けて求める。VS Codeの文書と同じ分け方である
 - 利用者には、コマンドパレットに慣れていない人も含む。操作はすべて画面のボタンと右クリックのメニューに置き、値を変えるものは設定画面に置く。履歴ビューのタイトルの歯車のボタンで、この拡張の設定だけを絞り込んで開く。拡張のコマンドは、画面のボタンから呼ぶためだけに登録し、コマンドパレットには出さない。キーボードショートカットも割り当てない。`scripts/command-palette.test.ts`で確かめる
 - スナップショットは、結果ファイルの`artifacts[].contents.text`に入っている。専用のURIスキーム(`swarm-review:`)の`TextDocumentContentProvider`が、履歴の一覧を読んだ時に解析済みの実行から、URIのクエリの`artifacts`の添字で中身を返す。文書を開くたびに結果ファイルを読み直さない。URIのパスは実行IDと元のファイルのパスで、タブとパンくずにはこれが出る。この文書は編集できない。`finish`が指摘の付いたファイルをUTF-8として読んで入れる
 - 履歴ツリーには、実行と、その実行で指摘の付いたファイルを並べる。ファイルには指摘の件数を出し、選ぶとレビュー時点のコードを開く。個々の指摘はツリーに並べず、開いた文書のComments APIのスレッドとして、エディタとコメントパネルに出す

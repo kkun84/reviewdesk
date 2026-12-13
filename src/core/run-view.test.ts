@@ -116,6 +116,12 @@ describe("subjectLabel", () => {
     )
   })
 
+  it("ルートのパスは.と書く", () => {
+    assert(sampleRun.kind === "paths")
+
+    expect(subjectLabel({ ...sampleRun, targets: [{ path: "", directory: true }] })).toBe(".")
+  })
+
   it("差分のレビューでは変更前と変更後を矢印でつなぐ", () => {
     const raw = { kind: "diff" as const, successful: true, criteria: ["naming"], files: ["a.c"], findings: [] }
 
