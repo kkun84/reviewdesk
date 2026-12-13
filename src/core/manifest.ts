@@ -62,7 +62,7 @@ const readTarget = (value: unknown, path: string): Read<Target> =>
     return { path: yield* string(json["path"], `${path}.path`), directory: yield* boolean(json["directory"], `${path}.directory`) }
   })
 
-export type ManifestResult = { readonly ok: true; readonly manifest: Manifest } | { readonly ok: false; readonly reason: string }
+type ManifestResult = { readonly ok: true; readonly manifest: Manifest } | { readonly ok: false; readonly reason: string }
 
 const readManifest = (json: JsonObject): Read<Manifest> =>
   Result.gen(function* () {

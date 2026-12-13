@@ -35,7 +35,7 @@ import {
   type Target
 } from "./review-run.ts"
 
-export type ParseResult = { readonly ok: true; readonly run: ReviewRun } | { readonly ok: false; readonly reason: string }
+type ParseResult = { readonly ok: true; readonly run: ReviewRun } | { readonly ok: false; readonly reason: string }
 
 const RUN = "runs[0]"
 const CHANGE_ROLES = ["added", "modified", "renamed"] as const

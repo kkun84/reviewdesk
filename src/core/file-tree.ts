@@ -1,10 +1,10 @@
-export interface FolderNode<A> {
+interface FolderNode<A> {
   readonly kind: "folder"
   readonly name: string
   readonly children: ReadonlyArray<TreeNode<A>>
 }
 
-export interface FileNode<A> {
+interface FileNode<A> {
   readonly kind: "file"
   readonly name: string
   readonly path: string

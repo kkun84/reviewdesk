@@ -3,7 +3,7 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, beforeEach } from "vitest"
 
-export interface TempDir {
+interface TempDir {
   readonly root: () => string
   readonly write: (relativePath: string, content?: string) => string
 }

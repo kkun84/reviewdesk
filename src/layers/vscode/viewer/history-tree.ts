@@ -7,7 +7,7 @@ import type { RunEntry } from "../../../services/history.ts"
 import type { FolderRef } from "../workspace.ts"
 import type { FolderRuns, RunCache } from "./run-cache.ts"
 
-export interface FileTarget {
+interface FileTarget {
   readonly folder: string
   readonly file: string
   readonly artifact?: number
@@ -16,7 +16,7 @@ export interface FileTarget {
 
 type CompleteEntry = Extract<RunEntry, { status: "complete" }>
 
-export type HistoryNode =
+type HistoryNode =
   | { readonly kind: "workspace"; readonly group: FolderRuns }
   | { readonly kind: "run"; readonly folder: FolderRef; readonly entry: RunEntry }
   | {
@@ -212,20 +212,22 @@ const treeItem = (node: HistoryNode): vscode.TreeItem => {
   return findingItem(node)
 }
 
-export const historyTreeProvider = (cache: RunCache): vscode.TreeDataProvider<HistoryNode> & vscode.Disposable => {
+export const historyView = (cache: RunCache): vscode.Disposable => {
   const changed = new vscode.EventEmitter<void>()
 
   const subscription = cache.onDidChange(() => {
     changed.fire()
   })
 
-  return {
+  const treeDataProvider: vscode.TreeDataProvider<HistoryNode> = {
     onDidChangeTreeData: changed.event,
     getChildren: (node) => [...childrenOf(cache, node)],
-    getTreeItem: treeItem,
-    dispose: () => {
-      subscription.dispose()
-      changed.dispose()
-    }
+    getTreeItem: treeItem
   }
+
+  return vscode.Disposable.from(
+    vscode.window.createTreeView("swarmReview.history", { treeDataProvider, showCollapseAll: true }),
+    subscription,
+    changed
+  )
 }

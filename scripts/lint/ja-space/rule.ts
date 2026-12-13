@@ -12,9 +12,9 @@ const ASCII_BACKTICK = "x"
 
 export type MaskMode = "markdown" | "typescript" | "yaml" | "shell" | "html" | "plain"
 
-export type Direction = "jp-to-ascii" | "ascii-to-jp"
+type Direction = "jp-to-ascii" | "ascii-to-jp"
 
-export interface Violation {
+interface Violation {
   readonly index: number
   readonly line: number
   readonly column: number
@@ -23,7 +23,7 @@ export interface Violation {
   readonly after: string
 }
 
-export interface JaSpaceOptions {
+interface JaSpaceOptions {
   readonly mode: MaskMode
 }
 
@@ -744,7 +744,7 @@ export const detectJaSpace = (input: string, options: JaSpaceOptions): Violation
   return result
 }
 
-export interface JaSpaceFix {
+interface JaSpaceFix {
   readonly fixed: string
   readonly violations: Violation[]
 }

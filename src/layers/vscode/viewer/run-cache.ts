@@ -7,7 +7,7 @@ export interface FolderRuns {
   readonly runs: ReadonlyArray<RunEntry>
 }
 
-export interface Subscription {
+interface Subscription {
   readonly dispose: () => void
 }
 

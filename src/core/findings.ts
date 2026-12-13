@@ -5,7 +5,7 @@ import { readRegion } from "./parse-run.ts"
 import { isSafeRelativePath, normalizePath } from "./paths.ts"
 import type { Level, Region } from "./review-run.ts"
 
-export interface FileLocation {
+interface FileLocation {
   readonly side: "after" | undefined
   readonly path: string
 }
@@ -19,7 +19,7 @@ export interface FindingDraft {
   readonly source: string
 }
 
-export type FindingsResult =
+type FindingsResult =
   | { readonly ok: true; readonly findings: ReadonlyArray<FindingDraft> }
   | { readonly ok: false; readonly errors: ReadonlyArray<string> }
 

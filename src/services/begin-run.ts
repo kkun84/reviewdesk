@@ -16,7 +16,7 @@ export interface BeginOptions {
   readonly tool: { readonly name: string; readonly version: string }
 }
 
-export interface BeginResult {
+interface BeginResult {
   readonly workDirectory: string
   readonly manifest: Manifest
 }

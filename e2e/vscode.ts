@@ -39,7 +39,7 @@ const recordOutput = (app: ElectronApplication): (() => string) => {
 
 export type SettingValue = string | number | boolean | null | ReadonlyArray<SettingValue> | { readonly [key: string]: SettingValue }
 
-export interface LaunchOptions {
+interface LaunchOptions {
   readonly settings: Readonly<Record<string, SettingValue>>
   readonly files: Readonly<Record<string, string>>
   readonly openFolder: boolean
