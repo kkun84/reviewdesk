@@ -1,3 +1,4 @@
+import { fencedBlock } from "./markdown.ts"
 import { folderUri, isWithin, pathToUri } from "./paths.ts"
 
 export const RESULT_EXTENSION = ".sarif"
@@ -134,19 +135,12 @@ const INFORMATION_URI = "https://github.com/kkun84/swarm-review"
 
 const escapeBraces = (text: string): string => text.replaceAll("{", "{{").replaceAll("}", "}}")
 
-const fenced = (markdown: string): string => {
-  const longest = Math.max(0, ...[...markdown.matchAll(/`+/gu)].map(([run]) => run.length))
-  const fence = "`".repeat(Math.max(3, longest + 1))
-
-  return `${fence}markdown\n${markdown}\n${fence}`
-}
-
 const ruleJson = ({ id, shortDescription, document }: DocumentedCriterion) => ({
   id,
   shortDescription: { text: escapeBraces(shortDescription) },
   fullDescription: { text: escapeBraces(document.fullDescription) },
   ...(document.helpUri === undefined ? {} : { helpUri: document.helpUri }),
-  help: { text: escapeBraces(document.fullDescription), markdown: escapeBraces(fenced(document.body)) }
+  help: { text: escapeBraces(document.fullDescription), markdown: escapeBraces(fencedBlock(document.body, "markdown")) }
 })
 
 const locationOf = (side: DiffSide | undefined, path: string) => ({ uri: pathToUri(path), uriBaseId: baseIdOf(side) })

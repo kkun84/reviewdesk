@@ -3,7 +3,7 @@ import { Cause, Effect, Option, Schema } from "effect"
 import type { ManagedRuntime } from "effect"
 import { errorMessage } from "../../layers/vscode/notifier.ts"
 import { confirmAndDeleteRun } from "../../layers/vscode/viewer/delete-run.ts"
-import { openTarget } from "../../layers/vscode/viewer/open.ts"
+import { openOverview, openTarget } from "../../layers/vscode/viewer/open.ts"
 import type { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
 import { resolveIn } from "../../layers/vscode/file-store.ts"
 import { findFolder, folderLayer, folderRef, inFolder, workspaceFolders } from "../../layers/vscode/workspace.ts"
@@ -78,6 +78,8 @@ const OpenArgs = Schema.Struct({
   pair: Schema.optional(Schema.Finite)
 })
 
+const RunArgs = Schema.Struct({ folder: Schema.String, file: Schema.String })
+
 const RunNodeArgs = Schema.Struct({
   kind: Schema.Literal("run"),
   folder: Schema.Struct({ key: Schema.String }),
@@ -102,6 +104,12 @@ export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Co
         (opened) => opened,
         () => new InvalidCommandArguments({ command: "swarmReview.open", detail: "no such file in the review" })
       )
+    )
+  ),
+  defineCommand("swarmReview.openRun", RunArgs, (run) =>
+    Effect.fromNullishOr(cache.entry(run.folder, run.file)).pipe(
+      Effect.mapError(() => new NotARun({ file: run.file })),
+      Effect.flatMap((entry) => Effect.promise(() => openOverview(run, entry)))
     )
   ),
   defineCommand("swarmReview.deleteRun", RunNodeArgs, ({ folder, entry }) =>

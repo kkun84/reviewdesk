@@ -2,9 +2,20 @@ import * as vscode from "vscode"
 import type { Finding, ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents, placeFindings, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
 import type { RunCache } from "./run-cache.ts"
-import { parseArtifactUri, SCHEME, type ArtifactRef } from "./artifact-uri.ts"
+import { parseArtifactUri, parseDocumentUri, SCHEME, type ArtifactRef, type DocumentRef } from "./document-uri.ts"
+import { overviewMarkdown } from "./run-overview.ts"
 
-export const artifactDocuments = (cache: RunCache): vscode.Disposable => {
+const contentsOf = (cache: RunCache, ref: DocumentRef): string => {
+  if (ref.kind === "overview") {
+    return overviewMarkdown(ref, cache.entry(ref.folder, ref.file))
+  }
+
+  const run = cache.run(ref.folder, ref.file)
+
+  return run === undefined ? "" : artifactContents(run, ref.artifact)
+}
+
+export const reviewDocuments = (cache: RunCache): vscode.Disposable => {
   const changed = new vscode.EventEmitter<vscode.Uri>()
 
   const subscription = cache.onDidChange(() => {
@@ -16,15 +27,13 @@ export const artifactDocuments = (cache: RunCache): vscode.Disposable => {
   const provider: vscode.TextDocumentContentProvider = {
     onDidChange: changed.event,
     provideTextDocumentContent: (uri) => {
-      const ref = parseArtifactUri(uri)
+      const ref = parseDocumentUri(uri)
 
       if (ref === undefined) {
         throw new Error(`Not a swarm-review URI: ${uri.toString()}`)
       }
 
-      const run = cache.run(ref.folder, ref.file)
-
-      return run === undefined ? "" : artifactContents(run, ref.artifact)
+      return contentsOf(cache, ref)
     }
   }
 

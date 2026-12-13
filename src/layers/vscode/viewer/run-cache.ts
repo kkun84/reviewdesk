@@ -36,8 +36,12 @@ export class RunCache {
     for (const listener of this.listeners) listener()
   }
 
+  entry(folder: string, file: string): RunEntry | undefined {
+    return this.groups.find((group) => group.folder.key === folder)?.runs.find((candidate) => candidate.file === file)
+  }
+
   run(folder: string, file: string): ReviewRun | undefined {
-    const entry = this.groups.find((group) => group.folder.key === folder)?.runs.find((candidate) => candidate.file === file)
+    const entry = this.entry(folder, file)
 
     return entry?.status === "complete" ? entry.run : undefined
   }

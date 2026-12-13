@@ -93,6 +93,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "swarmReview.openRun",
+        "title": "%command.openRun.title%",
+        "category": "%command.category%"
+      },
+      {
         "command": "swarmReview.deleteRun",
         "title": "%command.deleteRun.title%",
         "category": "%command.category%",
@@ -141,6 +146,10 @@
         },
         {
           "command": "swarmReview.open",
+          "when": "false"
+        },
+        {
+          "command": "swarmReview.openRun",
           "when": "false"
         },
         {

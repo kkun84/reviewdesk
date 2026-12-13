@@ -1,7 +1,9 @@
 import * as vscode from "vscode"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import { localTimeLabel, pairView } from "../../../core/run-view.ts"
-import { artifactUri } from "./artifact-uri.ts"
+import type { RunEntry } from "../../../services/history.ts"
+import { artifactUri, overviewUri, type RunRef } from "./document-uri.ts"
+import { overviewTitle } from "./run-overview.ts"
 
 interface OpenTarget {
   readonly folder: string
@@ -10,8 +12,7 @@ interface OpenTarget {
   readonly pair?: number | undefined
 }
 
-const uriOf = (target: OpenTarget, artifact: number | null, displayPath: string): vscode.Uri =>
-  artifactUri({ folder: target.folder, file: target.file, artifact }, displayPath)
+const uriOf = (target: OpenTarget, artifact: number | null, displayPath: string): vscode.Uri => artifactUri(target, artifact, displayPath)
 
 const openArtifact = async (run: ReviewRun, target: OpenTarget, at: number): Promise<boolean> => {
   const artifact = run.artifacts[at]
@@ -50,4 +51,8 @@ export const openTarget = (run: ReviewRun, target: OpenTarget): Promise<boolean>
   }
 
   return openPair(run, target, target.pair)
+}
+
+export const openOverview = async (run: RunRef, entry: RunEntry): Promise<void> => {
+  await vscode.commands.executeCommand("markdown.showPreview", overviewUri(run, overviewTitle(entry)), undefined, { locked: true })
 }
