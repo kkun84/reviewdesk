@@ -564,6 +564,8 @@ describe("parseSarif の誤りの場所", () => {
     [["runs", 0, "invocations", 0], "x"],
     [["runs", 0, "invocations", 0, "startTimeUtc"], DELETE],
     [["runs", 0, "invocations", 0, "endTimeUtc"], DELETE],
+    [["runs", 0, "invocations", 0, "startTimeUtc"], "2026-12-13 07:35:03"],
+    [["runs", 0, "invocations", 0, "endTimeUtc"], "2026-12-13T16:35:03+09:00"],
     [["runs", 0, "invocations", 0, "executionSuccessful"], "yes"],
     [["runs", 0, "invocations", 0, "toolExecutionNotifications"], DELETE],
     [[...ARTIFACT, "location"], "x"],
