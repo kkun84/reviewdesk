@@ -36,11 +36,20 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs findings <結果�
 | `file`           | レビューした時のファイルのパス                                                   |
 | `workspaceFile`  | ワークスペースの中で直すファイルのパス。無い時は下の「直すファイル」に従う       |
 | `startLine`など  | レビューした時の行                                                               |
+| `anchor`         | 今のファイルでの指摘の位置。下の「今のファイルとの対応」を参照                   |
 | `level`          | 重さ。`error`、`warning`、`note`                                                 |
 | `message`        | 指摘の文                                                                         |
 | `state`          | 状態                                                                             |
 | `requiresAction` | 対応を求める指摘か。`error`か`warning`で、状態が`open`の時に`true`               |
 | `replies`        | これまでの返信。利用者が書いた方針(直し方の指定、`note`を直してほしいなど)を含む |
+
+### 今のファイルとの対応
+
+`anchor`は、レビューした時のファイルと今の`workspaceFile`を行ごとに比べた結果。`workspaceFile`が無い指摘には付かない。
+
+- `kind`が`current`: 指摘の行はレビューした時から変わっていない。今の行は`anchor`の`startLine`から`endLine`
+- `kind`が`outdated`: 指摘の行が変わったか消えた(古い指摘)
+- `kind`が`deleted`: `workspaceFile`が今は無い(古い指摘)
 
 ### 直す指摘を選ぶ
 
@@ -49,11 +58,11 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs findings <結果�
 - `requiresAction`が`true`の指摘
 - `level`が`note`で状態が`open`の指摘のうち、利用者が返信か依頼の文で直すよう求めたもの
 
-状態が`fixed`か`dropped`の指摘は直さない。利用者の返信に直し方の指定があれば、それに従う。
+状態が`fixed`か`dropped`の指摘は直さない。古い指摘(`anchor`の`kind`が`outdated`か`deleted`)も直さず、今のコードを読んで分かったこと(もう直っている、別の所へ移ったなど)を返信する。状態は変えない。利用者の返信に直し方の指定があれば、それに従う。
 
 ### 直すファイル
 
-`workspaceFile`があれば、そのファイルを直す。
+`workspaceFile`があれば、そのファイルの`anchor`の行を直す。
 
 `workspaceFile`が無いのは、変更後をコミットかリビジョンにした差分のレビューの時。この時は、リポジトリの最上位のフォルダから`file`と同じパスにあるファイルを直す。レビューした時から変わっていることがあるので、指摘の内容に当たるコードを今のファイルで探してから直す。
 

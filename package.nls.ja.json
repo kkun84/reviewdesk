@@ -12,6 +12,7 @@
   "command.markFixed.title": "対応済みにする",
   "command.markDropped.title": "対応しない",
   "command.reopen.title": "未対応に戻す",
+  "command.openCurrent.title": "今のファイルで開く",
   "command.copyRun.title": "結果をコピー",
   "command.importRun.title": "クリップボードから返信を取り込む",
   "viewContainer.title": "Swarm Review",

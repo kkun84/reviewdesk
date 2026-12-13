@@ -35,6 +35,22 @@ describe("listFindings", () => {
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
   )
 
+  it.effect("ワークスペースの今のファイルを読み、指摘の行が今どこにあるか、古い指摘かを付ける", () =>
+    Effect.gen(function* () {
+      const list = yield* listFindings(RESULT)
+
+      expect(list.findings.map((view) => view.anchor)).toStrictEqual([{ kind: "outdated" }])
+    }).pipe(Effect.provide(testLayer({ files: { [RESULT]: renderSarif(sampleRun), "src/app/main.c": "int main(void) {}\n" } })))
+  )
+
+  it.effect("今のファイルが無ければ、ファイルが消えたとする", () =>
+    Effect.gen(function* () {
+      const list = yield* listFindings(RESULT)
+
+      expect(list.findings.map((view) => view.anchor)).toStrictEqual([{ kind: "deleted" }])
+    }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
+  )
+
   it.effect("結果ファイルとして読めなければ、理由を返す", () =>
     Effect.gen(function* () {
       expect(yield* Effect.flip(listFindings(RESULT))).toBeInstanceOf(InvalidResultFile)

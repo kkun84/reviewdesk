@@ -132,6 +132,12 @@
         "icon": "$(debug-restart)"
       },
       {
+        "command": "swarmReview.openCurrent",
+        "title": "%command.openCurrent.title%",
+        "category": "%command.category%",
+        "icon": "$(go-to-file)"
+      },
+      {
         "command": "swarmReview.copyRun",
         "title": "%command.copyRun.title%",
         "category": "%command.category%"
@@ -209,6 +215,10 @@
           "when": "false"
         },
         {
+          "command": "swarmReview.openCurrent",
+          "when": "false"
+        },
+        {
           "command": "swarmReview.copyRun",
           "when": "false"
         },
@@ -259,20 +269,25 @@
         },
         {
           "command": "swarmReview.markDropped",
-          "when": "commentController == swarmReview && commentThread == open",
+          "when": "commentController == swarmReview && commentThread =~ /^open\\b/",
           "group": "inline@2"
         }
       ],
       "comments/commentThread/title": [
         {
           "command": "swarmReview.markFixed",
-          "when": "commentController == swarmReview && commentThread == open",
+          "when": "commentController == swarmReview && commentThread =~ /^open\\b/",
           "group": "inline@1"
         },
         {
           "command": "swarmReview.reopen",
-          "when": "commentController == swarmReview && commentThread != open",
+          "when": "commentController == swarmReview && commentThread =~ /^(fixed|dropped)\\b/",
           "group": "inline@1"
+        },
+        {
+          "command": "swarmReview.openCurrent",
+          "when": "commentController == swarmReview && commentThread =~ /\\binWorkspace\\b/",
+          "group": "inline@2"
         }
       ]
     },

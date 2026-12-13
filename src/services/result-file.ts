@@ -1,7 +1,7 @@
 import { DateTime, Effect, Result } from "effect"
 import { findingTable, toCsv } from "../core/finding-table.ts"
 import { parseSarif } from "../core/parse-run.ts"
-import { addReply, findingViews, mergeReplies, openCount, type FindingView } from "../core/replies.ts"
+import { addReply, findingViews, mergeReplies, openCount, type CurrentFiles, type FindingView } from "../core/replies.ts"
 import type { Author, FindingState, Reply, ReviewRun } from "../core/review-run.ts"
 import { decodeText } from "../core/text.ts"
 import { ImportRejected, InvalidResultFile, ReplyRejected, type ImportError, type ReplyError, type ResultFileError } from "./errors.ts"
@@ -58,10 +58,21 @@ export const loadRun = Effect.fn("loadRun")(function* (file: string) {
   return yield* parsedRun(file, yield* readResultText(file))
 })
 
+export const currentFiles = Effect.fn("currentFiles")(function* (run: ReviewRun) {
+  const store = yield* FileStore
+  const files = new Set(findingViews(run).flatMap((view) => (view.workspaceFile === undefined ? [] : [view.workspaceFile])))
+
+  const read = Effect.fn("readCurrent")(function* (path: string) {
+    return [path, (yield* store.exists(path)) ? decodeText(yield* store.read(path)) : undefined] as const
+  })
+
+  return new Map(yield* Effect.forEach(files, read)) satisfies CurrentFiles
+})
+
 export const listFindings = Effect.fn("listFindings")(function* (file: string) {
   const run = yield* loadRun(file)
 
-  return { open: openCount(run), findings: findingViews(run) } satisfies FindingList
+  return { open: openCount(run), findings: findingViews(run, yield* currentFiles(run)) } satisfies FindingList
 }) satisfies (file: string) => Effect.Effect<FindingList, ResultFileError, FileStore>
 
 export const exportTable = Effect.fn("exportTable")(function* (file: string, output: string) {

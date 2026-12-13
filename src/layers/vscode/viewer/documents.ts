@@ -1,10 +1,9 @@
 import * as vscode from "vscode"
-import { Effect } from "effect"
 import type { ReviewRun } from "../../../core/review-run.ts"
-import { artifactContents, placeFindings, type PlacedFinding } from "../../../core/run-view.ts"
+import { artifactContents } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
 import { parseDocumentUri, resolveLocation, runLocations, SCHEME, type DocumentRef } from "./document-uri.ts"
-import { createThread, toRange, updateThread, type FindingTarget } from "./finding-thread.ts"
+import { findingComments, type FindingComments } from "./finding-comments.ts"
 import type { RunCache } from "./run-cache.ts"
 import { overviewMarkdown, overviewTitle } from "./run-overview.ts"
 
@@ -74,7 +73,13 @@ const readOnly = (uri: vscode.Uri): never => {
   throw vscode.FileSystemError.NoPermissions(uri)
 }
 
-export const reviewDocuments = (cache: RunCache, comments: Pick<FindingComments, "prepare">): vscode.Disposable => {
+export interface ReviewDocuments {
+  readonly disposable: vscode.Disposable
+  readonly comments: FindingComments
+}
+
+export const reviewDocuments = (cache: RunCache): ReviewDocuments => {
+  const comments = findingComments(cache)
   const changed = new vscode.EventEmitter<Array<vscode.FileChangeEvent>>()
   let stamp = Date.now()
 
@@ -132,160 +137,13 @@ export const reviewDocuments = (cache: RunCache, comments: Pick<FindingComments,
     rename: readOnly
   }
 
-  return vscode.Disposable.from(
-    vscode.workspace.registerFileSystemProvider(SCHEME, provider, { isCaseSensitive: true, isReadonly: true }),
-    subscription,
-    changed
-  )
-}
-
-const placedOf = (run: ReviewRun, artifact: number | null): ReadonlyArray<PlacedFinding> =>
-  artifact === null ? [] : placeFindings(run, artifact)
-
-export interface FindingComments {
-  readonly disposable: vscode.Disposable
-  readonly targets: ReadonlyMap<vscode.CommentThread, FindingTarget>
-  readonly prepare: (uri: vscode.Uri) => Promise<void>
-}
-
-const THREAD_CHANGES_SENT_WITHIN_MS = 200
-
-const settle = (): Promise<void> => Effect.runPromise(Effect.sleep(THREAD_CHANGES_SENT_WITHIN_MS))
-
-interface Located {
-  readonly artifact: number | null
-  readonly folder: string
-  readonly file: string
-  readonly run: ReviewRun
-}
-
-interface SyncedThreads {
-  readonly next: ReadonlyMap<string, vscode.CommentThread>
-  readonly created: boolean
-}
-
-const syncThreads = (
-  controller: vscode.CommentController,
-  uri: vscode.Uri,
-  found: Located,
-  shown: ReadonlyMap<string, vscode.CommentThread>,
-  targets: Map<vscode.CommentThread, FindingTarget>
-): SyncedThreads => {
-  const next = new Map<string, vscode.CommentThread>()
-  let created = false
-
-  for (const placed of placedOf(found.run, found.artifact)) {
-    const existing = shown.get(placed.finding.guid)
-    const thread = existing ?? createThread(controller, uri, found.run, placed)
-
-    if (existing === undefined) created = true
-    else updateThread(existing, found.run, placed)
-
-    targets.set(thread, { folder: found.folder, file: found.file, guid: placed.finding.guid })
-    next.set(placed.finding.guid, thread)
+  return {
+    disposable: vscode.Disposable.from(
+      vscode.workspace.registerFileSystemProvider(SCHEME, provider, { isCaseSensitive: true, isReadonly: true }),
+      subscription,
+      changed,
+      comments.disposable
+    ),
+    comments
   }
-
-  for (const [guid, thread] of shown) {
-    if (next.has(guid)) continue
-
-    targets.delete(thread)
-    thread.dispose()
-  }
-
-  return { next, created }
-}
-
-export const findingComments = (cache: RunCache): FindingComments => {
-  const controller = vscode.comments.createCommentController("swarmReview", vscode.l10n.t("Swarm Review"))
-  const threads = new Map<string, ReadonlyMap<string, vscode.CommentThread>>()
-  const targets = new Map<vscode.CommentThread, FindingTarget>()
-
-  const decoration = vscode.window.createTextEditorDecorationType({
-    backgroundColor: new vscode.ThemeColor("editor.rangeHighlightBackground"),
-    borderColor: new vscode.ThemeColor("editorWarning.foreground"),
-    borderStyle: "none none dotted none",
-    borderWidth: "1px"
-  })
-
-  const located = (uri: vscode.Uri): Located | undefined => {
-    const ref = parseDocumentUri(uri)
-    const entry = ref?.kind === "file" ? cache.entry(ref.folder, ref.id) : undefined
-
-    if (ref?.kind !== "file" || entry?.status !== "complete") return undefined
-
-    const artifact = resolveLocation(entry.run, ref)
-
-    return artifact === undefined ? undefined : { artifact, folder: ref.folder, file: entry.file, run: entry.run }
-  }
-
-  const hide = (uri: vscode.Uri): void => {
-    for (const thread of threads.get(uri.toString())?.values() ?? []) {
-      targets.delete(thread)
-      thread.dispose()
-    }
-
-    threads.delete(uri.toString())
-  }
-
-  const sync = (uri: vscode.Uri): boolean => {
-    const found = located(uri)
-
-    if (found === undefined) {
-      hide(uri)
-
-      return false
-    }
-
-    const { next, created } = syncThreads(controller, uri, found, threads.get(uri.toString()) ?? new Map(), targets)
-    threads.set(uri.toString(), next)
-
-    return created
-  }
-
-  const prepare = async (uri: vscode.Uri): Promise<void> => {
-    if (sync(uri)) await settle()
-  }
-
-  const decorate = (): void => {
-    for (const editor of vscode.window.visibleTextEditors) {
-      if (editor.document.uri.scheme !== SCHEME) {
-        continue
-      }
-
-      const found = located(editor.document.uri)
-      editor.setDecorations(
-        decoration,
-        found === undefined ? [] : placedOf(found.run, found.artifact).map((placed) => toRange(placed.range))
-      )
-    }
-  }
-
-  const refresh = (): void => {
-    const open = new Set(vscode.workspace.textDocuments.map((document) => document.uri.toString()))
-
-    for (const uri of threads.keys()) {
-      if (!open.has(uri)) hide(vscode.Uri.parse(uri))
-    }
-
-    for (const document of vscode.workspace.textDocuments) {
-      sync(document.uri)
-    }
-
-    decorate()
-  }
-
-  const disposable = vscode.Disposable.from(
-    vscode.workspace.onDidOpenTextDocument((document) => sync(document.uri)),
-    vscode.workspace.onDidCloseTextDocument((document) => {
-      hide(document.uri)
-    }),
-    vscode.window.onDidChangeVisibleTextEditors(decorate),
-    cache.onDidChange(refresh),
-    controller,
-    decoration
-  )
-
-  refresh()
-
-  return { disposable, targets, prepare }
 }
