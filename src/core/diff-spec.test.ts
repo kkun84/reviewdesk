@@ -146,7 +146,7 @@ describe("parseDiffSpec の変更前と変更後", () => {
 
   it("JSONでないか、変更の一覧が無ければ拒む", () => {
     expect([parse("[]"), parse(JSON.stringify({ before: BEFORE, after: WORKING_TREE }))]).toStrictEqual([
-      { ok: false, errors: [expect.stringMatching(/^diff\.json: /u)] },
+      { ok: false, errors: [expect.stringMatching(/^changes\.json: /u)] },
       { ok: false, errors: [expect.stringMatching(/^changes: /u)] }
     ])
   })

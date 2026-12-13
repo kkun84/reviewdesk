@@ -4,9 +4,9 @@ import { TestClock } from "effect/testing"
 import { parseSarif } from "../core/parse-run.ts"
 import { TestFiles, testLayer, type TestOptions } from "../layers/test/index.ts"
 import { beginRun, type BeginSubject } from "./begin-run.ts"
-import { finishRun, type FinishOptions } from "./finish-run.ts"
+import { checkRun, finishRun, type FinishOptions } from "./finish-run.ts"
 import { FileStore } from "./ports.ts"
-import { InvalidFindings, InvalidManifest, MissingFindings } from "./errors.ts"
+import { InvalidFindings, InvalidManifest, MissingFindings, UnknownFindingsFile } from "./errors.ts"
 
 const START = Date.UTC(2026, 11, 11, 8, 13, 0)
 const RESULT = ".review-history/20261211T081300Z-0001.sarif"
@@ -23,7 +23,8 @@ const workspace: TestOptions["files"] = {
   "v2/mod.c": "new\n",
   "v2/add.c": "added\n",
   "v2/new-name.c": "renamed!\n",
-  "v2/same.c": "same\n"
+  "v2/same.c": "same\n",
+  "v2/long.c": "a\nb\nC\nd\ne\n"
 }
 
 type FindingsFile = ReadonlyArray<Readonly<Record<string, string | number>> | ReadonlyArray<never>>
@@ -36,13 +37,18 @@ interface DiffFile {
 
 const workspaceFiles: ReadonlySet<string> = new Set(Object.keys(workspace))
 
-type WorkFile = FindingsFile | DiffFile
+interface RawFile {
+  readonly text: string
+}
+
+type WorkFile = FindingsFile | DiffFile | RawFile
 
 const beforeFiles = {
   "mod.c": "old\n",
   "del.c": "gone\n",
   "old-name.c": "renamed\n",
-  "same.c": "same\n"
+  "same.c": "same\n",
+  "long.c": "a\nb\nc\nd\ne\n"
 }
 
 const BEFORE_REVISION = { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" }
@@ -54,9 +60,49 @@ const DIFF_SPEC: DiffFile = {
     { status: "added", after: "add.c" },
     { status: "deleted", before: "del.c" },
     { status: "modified", before: "mod.c", after: "mod.c" },
-    { status: "renamed", before: "old-name.c", after: "new-name.c" }
+    { status: "renamed", before: "old-name.c", after: "new-name.c" },
+    { status: "modified", before: "long.c", after: "long.c" }
   ]
 }
+
+const PATCH_TEXT = [
+  "diff --git add.c add.c",
+  "new file mode 100644",
+  "--- /dev/null",
+  "+++ add.c",
+  "@@ -0,0 +1 @@",
+  "+added",
+  "diff --git del.c del.c",
+  "deleted file mode 100644",
+  "--- del.c",
+  "+++ /dev/null",
+  "@@ -1 +0,0 @@",
+  "-gone",
+  "diff --git mod.c mod.c",
+  "--- mod.c",
+  "+++ mod.c",
+  "@@ -1 +1 @@",
+  "-old",
+  "+new",
+  "diff --git old-name.c new-name.c",
+  "similarity index 50%",
+  "rename from old-name.c",
+  "rename to new-name.c",
+  "--- old-name.c",
+  "+++ new-name.c",
+  "@@ -1 +1 @@",
+  "-renamed",
+  "+renamed!",
+  "diff --git long.c long.c",
+  "--- long.c",
+  "+++ long.c",
+  "@@ -2,3 +2,3 @@",
+  " b",
+  "-c",
+  "+C",
+  " d",
+  ""
+].join("\n")
 
 const text = (files: ReadonlyMap<string, Uint8Array>, path: string): string | undefined => {
   const bytes = files.get(path)
@@ -73,7 +119,11 @@ const writeFile = (path: string, content: string) =>
   })
 
 const render = (content: WorkFile): string =>
-  Array.isArray(content) ? content.map((line) => `${JSON.stringify(line)}\n`).join("") : JSON.stringify(content)
+  "text" in content
+    ? content.text
+    : Array.isArray(content)
+      ? content.map((line) => `${JSON.stringify(line)}\n`).join("")
+      : JSON.stringify(content)
 
 const review = (
   subject: BeginSubject,
@@ -236,14 +286,17 @@ describe("finishRun の指摘ファイルの検証", () => {
   )
 })
 
+const DIFF_WORK = { "changes.json": DIFF_SPEC, "diff.patch": { text: PATCH_TEXT } }
+
 describe("finishRun の差分", () => {
-  it.effect("指摘の付いた変更は両側の中身を入れ、変更していないファイルは変更後だけ入れる", () =>
+  it.effect("指摘の付いた変更は両側の中身を入れ、追加したファイルは変更後だけ入れる", () =>
     Effect.gen(function* () {
       const { finished, files } = yield* review(DIFF, {
-        "diff.json": DIFF_SPEC,
+        ...DIFF_WORK,
         "findings/naming.jsonl": [
           { file: "new-name.c", startLine: 1, message: "名前を変えた後" },
-          { file: "same.c", startLine: 1, message: "変更していない" }
+          { file: "add.c", startLine: 1, message: "追加した" },
+          { file: "long.c", startLine: 3, endLine: 4, endColumn: 1, message: "次の行の頭まで" }
         ],
         "findings/security__input.jsonl": NO_INPUT
       })
@@ -254,68 +307,87 @@ describe("finishRun の差分", () => {
         kind: "diff",
         diff: {
           before: { label: "main (a1b2c3d)", revision: BEFORE_REVISION },
-          after: { workingTree: "v2" },
-          pairs: [{ status: "renamed", before: 2, after: 0 }]
+          after: { workingTree: "v2" }
         },
         artifacts: [
+          { side: "after", path: "add.c", contents: "added\n" },
+          { side: "after", path: "long.c", contents: "a\nb\nC\nd\ne\n" },
           { side: "after", path: "new-name.c", contents: "renamed!\n" },
-          { side: "after", path: "same.c", contents: "same\n" },
+          { side: "before", path: "long.c", contents: "a\nb\nc\nd\ne\n" },
           { side: "before", path: "old-name.c", contents: "renamed\n" }
         ],
-        findings: [{ artifactIndex: 0 }, { artifactIndex: 1 }]
+        findings: [{ artifactIndex: 2 }, { artifactIndex: 0 }, { artifactIndex: 1 }]
       })
     }).pipe(Effect.provide(testLayer({ files: workspace })))
   )
 })
 
 describe("finishRun の差分の誤り", () => {
-  it.effect("削除したファイルへの指摘は、変更後の状態に無いので拒む", () =>
+  it.effect("変更された行の外への指摘は、外れた行と変更された行を挙げて拒む", () =>
     Effect.gen(function* () {
       const { finished } = yield* review(DIFF, {
-        "diff.json": DIFF_SPEC,
-        "findings/naming.jsonl": [{ file: "del.c", startLine: 1, message: "m" }],
+        ...DIFF_WORK,
+        "findings/naming.jsonl": [
+          { file: "long.c", startLine: 2, endLine: 4, message: "前後に広がる" },
+          { file: "same.c", startLine: 1, message: "変更していない" },
+          { file: "del.c", startLine: 1, message: "削除した" }
+        ],
         "findings/security__input.jsonl": NO_INPUT
       })
 
       expect(failureOf(finished)).toStrictEqual(
-        new InvalidFindings({ errors: ["findings/naming.jsonl: 1行目: 変更後の状態のdel.cがありません(v2/del.c)"], missing: [] })
-      )
-    }).pipe(Effect.provide(testLayer({ files: workspace })))
-  )
-
-  it.effect("diff.jsonが無いか壊れていれば、指摘ファイルの誤りと一緒に挙げる", () =>
-    Effect.gen(function* () {
-      const missing = yield* review(DIFF, { "findings/naming.jsonl": [[]] })
-      expect(failureOf(missing.finished)).toStrictEqual(
         new InvalidFindings({
           errors: [
-            "diff.json: ありません。比べる2つの状態と、変更の一覧を書いてください",
-            "findings/naming.jsonl: 1行目: オブジェクトではありません"
+            "findings/naming.jsonl: 1行目: long.cの2、4行目は変更された行ではありません。long.cで変更された行は3行目です",
+            "findings/naming.jsonl: 2行目: same.cには変更された行がありません。差分のレビューでは、指摘を変更された行に付けます",
+            "findings/naming.jsonl: 3行目: del.cには変更された行がありません。差分のレビューでは、指摘を変更された行に付けます"
           ],
-          missing: ["security/input"]
-        })
-      )
-      yield* writeFile(`${WORK}/diff.json`, JSON.stringify({ ...DIFF_SPEC, changes: [{ status: "added", before: "x.c" }] }))
-      const broken = yield* Effect.exit(finishRun({ workDirectory: WORK, partial: true }))
-      expect(failureOf(broken)).toStrictEqual(
-        new InvalidFindings({
-          errors: ["diff.json: changes[0]: addedにはafterだけを書きます", "findings/naming.jsonl: 1行目: オブジェクトではありません"],
           missing: []
         })
       )
     }).pipe(Effect.provide(testLayer({ files: workspace })))
   )
 
-  it.effect("変更の一覧のファイルが状態のフォルダに無ければ挙げる", () =>
+  it.effect("changes.jsonとdiff.patchが無いか壊れていれば、指摘ファイルの誤りと一緒に挙げる", () =>
+    Effect.gen(function* () {
+      const missing = yield* review(DIFF, { "findings/naming.jsonl": [[]] })
+      expect(failureOf(missing.finished)).toStrictEqual(
+        new InvalidFindings({
+          errors: [
+            "changes.json: ありません。比べる2つの状態と、変更の一覧を書いてください",
+            "diff.patch: ありません。GitかSVNで作った差分を書いてください",
+            "findings/naming.jsonl: 1行目: オブジェクトではありません"
+          ],
+          missing: ["security/input"]
+        })
+      )
+      yield* writeFile(`${WORK}/changes.json`, JSON.stringify({ ...DIFF_SPEC, changes: [{ status: "added", before: "x.c" }] }))
+      yield* writeFile(`${WORK}/diff.patch`, "--- a.c\n+++ a.c\n@@ -1 +1 @@\n+x\n")
+      const broken = yield* Effect.exit(finishRun({ workDirectory: WORK, partial: true }))
+      expect(failureOf(broken)).toStrictEqual(
+        new InvalidFindings({
+          errors: [
+            "changes.json: changes[0]: addedにはafterだけを書きます",
+            "diff.patch: 3行目: ハンクの行が、見出しの行数より少ないか、+、-、空白で始まらない行があります",
+            "findings/naming.jsonl: 1行目: オブジェクトではありません"
+          ],
+          missing: []
+        })
+      )
+    }).pipe(Effect.provide(testLayer({ files: workspace })))
+  )
+
+  it.effect("差分のファイルが変更の一覧に無いか、一覧のファイルが状態のフォルダに無ければ挙げる", () =>
     Effect.gen(function* () {
       const { finished } = yield* review(DIFF, {
-        "diff.json": {
+        "changes.json": {
           ...DIFF_SPEC,
           changes: [
             { status: "modified", before: "mod.c", after: "gone.c" },
             { status: "deleted", before: "lost.c" }
           ]
         },
+        "diff.patch": { text: "--- a/mod.c\t(revision 3)\n+++ b/mod.c\t(working copy)\n@@ -1 +1 @@\n-old\n+new\n" },
         "findings/naming.jsonl": [],
         "findings/security__input.jsonl": NO_INPUT
       })
@@ -323,12 +395,47 @@ describe("finishRun の差分の誤り", () => {
       expect(failureOf(finished)).toStrictEqual(
         new InvalidFindings({
           errors: [
-            "diff.json: changes[0].after: 変更後の状態にありません(gone.c)",
-            "diff.json: changes[1].before: 変更前の状態にありません(lost.c)"
+            "diff.patch: 変更後のb/mod.cが、changes.jsonの変更の一覧にありません。差分のパスは、状態のフォルダからの相対パスにしてください",
+            "changes.json: changes[0].after: 変更後の状態にありません(gone.c)",
+            "changes.json: changes[1].before: 変更前の状態にありません(lost.c)"
           ],
           missing: []
         })
       )
+    }).pipe(Effect.provide(testLayer({ files: workspace })))
+  )
+})
+
+describe("checkRun", () => {
+  it.effect("指摘ファイル1つを、finishと同じ検査で確かめる", () =>
+    Effect.gen(function* () {
+      yield* review(DIFF, {
+        ...DIFF_WORK,
+        "findings/naming.jsonl": [{ file: "same.c", startLine: 1, message: "変更していない" }],
+        "findings/security__input.jsonl": [{ file: "mod.c", startLine: 1, message: "変更した" }]
+      })
+
+      const good = yield* checkRun({ workDirectory: WORK, findings: "findings/security__input.jsonl" })
+      expect(good).toStrictEqual({ findings: 1 })
+      const bad = yield* Effect.exit(checkRun({ workDirectory: WORK, findings: "findings/naming.jsonl" }))
+      expect(failureOf(bad)).toStrictEqual(
+        new InvalidFindings({
+          errors: ["findings/naming.jsonl: 1行目: same.cには変更された行がありません。差分のレビューでは、指摘を変更された行に付けます"],
+          missing: []
+        })
+      )
+    }).pipe(Effect.provide(testLayer({ files: workspace })))
+  )
+
+  it.effect("作業フォルダを渡せば差分と変更の一覧だけを確かめ、無い指摘ファイルと知らないファイルは拒む", () =>
+    Effect.gen(function* () {
+      yield* review(DIFF, DIFF_WORK)
+
+      expect(yield* checkRun({ workDirectory: WORK, findings: undefined })).toStrictEqual({ findings: 0 })
+      const absent = yield* Effect.exit(checkRun({ workDirectory: WORK, findings: "findings/naming.jsonl" }))
+      expect(failureOf(absent)).toStrictEqual(new InvalidFindings({ errors: ["findings/naming.jsonl: ありません"], missing: [] }))
+      const unknown = yield* Effect.exit(checkRun({ workDirectory: WORK, findings: "findings/other.jsonl" }))
+      expect(failureOf(unknown)).toStrictEqual(new UnknownFindingsFile({ workDirectory: WORK, findings: "findings/other.jsonl" }))
     }).pipe(Effect.provide(testLayer({ files: workspace })))
   )
 })

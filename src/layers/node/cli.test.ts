@@ -46,7 +46,7 @@ afterEach(async () => {
 
 describe("main", () => {
   it("引数の誤りも、JSONのok: falseと終了コード2で返す", async () => {
-    const cases = [["begin", "--bogus"], ["begin", "src"], ["begin", "--criteria", "rc", "--diff", "v1"], ["finish"], ["nope"]]
+    const cases = [["begin", "--bogus"], ["begin", "src"], ["begin", "--criteria", "rc", "--diff", "v1"], ["check"], ["finish"], ["nope"]]
     const results = await Promise.all(cases.map((argv) => cli(...argv)))
 
     for (const result of results) {
@@ -72,8 +72,11 @@ describe("main", () => {
     expect(parseSarif(await readFile(join(root, finished.output.resultFile), "utf8")).ok).toBe(true)
     expect(await exists(started.workDirectory)).toBe(false)
   })
+})
 
-  it("差分では、beginが示したフォルダに取り出した変更前のリビジョンと比べられる", async () => {
+describe("main の差分", () => {
+  it("差分では、checkで変更された行の外への指摘を見つけ、変更前のリビジョンと比べられる", async () => {
+    await write({ "src/b.c": "one\nTWO\nthree\n" })
     const started = await begun("--criteria", "rc", "--diff")
     const { workDirectory } = started
     expect(started.output).toMatchObject({
@@ -81,19 +84,48 @@ describe("main", () => {
       kind: "diff",
       beforeDirectory: join(workDirectory, "before"),
       afterDirectory: join(workDirectory, "after"),
-      diffFile: join(workDirectory, "diff.json")
+      diffFile: join(workDirectory, "diff.patch"),
+      changesFile: join(workDirectory, "changes.json")
     })
     await mkdir(join(workDirectory, "before"))
     await writeFile(join(workDirectory, "before/a.c"), "int b;\n")
+    await writeFile(join(workDirectory, "before/b.c"), "one\ntwo\nthree\n")
     await writeFile(
-      join(workDirectory, "diff.json"),
+      join(workDirectory, "diff.patch"),
+      [
+        "--- a.c",
+        "+++ a.c",
+        "@@ -1 +1 @@",
+        "-int b;",
+        "+int a;",
+        "--- b.c",
+        "+++ b.c",
+        "@@ -1,3 +1,3 @@",
+        " one",
+        "-two",
+        "+TWO",
+        " three",
+        ""
+      ].join("\n")
+    )
+    await writeFile(
+      join(workDirectory, "changes.json"),
       JSON.stringify({
         before: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d", label: "main" },
         after: { workingTree: "src", label: "作業ツリー" },
-        changes: [{ status: "modified", before: "a.c", after: "a.c" }]
+        changes: [
+          { status: "modified", before: "a.c", after: "a.c" },
+          { status: "modified", before: "b.c", after: "b.c" }
+        ]
       })
     )
+    expect(await cli("check", workDirectory)).toStrictEqual({ exitCode: 0, output: { ok: true, findings: 0 } })
+    await writeFile(started.findings, `${JSON.stringify({ file: "b.c", startLine: 1, endLine: 2, message: "m" })}\n`)
+    const rejected = await cli("check", started.findings)
+    expect(rejected).toMatchObject({ exitCode: 1, output: { ok: false } })
+    expect(JSON.stringify(rejected.output)).toContain("b.cの1行目は変更された行ではありません。b.cで変更された行は2行目です")
     await writeFile(started.findings, `${JSON.stringify({ file: "a.c", startLine: 1, message: "m" })}\n`)
+    expect(await cli("check", started.findings)).toStrictEqual({ exitCode: 0, output: { ok: true, findings: 1 } })
     const finished = await cli("finish", workDirectory)
     expect(finished).toMatchObject({ exitCode: 0, output: { ok: true, findings: 1 } })
     assert("resultFile" in finished.output)

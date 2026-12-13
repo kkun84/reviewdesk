@@ -192,8 +192,8 @@ describe("planArtifacts", () => {
 
     const plan = planArtifacts(subject, [draft({ side: "after", path: "new.c" })])
     expect(plan.needs.map((need) => [need.file, need.location.side, need.sources])).toStrictEqual([
-      ["new.c", "after", ["findings[0]", "diff.json: changes[0]"]],
-      ["base/old.c", "before", ["diff.json: changes[0]"]]
+      ["new.c", "after", ["findings[0]", "changes.json: changes[0]"]],
+      ["base/old.c", "before", ["changes.json: changes[0]"]]
     ])
     expect(plan.pairs).toStrictEqual([{ status: "renamed", before: 1, after: 0 }])
   })
