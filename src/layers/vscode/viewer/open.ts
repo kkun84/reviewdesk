@@ -1,7 +1,6 @@
 import * as vscode from "vscode"
-import type { DiffPair, Finding, ReviewRun } from "../../../core/review-run.ts"
+import type { DiffPair, ReviewRun } from "../../../core/review-run.ts"
 import { localTimeLabel } from "../../../core/run-view.ts"
-import { findingRange } from "./artifact-documents.ts"
 import { artifactUri } from "./artifact-uri.ts"
 
 interface OpenTarget {
@@ -9,19 +8,10 @@ interface OpenTarget {
   readonly file: string
   readonly artifact?: number | undefined
   readonly pair?: number | undefined
-  readonly finding?: number | undefined
 }
 
 const uriOf = (target: OpenTarget, artifact: number | null, displayPath: string): vscode.Uri =>
   artifactUri({ folder: target.folder, file: target.file, artifact }, displayPath)
-
-const select = (editor: vscode.TextEditor, finding: Finding): void => {
-  const { range } = findingRange(editor.document, finding)
-  editor.selection = new vscode.Selection(range.start, range.end)
-  editor.revealRange(range, vscode.TextEditorRevealType.InCenterIfOutsideViewport)
-}
-
-const findingOf = (run: ReviewRun, at: number | undefined): Finding | undefined => (at === undefined ? undefined : run.findings[at])
 
 const openArtifact = async (run: ReviewRun, target: OpenTarget, at: number): Promise<boolean> => {
   const artifact = run.artifacts[at]
@@ -30,12 +20,7 @@ const openArtifact = async (run: ReviewRun, target: OpenTarget, at: number): Pro
     return false
   }
 
-  const editor = await vscode.window.showTextDocument(uriOf(target, at, artifact.path), { preview: true })
-  const finding = findingOf(run, target.finding)
-
-  if (finding !== undefined) {
-    select(editor, finding)
-  }
+  await vscode.window.showTextDocument(uriOf(target, at, artifact.path), { preview: true })
 
   return true
 }
@@ -69,15 +54,6 @@ const openPair = async (run: ReviewRun, target: OpenTarget, at: number): Promise
     vscode.l10n.t("{0} (review {1})", path, localTimeLabel(new Date(run.startTime))),
     { preview: true }
   )
-  const finding = findingOf(run, target.finding)
-
-  if (finding !== undefined) {
-    const editor = vscode.window.visibleTextEditors.find((candidate) => candidate.document.uri.toString() === afterUri.toString())
-
-    if (editor !== undefined) {
-      select(editor, finding)
-    }
-  }
 
   return true
 }
