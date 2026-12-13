@@ -1,10 +1,10 @@
 import { DateTime, Effect, Result } from "effect"
-import { assemble } from "../core/assemble.ts"
+import { assemble, GUID_BYTES } from "../core/assemble.ts"
 import { joinPath } from "../core/paths.ts"
 import { renderSarif, resultFile } from "../core/review-run.ts"
 import { decodeText } from "../core/text.ts"
 import { InvalidFindings, InvalidManifest, MissingFindings, UnknownFindingsFile, type CheckError, type FinishError } from "./errors.ts"
-import { FileStore } from "./ports.ts"
+import { Entropy, FileStore } from "./ports.ts"
 import { parseCriterionFile } from "./read-criteria.ts"
 import { inspectRun } from "./inspect-run.ts"
 import { readManifest } from "./run-state.ts"
@@ -78,7 +78,8 @@ export const finishRun = Effect.fn("finishRun")(function* (options: FinishOption
   )
 
   const endTime = DateTime.formatIso(yield* DateTime.now)
-  const run = assemble({ manifest, criteria, subject, plan, loaded, findings, endTime, missing })
+  const guidBytes = yield* (yield* Entropy).bytes(GUID_BYTES * findings.length)
+  const run = assemble({ manifest, criteria, subject, plan, loaded, findings, guidBytes, endTime, missing })
 
   const file = resultFile(manifest.historyFolder, manifest.runId)
   const temporary = `${file}.tmp`
@@ -87,4 +88,4 @@ export const finishRun = Effect.fn("finishRun")(function* (options: FinishOption
   yield* store.remove(workDirectory)
 
   return { resultFile: file, successful: run.successful, findings: findings.length, missing } satisfies FinishResult
-}) satisfies (options: FinishOptions) => Effect.Effect<FinishResult, FinishError, FileStore>
+}) satisfies (options: FinishOptions) => Effect.Effect<FinishResult, FinishError, FileStore | Entropy>

@@ -112,6 +112,29 @@ export const planArtifacts = (subject: Subject, drafts: ReadonlyArray<FindingDra
   }
 }
 
+const hex = (bytes: ReadonlyArray<number>): string => bytes.map((byte) => byte.toString(16).padStart(2, "0")).join("")
+
+export const GUID_BYTES = 16
+
+export const guidFromBytes = (bytes: ReadonlyArray<number>): string => {
+  const marked = bytes.map((byte, at) => {
+    if (at === 6) return (byte & 0x0f) | 0x40
+
+    return at === 8 ? (byte & 0x3f) | 0x80 : byte & 0xff
+  })
+
+  return [
+    hex(marked.slice(0, 4)),
+    hex(marked.slice(4, 6)),
+    hex(marked.slice(6, 8)),
+    hex(marked.slice(8, 10)),
+    hex(marked.slice(10, 16))
+  ].join("-")
+}
+
+const guidsFromBytes = (bytes: ReadonlyArray<number>, count: number): ReadonlyArray<string> =>
+  Array.from({ length: count }, (_, at) => guidFromBytes(bytes.slice(at * GUID_BYTES, (at + 1) * GUID_BYTES)))
+
 interface AssembleInput {
   readonly manifest: Manifest
   readonly criteria: ReadonlyArray<Omit<DocumentedCriterion, "completed">>
@@ -119,6 +142,7 @@ interface AssembleInput {
   readonly plan: ArtifactPlan
   readonly loaded: ReadonlyArray<LoadedArtifact>
   readonly findings: ReadonlyArray<FindingDraft>
+  readonly guidBytes: ReadonlyArray<number>
   readonly endTime: string
   readonly missing: ReadonlyArray<string>
 }
@@ -132,15 +156,20 @@ export const assemble = ({
   plan,
   loaded,
   findings,
+  guidBytes,
   endTime,
   missing
 }: AssembleInput): ReviewRun<DocumentedCriterion> => {
+  const guids = guidsFromBytes(guidBytes, findings.length)
+
   const assembled: ReadonlyArray<Finding> = findings.map((finding, at) => ({
+    guid: guids[at] ?? "",
     criterionId: finding.criterionId,
     level: finding.level,
     message: finding.message,
     artifactIndex: plan.findingAt[at] ?? 0,
-    region: finding.region
+    region: finding.region,
+    replies: []
   }))
 
   const record = {
