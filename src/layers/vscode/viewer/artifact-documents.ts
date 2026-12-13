@@ -40,7 +40,12 @@ const toRange = (range: TextRange): vscode.Range =>
 const levelLabel = (finding: Finding): string =>
   ({ error: vscode.l10n.t("Error"), warning: vscode.l10n.t("Warning"), note: vscode.l10n.t("Note") })[finding.level]
 
-const createThread = (controller: vscode.CommentController, document: vscode.TextDocument, placed: PlacedFinding): vscode.CommentThread => {
+const createThread = (
+  controller: vscode.CommentController,
+  document: vscode.TextDocument,
+  toolName: string,
+  placed: PlacedFinding
+): vscode.CommentThread => {
   const { finding, criterion, range, outOfRange } = placed
 
   const body = new vscode.MarkdownString().appendText(
@@ -50,7 +55,7 @@ const createThread = (controller: vscode.CommentController, document: vscode.Tex
   )
 
   const comment: vscode.Comment = {
-    author: { name: criterion },
+    author: { name: toolName },
     body,
     mode: vscode.CommentMode.Preview,
     label: levelLabel(finding)
@@ -106,7 +111,7 @@ export const findingComments = (cache: RunCache): vscode.Disposable => {
 
     threads.set(document.uri.toString(), {
       key: found.run.endTime,
-      threads: placedOf(found.run, found.ref).map((placed) => createThread(controller, document, placed))
+      threads: placedOf(found.run, found.ref).map((placed) => createThread(controller, document, found.run.tool.name, placed))
     })
   }
 
