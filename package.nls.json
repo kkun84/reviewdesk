@@ -5,6 +5,7 @@
   "command.refresh.title": "Refresh History",
   "command.openSettings.title": "Open Settings",
   "command.open.title": "Open Review Result",
+  "command.openRun.title": "Open Review Overview",
   "command.deleteRun.title": "Delete Review",
   "command.revealRun.title": "Reveal in Explorer",
   "viewContainer.title": "Swarm Review",

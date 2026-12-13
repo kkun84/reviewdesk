@@ -5,6 +5,7 @@
   "command.refresh.title": "履歴を読み直す",
   "command.openSettings.title": "設定を開く",
   "command.open.title": "レビュー結果を開く",
+  "command.openRun.title": "レビューの概要を開く",
   "command.deleteRun.title": "レビューを削除",
   "command.revealRun.title": "エクスプローラーで表示",
   "viewContainer.title": "Swarm Review",

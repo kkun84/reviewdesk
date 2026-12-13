@@ -1,4 +1,4 @@
-import { expect, type Locator, type Page } from "@playwright/test"
+import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test"
 
 const MENU_CLICK_DELAY_MS = 300
 
@@ -38,6 +38,33 @@ export class Workbench {
 
   treeItem(container: Locator, name: string | RegExp): Locator {
     return container.getByRole("treeitem", { name })
+  }
+
+  async expand(item: Locator): Promise<void> {
+    await item.locator(".monaco-tl-twistie").click()
+    await expect(item).toHaveAttribute("aria-expanded", "true")
+  }
+
+  async openRunFile(view: Locator, run: RegExp, file: RegExp): Promise<void> {
+    await this.expand(this.treeItem(view, run))
+    await this.treeItem(view, file).click()
+  }
+
+  async openRunOverview(view: Locator, run: RegExp): Promise<FrameLocator> {
+    await this.treeItem(view, run).click()
+    await expect(this.editorTab(/^\[Preview\] Review .+\.md/u)).toBeVisible()
+
+    return this.markdownPreview
+  }
+
+  async openOverviewLink(run: RegExp, link: string): Promise<void> {
+    const view = await this.openHistory()
+    const preview = await this.openRunOverview(view, run)
+    await preview.getByRole("link", { name: link }).click()
+  }
+
+  get markdownPreview(): FrameLocator {
+    return this.window.frameLocator("iframe.webview.ready").frameLocator("#active-frame")
   }
 
   get activeEditorText(): Locator {

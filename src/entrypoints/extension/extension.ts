@@ -3,7 +3,7 @@ import { ManagedRuntime } from "effect"
 import { vscodeLayer } from "../../layers/vscode/index.ts"
 import { historyView } from "../../layers/vscode/viewer/history-tree.ts"
 import { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
-import { artifactDocuments, findingComments } from "../../layers/vscode/viewer/artifact-documents.ts"
+import { findingComments, reviewDocuments } from "../../layers/vscode/viewer/documents.ts"
 import { watchHistory } from "../../layers/vscode/viewer/watch.ts"
 import { commands, refresh, reportFailures, type AppRuntime } from "./commands.ts"
 
@@ -14,7 +14,7 @@ export const activate = (context: vscode.ExtensionContext): void => {
   current = runtime
   const cache = new RunCache()
   context.subscriptions.push(
-    artifactDocuments(cache),
+    reviewDocuments(cache),
     historyView(cache),
     findingComments(cache),
     watchHistory(() => void runtime.runPromise(refresh(cache).pipe(reportFailures("swarmReview.refresh")))),

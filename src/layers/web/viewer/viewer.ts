@@ -3,6 +3,7 @@ import { Command, UiSchema, type View } from "effect/ui"
 import { Html } from "effect/ui/html"
 import { buildTree, type TreeNode } from "../../../core/file-tree.ts"
 import type { ReviewRun } from "../../../core/review-run.ts"
+import { runOverview, type RunOverview } from "../../../core/run-overview.ts"
 import { fileDescription, filesWithFindings, localTimeLabel, subjectLabel, type FileFindings } from "../../../core/run-view.ts"
 import { FileCode, PairCode } from "./code-view.ts"
 import { parseOnce } from "./parse-once.ts"
@@ -118,7 +119,7 @@ const CodePane = <M>(h: Html.H<M>, texts: Texts, run: ReviewRun, selected: numbe
     )
 }
 
-const Summary = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, run: ReviewRun) =>
+const Summary = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, overview: RunOverview) =>
   h.section
     .class("summary")
     .children(
@@ -126,17 +127,17 @@ const Summary = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, run: Review
         .class("facts")
         .children(
           [
-            localTimeLabel(new Date(run.startTime)),
-            texts.kind[run.kind],
-            texts.counts(run.findings.length, filesWithFindings(run).length),
-            ...(run.successful ? [] : [texts.stopped])
+            localTimeLabel(new Date(overview.startTime)),
+            texts.kind[overview.kind],
+            texts.counts(overview.findings, overview.files.length),
+            ...(overview.successful ? [] : [texts.stopped])
           ].join(" · ")
         ),
       h.details.children(
         h.summary(texts.criteria),
         h.ul(
-          run.criteria.map((criterion) =>
-            h.li.key(criterion.id).children(criterion.shortDescription, criterion.completed ? "" : ` ${texts.notFinished}`)
+          overview.criteria.map((criterion) =>
+            h.li.key(criterion.id).children(criterion.title, criterion.completed ? "" : ` ${texts.notFinished}`)
           )
         )
       )
@@ -165,7 +166,7 @@ const Result = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model: Loade
           h.p.attr("role", "alert").children(texts.copyFailed),
           h.label(texts.sarifText, h.textarea.attrs({ rows: "6", readonly: "" }).value(model.text))
         ),
-    Summary(h, texts, run),
+    Summary(h, texts, runOverview(run)),
     h.div.class("panes").children(
       h.nav
         .class("files")

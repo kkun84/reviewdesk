@@ -1,15 +1,15 @@
 import * as vscode from "vscode"
 import { buildTree, type TreeNode } from "../../../core/file-tree.ts"
 import type { ReviewRun } from "../../../core/review-run.ts"
-import { runIdTime } from "../../../core/run-id.ts"
-import { fileDescription, filesWithFindings, localTimeLabel, subjectLabel, type FileFindings } from "../../../core/run-view.ts"
+import { fileDescription, filesWithFindings, type FileFindings } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
 import type { FolderRef } from "../workspace.ts"
 import type { FolderRuns, RunCache } from "./run-cache.ts"
+import { kindLabel, startLabel } from "./run-overview.ts"
 
 interface FileTarget {
   readonly folder: string
-  readonly file: string
+  readonly id: string
   readonly artifact?: number
   readonly pair?: number
 }
@@ -26,14 +26,15 @@ interface FileValue {
 }
 
 const OPEN_COMMAND = "swarmReview.open"
+const OPEN_RUN_COMMAND = "swarmReview.openRun"
 
-const fileValues = (folder: FolderRef, file: string, run: ReviewRun): ReadonlyArray<{ readonly path: string; readonly value: FileValue }> =>
+const fileValues = (folder: FolderRef, id: string, run: ReviewRun): ReadonlyArray<{ readonly path: string; readonly value: FileValue }> =>
   filesWithFindings(run).map((reviewed) => ({
     path: reviewed.path,
     value: {
       target: {
         folder: folder.key,
-        file,
+        id,
         ...(reviewed.artifact === undefined ? {} : { artifact: reviewed.artifact }),
         ...(reviewed.pair === undefined ? {} : { pair: reviewed.pair })
       },
@@ -48,43 +49,18 @@ const children = (nodes: ReadonlyArray<TreeNode<FileValue>>): ReadonlyArray<Hist
       : { kind: "file", name: node.name, value: node.value }
   )
 
-const kindLabel = (run: ReviewRun): string => ({ paths: vscode.l10n.t("Files"), diff: vscode.l10n.t("Diff") })[run.kind]
-
-const startLabel = (entry: RunEntry): string => {
-  const time = entry.status === "complete" ? new Date(entry.run.startTime) : runIdTime(entry.id)
-
-  return time === undefined || Number.isNaN(time.getTime()) ? entry.id : localTimeLabel(time)
-}
-
-const runTooltip = (run: ReviewRun): vscode.MarkdownString => {
-  const tooltip = new vscode.MarkdownString()
-  tooltip.appendMarkdown("**")
-  tooltip.appendText(subjectLabel(run))
-  tooltip.appendMarkdown("**\n\n")
-
-  for (const criterion of run.criteria) {
-    tooltip.appendMarkdown("- ")
-    tooltip.appendText(criterion.shortDescription)
-
-    if (!criterion.completed) {
-      tooltip.appendMarkdown(" ")
-      tooltip.appendText(vscode.l10n.t("(not finished)"))
-    }
-
-    tooltip.appendMarkdown("\n")
-  }
-
-  return tooltip
-}
-
 const runItem = (folder: FolderRef, entry: RunEntry): vscode.TreeItem => {
   const item = new vscode.TreeItem(startLabel(entry), vscode.TreeItemCollapsibleState.None)
   item.contextValue = "run"
-  item.id = `${folder.key}#${entry.file}`
+  item.id = `${folder.key}#${entry.id}`
+  item.command = {
+    command: OPEN_RUN_COMMAND,
+    title: vscode.l10n.t("Open Review Overview"),
+    arguments: [{ folder: folder.key, id: entry.id }]
+  }
 
   if (entry.status === "invalid") {
     item.description = vscode.l10n.t("Could not load")
-    item.tooltip = entry.reason
     item.iconPath = new vscode.ThemeIcon("error")
 
     return item
@@ -92,10 +68,9 @@ const runItem = (folder: FolderRef, entry: RunEntry): vscode.TreeItem => {
 
   const { run } = entry
   const files = filesWithFindings(run).length
-  item.description = `${kindLabel(run)} · ${vscode.l10n.t("{0} findings / {1} files", run.findings.length, files)}${
+  item.description = `${kindLabel(run.kind)} · ${vscode.l10n.t("{0} findings / {1} files", run.findings.length, files)}${
     run.successful ? "" : ` · ${vscode.l10n.t("Stopped")}`
   }`
-  item.tooltip = runTooltip(run)
   item.iconPath = new vscode.ThemeIcon(run.successful ? "checklist" : "warning")
   item.collapsibleState = run.findings.length > 0 ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None
 
@@ -116,7 +91,7 @@ const childrenOf = (cache: RunCache, node: HistoryNode | undefined): ReadonlyArr
     case "workspace":
       return runNodes(node.group)
     case "run":
-      return node.entry.status === "complete" ? children(buildTree(fileValues(node.folder, node.entry.file, node.entry.run))) : []
+      return node.entry.status === "complete" ? children(buildTree(fileValues(node.folder, node.entry.id, node.entry.run))) : []
     case "folder":
       return children(node.children)
     case "file":

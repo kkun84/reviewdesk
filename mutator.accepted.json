@@ -151,6 +151,10 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/history.ts:72:36 \"deleteRun\" -> \"\""
   },
+  "27q6czp2lln": {
+    "reason": "ASCIIの文字だけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/markdown.ts:8:52 /`+/gu -> /`+/g"
+  },
   "28c9hrxh990": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/finish-run.ts:21:35 \"checkRun\" -> \"\""
@@ -158,6 +162,10 @@
   "2amdirjbzzt": {
     "reason": "Review BoardのWeb APIは成功を200、201、204で返し、fetchはリダイレクトを辿るので、1xxと300の応答は届かず、成功の範囲の端を変えても結果は変わらない",
     "where": "src/services/review-board.ts:37:60 status < 300 -> status <= 300"
+  },
+  "2bletsuvnvc": {
+    "reason": "ASCIIの文字のクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/markdown.ts:3:27 /[!-/:-@[-`{-~]/gu -> /[!-/:-@[-`{-~]/g"
   },
   "2c202ib1r4u": {
     "reason": "添字が長さと等しい時は空の文字列として読み、ファイルの見出しにもハンクの見出しにも当たらずに抜けるので、結果は変わらない",
@@ -171,10 +179,6 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/inspect-run.ts:17:28 \"loadNeed\" -> \"\""
   },
-  "2escn24gew": {
-    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
-    "where": "src/core/review-run.ts:126:56 /`+/gu -> /`+/g"
-  },
   "2g6qtm8njst": {
     "reason": "Effect.forEachの結果を使わないので、discardの有無で呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/begin-run.ts:108:126 { discard: true } -> {}"
@@ -186,6 +190,10 @@
   "47i8h1iqj9": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/history.ts:68:35 \"checkRun\" -> \"\""
+  },
+  "665rs0jiru": {
+    "reason": "ASCIIの文字だけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/markdown.ts:1:20 /\\r\\n|\\r|\\n/gu -> /\\r\\n|\\r|\\n/g"
   },
   "6e0g09bdpy": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",

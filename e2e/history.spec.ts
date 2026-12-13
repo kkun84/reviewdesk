@@ -1,4 +1,6 @@
+import type { FrameLocator } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
+import type { Workbench } from "./pages/workbench.ts"
 import { reviewedWorkspace } from "./review-runs.ts"
 
 const criteria = {
@@ -35,18 +37,26 @@ const diffRun = await reviewedWorkspace({
   }
 })
 
+const expectRows = async (preview: FrameLocator, names: ReadonlyArray<RegExp>): Promise<void> => {
+  for (const name of names) {
+    await expect(preview.getByRole("row", { name })).toBeVisible()
+  }
+}
+
+const expectReviewedCode = async (workbench: Workbench, tab: RegExp, code: string, comment: string): Promise<void> => {
+  await expect(workbench.editorTab(tab)).toBeVisible()
+  await expect(workbench.activeEditorText).toContainText(code)
+  await expect(workbench.commentThread(comment)).toBeVisible()
+}
+
 test.describe("フォルダのレビュー", () => {
   test.use({ files: folderRun })
 
   test("履歴からファイルを開くと、レビュー時点のコードが読み取り専用で開き、指摘がコメントで出る", async ({ workbench }) => {
     const view = await workbench.openHistory()
-    const run = workbench.treeItem(view, /Files · 1 findings \/ 1 files/u)
-    await run.click()
-    await workbench.treeItem(view, /^main\.c/u).click()
+    await workbench.openRunFile(view, /Files · 1 findings \/ 1 files/u, /^main\.c/u)
 
-    await expect(workbench.editorTab(/main\.c/u)).toBeVisible()
-    await expect(workbench.activeEditorText).toContainText("int tmp2 = 0;")
-    await expect(workbench.commentThread("tmp2は役割が読み取れない。")).toBeVisible()
+    await expectReviewedCode(workbench, /main\.c/u, "int tmp2 = 0;", "tmp2は役割が読み取れない。")
     await expect(workbench.commentThread("tmp2は役割が読み取れない。").getByText("命名規則", { exact: true })).toHaveCount(1)
     await expect(workbench.commentThread("tmp2は役割が読み取れない。").getByText("swarm-review", { exact: true })).toBeVisible()
     await expect(workbench.commentThread("tmp2は役割が読み取れない。").locator(".timestamp")).toHaveText(/\S/u)
@@ -60,9 +70,28 @@ test.describe("フォルダのレビュー", () => {
     await expect(workbench.activeEditorText).not.toContainText("EDITED")
   })
 
+  test("実行の行をクリックすると、概要が読み取り専用のプレビューで開き、行は開かない", async ({ workbench }) => {
+    const view = await workbench.openHistory()
+    const run = /Files · 1 findings \/ 1 files/u
+    const preview = await workbench.openRunOverview(view, run)
+
+    await expect(preview.getByRole("heading", { level: 1, name: "src" })).toBeVisible()
+    await expect(preview.getByText("Finished", { exact: true }).first()).toBeVisible()
+    await expect(preview.getByRole("listitem").filter({ hasText: /^src\/$/u })).toBeVisible()
+    await expect(preview.getByRole("heading", { level: 2, name: "Files with findings" })).toBeVisible()
+    await expectRows(preview, [/src\/app\/main\.c 1/u, /命名規則 naming 1 Finished/u, /入力検証 security\/input 0 Finished/u])
+    await expect(workbench.treeItem(view, run)).toHaveAttribute("aria-expanded", "false")
+  })
+
+  test("概要のファイルのリンクをクリックすると、レビュー時点のコードが指摘のコメント付きで開く", async ({ workbench }) => {
+    await workbench.openOverviewLink(/Files · 1 findings \/ 1 files/u, "src/app/main.c")
+
+    await expectReviewedCode(workbench, /^main\.c/u, "int tmp2 = 0;", "tmp2は役割が読み取れない。")
+  })
+
   test("指摘の無いファイルは、ツリーに出ない", async ({ workbench }) => {
     const view = await workbench.openHistory()
-    await workbench.treeItem(view, /Files · /u).click()
+    await workbench.expand(workbench.treeItem(view, /Files · /u))
     await expect(workbench.treeItem(view, /^main\.c/u)).toBeVisible()
     await expect(workbench.treeItem(view, /^clean\.c/u)).toHaveCount(0)
   })
@@ -71,13 +100,41 @@ test.describe("フォルダのレビュー", () => {
 test.describe("差分のレビュー", () => {
   test.use({ files: diffRun })
 
+  test("概要に、比べた2つの状態と、指摘のあるファイルの変更の種類が出る", async ({ workbench }) => {
+    const view = await workbench.openHistory()
+    const preview = await workbench.openRunOverview(view, /Diff · 1 findings/u)
+
+    await expect(preview.getByRole("heading", { level: 2, name: "Compared states" })).toBeVisible()
+    await expectRows(preview, [/Revision a1b2c3d/u, /Working tree +v2\//u, /mod\.c Modified 1/u])
+  })
+
+  test("概要のファイルのリンクをクリックすると、変更後のコードが指摘のコメント付きで開く", async ({ workbench }) => {
+    await workbench.openOverviewLink(/Diff · 1 findings/u, "mod.c")
+
+    await expectReviewedCode(workbench, /^mod\.c/u, "int renamed;", "renamedの意味が広い。")
+  })
+
   test("ファイルを開くと差分ビューになり、変更後の側に指摘が出る", async ({ workbench }) => {
     const view = await workbench.openHistory()
-    await workbench.treeItem(view, /Diff · 1 findings/u).click()
-    await workbench.treeItem(view, /^mod\.c/u).click()
+    await workbench.openRunFile(view, /Diff · 1 findings/u, /^mod\.c/u)
 
     await expect(workbench.diffEditor).toBeVisible()
     await expect(workbench.commentThread("renamedの意味が広い。")).toBeVisible()
+  })
+})
+
+test.describe("読み込めなかった実行", () => {
+  test.use({ files: { ".review-history/20261211T081300Z-0a1b.sarif": "{ broken" } })
+
+  test("行をクリックすると、読み込めなかった理由が概要に出る", async ({ workbench }) => {
+    const view = await workbench.openHistory()
+    await expect(workbench.treeItem(view, /Could not load/u)).not.toHaveAttribute("title")
+    const preview = await workbench.openRunOverview(view, /Could not load/u)
+
+    await expect(preview.getByRole("heading", { level: 1, name: /could not be loaded/u })).toBeVisible()
+    await expect(preview.getByRole("heading", { level: 2, name: "Reason" })).toBeVisible()
+    await expect(preview.locator("pre code")).not.toBeEmpty()
+    await expect(preview.getByText(/20261211T081300Z-0a1b\.sarif/u)).toBeVisible()
   })
 })
 
