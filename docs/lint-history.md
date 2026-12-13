@@ -131,13 +131,15 @@ oxlintの`ignorePatterns`の`examples`と同じ理由です。サンプルはど
 
 スキルの書き出しスクリプトは、`layers/node`の`FileStore`と引数の解析を通って動きます。作業ディレクトリの外を指すパスの拒否、シンボリックリンクの扱い、引数の誤りをJSONで返すことは、実際のファイルシステムとこの層の組み合わせでしか確かめられません。テストは対象の隣に置くので、`src/layers/node`のテストが同じ層を読めるようにしました。`layers-vscode`は本物のVS Codeが要るので、引き続きE2Eで確かめます。
 
+同じ理由で、HTMLのビューアーの`layers-web`も単体テストから読めるようにしました。`effect/ui`の`HtmlScene`は、ブラウザーを使わずに画面の操作と表示を確かめられます。
+
 ## 型検査
 
 型検査は`tsc`ではなく`@effect/tsgo`で行います。`tsc`はEffectの診断（エラー型にbrandが無い、など）を出さないので、`tsc`が通っても`pnpm typecheck`で落ちることがあります。
 
 ### 既定で無効なEffectの診断を有効にする
 
-[tsconfig.json](../tsconfig.json)の`diagnosticSeverity`で、既定で無効な診断のうち、次のものを有効にしています。
+[tsconfig.base.json](../tsconfig.base.json)の`diagnosticSeverity`で、既定で無効な診断のうち、次のものを有効にしています。
 
 - `deterministicKeys`: サービスの識別子を、ファイルの場所とクラス名から決まる名前にそろえる
 - `globalDateInEffect`: Effectの中では、日時を`new Date`ではなく`DateTime`で扱う
@@ -151,6 +153,23 @@ oxlintの`ignorePatterns`の`examples`と同じ理由です。サンプルはど
 - `unstableApiUsage`、`experimentalApiUsage`: Effect v4の安定していないAPIを使っているため
 - `preferBarrelImport`、`preferNamespaceImport`: 対象のパッケージを設定しないと働かないため
 
+### `src/layers/web`で`apiStabilityLeak`を無効にする
+
+この診断は、安定していないAPIの型を公開する関数や値を報告します。HTMLのビューアーは`effect/ui`で書いており、`effect/ui`はすべてが安定していないAPIなので、部品を書き出すたびに報告されます。ビューアーの層の外へは出ないので、`src/layers/web`でだけ無効にしました。
+
+### DOMの型を使うコードを`tsconfig.web.json`で検査する
+
+HTMLのビューアーはブラウザーで動くので、DOMの型が要ります。1つの設定の`lib`にDOMを足すと、拡張機能やスキルの書き出しスクリプトのコードからも`document`などの型が見え、Node.jsで動くコードがブラウザーのAPIを使っても型の検査で止まりません。そこで、TypeScriptのプロジェクト参照で設定を分けました。Viteの雛形と同じ形です。
+
+- `tsconfig.json`: ファイルを持たず、次の2つを参照するだけ
+- `tsconfig.node.json`: Node.jsで動くコード、テスト、スクリプト。DOMを含めない
+- `tsconfig.web.json`: `src/layers/web`と`src/entrypoints/web`。DOMを含める
+- `tsconfig.base.json`: 2つが共有するコンパイラーの設定と、Effectの診断の設定
+
+`pnpm typecheck`は`tsgo -b`で両方を検査します。oxlintの型を使う規則も、参照をたどって各ファイルの設定を使います。
+
 ## アーキテクチャの規則（[architecture.rules.json](../architecture.rules.json)）
+
+`ARCH-LAYER-003`は、HTMLのビューアー(`src/layers/web`と`src/entrypoints/web`)から、VS CodeとNode.jsの組み込みモジュールを使うことを禁じます。ブラウザーで動くコードなので、ビルドしてから動かないと分かるのでは遅いためです。
 
 `ARCH-EXTERNAL-001`は`src/core`から外部パッケージを使うことを禁じます。`src/core`のテストはvitestを使うので、テストファイルは除外しました。
