@@ -1,43 +1,13 @@
-import { dirname, isAbsolute, normalize, relative, resolve } from "node:path"
+import { dirname, normalize, relative, resolve } from "node:path"
 import { parseArgs } from "node:util"
-import { Cause, Effect, Exit, Match, Option } from "effect"
 import { AFTER_DIR, BEFORE_DIR, CHANGES_FILE, DIFF_FILE } from "../../core/manifest.ts"
 import { normalizePath } from "../../core/paths.ts"
 import { beginRun } from "../../services/begin-run.ts"
-import type { BeginError, CheckError, FinishError } from "../../services/errors.ts"
 import { checkRun, finishRun, type CheckResult, type FinishResult } from "../../services/finish-run.ts"
 import { DEFAULT_HISTORY_FOLDER } from "../../services/settings.ts"
+import { fromCwd, run, usage, type CliResult } from "./cli-result.ts"
 import { nodeFileStoreLayer } from "./file-store.ts"
-
-const USAGE = `使い方:
-  swarm-review.mjs begin --criteria <観点フォルダ> [--history <履歴フォルダ>] <ファイルかフォルダ...>
-  swarm-review.mjs begin --criteria <観点フォルダ> [--history <履歴フォルダ>] --diff
-  swarm-review.mjs check <作業フォルダか指摘ファイル>
-  swarm-review.mjs finish [--partial] <作業フォルダ>`
-
-const EXIT_FAILED = 1
-const EXIT_USAGE = 2
-
-const explain = Match.type<BeginError | CheckError | FinishError>().pipe(
-  Match.tagsExhaustive({
-    NoWorkspaceFolder: () => "作業ディレクトリがありません",
-    FileAccessFailed: (error) => `${error.path}を読み書きできません: ${error.detail}`,
-    NoCriteria: (error) => `${error.folder}に観点ファイル(*.md)がありません。--criteriaで観点のフォルダを指定してください`,
-    InvalidCriteria: (error) => ["観点ファイルに誤りがあります。直してからもう一度beginを実行してください:", ...error.errors].join("\n"),
-    InvalidTarget: (error) => error.detail,
-    InvalidManifest: (error) =>
-      `${error.workDirectory}の作業状態を読めません。beginが出力したworkDirectoryを指定してください: ${error.detail}`,
-    InvalidFindings: (error) =>
-      [
-        "誤りがあります。直してから、もう一度同じコマンドを実行してください:",
-        ...error.errors,
-        ...(error.missing.length === 0 ? [] : [`指摘ファイルが無い観点もあります: ${error.missing.join(", ")}`])
-      ].join("\n"),
-    UnknownFindingsFile: (error) => `${error.findings}は、${error.workDirectory}のどの観点の指摘ファイルでもありません`,
-    MissingFindings: (error) =>
-      `指摘ファイルが無い観点があります。その観点のレビューを終えるか、--partialで未完了として保存してください: ${error.criteria.join(", ")}`
-  })
-)
+import { reviewBoard, type ReviewBoardOutput } from "./review-board.ts"
 
 type BeginOutput = {
   readonly ok: true
@@ -54,34 +24,7 @@ type BeginOutput = {
   | { readonly beforeDirectory: string; readonly afterDirectory: string; readonly diffFile: string; readonly changesFile: string }
 )
 
-type CliOutput =
-  | { readonly ok: false; readonly error: string }
-  | BeginOutput
-  | ({ readonly ok: true } & CheckResult)
-  | ({ readonly ok: true } & FinishResult)
-
-interface CliResult {
-  readonly exitCode: number
-  readonly output: CliOutput
-}
-
-const usage = (detail: string): Promise<CliResult> =>
-  Promise.resolve({ exitCode: EXIT_USAGE, output: { ok: false, error: `${detail}\n${USAGE}` } })
-
-const run = async <A>(
-  effect: Effect.Effect<A, BeginError | CheckError | FinishError>,
-  render: (value: A) => CliOutput
-): Promise<CliResult> => {
-  const exit = await Effect.runPromiseExit(effect)
-
-  if (Exit.isSuccess(exit)) {
-    return { exitCode: 0, output: render(exit.value) }
-  }
-
-  const failure = Cause.findErrorOption(exit.cause)
-
-  return { exitCode: EXIT_FAILED, output: { ok: false, error: Option.isSome(failure) ? explain(failure.value) : Cause.pretty(exit.cause) } }
-}
+type CliOutput = BeginOutput | ({ readonly ok: true } & CheckResult) | ({ readonly ok: true } & FinishResult) | ReviewBoardOutput
 
 const parse = (args: ReadonlyArray<string>) =>
   parseArgs({
@@ -91,20 +34,20 @@ const parse = (args: ReadonlyArray<string>) =>
       diff: { type: "boolean", default: false },
       criteria: { type: "string" },
       history: { type: "string", default: DEFAULT_HISTORY_FOLDER },
-      partial: { type: "boolean", default: false }
+      partial: { type: "boolean", default: false },
+      server: { type: "string" },
+      "review-request": { type: "string" }
     }
   })
 
 type Parsed = ReturnType<typeof parse>
-
-const fromCwd = (cwd: string, path: string): string => (isAbsolute(path) ? relative(cwd, path) : path)
 
 const begin = (
   { values, positionals }: Parsed,
   layer: ReturnType<typeof nodeFileStoreLayer>,
   version: string,
   cwd: string
-): Promise<CliResult> => {
+): Promise<CliResult<CliOutput>> => {
   if (values.criteria === undefined) {
     return usage("--criteriaで観点のフォルダを指定してください")
   }
@@ -118,9 +61,9 @@ const begin = (
     criteriaFolder: values.criteria,
     historyFolder: values.history,
     tool: { name: "swarm-review", version }
-  }).pipe(Effect.provide(layer))
+  })
 
-  return run(effect, ({ workDirectory, manifest }) => {
+  return run(effect, layer, ({ workDirectory, manifest }) => {
     const inWork = (path: string): string => normalize(`${workDirectory}/${path}`)
 
     return {
@@ -145,7 +88,11 @@ const begin = (
   })
 }
 
-const finish = ({ values, positionals }: Parsed, layer: ReturnType<typeof nodeFileStoreLayer>, cwd: string): Promise<CliResult> => {
+const finish = (
+  { values, positionals }: Parsed,
+  layer: ReturnType<typeof nodeFileStoreLayer>,
+  cwd: string
+): Promise<CliResult<CliOutput>> => {
   const [given, ...extra] = positionals
 
   if (given === undefined || extra.length > 0) {
@@ -154,12 +101,12 @@ const finish = ({ values, positionals }: Parsed, layer: ReturnType<typeof nodeFi
 
   const workDirectory = normalizePath(resolve(cwd, given))
 
-  return run(finishRun({ workDirectory, partial: values.partial }).pipe(Effect.provide(layer)), (result) => ({ ok: true, ...result }))
+  return run(finishRun({ workDirectory, partial: values.partial }), layer, (result) => ({ ok: true, ...result }))
 }
 
 const FINDINGS_EXTENSION = ".jsonl"
 
-const check = ({ positionals }: Parsed, layer: ReturnType<typeof nodeFileStoreLayer>, cwd: string): Promise<CliResult> => {
+const check = ({ positionals }: Parsed, layer: ReturnType<typeof nodeFileStoreLayer>, cwd: string): Promise<CliResult<CliOutput>> => {
   const [given, ...extra] = positionals
 
   if (given === undefined || extra.length > 0) {
@@ -171,13 +118,13 @@ const check = ({ positionals }: Parsed, layer: ReturnType<typeof nodeFileStoreLa
   const workDirectory = isFindings ? dirname(dirname(path)) : path
   const findings = isFindings ? normalizePath(relative(workDirectory, path)) : undefined
 
-  return run(checkRun({ workDirectory: normalizePath(workDirectory), findings }).pipe(Effect.provide(layer)), (result) => ({
+  return run(checkRun({ workDirectory: normalizePath(workDirectory), findings }), layer, (result) => ({
     ok: true,
     ...result
   }))
 }
 
-export const main = (argv: ReadonlyArray<string>, cwd: string, version: string): Promise<CliResult> => {
+export const main = (argv: ReadonlyArray<string>, cwd: string, version: string): Promise<CliResult<CliOutput>> => {
   const [command, ...rest] = argv
   let parsed: Parsed
 
@@ -195,6 +142,10 @@ export const main = (argv: ReadonlyArray<string>, cwd: string, version: string):
 
   if (command === "check") {
     return check(parsed, layer, cwd)
+  }
+
+  if (command === "review-board") {
+    return reviewBoard(parsed.values.server, parsed.values["review-request"], parsed.positionals, layer, cwd)
   }
 
   return command === "finish" ? finish(parsed, layer, cwd) : usage(`知らないコマンドです: ${command ?? "(なし)"}`)

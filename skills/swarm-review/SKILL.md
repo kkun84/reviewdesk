@@ -186,3 +186,16 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs finish <workDirec
 ### 利用者に報告する
 
 結果ファイル、観点の数、指摘の件数を報告する。指摘の中身は、Swarm Reviewの「レビュー履歴」ビューで読み取り専用で見られると伝える。指摘を1件ずつ書き並べない。
+
+### Review Boardに投稿する
+
+利用者が差分のレビューの結果をReview Boardのレビュー依頼に投稿するよう頼んだ時だけ、書き出しスクリプトの`review-board`を実行する。Review BoardのURLとレビュー依頼の番号が依頼から決まらない時は、利用者に尋ねる。
+
+```sh
+node <このスキルのフォルダ>/scripts/swarm-review.mjs review-board --server https://rb.example.com --review-request 42 .review-history/<実行ID>.sarif
+```
+
+- ワークスペースの最上位のフォルダを作業ディレクトリにして、`finish`が出力した`resultFile`を渡す
+- APIトークンは環境変数`REVIEWBOARD_API_TOKEN`から読む。トークンをチャットで尋ねたり、コマンドに書いたりしない。設定が無いと言われたら、利用者に環境変数を設定してもらう
+- 成功すると、出力の`url`にレビュー依頼のページ、`comments`に付けたコメントの数が入る。この2つを利用者に報告する
+- `ok`が`false`なら、`error`の文を利用者に伝える。レビュー依頼の差分がレビューした差分と違う時は、レビューした差分でレビュー依頼を作り直してもらう。結果ファイルの指摘を書き換えて投稿し直さない

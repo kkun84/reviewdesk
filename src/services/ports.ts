@@ -1,6 +1,6 @@
 import { Context } from "effect"
 import type { Effect } from "effect"
-import type { FileAccessFailed, NoWorkspaceFolder } from "./errors.ts"
+import type { FileAccessFailed, NoWorkspaceFolder, ReviewBoardRequestFailed } from "./errors.ts"
 import type { ViewerSettings } from "./settings.ts"
 
 export type EntryType = "file" | "directory" | "other"
@@ -44,3 +44,24 @@ export class Settings extends Context.Service<
     readonly read: Effect.Effect<ViewerSettings>
   }
 >()("swarm-review/services/ports/Settings") {}
+
+type ApiMethod = "GET" | "POST" | "PUT" | "DELETE"
+
+export interface ApiRequest {
+  readonly method: ApiMethod
+  readonly path: string
+  readonly accept: string
+  readonly form?: Readonly<Record<string, string>>
+}
+
+export interface ApiReply {
+  readonly status: number
+  readonly text: string
+}
+
+export class ReviewBoardApi extends Context.Service<
+  ReviewBoardApi,
+  {
+    readonly send: (request: ApiRequest) => Effect.Effect<ApiReply, ReviewBoardRequestFailed>
+  }
+>()("swarm-review/services/ports/ReviewBoardApi") {}

@@ -1,8 +1,9 @@
 import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
-import { afterEach, assert, beforeEach, describe, expect, it } from "vitest"
+import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest"
 import { parseSarif } from "../../core/parse-run.ts"
+import { renderSarif } from "../../core/review-run.ts"
 import { main } from "./cli.ts"
 
 let root = ""
@@ -46,7 +47,19 @@ afterEach(async () => {
 
 describe("main", () => {
   it("引数の誤りも、JSONのok: falseと終了コード2で返す", async () => {
-    const cases = [["begin", "--bogus"], ["begin", "src"], ["begin", "--criteria", "rc", "--diff", "v1"], ["check"], ["finish"], ["nope"]]
+    const cases = [
+      ["begin", "--bogus"],
+      ["begin", "src"],
+      ["begin", "--criteria", "rc", "--diff", "v1"],
+      ["check"],
+      ["finish"],
+      ["nope"],
+      ["review-board", "--review-request", "5", "r.sarif"],
+      ["review-board", "--server", "rb.example.com", "--review-request", "5", "r.sarif"],
+      ["review-board", "--server", "https://rb.example.com", "--review-request", "05", "r.sarif"],
+      ["review-board", "--server", "https://rb.example.com", "--review-request", "5"]
+    ]
+
     const results = await Promise.all(cases.map((argv) => cli(...argv)))
 
     for (const result of results) {
@@ -166,5 +179,95 @@ describe("main の絶対パス", () => {
   it("作業フォルダでない場所のfinishは、終了コード1で理由を返す", async () => {
     const finished = await cli("finish", "../elsewhere")
     expect(finished).toMatchObject({ exitCode: 1, output: { ok: false } })
+  })
+})
+
+const RESULT = ".review-history/20261213T073503Z-e688.sarif"
+const SERVER = "https://rb.example.com"
+
+const resultFile = renderSarif({
+  tool: { name: "swarm-review", version: "0.1.0" },
+  startTime: "2026-12-13T07:35:03.000Z",
+  endTime: "2026-12-13T07:40:00.000Z",
+  successful: true,
+  criteria: [{ id: "naming", shortDescription: "命名", completed: true, document: { fullDescription: "名前を見る。", body: "# 命名\n" } }],
+  artifacts: [{ side: "after", path: "src/a.c", contents: "int a;\n" }],
+  findings: [{ criterionId: "naming", level: "warning", message: "a & <b>", artifactIndex: 0, region: { startLine: 1 } }],
+  kind: "diff",
+  diff: {
+    before: { revision: { repositoryUri: "svn://example/repo", revisionId: "10" } },
+    after: { workingTree: "" },
+    pairs: [{ status: "added", before: null, after: 0 }]
+  }
+})
+
+const REPLIES = new Map<string, readonly [number, unknown]>([
+  [
+    "GET https://rb.example.com/api/review-requests/5/diffs/?start=0&max-results=1",
+    [200, { diffs: [{ revision: 1, basedir: "/trunk" }], total_results: 1 }]
+  ],
+  [
+    "GET https://rb.example.com/api/review-requests/5/diffs/1/files/?start=0&max-results=200",
+    [200, { files: [{ id: 7, dest_file: "trunk/src/a.c" }], total_results: 1 }]
+  ],
+  [
+    "GET https://rb.example.com/api/review-requests/5/diffs/1/files/7/",
+    [200, { diff_data: { chunks: [{ lines: [[1, "", "", [], 1, "int a;", [], false]] }] } }]
+  ],
+  ["POST https://rb.example.com/api/review-requests/5/reviews/", [201, { review: { id: 31 } }]],
+  ["POST https://rb.example.com/api/review-requests/5/reviews/31/diff-comments/", [201, { diff_comment: { id: 1 } }]],
+  ["PUT https://rb.example.com/api/review-requests/5/reviews/31/", [200, { review: { id: 31 } }]]
+])
+
+const NOT_FOUND = [404, { stat: "fail", err: { code: 100, msg: "Object does not exist" } }] as const
+
+interface Received {
+  readonly line: string
+  readonly authorization: string | null
+  readonly body: string
+}
+
+const fakeReviewBoard = () => {
+  const received: Array<Received> = []
+
+  const fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
+    const request = new Request(input, init)
+    const line = `${request.method} ${request.url}`
+    received.push({ line, authorization: request.headers.get("authorization"), body: await request.text() })
+    const [status, json] = REPLIES.get(line) ?? NOT_FOUND
+
+    return Response.json(json, { status })
+  }
+
+  vi.stubGlobal("fetch", fetch)
+
+  return received
+}
+
+describe("main のreview-board", () => {
+  afterEach(() => {
+    vi.unstubAllEnvs()
+    vi.unstubAllGlobals()
+  })
+
+  it("APIトークンで認証し、指摘をフォームで送ってレビューを公開する", async () => {
+    vi.stubEnv("REVIEWBOARD_API_TOKEN", "secret")
+    await write({ [RESULT]: resultFile })
+    const received = fakeReviewBoard()
+    const posted = await cli("review-board", "--server", `${SERVER}/`, "--review-request", "5", RESULT)
+
+    expect(posted).toStrictEqual({
+      exitCode: 0,
+      output: { ok: true, reviewRequest: 5, diffRevision: 1, comments: 1, url: `${SERVER}/r/5/` }
+    })
+    expect(new Set(received.map(({ authorization }) => authorization))).toStrictEqual(new Set(["token secret"]))
+    expect(Object.fromEntries(new URLSearchParams(received.find(({ line }) => line.endsWith("/diff-comments/"))?.body))).toStrictEqual({
+      filediff_id: "7",
+      first_line: "1",
+      num_lines: "1",
+      text: "a & <b>\n\n観点: 命名",
+      text_type: "plain",
+      issue_opened: "true"
+    })
   })
 })

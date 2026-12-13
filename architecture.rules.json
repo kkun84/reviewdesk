@@ -244,6 +244,14 @@
       ],
       "message": "this extension does not talk to the network: do not import Node.js networking modules. Review the design and record the reason in docs/lint-history.md before allowing one.",
       "severity": "error"
+    },
+    {
+      "id": "ARCH-NETWORK-002",
+      "kind": "banned-import",
+      "files": ["src/**"],
+      "exclude": ["src/layers/node/review-board.ts"],
+      "specifiers": ["effect/http"],
+      "message": "only the review-board command of the skill script talks to the network (the Review Board Web API). Keep HTTP in src/layers/node/review-board.ts behind the ReviewBoardApi port. Review the design and record the reason in docs/lint-history.md before widening this."
     }
   ]
 }

@@ -3,6 +3,14 @@
     "reason": "差分の最後の改行の代わりに文字が付いても、最後の行の頭の記号は変わらないので、ハンクの読み方は変わらない",
     "where": "src/core/patch.ts:157:41 \"\" -> \"Stryker was here!\""
   },
+  "128w1d8vzt8": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/review-board.ts:101:32 \"planComments\" -> \"\""
+  },
+  "12nhvf0byhw": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/review-board.ts:86:33 \"ensureNoDraft\" -> \"\""
+  },
   "14i5e9g2ru4": {
     "reason": "指摘のartifactIndexは読み手が範囲を検査済みなので、artifacts[at]は必ずあり、空の文字列の既定値には届かない。型を満たすためだけの既定値",
     "where": "src/core/run-view.ts:28:64 \"\" -> \"Stryker was here!\""
@@ -18,6 +26,10 @@
   "19wqma7ut01": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/patch.ts:157:51 /\\r?\\n/u -> /\\r?\\n/"
+  },
+  "1bcyaa5bjhd": {
+    "reason": "readFailureは読めなかった理由を捨て、読めたmsgの文だけを返すので、読む項目の名前は呼び出す側から見えない",
+    "where": "src/core/review-board.ts:114:60 \"応答\" -> \"\""
   },
   "1bob779l6t4": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
@@ -42,6 +54,10 @@
   "1hcoke818i6": {
     "reason": "組は少なくとも片側を持ち、parseSarifが添字の範囲を確かめるので、どちらのパスも無いことは無く、既定値は使われない",
     "where": "src/core/run-view.ts:42:63 \"\" -> \"Stryker was here!\""
+  },
+  "1hxy23c9dn4": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/review-board.ts:156:44 \"postToReviewBoard\" -> \"\""
   },
   "1int4fxmwe8": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
@@ -75,6 +91,10 @@
     "reason": "runIdTimeは読んだ時刻からIDを作り直して先頭16文字を比べるので、正規表現の検査を弱めても受け付ける値は変わらない",
     "where": "src/core/run-id.ts:8:16 /^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})Z-[0-9a-f]{4}$… -> /^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})Z-[0-9a-f]{4}/u"
   },
+  "1scp9l0t70a": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/review-board.ts:95:27 \"loadRun\" -> \"\""
+  },
   "1v21miqomgt": {
     "reason": "添字が長さと等しい時のcharAtは空の文字列で、何も足さずに抜けるので、引用符が閉じていないという結果は変わらない",
     "where": "src/core/patch.ts:29:10 at < quoted.length -> at <= quoted.length"
@@ -87,6 +107,10 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/run-state.ts:41:34 \"missingChanges\" -> \"\""
   },
+  "1xr6cd5wkr0": {
+    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/review-board.ts:193:83 /\\r?\\n/u -> /\\r?\\n/"
+  },
   "1yoy5d2iu9u": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/run-state.ts:26:32 \"readWorkFile\" -> \"\""
@@ -98,6 +122,14 @@
   "2125kuajf0m": {
     "reason": "添字が配列の長さより小さいので要素は必ずあり、空の文字列の既定値には届かない。型を満たすためだけの既定値",
     "where": "src/core/patch.ts:175:50 \"\" -> \"Stryker was here!\""
+  },
+  "24qbw3gz3kk": {
+    "reason": "Review BoardのWeb APIは成功を200、201、204で返し、fetchはリダイレクトを辿るので、1xxと300の応答は届かず、成功の範囲の端を変えても結果は変わらない",
+    "where": "src/services/review-board.ts:37:43 status >= 200 -> true"
+  },
+  "24rid4fej81": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/review-board.ts:50:29 \"fetchJson\" -> \"\""
   },
   "25y1k08yhnc": {
     "reason": "「\\」の行の行番号は、次に来る変更後の行の行番号と同じなので、加えても同じ行番号が重なるだけになる。ハンクの最後の「\\」の行は、行数を数え終えた後なので読まない",
@@ -114,6 +146,10 @@
   "28c9hrxh990": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/finish-run.ts:21:35 \"checkRun\" -> \"\""
+  },
+  "2amdirjbzzt": {
+    "reason": "Review BoardのWeb APIは成功を200、201、204で返し、fetchはリダイレクトを辿るので、1xxと300の応答は届かず、成功の範囲の端を変えても結果は変わらない",
+    "where": "src/services/review-board.ts:37:60 status < 300 -> status <= 300"
   },
   "2c202ib1r4u": {
     "reason": "添字が長さと等しい時は空の文字列として読み、ファイルの見出しにもハンクの見出しにも当たらずに抜けるので、結果は変わらない",
@@ -151,6 +187,14 @@
     "reason": "artifactsのパスは重複しないので、等しいパスを比べることは無く、<と<=で並びは変わらない",
     "where": "src/core/parse-run.ts:295:33 left.path < right.path -> left.path <= right.path"
   },
+  "brpjaclgh3": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/review-board.ts:77:28 \"allFiles\" -> \"\""
+  },
+  "cit9itp3i4": {
+    "reason": "readFailureは読めなかった理由を捨て、読めたmsgの文だけを返すので、読む項目の名前は呼び出す側から見えない",
+    "where": "src/core/review-board.ts:114:75 \"err\" -> \"\""
+  },
   "cx6ua3c7ky": {
     "reason": "添字が配列の長さより小さいので要素は必ずあり、空の文字列の既定値には届かない。型を満たすためだけの既定値",
     "where": "src/core/patch.ts:136:24 \"\" -> \"Stryker was here!\""
@@ -158,6 +202,14 @@
   "dw6un6pq8d": {
     "reason": "大文字と小文字の違いを無視して比べるためなので、toLowerCaseとtoUpperCaseのどちらでも結果は同じ",
     "where": "src/core/criteria.ts:34:53 toLowerCase -> toUpperCase"
+  },
+  "elq3mw4zh3": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/review-board.ts:44:28 \"expectOk\" -> \"\""
+  },
+  "fkq0m8hz7s": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/review-board.ts:137:33 \"publishReview\" -> \"\""
   },
   "gaae430wxc": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
@@ -175,9 +227,21 @@
     "reason": "ASCIIの文字だけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/parse-run.ts:237:84 /\\/$/u -> /\\/$/"
   },
+  "n5k1ebuerk": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/review-board.ts:62:30 \"latestDiff\" -> \"\""
+  },
+  "pcrw4jz76s": {
+    "reason": "readFailureは読めなかった理由を捨て、読めたmsgの文だけを返すので、読む項目の名前は呼び出す側から見えない",
+    "where": "src/core/review-board.ts:116:44 \"err.msg\" -> \"\""
+  },
   "ph51v2juw0": {
     "reason": "runIdTimeは読んだ時刻からIDを作り直して先頭16文字を比べるので、正規表現の検査を弱めても受け付ける値は変わらない",
     "where": "src/core/run-id.ts:11:7 !RUN_ID.test(id) -> false"
+  },
+  "qc0z7wud6k": {
+    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/review-board.ts:120:63 /^\\/+|\\/+$/gu -> /^\\/+|\\/+$/g"
   },
   "s6fwrrc6px": {
     "reason": "walkの結果はreadCriteriaで観点ファイル(.md)だけに絞られるので、.mdで終わらない値が混ざっても観点は変わらない",

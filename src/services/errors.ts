@@ -60,6 +60,31 @@ export class UnexpectedFailure extends Schema.TaggedError<UnexpectedFailure, { r
   command: Schema.String
 }) {}
 
+export class InvalidResultFile extends Schema.TaggedError<InvalidResultFile, { readonly brand: unique symbol }>()("InvalidResultFile", {
+  file: Schema.String,
+  detail: Schema.String
+}) {}
+
+export class ReviewBoardRequestFailed extends Schema.TaggedError<ReviewBoardRequestFailed, { readonly brand: unique symbol }>()(
+  "ReviewBoardRequestFailed",
+  {
+    request: Schema.String,
+    detail: Schema.String
+  }
+) {}
+
+export class DraftReviewExists extends Schema.TaggedError<DraftReviewExists, { readonly brand: unique symbol }>()("DraftReviewExists", {
+  reviewRequest: Schema.Finite
+}) {}
+
+export class NotPostable extends Schema.TaggedError<NotPostable, { readonly brand: unique symbol }>()("NotPostable", {
+  errors: Schema.Array(Schema.String)
+}) {}
+
+export class MissingApiToken extends Schema.TaggedError<MissingApiToken, { readonly brand: unique symbol }>()("MissingApiToken", {
+  variable: Schema.String
+}) {}
+
 export type BeginError = NoWorkspaceFolder | FileAccessFailed | NoCriteria | InvalidCriteria | InvalidTarget
 
 export type FinishError = NoWorkspaceFolder | FileAccessFailed | InvalidManifest | InvalidFindings | MissingFindings
@@ -67,3 +92,11 @@ export type FinishError = NoWorkspaceFolder | FileAccessFailed | InvalidManifest
 export type CheckError = NoWorkspaceFolder | FileAccessFailed | InvalidManifest | InvalidFindings | UnknownFindingsFile
 
 export type CommandError = NoWorkspaceFolder | FileAccessFailed | NotARun | InvalidCommandArguments | UnexpectedFailure
+
+export type ReviewBoardError =
+  | NoWorkspaceFolder
+  | FileAccessFailed
+  | InvalidResultFile
+  | ReviewBoardRequestFailed
+  | DraftReviewExists
+  | NotPostable
