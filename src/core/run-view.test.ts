@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from "vitest"
-import { sampleRun, toRun } from "../layers/test/runs.ts"
+import { findingGuid, sampleRun, toRun } from "../layers/test/runs.ts"
 import { criterionLabel, fileDescription, filesWithFindings, localTimeLabel, pairView, placeFindings, subjectLabel } from "./run-view.ts"
 
 const finding = (file: number, startLine: number) => ({
@@ -169,13 +169,23 @@ describe("placeFindings", () => {
         ...run,
         findings: [
           {
+            guid: findingGuid(0),
             criterionId: "naming",
             level: "warning",
             message: "m",
             artifactIndex: 0,
-            region: { startLine: 2, startColumn: 3, endColumn: 7 }
+            region: { startLine: 2, startColumn: 3, endColumn: 7 },
+            replies: []
           },
-          { criterionId: "naming", level: "note", message: "n", artifactIndex: 0, region: { startLine: 2 } }
+          {
+            guid: findingGuid(1),
+            criterionId: "naming",
+            level: "note",
+            message: "n",
+            artifactIndex: 0,
+            region: { startLine: 2 },
+            replies: []
+          }
         ]
       },
       0

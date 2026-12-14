@@ -102,6 +102,43 @@
         "title": "%command.revealRun.title%",
         "category": "%command.category%",
         "icon": "$(folder-opened)"
+      },
+      {
+        "command": "swarmReview.reply",
+        "title": "%command.reply.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "swarmReview.closeAsCompleted",
+        "title": "%command.closeAsCompleted.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "swarmReview.closeAsNotPlanned",
+        "title": "%command.closeAsNotPlanned.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "swarmReview.reopen",
+        "title": "%command.reopen.title%",
+        "category": "%command.category%",
+        "icon": "$(debug-restart)"
+      },
+      {
+        "command": "swarmReview.openCurrent",
+        "title": "%command.openCurrent.title%",
+        "category": "%command.category%",
+        "icon": "$(go-to-file)"
+      },
+      {
+        "command": "swarmReview.copyRun",
+        "title": "%command.copyRun.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "swarmReview.importRun",
+        "title": "%command.importRun.title%",
+        "category": "%command.category%"
       }
     ],
     "viewsContainers": {
@@ -149,6 +186,34 @@
         {
           "command": "swarmReview.revealRun",
           "when": "false"
+        },
+        {
+          "command": "swarmReview.reply",
+          "when": "false"
+        },
+        {
+          "command": "swarmReview.closeAsCompleted",
+          "when": "false"
+        },
+        {
+          "command": "swarmReview.closeAsNotPlanned",
+          "when": "false"
+        },
+        {
+          "command": "swarmReview.reopen",
+          "when": "false"
+        },
+        {
+          "command": "swarmReview.openCurrent",
+          "when": "false"
+        },
+        {
+          "command": "swarmReview.copyRun",
+          "when": "false"
+        },
+        {
+          "command": "swarmReview.importRun",
+          "when": "false"
         }
       ],
       "view/title": [
@@ -168,6 +233,45 @@
           "command": "swarmReview.deleteRun",
           "when": "view == swarmReview.history && viewItem == run",
           "group": "inline@2"
+        },
+        {
+          "command": "swarmReview.copyRun",
+          "when": "view == swarmReview.history && viewItem == run",
+          "group": "1_clipboard@1"
+        },
+        {
+          "command": "swarmReview.importRun",
+          "when": "view == swarmReview.history && viewItem == run",
+          "group": "1_clipboard@2"
+        }
+      ],
+      "comments/commentThread/context": [
+        {
+          "command": "swarmReview.reply",
+          "when": "commentController == swarmReview",
+          "group": "inline@1"
+        },
+        {
+          "command": "swarmReview.closeAsCompleted",
+          "when": "commentController == swarmReview && commentThread =~ /^open\\b/",
+          "group": "inline@2"
+        },
+        {
+          "command": "swarmReview.closeAsNotPlanned",
+          "when": "commentController == swarmReview && commentThread =~ /^open\\b/",
+          "group": "inline@3"
+        }
+      ],
+      "comments/commentThread/title": [
+        {
+          "command": "swarmReview.reopen",
+          "when": "commentController == swarmReview && commentThread =~ /^(completed|not_planned)\\b/",
+          "group": "inline@1"
+        },
+        {
+          "command": "swarmReview.openCurrent",
+          "when": "commentController == swarmReview && commentThread =~ /\\binWorkspace\\b/",
+          "group": "inline@2"
         }
       ]
     },
@@ -185,6 +289,9 @@
     "chatSkills": [
       {
         "path": "./skills/swarm-review/SKILL.md"
+      },
+      {
+        "path": "./skills/swarm-review-respond/SKILL.md"
       }
     ]
   },

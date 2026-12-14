@@ -50,6 +50,15 @@ export class Workbench {
     await this.treeItem(view, file).click()
   }
 
+  async openSingleFinding(file: RegExp, message: string): Promise<{ readonly view: Locator; readonly thread: Locator }> {
+    const view = await this.openHistory()
+    await this.openRunFile(view, /Files · 1 findings \/ 1 files · 1 open/u, file)
+    const thread = this.commentThread(message)
+    await expect(thread).toBeVisible()
+
+    return { view, thread }
+  }
+
   async openRunOverview(view: Locator, run: RegExp): Promise<FrameLocator> {
     await this.treeItem(view, run).click()
     await expect(this.editorTab(/^\[Preview\] Review .+\.md/u)).toBeVisible()
@@ -71,8 +80,33 @@ export class Workbench {
     return this.window.locator(".editor-group-container.active .monaco-editor .view-lines").first()
   }
 
+  get commentThreads(): Locator {
+    return this.window.locator(".review-widget")
+  }
+
   commentThread(text: string | RegExp): Locator {
     return this.window.locator(".review-widget").filter({ hasText: text })
+  }
+
+  async reply(thread: Locator, text: string): Promise<void> {
+    const button = thread.locator(".review-thread-reply-button")
+
+    if (await button.isVisible()) {
+      await button.click()
+    } else {
+      await thread.locator(".comment-form .monaco-editor").click()
+    }
+
+    await this.window.keyboard.type(text)
+  }
+
+  notification(text: string | RegExp): Locator {
+    return this.window.locator(".notifications-toasts").getByText(text)
+  }
+
+  async contextMenu(item: Locator, label: string): Promise<void> {
+    await item.click({ button: "right" })
+    await this.window.getByRole("menuitem", { name: label }).click({ delay: MENU_CLICK_DELAY_MS })
   }
 
   async commentsPanelItem(text: string | RegExp): Promise<Locator> {

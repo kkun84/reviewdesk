@@ -3,13 +3,18 @@ import { lintFiles, runAsCli, type CliRun } from "../shared/files.ts"
 import { findComments, isScriptFile } from "./rule.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../..")
-const BUNDLED_SKILL_SCRIPTS = ["skills", "swarm-review", "scripts"].join(sep) + sep
 const REVIEW_EXAMPLES = "examples" + sep
+
+const isBundledSkillScript = (path: string): boolean => {
+  const [top, , folder] = path.split(sep)
+
+  return top === "skills" && folder === "scripts"
+}
 
 export const isHandWrittenScript = (file: string): boolean => {
   const path = relative(REPO_ROOT, file)
 
-  return isScriptFile(file) && !path.startsWith(BUNDLED_SKILL_SCRIPTS) && !path.startsWith(REVIEW_EXAMPLES)
+  return isScriptFile(file) && !isBundledSkillScript(path) && !path.startsWith(REVIEW_EXAMPLES)
 }
 
 export const run = (args: ReadonlyArray<string>): CliRun =>

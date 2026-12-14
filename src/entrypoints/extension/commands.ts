@@ -12,7 +12,7 @@ import { checkRun } from "../../services/history.ts"
 
 export type AppRuntime = ManagedRuntime.ManagedRuntime<never, never>
 
-interface Command {
+export interface Command {
   readonly id: string
   readonly register: (runtime: AppRuntime) => vscode.Disposable
 }
@@ -43,7 +43,7 @@ export const reportFailures =
       Effect.asVoid
     )
 
-const defineCommand = <A>(id: string, args: Schema.Codec<A>, run: (args: A) => Effect.Effect<unknown, CommandError>): Command => ({
+export const defineCommand = <A>(id: string, args: Schema.Codec<A>, run: (args: A) => Effect.Effect<unknown, CommandError>): Command => ({
   id,
   register: (runtime) =>
     vscode.commands.registerCommand(id, (...raw: ReadonlyArray<unknown>) =>
@@ -66,7 +66,7 @@ const OpenArgs = Schema.Struct({
 
 const RunArgs = Schema.Struct({ folder: Schema.String, id: Schema.String })
 
-const RunNodeArgs = Schema.Struct({
+export const RunNodeArgs = Schema.Struct({
   kind: Schema.Literal("run"),
   folder: Schema.Struct({ key: Schema.String }),
   entry: Schema.Struct({ file: Schema.String, id: Schema.String })

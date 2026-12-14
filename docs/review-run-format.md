@@ -4,10 +4,13 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 
 書き出しは`src/core/review-run.ts`、読み込みは`src/core/parse-run.ts`にある。読み手は、書き手が書く形だけを読む。
 
-情報はSARIFの標準の項目に置く。標準に置き場の無いものだけを、独自の項目`properties.reviewRun`に置く。独自の項目は次の2つである。
+情報はSARIFの標準の項目に置く。標準に置き場の無いものだけを、独自の項目`properties.reviewRun`に置く。独自の項目は次の3つである。
 
 - `runs[0].properties.reviewRun.baseRevision`: 差分のレビューで比べた変更前のリビジョン。SARIFの`versionControlProvenance`はレビューしたファイルのリビジョンを書く項目で、比べた先のリビジョンを書く項目が無い。形は`versionControlProvenance`の要素(versionControlDetails)から`mappedTo`を除いたもの
 - `artifacts[].properties.reviewRun.previous`: 差分のレビューで、変更後のファイルと組になる変更前のファイル。SARIFの`roles`は`renamed`を表せるが、元のファイルを指す項目が無い
+- `results[].properties.reviewRun.replies`: 指摘への返信と状態の変更の記録。SARIFには、指摘への返信や、誰がいつ対応したかを並べる項目が無い
+
+レビューの後に返信や状態を足す時は、同じ結果ファイルを書き換える。書き換えるのは`results[].suppressions`と`results[].properties.reviewRun.replies`だけで、それ以外の項目は変えない(「返信と状態」)。
 
 ## 結果ファイル
 
@@ -111,6 +114,7 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
       ],
       "results": [
         {
+          "guid": "0f8fad5b-d9cb-469f-a165-70867728950e",
           "ruleId": "naming",
           "ruleIndex": 0,
           "level": "warning",
@@ -126,7 +130,8 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
                 "region": { "startLine": 2, "startColumn": 7, "endColumn": 11 }
               }
             }
-          ]
+          ],
+          "suppressions": []
         }
       ]
     }
@@ -147,10 +152,13 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 | `artifacts[]`                               | 指摘の付いたファイルのスナップショットと、パスのレビューの対象                                                                                                                                                                                                                                                                                                                                                    |
 | `artifacts[].roles`                         | `analysisTarget`はレビューを頼まれたもの。パスのレビューでは頼まれた対象とその中のファイル、差分のレビューでは変更したファイル(変更後)。`resultFile`は、それ以外で指摘の付いたファイル。パスのレビューで対象に頼まれたフォルダには`directory`も付ける(§3.24.6)                                                                                                                                                    |
 | `artifacts[].contents.text`                 | 元のファイルの中身。書き手はUTF-8として読んで入れる。中身の無い要素はパスのレビューの対象で、スナップショットではない                                                                                                                                                                                                                                                                                             |
+| `results[].guid`                            | 指摘を特定するUUID(小文字の16進数、8-4-4-4-12の形)。返信と状態の宛先になる。1つの実行の中で重ならない                                                                                                                                                                                                                                                                                                             |
 | `results[].ruleId`                          | 指摘の観点の`id`。`ruleIndex`はその`rules`の添字                                                                                                                                                                                                                                                                                                                                                                  |
-| `results[].level`                           | `error`、`warning`、`note`のどれか                                                                                                                                                                                                                                                                                                                                                                                |
+| `results[].level`                           | `error`、`warning`、`note`のどれか。意味は「指摘の重さ」                                                                                                                                                                                                                                                                                                                                                          |
 | `results[].message`                         | `text`だけを書く                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `results[].locations`                       | 要素は1つだけ。`artifactLocation.index`は`artifacts`の添字で、指す要素には`contents.text`がある                                                                                                                                                                                                                                                                                                                   |
+| `results[].suppressions`                    | 予定なしとしてクローズした指摘は1要素(`kind`は`external`、`status`は`accepted`、`justification`は理由)。それ以外は空の配列                                                                                                                                                                                                                                                                                        |
+| `results[].properties.reviewRun.replies`    | 返信がある時だけ書く。「返信と状態」                                                                                                                                                                                                                                                                                                                                                                              |
 | `region`                                    | 行と列は1始まり。`endColumn`は範囲の最後の文字の次の列。`startColumn`が無ければ行頭から、`endColumn`が無ければ終了行の末尾まで。`endLine`が無ければ`startLine`と同じ                                                                                                                                                                                                                                              |
 
 パスのレビューの対象は、`analysisTarget`の要素のうち、他の`analysisTarget`の要素の中に無いものである。対象のファイルに指摘があれば、そのスナップショットの要素が対象も兼ねる。
@@ -162,6 +170,81 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 - `message.text`、`shortDescription.text`、`fullDescription.text`、`help.text`は書式の無い文で、Markdownの記号やHTMLのタグを含まない(§3.11.3)。指摘の文は、レビューの担当者が書式の無い文で書く
 - `help.markdown`はGitHub Flavored Markdownで、HTMLを含めない(§3.11.4)。観点ファイルにHTMLがあってもそのまま表示されるよう、観点ファイルの中身はコードブロックに入れる。コードブロックの区切りのバッククォートは、中身にある一番長いバッククォートの並びより1つ長くし、3つ以上にする
 - 文の中の`{`と`}`は`{{`と`}}`と書く(§3.11.5)。読み手は`{0}`のような置き場所を`arguments`の要素に置き換え、`{{`と`}}`を戻して読む
+
+## 指摘の重さ
+
+`level`はSARIFの3つの値をそのまま使う。独自の値を足すと、他のSARIFのビューアーで読めなくなるためである。
+
+| `level`   | 意味                     | 対応     |
+| --------- | ------------------------ | -------- |
+| `error`   | 重大な問題               | 求める   |
+| `warning` | 問題                     | 求める   |
+| `note`    | 小さな問題か、改善の機会 | 求めない |
+
+「問題かどうかを人に判断してほしい」という分類(SARIFの`kind: review`)は使わない。確信を持てない点も、レビューの担当者が`warning`か`note`に決める。
+
+## 返信と状態
+
+指摘の状態は、オープン(`open`)、クローズ(完了)(`completed`)、クローズ(予定なし)(`not_planned`)の3つである。名前と値は、GitHubのissueの状態とクローズの理由(`state_reason`)に合わせる。返信が無ければオープンで、状態を変えた返信があれば、そのうち最後の返信の状態になる。対応が要る指摘として数えるのは、`error`と`warning`のうち状態がオープンの指摘である。
+
+返信は、予定なしとしてクローズした理由と、誰がどう対応したかを残すために書く。宛先、通知、未読は無い。
+
+```json
+{
+  "guid": "0f8fad5b-d9cb-469f-a165-70867728950e",
+  "ruleId": "naming",
+  "ruleIndex": 0,
+  "level": "warning",
+  "message": { "text": "変数名tmp2は役割が読み取れない。" },
+  "locations": [
+    {
+      "physicalLocation": {
+        "artifactLocation": { "uri": "src/app/main.c", "uriBaseId": "%SRCROOT%", "index": 0 },
+        "region": { "startLine": 2, "startColumn": 7, "endColumn": 11 }
+      }
+    }
+  ],
+  "suppressions": [
+    {
+      "kind": "external",
+      "status": "accepted",
+      "justification": "外部の仕様書の名前に合わせている。"
+    }
+  ],
+  "properties": {
+    "reviewRun": {
+      "replies": [
+        {
+          "timeUtc": "2026-12-12T01:00:00.000Z",
+          "author": { "name": "GitHub Copilot", "kind": "agent" },
+          "message": { "text": "変数名をcountに変えた。" },
+          "state": "completed"
+        },
+        {
+          "timeUtc": "2026-12-12T02:30:00.000Z",
+          "author": { "name": "suzuki", "kind": "person" },
+          "message": { "text": "外部の仕様書の名前に合わせている。" },
+          "state": "not_planned"
+        }
+      ]
+    }
+  }
+}
+```
+
+| 項目           | 決まり                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------- |
+| `timeUtc`      | 返信を書いた時刻。SARIFの日時の形(§3.9)                                                                       |
+| `author.name`  | 書いた人の名前。人ならOSのユーザー名、エージェントならエージェントの名前                                      |
+| `author.kind`  | 人なら`person`、エージェントなら`agent`                                                                       |
+| `message.text` | 返信の文。書式の無い文で、`{`と`}`はそのまま書く。状態を変えない返信と、`not_planned`にする返信では空にしない |
+| `state`        | 状態を変える時だけ書く。`open`、`completed`、`not_planned`のどれか                                            |
+
+- 返信は書いた順に並べる。足す時は最後に足し、前の返信は書き換えない
+- 予定なしとしてクローズしたことは`suppressions`でも表す。状態が`not_planned`の指摘は、最後に`not_planned`とした返信の文を理由(`justification`)にした要素を1つ持つ。それ以外の指摘の`suppressions`は空の配列である。MicrosoftのSARIF Viewerは`suppressions`のある指摘を既定で隠し、reviewdogは投稿しない
+- `status`の`underReview`は使わない。道具によって、抑制されていないと読むものと抑制済みと読むものがある
+- 実行をまたいだ指摘の突き合わせ(`baselineState`、`fingerprints`)はしない。AIの指摘は毎回文が変わり、同じ指摘かを確かめられない
+- 2つの結果ファイルの返信を合わせる時は、指摘の`guid`の並びが同じファイルだけを合わせる。同じ返信は1つにし、時刻の順に並べる
 
 ## 差分のレビュー
 
@@ -257,6 +340,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
       ],
       "results": [
         {
+          "guid": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
           "ruleId": "naming",
           "ruleIndex": 0,
           "level": "warning",
@@ -272,7 +356,8 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
                 "region": { "startLine": 1 }
               }
             }
-          ]
+          ],
+          "suppressions": []
         }
       ],
       "properties": {
@@ -302,6 +387,6 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 
 ## 開けない実行
 
-読み手は、書き手が書く項目が欠けているか型が違う実行と、`index`が`artifacts`の範囲の外か中身の無い要素を指す実行を開かず、履歴ビューに理由を表示する。理由は`runs[0].results[0].ruleId: tool.driver.rulesにありません(other)`のように、誤りの場所をJSONのパスで示す。
+読み手は、書き手が書く項目が欠けているか型が違う実行と、指摘の`guid`が重なる実行と、`suppressions`が返信の状態と合わない実行と、`index`が`artifacts`の範囲の外か中身の無い要素を指す実行を開かず、履歴ビューに理由を表示する。理由は`runs[0].results[0].ruleId: tool.driver.rulesにありません(other)`のように、誤りの場所をJSONのパスで示す。
 
 スナップショットの行数を超える位置は、その指摘だけを「位置がファイルの外」と添えて先頭行に表示する。LLMが書いた位置は外れることがあるので、実行全体は拒まない。

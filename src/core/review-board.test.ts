@@ -12,11 +12,14 @@ import {
   type PatchedRow,
   type ReviewBoardFile
 } from "./review-board.ts"
+import { findingGuid } from "../layers/test/runs.ts"
 import type { Finding, ReviewRun } from "./review-run.ts"
 
 const AFTER = "int a;\nint <b> = \"x\" & 'y';\nint c;\nint d;\n"
 
 const finding = (overrides: Partial<Finding> = {}): Finding => ({
+  guid: findingGuid(0),
+  replies: [],
   criterionId: "naming",
   level: "warning",
   message: "名前が短い",

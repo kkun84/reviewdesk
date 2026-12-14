@@ -3,6 +3,10 @@
     "reason": "差分の最後の改行の代わりに文字が付いても、最後の行の頭の記号は変わらないので、ハンクの読み方は変わらない",
     "where": "src/core/patch.ts:157:41 \"\" -> \"Stryker was here!\""
   },
+  "10rsit2w0ww": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/result-file.ts:65:26 \"readCurrent\" -> \"\""
+  },
   "128w1d8vzt8": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/review-board.ts:101:32 \"planComments\" -> \"\""
@@ -10,6 +14,10 @@
   "12nhvf0byhw": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/review-board.ts:86:33 \"ensureNoDraft\" -> \"\""
+  },
+  "131ujfxs84z": {
+    "reason": "書き換える前にparseSarifで読めることを確かめているので、ここの読み取りは失敗せず、誤りの場所の文字列は出てこない",
+    "where": "src/core/replies.ts:34:50 `${RUN}.results` -> ``"
   },
   "14i5e9g2ru4": {
     "reason": "指摘のartifactIndexは読み手が範囲を検査済みなので、artifacts[at]は必ずあり、空の文字列の既定値には届かない。型を満たすためだけの既定値",
@@ -19,6 +27,10 @@
     "reason": "組は少なくとも片側を持ち、parseSarifが添字の範囲を確かめるので、どちらのパスも無いことは無く、既定値は使われない",
     "where": "src/core/run-view.ts:101:43 \"\" -> \"Stryker was here!\""
   },
+  "14talcwv69a": {
+    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/finding-table.ts:10:23 /^[=+\\-@\\t\\r]/u -> /^[=+\\-@\\t\\r]/"
+  },
   "14zh2d69x4l": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/paths.ts:21:17 /\\/{2,}/gu -> /\\/{2,}/g"
@@ -26,6 +38,10 @@
   "1708acyjytr": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/walk.ts:8:31 \"walk\" -> \"\""
+  },
+  "18dmq7bcqq2": {
+    "reason": "Effect.fnのspan名で、動作には効かない",
+    "where": "src/services/result-file.ts:80:40 \"importReplies\" -> \"\""
   },
   "19wqma7ut01": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
@@ -51,6 +67,10 @@
     "reason": "runIdTimeは読んだ時刻からIDを作り直して先頭16文字を比べるので、正規表現の検査を弱めても受け付ける値は変わらない",
     "where": "src/core/run-id.ts:8:16 /^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})Z-[0-9a-f]{4}$… -> /(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})Z-[0-9a-f]{4}$/u"
   },
+  "1cq86xu48r2": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/result-file.ts:34:39 \"listFindings\" -> \"\""
+  },
   "1cw2c26u7rh": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/begin-run.ts:26:29 \"entryType\" -> \"\""
@@ -59,6 +79,10 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/history.ts:52:27 \"runFile\" -> \"\""
   },
+  "1gtvyp9b8kb": {
+    "reason": "書き換える前にparseSarifで読めることを確かめているので、ここの読み取りは失敗せず、誤りの場所の文字列は出てこない",
+    "where": "src/core/replies.ts:31:54 \"結果ファイル\" -> \"\""
+  },
   "1hxy23c9dn4": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/review-board.ts:156:44 \"postToReviewBoard\" -> \"\""
@@ -66,6 +90,10 @@
   "1int4fxmwe8": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/criteria.ts:31:58 /\\.md$/iu -> /\\.md$/i"
+  },
+  "1jnykgkiqtw": {
+    "reason": "結果ファイルの指摘の数とparseSarifの指摘の数は同じなので、添字の指摘が無い場合には届かない",
+    "where": "src/core/replies.ts:54:35 ?. -> ."
   },
   "1n2sm98r0r6": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
@@ -83,9 +111,17 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/inspect-run.ts:49:37 \"inspectRun\" -> \"\""
   },
+  "1qhaavx8wqy": {
+    "reason": "結果ファイルの指摘の数とparseSarifの指摘の数は同じなので、添字の指摘が無い場合には届かない",
+    "where": "src/core/replies.ts:81:73 ?. -> ."
+  },
   "1qxnt3g3rtp": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/run-state.ts:91:39 \"readFindings\" -> \"\""
+  },
+  "1r04zn23hqb": {
+    "reason": "artifactIndexは解析の時にartifactsの範囲内と確かめているので、artifactはundefinedにならない",
+    "where": "src/core/replies.ts:126:34 \"\" -> \"Stryker was here!\""
   },
   "1rqygeeufzn": {
     "reason": "{{と}}の一致ではatがundefinedで、Number(undefined)はNaNになり、NaNとの大小比較は常に偽なので、条件をtrueにしても見つかる要素は変わらない",
@@ -99,6 +135,10 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/review-board.ts:95:27 \"loadRun\" -> \"\""
   },
+  "1smoo36syxc": {
+    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/finding-table.ts:43:22 /[\\t\\n\\r\"]/u -> /[\\t\\n\\r\"]/"
+  },
   "1txznnofmck": {
     "reason": "末尾のZの後に文字が続く日時はDate.parseがNaNを返して受け取らないので、$を外しても結果が変わらない",
     "where": "src/core/json-reader.ts:29:23 /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/u -> /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z/u"
@@ -110,6 +150,18 @@
   "1v7jj9vh41a": {
     "reason": "対象のパスは重複を除いてあるので、等しいパスを比べることは無く、<と<=で並びは変わらない",
     "where": "src/services/begin-run.ts:59:33 left.path < right.path -> left.path <= right.path"
+  },
+  "1vkoxhjmumv": {
+    "reason": "結果ファイルの指摘の数とparseSarifの指摘の数は同じなので、添字の指摘が無い場合には届かない",
+    "where": "src/core/replies.ts:81:121 [] -> [\"Stryker was here!\"]"
+  },
+  "1wkwcuhdqyl": {
+    "reason": "今のファイルの表はワークスペースのファイルのパスだけを鍵に持つので、undefinedで引いても見つからず、判定は変わらない",
+    "where": "src/core/replies.ts:137:7 workspaceFile === undefined -> false"
+  },
+  "1wmtv7qa35j": {
+    "reason": "読み込みで指摘のartifactIndexが成果物の範囲にあることを確かめているので、成果物が無い場合の分岐には来ない",
+    "where": "src/core/replies.ts:120:49 ?. -> ."
   },
   "1xj0nihswl1": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
@@ -130,6 +182,14 @@
   "2125kuajf0m": {
     "reason": "添字が配列の長さより小さいので要素は必ずあり、空の文字列の既定値には届かない。型を満たすためだけの既定値",
     "where": "src/core/patch.ts:175:50 \"\" -> \"Stryker was here!\""
+  },
+  "21an8w9qw73": {
+    "reason": "パターンはASCIIの文字だけなので、uフラグの有無で一致する文字列は変わらない",
+    "where": "src/core/parse-run.ts:206:14 /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{… -> /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{…"
+  },
+  "21cat16ovu2": {
+    "reason": "artifactIndexは解析の時にartifactsの範囲内と確かめているので、artifactはundefinedにならない",
+    "where": "src/core/replies.ts:126:24 ?. -> ."
   },
   "24qbw3gz3kk": {
     "reason": "Review BoardのWeb APIは成功を200、201、204で返し、fetchはリダイレクトを辿るので、1xxと300の応答は届かず、成功の範囲の端を変えても結果は変わらない",
@@ -159,9 +219,21 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/finish-run.ts:21:35 \"checkRun\" -> \"\""
   },
+  "295xzwp7vrr": {
+    "reason": "返信はJSON.stringifyで書き出すので、値がundefinedのstateは書かれず、出力は変わらない",
+    "where": "src/core/review-run.ts:277:7 reply.state === undefined -> false"
+  },
+  "29l4znsu0id": {
+    "reason": "書き換える前にparseSarifで読めることを確かめているので、ここの読み取りは失敗せず、誤りの場所の文字列は出てこない",
+    "where": "src/core/replies.ts:6:13 \"runs[0]\" -> \"\""
+  },
   "2amdirjbzzt": {
     "reason": "Review BoardのWeb APIは成功を200、201、204で返し、fetchはリダイレクトを辿るので、1xxと300の応答は届かず、成功の範囲の端を変えても結果は変わらない",
     "where": "src/services/review-board.ts:37:60 status < 300 -> status <= 300"
+  },
+  "2b0blnhzazd": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/result-file.ts:67:38 \"exportTable\" -> \"\""
   },
   "2bletsuvnvc": {
     "reason": "ASCIIの文字のクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
@@ -171,6 +243,10 @@
     "reason": "添字が長さと等しい時は空の文字列として読み、ファイルの見出しにもハンクの見出しにも当たらずに抜けるので、結果は変わらない",
     "where": "src/core/patch.ts:163:10 at < lines.length -> at <= lines.length"
   },
+  "2coenntongm": {
+    "reason": "guidの数は指摘の数と同じだけ作るので、guids[at]が無い場合には届かない",
+    "where": "src/core/assemble.ts:166:24 \"\" -> \"Stryker was here!\""
+  },
   "2czh7zaptnt": {
     "reason": "最後の行の次の行は無いが、空の文字列もこの文字列も「+++ 」で始まらないので、ファイルの見出しかどうかは変わらない",
     "where": "src/core/patch.ts:134:38 \"\" -> \"Stryker was here!\""
@@ -178,6 +254,10 @@
   "2epxuhskq83": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/inspect-run.ts:17:28 \"loadNeed\" -> \"\""
+  },
+  "2fu9l9aq1lg": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/result-file.ts:40:41 \"replyToFinding\" -> \"\""
   },
   "2g6qtm8njst": {
     "reason": "Effect.forEachの結果を使わないので、discardの有無で呼び出す側から見える振る舞いは変わらない",
@@ -199,6 +279,10 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/run-state.ts:16:39 \"readManifest\" -> \"\""
   },
+  "7qeuuirov3": {
+    "reason": "書き換える前にparseSarifで読めることを確かめているので、ここの読み取りは失敗せず、誤りの場所の文字列は出てこない",
+    "where": "src/core/replies.ts:32:44 \"runs\" -> \"\""
+  },
   "9h10m63d5j": {
     "reason": "artifactsのパスは重複しないので、等しいパスを比べることは無く、<と<=で並びは変わらない",
     "where": "src/core/parse-run.ts:295:33 left.path < right.path -> left.path <= right.path"
@@ -206,6 +290,10 @@
   "brpjaclgh3": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/review-board.ts:77:28 \"allFiles\" -> \"\""
+  },
+  "c6tzcyp0re": {
+    "reason": "Effect.fnのspan名で、動作には効かない",
+    "where": "src/services/result-file.ts:33:41 \"readResultText\" -> \"\""
   },
   "cit9itp3i4": {
     "reason": "readFailureは読めなかった理由を捨て、読めたmsgの文だけを返すので、読む項目の名前は呼び出す側から見えない",
@@ -227,21 +315,45 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/review-board.ts:137:33 \"publishReview\" -> \"\""
   },
+  "g98r24dlwq": {
+    "reason": "読み込みで指摘のartifactIndexが成果物の範囲にあることを確かめているので、成果物が無い場合の分岐には来ない",
+    "where": "src/core/replies.ts:120:59 \"\" -> \"Stryker was here!\""
+  },
   "gaae430wxc": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/run-id.ts:8:16 /^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})Z-[0-9a-f]{4}$… -> /^(\\d{4})(\\d{2})(\\d{2})T(\\d{2})(\\d{2})(\\d{2})Z-[0-9a-f]{4}$/"
   },
-  "i86vlzyvpo": {
+  "gks8rc4nxc": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/finish-run.ts:48:36 \"finishRun\" -> \"\""
+    "where": "src/services/result-file.ts:61:39 \"currentFiles\" -> \"\""
+  },
+  "h0mub1z8gt": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/result-file.ts:28:34 \"loadRun\" -> \"\""
   },
   "jdmvey3h24": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/criteria.ts:1:83 /\\.md$/iu -> /\\.md$/i"
   },
+  "jjprbm99ga": {
+    "reason": "結果ファイルの指摘の数とparseSarifの指摘の数は同じなので、添字の指摘が無い場合には届かない",
+    "where": "src/core/replies.ts:81:108 ?. -> ."
+  },
+  "ks6rw02yfb": {
+    "reason": "ワークスペースのファイルが無い指摘は今のファイルを引かないので、読む対象に余分な項目が増えても判定は変わらない",
+    "where": "src/services/result-file.ts:63:97 [] -> [\"Stryker was here!\"]"
+  },
   "ljshwzz9ov": {
     "reason": "ASCIIの文字だけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/parse-run.ts:237:84 /\\/$/u -> /\\/$/"
+  },
+  "lzc1vmd9a5": {
+    "reason": "Effect.fnのspan名で、動作には効かない",
+    "where": "src/services/result-file.ts:37:27 \"replace\" -> \"\""
+  },
+  "mlopo4ol2n": {
+    "reason": "結果ファイルの指摘の数とparseSarifの指摘の数は同じなので、添字の指摘が無い場合には届かない",
+    "where": "src/core/replies.ts:54:48 [] -> [\"Stryker was here!\"]"
   },
   "n5k1ebuerk": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
@@ -259,6 +371,10 @@
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/review-board.ts:120:63 /^\\/+|\\/+$/gu -> /^\\/+|\\/+$/g"
   },
+  "qicp11d2zo": {
+    "reason": "結果ファイルの指摘の数とparseSarifの指摘の数は同じなので、添字の指摘が無い場合には届かない",
+    "where": "src/core/replies.ts:81:86 [] -> [\"Stryker was here!\"]"
+  },
   "s6fwrrc6px": {
     "reason": "walkの結果はreadCriteriaで観点ファイル(.md)だけに絞られるので、.mdで終わらない値が混ざっても観点は変わらない",
     "where": "src/services/walk.ts:16:111 [] -> [\"Stryker was here!\"]"
@@ -270,6 +386,10 @@
   "va6sfv7s4a": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/front-matter.ts:5:22 /^---\\r?\\n(?:([\\s\\S]*?)\\r?\\n)?---[ \\t]*(?:\\r?\\n|$)/u -> /^---\\r?\\n(?:([\\s\\S]*?)\\r?\\n)?---[ \\t]*(?:\\r?\\n|$)/"
+  },
+  "vuvrgmjgtq": {
+    "reason": "guidは36文字の決まった長さなので、区切りの文字が無くても並びの比べ方は変わらない",
+    "where": "src/core/replies.ts:70:94 \",\" -> \"\""
   },
   "xauwnsahn8": {
     "reason": "Effect.forEachの結果を使わないので、discardの有無で呼び出す側から見える振る舞いは変わらない",
@@ -291,6 +411,10 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/run-state.ts:25:38 \"readSubject\" -> \"\""
   },
+  "yt1ndgyvli": {
+    "reason": "書き換える前にparseSarifで読めることを確かめているので、ここの読み取りは失敗せず、誤りの場所の文字列は出てこない",
+    "where": "src/core/replies.ts:37:59 `${RUN}.results[${at}]` -> ``"
+  },
   "zqc4e0cjp5": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/patch.ts:9:21 /^@@ -\\d+(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@/u -> /^@@ -\\d+(?:,(\\d+))? \\+(\\d+)(?:,(\\d+))? @@/"
@@ -298,5 +422,9 @@
   "zrr0y0d5ls": {
     "reason": "walkの結果はreadCriteriaで観点ファイル(.md)だけに絞られるので、.mdで終わらない値が混ざっても観点は変わらない",
     "where": "src/services/walk.ts:18:94 [] -> [\"Stryker was here!\"]"
+  },
+  "zuqvl0r2vn": {
+    "reason": "書き換える前にparseSarifで読めることを確かめているので、ここの読み取りは失敗せず、誤りの場所の文字列は出てこない",
+    "where": "src/core/replies.ts:31:65 \"結果ファイル\" -> \"\""
   }
 }

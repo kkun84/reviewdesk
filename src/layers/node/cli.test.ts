@@ -4,6 +4,7 @@ import { dirname, join } from "node:path"
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest"
 import { parseSarif } from "../../core/parse-run.ts"
 import { renderSarif } from "../../core/review-run.ts"
+import { findingGuid, sampleRun } from "../test/runs.ts"
 import { main } from "./cli.ts"
 
 let root = ""
@@ -57,7 +58,17 @@ describe("main", () => {
       ["review-board", "--review-request", "5", "r.sarif"],
       ["review-board", "--server", "rb.example.com", "--review-request", "5", "r.sarif"],
       ["review-board", "--server", "https://rb.example.com", "--review-request", "05", "r.sarif"],
-      ["review-board", "--server", "https://rb.example.com", "--review-request", "5"]
+      ["review-board", "--server", "https://rb.example.com", "--review-request", "5"],
+      ["findings"],
+      ["findings", "a.sarif", "b.sarif"],
+      ["table", "--output", "t.csv"],
+      ["table", "r.sarif"],
+      ["reply", "--finding", "g", "--author", "a", "--message", "m"],
+      ["reply", "--author", "a", "--message", "m", "r.sarif"],
+      ["reply", "--finding", "g", "--message", "m", "r.sarif"],
+      ["reply", "--finding", "g", "--author", " ", "--message", "m", "r.sarif"],
+      ["reply", "--finding", "g", "--author", "a", "--state", "done", "--message", "m", "r.sarif"],
+      ["reply", "--finding", "g", "--author", "a", "r.sarif"]
     ]
 
     const results = await Promise.all(cases.map((argv) => cli(...argv)))
@@ -192,7 +203,17 @@ const resultFile = renderSarif({
   successful: true,
   criteria: [{ id: "naming", shortDescription: "命名", completed: true, document: { fullDescription: "名前を見る。", body: "# 命名\n" } }],
   artifacts: [{ side: "after", path: "src/a.c", contents: "int a;\n" }],
-  findings: [{ criterionId: "naming", level: "warning", message: "a & <b>", artifactIndex: 0, region: { startLine: 1 } }],
+  findings: [
+    {
+      guid: findingGuid(0),
+      criterionId: "naming",
+      level: "warning",
+      message: "a & <b>",
+      artifactIndex: 0,
+      region: { startLine: 1 },
+      replies: []
+    }
+  ],
   kind: "diff",
   diff: {
     before: { revision: { repositoryUri: "svn://example/repo", revisionId: "10" } },
@@ -269,5 +290,89 @@ describe("main のreview-board", () => {
       text_type: "plain",
       issue_opened: "true"
     })
+  })
+})
+
+describe("main のfindingsとreply", () => {
+  const HISTORY = ".review-history/20261213T073503Z-e688.sarif"
+  const guid = findingGuid(0)
+
+  it("replyで書いた状態と返信を、findingsで読める", async () => {
+    await write({ [HISTORY]: renderSarif(sampleRun) })
+
+    const before = await cli("findings", HISTORY)
+
+    const replied = await cli(
+      "reply",
+      "--finding",
+      guid,
+      "--author",
+      "Copilot",
+      "--agent",
+      "--state",
+      "completed",
+      "--message",
+      "直した。",
+      join(root, HISTORY)
+    )
+
+    const after = await cli("findings", HISTORY)
+
+    expect(before).toMatchObject({ exitCode: 0, output: { ok: true, resultFile: HISTORY, open: 1, findings: [{ guid, state: "open" }] } })
+    expect(replied).toMatchObject({
+      exitCode: 0,
+      output: {
+        ok: true,
+        resultFile: HISTORY,
+        open: 0,
+        guid,
+        reply: { author: { name: "Copilot", kind: "agent" }, text: "直した。", state: "completed" }
+      }
+    })
+    expect(after).toMatchObject({ exitCode: 0, output: { open: 0, findings: [{ state: "completed", requiresAction: false }] } })
+  })
+
+  it("tableで、指摘の一覧をCSVファイルに書き出す", async () => {
+    await write({ [HISTORY]: renderSarif(sampleRun) })
+
+    const exported = await cli("table", "--output", join(root, "out/review.csv"), HISTORY)
+    const csv = await readFile(join(root, "out/review.csv"), "utf8")
+
+    expect(exported).toStrictEqual({ exitCode: 0, output: { ok: true, resultFile: HISTORY, output: "out/review.csv", rows: 1 } })
+    expect(csv.split("\r\n")[1]).toContain('"src/app/main.c","42"')
+  })
+
+  it("--agentを付けなければ、人の返信として書く", async () => {
+    await write({ [HISTORY]: renderSarif(sampleRun) })
+
+    const replied = await cli(
+      "reply",
+      "--finding",
+      guid,
+      "--author",
+      "tanaka",
+      "--state",
+      "not_planned",
+      "--message",
+      "仕様どおり",
+      HISTORY
+    )
+
+    expect(replied.output).toMatchObject({ reply: { author: { name: "tanaka", kind: "person" }, state: "not_planned" } })
+  })
+
+  it("書けない返信と読めない結果ファイルは、終了コード1で理由を返す", async () => {
+    await write({ [HISTORY]: renderSarif(sampleRun), "broken.sarif": "{" })
+
+    const results = await Promise.all([
+      cli("reply", "--finding", findingGuid(3), "--author", "a", "--message", "m", HISTORY),
+      cli("findings", "broken.sarif")
+    ])
+
+    expect(results.map(({ exitCode }) => exitCode)).toStrictEqual([1, 1])
+    expect(JSON.stringify(results[0].output)).toBe(
+      JSON.stringify({ ok: false, error: `${HISTORY}に返信を書けません: guid: 結果ファイルにこの指摘がありません(${findingGuid(3)})` })
+    )
+    expect(JSON.stringify(results[1].output)).toContain("broken.sarifを結果ファイルとして読めません: ")
   })
 })

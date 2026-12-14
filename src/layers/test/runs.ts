@@ -1,4 +1,5 @@
 import * as fc from "fast-check"
+import { guidFromBytes } from "../../core/assemble.ts"
 import { isWithin } from "../../core/paths.ts"
 import type {
   Artifact,
@@ -6,7 +7,9 @@ import type {
   DiffInfo,
   DiffPair,
   DiffStatus,
+  FindingState,
   Region,
+  Reply,
   ReviewKind,
   ReviewRun,
   DocumentedCriterion
@@ -21,6 +24,7 @@ export interface RawRun {
   readonly files: ReadonlyArray<string>
   readonly statuses?: ReadonlyArray<RawStatus>
   readonly afterRevision?: boolean
+  readonly workingTree?: string
   readonly findings: ReadonlyArray<{
     readonly criterion: number
     readonly file: number
@@ -30,8 +34,35 @@ export interface RawRun {
     readonly lines: number
     readonly startColumn: number | undefined
     readonly width: number | undefined
+    readonly replies?: ReadonlyArray<RawReply>
   }>
 }
+
+export interface RawReply {
+  readonly agent: boolean
+  readonly text: string
+  readonly state: FindingState | undefined
+}
+
+const REPLY_TEXTS = ["", "直した。", "仕様どおりなので直さない。{0}も文字のまま", "改行を\n含む"]
+
+const rawReply: fc.Arbitrary<RawReply> = fc.record({
+  agent: fc.boolean(),
+  text: fc.constantFrom(...REPLY_TEXTS),
+  state: fc.constantFrom<FindingState | undefined>(undefined, "open", "completed", "not_planned")
+})
+
+const replyText = (raw: RawReply): string =>
+  raw.text === "" && (raw.state === undefined || raw.state === "not_planned") ? "理由" : raw.text
+
+export const findingGuid = (at: number): string => guidFromBytes(Array.from({ length: 16 }, (_, byte) => (at * 16 + byte) % 256))
+
+const replyOf = (raw: RawReply, at: number): Reply => ({
+  time: `2026-12-12T0${at % 10}:00:00.000Z`,
+  author: raw.agent ? { name: "GitHub Copilot", kind: "agent" } : { name: "suzuki", kind: "person" },
+  text: replyText(raw),
+  ...(raw.state === undefined ? {} : { state: raw.state })
+})
 
 const PATHS = ["src/app/main.c", "src/app/util.c", "src/lib/a b.ts", "README.md", "日本語/ファイル.txt", "deep/x/y/z.py"]
 const MESSAGES = ["変数名が役割を表していない。", "if (a) { b }や{0}、{{を含む", "emoji 🙂 と結合文字 é", "改行を\n含む"]
@@ -47,16 +78,20 @@ export const rawRun: fc.Arbitrary<RawRun> = fc.record({
   }),
   afterRevision: fc.boolean(),
   findings: fc.array(
-    fc.record({
-      criterion: fc.nat(10),
-      file: fc.nat(10),
-      level: fc.constantFrom("error", "warning", "note"),
-      message: fc.constantFrom(...MESSAGES),
-      startLine: fc.integer({ min: 1, max: 200 }),
-      lines: fc.nat(2),
-      startColumn: fc.option(fc.integer({ min: 1, max: 80 }), { nil: undefined }),
-      width: fc.option(fc.nat(20), { nil: undefined })
-    }),
+    fc.record(
+      {
+        criterion: fc.nat(10),
+        file: fc.nat(10),
+        level: fc.constantFrom("error", "warning", "note"),
+        message: fc.constantFrom(...MESSAGES),
+        startLine: fc.integer({ min: 1, max: 200 }),
+        lines: fc.nat(2),
+        startColumn: fc.option(fc.integer({ min: 1, max: 80 }), { nil: undefined }),
+        width: fc.option(fc.nat(20), { nil: undefined }),
+        replies: fc.array(rawReply, { maxLength: 3 })
+      },
+      { requiredKeys: ["criterion", "file", "level", "message", "startLine", "lines", "startColumn", "width"] }
+    ),
     { maxLength: 6 }
   )
 })
@@ -124,7 +159,7 @@ const BEFORE = {
   revision: { repositoryUri: REPOSITORY, revisionId: "1111111111111111111111111111111111111111" }
 }
 
-const states = (afterRevision: boolean): Omit<DiffInfo, "pairs"> =>
+const states = (afterRevision: boolean, workingTree: string): Omit<DiffInfo, "pairs"> =>
   afterRevision
     ? {
         before: BEFORE,
@@ -133,7 +168,7 @@ const states = (afterRevision: boolean): Omit<DiffInfo, "pairs"> =>
           revision: { repositoryUri: REPOSITORY, revisionId: "2222222222222222222222222222222222222222", branch: "main" }
         }
       }
-    : { before: BEFORE, after: { workingTree: "", label: "作業ツリー" } }
+    : { before: BEFORE, after: { workingTree, label: "作業ツリー" } }
 
 const FENCE = "`".repeat(4)
 
@@ -164,17 +199,19 @@ export const toRun = (raw: RawRun): ReviewRun<DocumentedCriterion> => {
       document: documentOf(id)
     })),
     artifacts,
-    findings: (findable.length === 0 ? [] : raw.findings).map((finding) => ({
+    findings: (findable.length === 0 ? [] : raw.findings).map((finding, at) => ({
+      guid: findingGuid(at),
       criterionId: raw.criteria[finding.criterion % raw.criteria.length] ?? "",
       level: finding.level,
       message: finding.message,
       artifactIndex: findable[finding.file % findable.length] ?? 0,
-      region: region(finding)
+      region: region(finding),
+      replies: (finding.replies ?? []).map((reply, index) => replyOf(reply, index))
     }))
   }
 
   return raw.kind === "diff"
-    ? { ...record, kind: raw.kind, diff: { ...states(raw.afterRevision === true), pairs } }
+    ? { ...record, kind: raw.kind, diff: { ...states(raw.afterRevision === true, raw.workingTree ?? ""), pairs } }
     : {
         ...record,
         kind: raw.kind,

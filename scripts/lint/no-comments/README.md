@@ -3,7 +3,7 @@
 TypeScriptとJavaScriptのソースにコメントが無いかを検査します。
 
 - 対象: `.ts`、`.tsx`、`.mts`、`.cts`、`.js`、`.jsx`、`.mjs`、`.cjs`。JSDocとテストのファイルも含みます
-- 対象外: JSONC、YAML、Pkl、Nix、TOMLなどの設定ファイル、Markdown、ビルドで作るスキルの書き出しスクリプト(`skills/swarm-review/scripts/`)、レビューを試すためのサンプル(`examples/`)、ほかのリポジトリから写したanti-slop(`tools/oxlint/anti-slop/`)
+- 対象外: JSONC、YAML、Pkl、Nix、TOMLなどの設定ファイル、Markdown、ビルドで作るスキルの書き出しスクリプト(`skills/*/scripts/`)、レビューを試すためのサンプル(`examples/`)、ほかのリポジトリから写したanti-slop(`tools/oxlint/anti-slop/`)
 - 実行: `node scripts/lint/no-comments/cli.ts`
 - 実装: [rule.ts](./rule.ts)、[cli.ts](./cli.ts)
 

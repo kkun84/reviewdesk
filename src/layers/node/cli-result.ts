@@ -1,18 +1,21 @@
 import { isAbsolute, relative } from "node:path"
 import { Cause, Effect, Exit, Match, Option, type Layer } from "effect"
-import type { BeginError, CheckError, FinishError, MissingApiToken, ReviewBoardError } from "../../services/errors.ts"
+import type { BeginError, CheckError, FinishError, MissingApiToken, ReplyError, ReviewBoardError } from "../../services/errors.ts"
 
 const USAGE = `使い方:
   swarm-review.mjs begin --criteria <観点フォルダ> [--history <履歴フォルダ>] <ファイルかフォルダ...>
   swarm-review.mjs begin --criteria <観点フォルダ> [--history <履歴フォルダ>] --diff
   swarm-review.mjs check <作業フォルダか指摘ファイル>
   swarm-review.mjs finish [--partial] <作業フォルダ>
+  swarm-review.mjs findings <結果ファイル>
+  swarm-review.mjs table --output <CSVファイル> <結果ファイル>
+  swarm-review.mjs reply --finding <指摘のguid> --author <名前> [--agent] [--state open|completed|not_planned] --message <文> <結果ファイル>
   swarm-review.mjs review-board --server <Review BoardのURL> --review-request <レビュー依頼の番号> <結果ファイル>`
 
 const EXIT_FAILED = 1
 const EXIT_USAGE = 2
 
-type CommandFailure = BeginError | CheckError | FinishError | ReviewBoardError | MissingApiToken
+type CommandFailure = BeginError | CheckError | FinishError | ReviewBoardError | ReplyError | MissingApiToken
 
 const explain = Match.type<CommandFailure>().pipe(
   Match.tagsExhaustive({
@@ -33,6 +36,7 @@ const explain = Match.type<CommandFailure>().pipe(
     MissingFindings: (error) =>
       `指摘ファイルが無い観点があります。その観点のレビューを終えるか、--partialで未完了として保存してください: ${error.criteria.join(", ")}`,
     InvalidResultFile: (error) => `${error.file}を結果ファイルとして読めません: ${error.detail}`,
+    ReplyRejected: (error) => `${error.file}に返信を書けません: ${error.detail}`,
     ReviewBoardRequestFailed: (error) => `Review Boardへの${error.request}が失敗しました: ${error.detail}`,
     DraftReviewExists: (error) =>
       `レビュー依頼${error.reviewRequest}に、APIトークンのユーザーの下書きのレビューがあるので、投稿しませんでした。下書きを公開するか破棄してから、もう一度実行してください`,

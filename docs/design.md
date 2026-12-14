@@ -7,7 +7,8 @@ Swarm Reviewの構成と、その構成にした理由を書く。
 レビュー観点のMarkdownファイルを多数使うコードレビューを、エージェントのスキルで並列に行い、結果を保存して後から読み取り専用で見られるようにする。
 
 - レビューはスキル(`skills/swarm-review/SKILL.md`)が行う。観点1件につきサブエージェントを1体起動し、同時に最大10体で動かす。拡張機能はLanguage Model APIを使わない
-- 結果は、実行1回を1つのSARIFのファイルにして、ワークスペースの履歴フォルダに保存する。形式は[review-run-format.md](review-run-format.md)にある
+- 指摘への対応はスキル(`skills/swarm-review-respond/SKILL.md`)が行う。対応を求める指摘のうち、利用者が予定なしとしてクローズしていないものを既定で直し、何をしたかを返信として書き足す。結果ファイルの読み書きは書き出しスクリプトの`findings`と`reply`だけで行い、どのエージェントでも同じSKILL.mdで動くようにする。予定なしとしてクローズすると決めるのは利用者だけなので、スキルは状態を`not_planned`にしない
+- 結果は、実行1回を1つの結果ファイルにして、ワークスペースの履歴フォルダに保存する。形式は[review-run-format.md](review-run-format.md)にある
 - 拡張機能は、スキルの配布と、結果のビューアーを受け持つ。ビューアーはレビュー時点のスナップショットを表示するので、元のファイルを編集しても指摘の位置がずれない
 - GitHubのプルリクエストでは、リポジトリの`action.yml`がCopilot CLIでスキルを動かし、指摘をreviewdogでレビューコメントとして投稿する
 - Review Boardを使っている所では、スキルの書き出しスクリプトの`review-board`が、差分のレビューの指摘をレビュー依頼にレビューコメントとして投稿する
@@ -30,7 +31,8 @@ src/
     cli/         スキルの書き出しスクリプトの入口
     web/         HTMLのビューアーの入口と、1つのHTMLにまとめる元の雛形
 skills/
-  swarm-review/  スキル。scripts/はpnpm buildが作る
+  swarm-review/          レビューのスキル。scripts/はpnpm buildが作る
+  swarm-review-respond/  指摘を直して返信するスキル。scripts/はpnpm buildが作る
 e2e/
   vscode.ts      エディタの起動と後片付け
   fixtures.ts    テストに渡すフィクスチャ
@@ -83,16 +85,17 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 
 ## 機能の組み立て
 
-| 部分           | 置き場所                                                   | 役割                                                                 |
-| -------------- | ---------------------------------------------------------- | -------------------------------------------------------------------- |
-| 保存形式       | `core/review-run.ts`、`core/parse-run.ts`                  | `ReviewRun`と結果ファイルの相互変換と検証                            |
-| 作業状態       | `core/manifest.ts`、`core/findings.ts`、`core/assemble.ts` | レビュー中の割り振りと、サブエージェントの指摘の検証とまとめ         |
-| 始める・終える | `services/begin-run.ts`、`services/finish-run.ts`          | スキルの書き出しスクリプトの`begin`、`check`、`finish`               |
-| 履歴を読む     | `services/history.ts`                                      | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる   |
-| Review Board   | `core/review-board.ts`、`services/review-board.ts`         | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿 |
-| ファイル       | `services/ports.ts`の`FileStore`                           | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する |
-| 表示の変換     | `core/run-view.ts`、`core/run-overview.ts`                 | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置、概要を作る   |
-| ビューアー     | `layers/vscode/viewer`                                     | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー                 |
+| 部分           | 置き場所                                                                                | 役割                                                                                                                                                                                     |
+| -------------- | --------------------------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| 保存形式       | `core/review-run.ts`、`core/parse-run.ts`                                               | `ReviewRun`と結果ファイルの相互変換と検証                                                                                                                                                |
+| 作業状態       | `core/manifest.ts`、`core/findings.ts`、`core/assemble.ts`                              | レビュー中の割り振りと、サブエージェントの指摘の検証とまとめ                                                                                                                             |
+| 始める・終える | `services/begin-run.ts`、`services/finish-run.ts`                                       | スキルの書き出しスクリプトの`begin`、`check`、`finish`                                                                                                                                   |
+| 履歴を読む     | `services/history.ts`                                                                   | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる                                                                                                                       |
+| Review Board   | `core/review-board.ts`、`services/review-board.ts`                                      | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿                                                                                                                     |
+| 対応の記録     | `core/replies.ts`、`core/finding-table.ts`、`core/anchor.ts`、`services/result-file.ts` | スクリプトの`findings`、`reply`、`table`、拡張機能の返信と取り込み、HTMLのビューアーの返信と表のコピー、対応スキル。返信と状態を足し、指摘の一覧を表にし、今のファイルとの対応を判定する |
+| ファイル       | `services/ports.ts`の`FileStore`                                                        | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する                                                                                                                     |
+| 表示の変換     | `core/run-view.ts`、`core/run-overview.ts`                                              | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置、概要を作る                                                                                                                       |
+| ビューアー     | `layers/vscode/viewer`、`entrypoints/extension/finding-commands.ts`                     | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー、返信と状態のコマンド                                                                                                               |
 
 ### スキルと書き出しスクリプト
 
@@ -123,7 +126,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 - `actions/checkout`はプルリクエストの先頭のコミットを取り出す。既定のマージコミットでは、変更後のファイルの行番号がプルリクエストの差分と合わない。差分は、マージ先とHEADの分岐点(`git merge-base`)からHEADまでで、GitHubのプルリクエストの差分と同じ三点の差分である
 - Copilot CLIは既定で`GITHUB_TOKEN`に`copilot-requests: write`を付けて使う。シークレットが要らず、利用分は個人のリポジトリならその人のプランに、Organizationならポリシーを有効にしたOrganizationに請求される。請求先を変える時は、権限「Copilot Requests」を付けたトークンを`copilot-token`に渡す
 - Copilot CLIとreviewdogのバージョンは入力の既定で固定する。npmの依存と同じく、公開から7日以上経ったバージョンにする。グローバルに入れる`@github/copilot`はDependabotの更新の対象にならないので、手で上げる
-- 結果のSARIFと、Copilot CLIのセッションの記録(`--share`)を成果物に残す。レビューが失敗した時も、セッションの記録で何が起きたかを確かめられる
+- 結果ファイルと、Copilot CLIのセッションの記録(`--share`)を成果物に残す。レビューが失敗した時も、セッションの記録で何が起きたかを確かめられる
 
 ### Review Boardへの投稿
 
@@ -148,20 +151,24 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 - 結果ファイルには、指摘の付いたファイルと変更だけが入る。そのため、概要に出せるのも指摘の付いたファイルだけで、指摘の無いファイルや変更の数は出さない。レビューの対象のファイルを全て出すには、書き手が対象のファイルを`artifacts`に書く必要がある
 - 概要は`swarm-review:`スキームの仮想のMarkdown文書(`layers/vscode/viewer/run-overview.ts`)で、組み込みのMarkdownのプレビュー(`markdown.showPreview`)で、実行ごとに固定したプレビューとして開く。VS CodeのUXガイドラインは、Webviewを本当に必要な時だけに使うよう求めている。組み込みのプレビューなら、配色のテーマ、検索、スクリーンリーダーへの対応を自前で作らずに済み、利用者が編集することも無い。値は`core/run-overview.ts`で作り、Markdownの記号は`core/markdown.ts`で打ち消してから埋め込む
 - 概要のファイルの名前は、そのファイルのスナップショットへの相対リンクにする。Markdownのプレビューは、`http`、`https`、`mailto`、`vscode`以外のスキームのリンクと`command:`のリンクを開かず、相対リンクだけを、文書のURIを基準に解決して`vscode.open`で開く。`#L6`のフラグメントがあれば、その行を選んで開く。`vscode://`の拡張のURIハンドラーは、開く前に確認のダイアログを出すので使わない。差分のレビューのリンクは変更後の文書を1つだけ開き、差分ビューはツリーから開く
-- 指摘はComments APIのスレッドで表示し、返信はできなくする(`canReply = false`)。各欄にはComments APIの意味どおりの値を入れる。コメントの書き手(`author.name`)は指摘を書いた道具の名前(結果ファイルの`tool.driver.name`)、スレッドの`label`はスレッドの主題である観点の`shortDescription`、コメントの`label`は指摘のレベル、本文は指摘の文、`timestamp`はレビューを終えた時刻(結果ファイルの`invocations[0].endTimeUtc`)にする。GitHubで、Copilotのレビューのコメントの書き手が観点ではなく「Copilot」になるのと同じ考え方である。コメントパネルは書き手と本文を出し、スレッドの`label`を出さないので、パネルの行には観点名が出ない。パネルに出すために観点名を別の欄へ入れることはしない。コメントの日時を終えた時刻にするのは、コメントの日時は書いた時刻で、道具の指摘はレビューを終えた時に結果ファイルとして出るためである。SARIFの`result.provenance.firstDetectionTimeUtc`は、実行をまたいで同じ指摘を突き合わせる時に書く項目で、今は書かない。Sarif.Multitoolの突き合わせも、`provenance`の無い指摘を見つけた時刻を`invocations[0].endTimeUtc`(無ければ`startTimeUtc`)とする。スレッドは文書を開いた時に作り、閉じた時に消す。開いていない実行の指摘がコメントパネルに並ばないようにするため。範囲の端を見せるために、装飾も付ける
+- 指摘はComments APIのスレッドで表示し、返信の欄を付ける(`canReply = true`)。各欄にはComments APIの意味どおりの値を入れる。コメントの書き手(`author.name`)は指摘を書いた道具の名前(結果ファイルの`tool.driver.name`)、スレッドの`label`はスレッドの主題である観点の`shortDescription`、コメントの`label`は指摘のレベルと状態(「警告 · オープン」)、本文は指摘の文、`timestamp`はレビューを終えた時刻(結果ファイルの`invocations[0].endTimeUtc`)にする。GitHubで、Copilotのレビューのコメントの書き手が観点ではなく「Copilot」になるのと同じ考え方である。コメントパネルは書き手と本文を出し、スレッドの`label`を出さないので、パネルの行には観点名が出ない。パネルに出すために観点名を別の欄へ入れることはしない。コメントの日時を終えた時刻にするのは、コメントの日時は書いた時刻で、道具の指摘はレビューを終えた時に結果ファイルとして出るためである。SARIFの`result.provenance.firstDetectionTimeUtc`は、実行をまたいで同じ指摘を突き合わせる時に書く項目で、今は書かない。Sarif.Multitoolの突き合わせも、`provenance`の無い指摘を見つけた時刻を`invocations[0].endTimeUtc`(無ければ`startTimeUtc`)とする。スレッドは文書を開いた時に作り、閉じた時に消す。開いていない実行の指摘がコメントパネルに並ばないようにするため。範囲の端を見せるために、装飾も付ける
+- 古い指摘: 文書を開いた時と、ワークスペースのファイルが変わった時(`FileSystemWatcher`で見張り、300ミリ秒まとめる)に、`services/result-file.ts`の`currentFiles`がワークスペースの今のファイルを読み、`core/anchor.ts`がスナップショットと行ごとに比べる(`diffArrays`)。指摘の範囲の行が全て変わらずに残っていれば今の行に対応づけ、1行でも変わったか消えていれば`outdated`、ファイルが無ければ`deleted`とする。判定は結果ファイルに保存しない。今のファイルとスナップショットがあれば誰でも同じ判定を出せ、保存するとファイルを変えるたびに結果ファイルを書き換えることになるためである。古い指摘は、スレッドの`label`に「古い指摘」を足して示す。GitHubのPRで、行が変わったスレッドに「Outdated」と出るのと同じ考え方である。`contextValue`は状態と`inWorkspace`を空白で区切って並べ、メニューの`when`は正規表現で見る。`inWorkspace`のスレッドには、見出しに「今のファイルで開く」を出す。同じ判定はスクリプトの`findings`の`anchor`にも出し、対応スキルは古い指摘を直さない
 - 差分のレビューで変更の組にあるファイルは`vscode.diff`で開き、変更後の側の文書に指摘のスレッドを作る。組に無いファイルは1つの文書として開く
-- 履歴の一覧は、ファイルの変化だけで読み直す。読み直しのボタンやコマンドは持たない。履歴ルートの直下の`.sarif`のファイルが増えた、変わった、消えた時と、履歴ルートそのものができた、消えた時に、0.3秒待ってから読み直す。書き手は`.sarif.tmp`に書いてから名前を変えるので、書きかけの結果は一覧に出ない。実行を削除した時も、削除で起きるファイルの変化で読み直す
+- 履歴の一覧は、ファイルの変化だけで読み直す。読み直しのボタンやコマンドは持たない。履歴ルートの直下の`.sarif`のファイルが増えた、変わった、消えた時と、履歴ルートそのものができた、消えた時に、0.3秒待ってから読み直す。書き手は`.sarif.tmp`に書いてから名前を変えるので、書きかけの結果は一覧に出ない。実行の削除、指摘への返信と状態の変更、返信の取り込みも、それで起きる結果ファイルの変化で読み直す
 - 見張りは`createFileSystemWatcher`で、ワークスペースフォルダを基点に`{<履歴ルート>,<履歴ルート>/*.sarif}`の1つにする。パターンに`/`があるので再帰の見張りになり、VS Codeの既定のワークスペースの見張りに相乗りする。履歴ルートを基点に再帰しない見張りを置くと、Windowsでは履歴ルートのフォルダに見張りの`fs.watch`が開いたままになり、フォルダごと消すと`EBUSY`で失敗するか、消えきらないまま一覧が読み直されない(WindowsのCIのE2Eで確かめた)。再帰の見張りには利用者の`files.watcherExclude`が効くので、履歴ルートを除外していると一覧は自動で変わらない
 - マルチルートのワークスペースでは、フォルダごとに履歴を読み、見張る。ツリーは、フォルダが2つ以上ある時だけフォルダの節を挟む。読み直しには世代の番号を付け、古い読み込みの結果で新しい結果を上書きしない
 - 実行の削除は、確認してからごみ箱へ移す。ごみ箱が使えない環境(リモートなど)では、もう一度確認してから完全に消す。履歴フォルダの直下の`.sarif`のファイル以外は消さない
 
 ### HTMLのビューアー
 
-結果のSARIFファイルを、VS Codeを使わずにブラウザーで見るための、1つのHTMLファイル(`dist/swarm-review-viewer.html`)。静的なホスティングに置いて配る。
+結果ファイルを、VS Codeを使わずにブラウザーで見るための、1つのHTMLファイル(`dist/swarm-review-viewer.html`)。静的なホスティングに置いて配る。
 
-- SARIFから表示する値を作る処理は、拡張機能のビューアーと同じ`core/run-view.ts`、`core/run-overview.ts`、`core/parse-run.ts`を使う。`layers/web/viewer`は、その値をHTMLにするだけにする。SARIFを書き換えることはしない
+- 結果ファイルの中身から表示する値を作る処理は、拡張機能のビューアーと同じ`core/run-view.ts`、`core/run-overview.ts`、`core/parse-run.ts`を使う。`layers/web/viewer`は、その値をHTMLにするだけにする
+- 返信と状態の変更は、拡張機能やスクリプトと同じ`core/replies.ts`の`addReply`で、ページの中のレビュー結果の文字列に足す。返信の時刻はコマンドの中で`DateTime.now`から取り、モデルの更新は時刻を受け取ってから行う。状態を変えるボタンは、名前が空の間は押せない。返信と「予定なしとしてクローズ」は、文が空の間は押せない。ページの中で足した返信はレビュー結果をコピーするまで持ち出されないので、コピーするまで、そのことを知らせる一文を出す
+- 古い指摘(今のファイルとの対応)は出さない。ブラウザーからは作業ツリーのファイルを読めないため
+- 「表をコピー」は、スクリプトの`table`と同じ`core/finding-table.ts`の一覧を、タブ区切り(`toTsv`)にしてクリップボードに写す。Excelに貼った時に1つのセルに収まるよう、タブ、改行、二重引用符を含むセルだけを二重引用符で囲む。式として読まれる文字で始まるセルは、CSVと同じく先頭に`'`を付ける
 - 画面はEffectの`effect/ui`で書く。貼り付ける前または読めなかった時と、読めた時を、モデルの判別共用体で表す
-- SARIFは中身の貼り付けだけで読み込み、クリップボードへのコピーだけで持ち出す。ファイルの選択とダウンロードは持たない。Boxなど、HTMLの中のJavaScriptでファイルのダウンロードができない配り方があり、受け渡しをコピーと貼り付けの1つの方法にそろえるため。クリップボードへ書けなかった時は、中身を選んでコピーできる欄を出す
+- レビュー結果は中身の貼り付けだけで読み込み、クリップボードへのコピーだけで持ち出す。ファイルの選択とダウンロードは持たない。Boxなど、HTMLの中のJavaScriptでファイルのダウンロードができない配り方があり、受け渡しをコピーと貼り付けの1つの方法にそろえるため。クリップボードへ書けなかった時は、中身を選んでコピーできる欄を出す
 - 1つのファイルを開くと、レビュー時点のコードに行番号を付けて並べ、指摘の範囲に印を付け、指摘の終わりの行の下に指摘を出す。差分のレビューで変更の組にあるファイルは、変更前と変更後の行を差分の順に並べ、変更後の側に指摘を出す。行の差分は`diff`(jsdiff)で求める
 - 文言は日本語と英語を用意し、ブラウザーの言語で選ぶ
 - 型は`tsconfig.web.json`で検査する。DOMの型を使うので、拡張機能のコードとは別の設定にした
@@ -180,9 +187,9 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、スキルの書き出しスクリプトを作る。
 
 - 拡張機能は`dist/extension.js`にESMで出力する。VS Code 1.100以降は、`"type": "module"`の拡張をESMとして読み込む
-- スキルの書き出しスクリプトは`skills/swarm-review/scripts/swarm-review.mjs`にESMで出力する。生成物なのでGitには入れない
+- スキルの書き出しスクリプトは、1回バンドルしたものを各スキルの`scripts/swarm-review.mjs`にESMで出力する。スキルのフォルダを1つだけ別の場所に置いても動くように、スキルどうしでスクリプトを共有しない。生成物なのでGitには入れない
 - HTMLのビューアーは、`src/entrypoints/web/viewer.ts`をブラウザー向けにバンドルし、`src/entrypoints/web/viewer.html`の`<script>`の所に埋め込んで、`dist/swarm-review-viewer.html`に出力する。外のファイルを読まないので、このファイル1つを置けば動く
-- `scripts/package.ts`が配布用の`.vsix`を作る。`scripts/check-vsix.ts`が、`.vsix`に`dist/extension.js`、スキルの2ファイル、文言と説明書以外が入っていないことを検査する
+- `scripts/package.ts`が配布用の`.vsix`を作る。`scripts/check-vsix.ts`が、`.vsix`に`dist/extension.js`、各スキルのSKILL.mdと書き出しスクリプト、文言と説明書以外が入っていないことを検査する
 - `budgets.json`に、バンドルの大きさの上限を書く
 
 最低のVS Codeは1.143とする。ESMの読み込みに1.100以降が要り、Node.js 24を同梱している必要がある。そのうえで、CIのLinuxのE2Eが使うnixpkgsのVSCodiumが1.143なので、実際に確かめているバージョンを最低のバージョンにした。`@types/vscode`は、1.143以下で公開されている最も新しい1.140に固定し、最低のバージョンより新しいAPIを型の段階で使えなくする。`@types/vscode`には1.143が公開されていない。
@@ -212,7 +219,8 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 
 カバレッジは、コードが実行されたことしか示さない。実装を書き換えてもテストが落ちない箇所を見つけるために、`@mizchi/mutator`で`core`と`services`の実装を1か所ずつ書き換え、単体テストと結合テストが落ちるかを確かめる。
 
-- 生き残りとスコアは指標として扱い、失敗にはしない。100%を強制すると、ミュータントを落とすためだけに実装をなぞるテストが増える
+- 生き残りとスコアは指標として扱い、失敗にはしない。100%を強制すると、ミュータントを落とすためだけに実装をなぞるテストが増える。生き残りはPRのレビューで見て、テストを足すか、等価として記録するかを決める。Googleも、変更した行の生き残りをコードレビューに出し、レビュアーが求めた時だけ直させている([Practical Mutation Testing at Scale](https://arxiv.org/pdf/2102.11378))
+- PRでも定期実行でも、検出できなかったミュータントを全部、場所、理由、書き換えの前後、キーの表にしてジョブの概要に書く。表は`scripts/mutation-summary`が、mutatorのJSONのレポート(`.mutator/report/mutation.json`)の`findings`から作る。mutatorがPRの差分に付ける注釈は一部しか表示されず、#60では37個のうち10個だった
 - 全件の実行は時間がかかるので、毎回は動かさない。PRでは`--since`で変更した行と、変えたテストが届くコードだけを、マージの条件にしない別のジョブで動かす。全件は1日1回の定期実行で動かし、スコアを記録する。作者の[運用の勧め](https://zenn.dev/mizchi/articles/mutation-test-quality)に従う
 - 差分の外でアサーションを弱めた変更は、差分の実行では見つからない。mutatorは、前に検出していたテストを消した場合だけを差分の実行でも確かめる。それ以外は、定期実行のスコアの低下で気付く
 - `src/services/ports.ts`は対象から外す。サービスの識別子の文字列だけで、空にしても観測できない
@@ -269,7 +277,7 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 ## CI
 
 - LinuxとWindowsで、lint、型検査、テスト、ビルド、E2Eを動かす。有名な拡張の多くがこの2つを使っている。WindowsではNixが動かないので、`pnpm/setup`でpnpmの単体の実行ファイルを入れ、そのpnpmでNode.jsを入れる。バージョンは`.node-version`と`package.json`の`packageManager`から読む。`pnpm/action-setup`と`actions/setup-node`の組み合わせは使わない。npmでpnpmを入れてから目的のバージョンに入れ替えるので、Windowsで20〜30秒かかっていた。`engines.node`は`^24.22.3`の範囲にする。完全に固定すると、Node.jsを自前で用意するDependabotがインストールで止まるため。Linuxでは`scripts/check-env.ts`が、Nixの入れたNode.jsとpnpmがこの2つと一致することを検査する。こうして、バージョンを書く場所を`flake.lock`、`.node-version`、`package.json`に限り、食い違えばCIで落とす
-- PRでは、Linuxで変更した行のミューテーションテストを動かし、結果をジョブの概要に書く。失敗にしない指標なので、マージの条件にしない別のジョブにし、検査とE2Eの結果を待たせない。ランナーのCPUの数だけ並列に動かす。mutatorの既定は半分である
+- PRでは、Linuxで変更した行のミューテーションテストを動かし、結果をジョブの概要に書く。失敗にしない指標なので、マージの条件にしない別のジョブにし、検査とE2Eの結果を待たせない。mutatorの設定の誤りや時間切れでジョブが失敗しても、マージは止まらない。PRにはジョブの失敗の印が出る。ランナーのCPUの数だけ並列に動かす。mutatorの既定は半分である
 - 変異テストの結果(`.mutator`)はActionsのキャッシュに残す。mutatorは、コードと届くテストが変わっていないミュータントの判定を使い回す。PRでは、同じPRの前回の実行の結果か、無ければ`mutation.yml`がmainで残した全件の結果から始める。全件のミューテーションテストとTanStack Oraclesのgapは、時間がかかるので`mutation.yml`で1日1回動かす
 - Nixのパッケージはcache.nixos.orgから取り、Actionsのキャッシュには置かない。開発環境はnixpkgsのパッケージを並べるだけで、自前でビルドする物が無い。以前使っていた`magic-nix-cache-action`は、ストアのパスを1つずつActionsのキャッシュに上げる。2026年1月からのActionsのキャッシュの上限(リポジトリごとに1分200件)に当たり、後始末に最大12分かかったうえ、同じリポジトリの他のキャッシュも429で読めなくなっていた
 - CIは、手元の`pnpm check`がまとめて動かす検査を、1つずつのステップに分けて動かす。どの検査で落ちたかが一覧で分かる。`scripts/ci-steps.test.ts`が、`pnpm check`の検査がLinuxとWindowsのジョブに全部あることを確かめる
@@ -286,6 +294,6 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 - `@vscode/test-cli`とMocha。E2EはPlaywrightに一本化した
 - `gh actions-lock`。ハッシュでの固定とDependabotで足りるため
 - tsdown。型定義の生成など、ライブラリ向けの機能が中心のため
-- 保存の入れ物としてのzipとSQLite。どちらも中身をテキストエディタで確かめられず、SQLiteはスキル側にsqlite3かPythonが要る。今要る操作(一覧と1回分を開く)は、1回1つのSARIFのファイルで足りる
+- 保存の入れ物としてのzipとSQLite。どちらも中身をテキストエディタで確かめられず、SQLiteはスキル側にsqlite3かPythonが要る。今要る操作(一覧と1回分を開く)は、1回1つの結果ファイルで足りる
 - 指摘の形式としてのReviewdog Diagnostic Format。2020年から提案の段階のままで、作者もSARIFを標準の候補に挙げている
 - MicrosoftのSARIF Viewer拡張。今のファイルに波線を出す作りで、編集で位置がずれる問題を解決しない。履歴、スナップショット、差分の前後の表示も無い

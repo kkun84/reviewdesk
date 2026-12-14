@@ -3,6 +3,7 @@ import { Cause, Effect, Exit, Layer, Option } from "effect"
 import { renderSarif, type DocumentedCriterion, type Finding, type ReviewRun } from "../core/review-run.ts"
 import { testLayer } from "../layers/test/index.ts"
 import { reviewBoardApiLayer, SentRequests } from "../layers/test/review-board.ts"
+import { findingGuid } from "../layers/test/runs.ts"
 import { DraftReviewExists, InvalidResultFile, NotPostable, ReviewBoardRequestFailed } from "./errors.ts"
 import type { ApiReply } from "./ports.ts"
 import { postToReviewBoard } from "./review-board.ts"
@@ -34,6 +35,8 @@ const run = (findings: ReadonlyArray<Finding>): ReviewRun<DocumentedCriterion> =
 })
 
 const finding = (startLine: number): Finding => ({
+  guid: findingGuid(startLine),
+  replies: [],
   criterionId: "naming",
   level: "warning",
   message: "名前が短い",

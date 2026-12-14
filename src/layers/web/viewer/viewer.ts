@@ -1,56 +1,24 @@
-import { Effect, Schema } from "effect"
-import { Command, UiSchema, type View } from "effect/ui"
+import { Schema } from "effect"
 import { Html } from "effect/ui/html"
-import { buildTree, type TreeNode } from "../../../core/file-tree.ts"
-import type { ReviewRun } from "../../../core/review-run.ts"
-import { runOverview, type RunOverview } from "../../../core/run-overview.ts"
-import { fileDescription, filesWithFindings, localTimeLabel, subjectLabel, type FileFindings } from "../../../core/run-view.ts"
-import { FileCode, PairCode } from "./code-view.ts"
+import { CopyFailed, Summary, Toolbar } from "./header.ts"
+import { Panes } from "./panes.ts"
 import { parseOnce } from "./parse-once.ts"
 import { Language, TEXTS, type Texts } from "./texts.ts"
-
-export const ViewerMessage = UiSchema.TaggedEnum({
-  UpdatedPaste: { text: Schema.String },
-  SubmittedPaste: {},
-  SelectedFile: { index: Schema.Int },
-  ClickedCopy: {},
-  CopiedSarif: {},
-  FailedCopySarif: {},
-  ClickedOpenAnother: {}
-})
-
-const ViewerModel = UiSchema.TaggedEnum({
-  Empty: { pasted: Schema.String, invalid: Schema.NullOr(Schema.String) },
-  Loaded: {
-    text: Schema.String,
-    selected: Schema.NullOr(Schema.Int),
-    copy: Schema.Literals(["idle", "copied", "failed"])
-  }
-})
-
-type Model = typeof ViewerModel.Type
-
-type Loaded = Extract<Model, { readonly _tag: "Loaded" }>
-
-const isEmpty = ViewerModel.is("Empty")
-
-const isLoaded = ViewerModel.is("Loaded")
-
-export const CopySarif = Command.make("swarm-review/CopySarif", { args: { text: Schema.String } }, ({ text }) =>
-  Effect.tryPromise({ try: () => navigator.clipboard.writeText(text), catch: () => "not copied" }).pipe(
-    Effect.match({ onSuccess: () => ViewerMessage.CopiedSarif(), onFailure: () => ViewerMessage.FailedCopySarif() })
-  )
-)
-
-const load = (text: string): Model => {
-  const parsed = parseOnce(text)
-
-  if (!parsed.ok) return ViewerModel.Empty({ pasted: text, invalid: parsed.reason })
-
-  return ViewerModel.Loaded({ text, selected: filesWithFindings(parsed.run).length > 0 ? 0 : null, copy: "idle" })
-}
-
-const onLoaded = (model: Model, change: (loaded: Loaded) => Model): Model => (isLoaded(model) ? change(model) : model)
+import {
+  canRespondTo,
+  copied,
+  CopyText,
+  isEmpty,
+  isLoaded,
+  load,
+  onLoaded,
+  respond,
+  StampReply,
+  ViewerMessage,
+  ViewerModel,
+  type Loaded,
+  type Model
+} from "./viewer-model.ts"
 
 const Start = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model: Extract<Model, { readonly _tag: "Empty" }>) =>
   h.main.class("start").children(
@@ -75,109 +43,23 @@ const Start = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model: Extrac
     model.invalid !== null && h.p.attr("role", "alert").children(texts.invalid(model.invalid))
   )
 
-interface FileEntry {
-  readonly file: FileFindings
-  readonly index: number
-}
-
-const Tree = (
-  h: Html.H<typeof ViewerMessage.Type>,
-  nodes: ReadonlyArray<TreeNode<FileEntry>>,
-  selected: number | null
-): View.Content<typeof ViewerMessage.Type> =>
-  h.ul(
-    nodes.map((node) =>
-      node.kind === "folder"
-        ? h.li
-            .key(`folder-${node.name}`)
-            .class("folder")
-            .children(h.span.class("folder-name").children(node.name), Tree(h, node.children, selected))
-        : h.li.key(`file-${node.value.index}`).children(
-            h.button
-              .attrs({ type: "button" })
-              .attr("aria-current", node.value.index === selected ? "true" : "false")
-              .on("click", ViewerMessage.SelectedFile({ index: node.value.index }))
-              .children(h.span.class("file-name").children(node.name), h.span.class("count").children(fileDescription(node.value.file)))
-          )
-    )
-  )
-
-const CodePane = <M>(h: Html.H<M>, texts: Texts, run: ReviewRun, selected: number | null) => {
-  const file = selected === null ? undefined : filesWithFindings(run)[selected]
-  const pair = file?.pair === undefined || run.kind !== "diff" ? undefined : run.diff.pairs[file.pair]
-
-  if (file === undefined)
-    return h.section
-      .class("code-pane")
-      .children(h.p.class("hint").children(run.findings.length === 0 ? texts.noFindings : texts.chooseFromList))
-
-  return h.section
-    .class("code-pane")
-    .children(
-      h.h2.class("path").children(file.path, file.from === undefined ? "" : h.span.class("from").children(` ← ${file.from}`)),
-      pair === undefined ? (file.artifact === undefined ? null : FileCode(h, texts, run, file.artifact)) : PairCode(h, texts, run, pair)
-    )
-}
-
-const Summary = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, overview: RunOverview) =>
-  h.section
-    .class("summary")
-    .children(
-      h.p
-        .class("facts")
-        .children(
-          [
-            localTimeLabel(new Date(overview.startTime)),
-            texts.kind[overview.kind],
-            texts.counts(overview.findings, overview.files.length),
-            ...(overview.successful ? [] : [texts.stopped])
-          ].join(" · ")
-        ),
-      h.details.children(
-        h.summary(texts.criteria),
-        h.ul(
-          overview.criteria.map((criterion) =>
-            h.li.key(criterion.id).children(criterion.title, criterion.completed ? "" : ` ${texts.notFinished}`)
-          )
-        )
-      )
-    )
-
-const Result = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model: Loaded) => {
+const Review = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model: Loaded) => {
   const parsed = parseOnce(model.text)
 
   if (!parsed.ok) return h.p.attr("role", "alert").children(texts.invalid(parsed.reason))
 
   const { run } = parsed
 
-  return h.div.class("result").children(
-    h.header
-      .class("toolbar")
-      .children(
-        h.h1.children(subjectLabel(run)),
-        h.button.attrs({ type: "button" }).on("click", ViewerMessage.ClickedCopy()).children(texts.copy),
-        h.button.attrs({ type: "button" }).on("click", ViewerMessage.ClickedOpenAnother()).children(texts.openAnother),
-        model.copy === "copied" && h.span.attr("role", "status").children(texts.copied)
-      ),
-    model.copy === "failed" &&
-      h.div
-        .class("copy-failed")
-        .children(
-          h.p.attr("role", "alert").children(texts.copyFailed),
-          h.label(texts.sarifText, h.textarea.attrs({ rows: "6", readonly: "" }).value(model.text))
-        ),
-    Summary(h, texts, runOverview(run)),
-    h.div.class("panes").children(
-      h.nav
-        .class("files")
-        .attr("aria-label", texts.files)
-        .children(
-          h.h2(texts.files),
-          Tree(h, buildTree(filesWithFindings(run).map((file, index) => ({ path: file.path, value: { file, index } }))), model.selected)
-        ),
-      h.lazy(CodePane, texts, run, model.selected)
+  return h.div
+    .class("result")
+    .children(
+      Toolbar(h, texts, run, model),
+      CopyFailed(h, texts, model),
+      model.failure !== null && h.p.class("notice").attr("role", "alert").children(texts.respondFailed(model.failure)),
+      model.unsaved && h.p.class("notice").children(texts.notSaved),
+      Summary(h, texts, run),
+      Panes(h, texts, run, model)
     )
-  )
 }
 
 export const Viewer = Html.component({
@@ -191,9 +73,18 @@ export const Viewer = Html.component({
     UpdatedPaste: ($, { text }) => (isEmpty($.model) ? { ...$.model, pasted: text } : $.model),
     SubmittedPaste: ($) => (isEmpty($.model) ? load($.model.pasted) : $.model),
     SelectedFile: ($, { index }) => onLoaded($.model, (loaded) => ({ ...loaded, selected: index })),
-    ClickedCopy: ($) => (isLoaded($.model) ? $.run(CopySarif.make({ text: $.model.text })) : $.model),
-    CopiedSarif: ($) => onLoaded($.model, (loaded) => ({ ...loaded, copy: "copied" })),
-    FailedCopySarif: ($) => onLoaded($.model, (loaded) => ({ ...loaded, copy: "failed" })),
+    UpdatedAuthor: ($, { name }) => onLoaded($.model, (loaded) => ({ ...loaded, author: name })),
+    UpdatedReply: ($, { guid, text }) => onLoaded($.model, (loaded) => ({ ...loaded, drafts: { ...loaded.drafts, [guid]: text } })),
+    ClickedRespond: ($, { guid, action }) => (canRespondTo($.model, guid, action) ? $.run(StampReply.make({ guid, action })) : $.model),
+    Stamped: ($, { guid, action, time }) => onLoaded($.model, (loaded) => respond(loaded, guid, action, time)),
+    ClickedCopy: ($, { target }) => (isLoaded($.model) ? $.run(CopyText.make({ text: copied($.model.text, target), target })) : $.model),
+    Copied: ($, { target }) =>
+      onLoaded($.model, (loaded) => ({
+        ...loaded,
+        copy: { target, result: "copied" },
+        unsaved: loaded.unsaved && target !== "result"
+      })),
+    FailedCopy: ($, { target }) => onLoaded($.model, (loaded) => ({ ...loaded, copy: { target, result: "failed" } })),
     ClickedOpenAnother: () => ViewerModel.Empty({ pasted: "", invalid: null })
   },
   view: (h, model) => {
@@ -201,7 +92,7 @@ export const Viewer = Html.component({
 
     return ViewerModel.match(model, {
       Empty: (empty) => Start(h, texts, empty),
-      Loaded: (loaded) => h.main.children(Result(h, texts, loaded))
+      Loaded: (loaded) => h.main.children(Review(h, texts, loaded))
     })
   }
 })

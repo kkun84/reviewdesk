@@ -238,6 +238,59 @@
         margin: 4px 0 0;
         white-space: pre-wrap;
       }
+      .discussion {
+        margin-top: 8px;
+        padding-top: 6px;
+        border-top: 1px solid var(--line);
+      }
+      .discussion p {
+        margin: 0;
+      }
+      .state {
+        font-weight: 600;
+      }
+      .state-open {
+        color: var(--warning);
+      }
+      .replies {
+        margin: 4px 0;
+        padding: 0;
+        list-style: none;
+      }
+      .reply {
+        padding: 4px 0;
+      }
+      .reply-head {
+        color: var(--muted);
+        font-size: 12px;
+      }
+      .reply-text {
+        white-space: pre-wrap;
+      }
+      .discussion textarea {
+        font-family: inherit;
+        font-size: 13px;
+      }
+      .actions {
+        display: flex;
+        flex-wrap: wrap;
+        gap: 6px;
+        margin-top: 4px;
+      }
+      .discussion .hint {
+        padding: 4px 0 0;
+      }
+      .toolbar .author {
+        display: flex;
+        align-items: center;
+        gap: 4px;
+      }
+      .notice {
+        margin: 0;
+        padding: 8px 16px;
+        border-bottom: 1px solid var(--line);
+        background: var(--panel);
+      }
       @media (max-width: 720px) {
         .panes {
           grid-template-columns: 1fr;

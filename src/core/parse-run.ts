@@ -20,7 +20,10 @@ import {
 import { readRevision as readRevisionFields } from "./diff-spec.ts"
 import { isWithin } from "./paths.ts"
 import {
+  AUTHOR_KINDS,
   diffPair,
+  notPlannedReason,
+  FINDING_STATES,
   SOURCE_ROOT,
   STATE_BASES,
   type Artifact,
@@ -31,6 +34,7 @@ import {
   type DiffState,
   type Finding,
   type Region,
+  type Reply,
   type ReviewRun,
   type Revision,
   type Target
@@ -199,6 +203,68 @@ const snapshotAt = (artifacts: Artifacts, value: unknown, path: string): Read<nu
     return internal === undefined ? fail(path, `artifacts[${at}]にcontents.textがありません`) : Result.succeed(internal)
   })
 
+const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
+
+const readGuid = (value: unknown, path: string): Read<string> =>
+  Result.flatMap(string(value, path), (text) =>
+    GUID.test(text) ? Result.succeed(text) : fail(path, "小文字の16進数のUUID(8-4-4-4-12の形)ではありません")
+  )
+
+const readReply = (value: unknown, path: string): Read<Reply> =>
+  Result.gen(function* () {
+    const json = yield* object(value, path)
+    const author = yield* object(json["author"], `${path}.author`)
+    const text = yield* string((yield* object(json["message"], `${path}.message`))["text"], `${path}.message.text`)
+    const state = yield* optional(json["state"], (v) => oneOf(v, FINDING_STATES, `${path}.state`))
+
+    if (text === "" && (state === undefined || state === "not_planned")) {
+      return yield* fail(
+        `${path}.message.text`,
+        state === undefined ? "状態を変えない返信の文が空です" : "予定なしとしてクローズする理由が空です"
+      )
+    }
+
+    return {
+      time: yield* utcDateTime(json["timeUtc"], `${path}.timeUtc`),
+      author: {
+        name: yield* nonEmptyString(author["name"], `${path}.author.name`),
+        kind: yield* oneOf(author["kind"], AUTHOR_KINDS, `${path}.author.kind`)
+      },
+      text,
+      ...(state === undefined ? {} : { state })
+    }
+  })
+
+const readReplies = (json: JsonObject, path: string): Read<ReadonlyArray<Reply>> => {
+  const props = isObject(json["properties"]) ? json["properties"]["reviewRun"] : undefined
+  const replies = isObject(props) ? props["replies"] : undefined
+
+  return Result.map(
+    optional(replies, (value) => arrayOf(value, `${path}.properties.reviewRun.replies`, readReply)),
+    (read) => read ?? []
+  )
+}
+
+const readSuppression = (value: unknown, path: string): Read<string> =>
+  Result.gen(function* () {
+    const json = yield* object(value, path)
+    yield* oneOf(json["kind"], ["external"], `${path}.kind`)
+    yield* oneOf(json["status"], ["accepted"], `${path}.status`)
+
+    return yield* string(json["justification"], `${path}.justification`)
+  })
+
+const checkSuppressions = (json: JsonObject, path: string, reason: string | undefined): Read<void> =>
+  Result.flatMap(arrayOf(json["suppressions"], `${path}.suppressions`, readSuppression), (suppressions) => {
+    if (reason === undefined) {
+      return suppressions.length === 0 ? Result.void : fail(`${path}.suppressions`, "予定なしとしてクローズしていない指摘に抑制があります")
+    }
+
+    return suppressions.length === 1 && suppressions[0] === reason
+      ? Result.void
+      : fail(`${path}.suppressions`, "最後に予定なしとしてクローズした返信の理由を持つ抑制が1つではありません")
+  })
+
 const readFinding = (value: unknown, path: string, artifacts: Artifacts, criteria: ReadonlyArray<Criterion>): Read<Finding> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
@@ -213,13 +279,19 @@ const readFinding = (value: unknown, path: string, artifacts: Artifacts, criteri
     const physical = yield* object(location["physicalLocation"], `${locationPath}.physicalLocation`)
     const artifactLocation = yield* object(physical["artifactLocation"], `${locationPath}.physicalLocation.artifactLocation`)
 
-    return {
+    const finding = {
+      guid: yield* readGuid(json["guid"], `${path}.guid`),
       criterionId,
       level: yield* oneOf(json["level"], ["error", "warning", "note"], `${path}.level`),
       message: yield* readMessage(json["message"], `${path}.message`),
       artifactIndex: yield* snapshotAt(artifacts, artifactLocation["index"], `${locationPath}.physicalLocation.artifactLocation.index`),
-      region: yield* readRegion(physical["region"], `${locationPath}.physicalLocation.region`)
+      region: yield* readRegion(physical["region"], `${locationPath}.physicalLocation.region`),
+      replies: yield* readReplies(json, path)
     }
+
+    yield* checkSuppressions(json, path, notPlannedReason(finding))
+
+    return finding
   })
 
 const readLabel = (json: JsonObject, path: string): Read<{ readonly label?: string }> =>
@@ -319,6 +391,12 @@ const readRun = (log: JsonObject): Read<ReviewRun> =>
       criteria,
       artifacts: artifacts.artifacts,
       findings: yield* arrayOf(run["results"], `${RUN}.results`, (result, path) => readFinding(result, path, artifacts, criteria))
+    }
+
+    const repeated = record.findings.findIndex((finding, at) => record.findings.findIndex((other) => other.guid === finding.guid) !== at)
+
+    if (repeated !== -1) {
+      return yield* fail(`${RUN}.results[${repeated}].guid`, "前の指摘と同じです")
     }
 
     return diff

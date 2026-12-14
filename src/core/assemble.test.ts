@@ -2,10 +2,12 @@ import { differs, pass } from "@tanstack/oracles"
 import * as fc from "fast-check"
 import { assert, describe, expect, it } from "vitest"
 import { observeOutcome, oracleProperty } from "../layers/test/oracles.ts"
-import { assemble, planArtifacts, type Subject } from "./assemble.ts"
+import { assemble, guidFromBytes, planArtifacts, type Subject } from "./assemble.ts"
 import type { DiffChange } from "./diff-spec.ts"
 import type { FindingDraft } from "./findings.ts"
 import type { Manifest } from "./manifest.ts"
+
+const GUID = "2a2a2a2a-2a2a-4a2a-aa2a-2a2a2a2a2a2a"
 
 const STATUSES = ["added", "deleted", "modified", "renamed"] as const
 
@@ -256,6 +258,7 @@ describe("assemble", () => {
       plan,
       loaded: plan.needs.map((need) => Object.assign({ contents: "int main(void);\n" }, need)),
       findings: drafts,
+      guidBytes: Array.from({ length: 16 }, () => 0x2a),
       endTime: "2026-12-11T08:20:00.000Z",
       missing: ["naming"]
     })
@@ -269,7 +272,9 @@ describe("assemble", () => {
       successful: false,
       criteria: [{ id: "naming", shortDescription: "命名", completed: false, document }],
       artifacts: [{ side: undefined, path: "src/b.c", contents: "int main(void);\n" }],
-      findings: [{ criterionId: "naming", level: "error", message: "m", artifactIndex: 0, region: { startLine: 2 } }]
+      findings: [
+        { guid: GUID, criterionId: "naming", level: "error", message: "m", artifactIndex: 0, region: { startLine: 2 }, replies: [] }
+      ]
     })
   })
 
@@ -295,6 +300,7 @@ describe("assemble", () => {
       plan,
       loaded: plan.needs.map((need) => Object.assign({ contents: "" }, need)),
       findings: drafts,
+      guidBytes: Array.from({ length: 16 }, () => 0x2a),
       endTime: "2026-12-11T08:20:00.000Z",
       missing: []
     })
@@ -310,5 +316,12 @@ describe("assemble", () => {
     })
     assert(run.kind === "diff")
     expect(Object.keys(run.diff)).toStrictEqual(["before", "after", "pairs"])
+  })
+})
+
+describe("guidFromBytes", () => {
+  it("乱数のバイトを16進数の2桁ずつに並べ、UUIDのバージョンと変種(variant)の位を立てる", () => {
+    expect(guidFromBytes(Array.from({ length: 16 }, (_, at) => at))).toBe("00010203-0405-4607-8809-0a0b0c0d0e0f")
+    expect(guidFromBytes(Array.from({ length: 16 }, () => 0xff))).toBe("ffffffff-ffff-4fff-bfff-ffffffffffff")
   })
 })
