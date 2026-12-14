@@ -1,0 +1,34 @@
+# Changelog
+
+この拡張機能の利用者に関わる変更を書きます。書き方は[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)に従います。変更の種類の見出しは英語のまま、項目を日本語で書きます。
+
+安定版はまだリリースしていません。mainに変更が入るたびに、[GitHubのReleases](https://github.com/kkun84/swarm-review/releases)にプレリリースを出し、`.vsix`を添付します。プレリリースの変更はUnreleasedの節に書きます。
+
+## [Unreleased]
+
+### Added
+
+- チャットで`/swarm-review`を送ると、レビュー観点のMarkdownファイル(観点ファイル)1件につきサブエージェントを1体起動し、同時に最大10体でソースコードをレビューする([9512cb7](https://github.com/kkun84/swarm-review/commit/9512cb7))
+- 観点ファイルのフロントマターに、観点の題(`shortDescription`)と説明(`fullDescription`)と、詳しく説明したページ(`helpUri`)を書く([#37](https://github.com/kkun84/swarm-review/pull/37))
+- ファイルやフォルダのほか、GitやSVNのブランチ、コミット、リビジョン、未コミットの変更の差分をレビューする([#18](https://github.com/kkun84/swarm-review/pull/18)、[#29](https://github.com/kkun84/swarm-review/pull/29))
+- 差分のレビューでは、変更後の側の、変更された行にだけ指摘を出す([#19](https://github.com/kkun84/swarm-review/pull/19)、[#39](https://github.com/kkun84/swarm-review/pull/39))
+- 実行1回の結果を、レビュー時点のファイルの中身と一緒に、SARIF 2.1.0の1つのファイル(`.review-history/<実行ID>.sarif`)にしてワークスペースに保存する([#23](https://github.com/kkun84/swarm-review/pull/23)、[#26](https://github.com/kkun84/swarm-review/pull/26)、[#34](https://github.com/kkun84/swarm-review/pull/34))
+- レビュー中の作業ファイルをOSの一時フォルダに置き、終わったら消す([#34](https://github.com/kkun84/swarm-review/pull/34))
+- 「レビュー履歴」ビューに実行と指摘の付いたファイルを並べ、レビュー時点のコードを読み取り専用で開いて、指摘をエディタのコメントで見る。マルチルートのワークスペースではフォルダごとに並べる([9512cb7](https://github.com/kkun84/swarm-review/commit/9512cb7)、[#42](https://github.com/kkun84/swarm-review/pull/42))
+- 指摘のコメントは、書き手を道具の名前に、スレッドの見出しを観点名にし、レビューを終えた日時を出す([#44](https://github.com/kkun84/swarm-review/pull/44)、[#47](https://github.com/kkun84/swarm-review/pull/47))
+- 履歴の実行をクリックすると、実行の概要をMarkdownのプレビューで開く。結果ファイルを読み込めなかった時は、その理由を出す([#48](https://github.com/kkun84/swarm-review/pull/48))
+- 実行をゴミ箱に移して消す([#5](https://github.com/kkun84/swarm-review/pull/5))
+- 履歴ビューの歯車のボタンで、この拡張機能の設定を開く。拡張機能のコマンドはコマンドパレットに出さない([#14](https://github.com/kkun84/swarm-review/pull/14))
+- 履歴フォルダを設定`swarmReview.historyFolder`で変える([9512cb7](https://github.com/kkun84/swarm-review/commit/9512cb7))
+- レビュー結果を貼り付けてブラウザーで見る、1つのHTMLのビューアー(`dist/swarm-review-viewer.html`)を作る。名前を入れると、指摘に返信し、状態を変えられる。終わったら「レビュー結果をコピー」で持ち帰る。「表をコピー」で指摘と対応の一覧をタブ区切りでコピーし、Excelに貼る([#45](https://github.com/kkun84/swarm-review/pull/45)、[#46](https://github.com/kkun84/swarm-review/pull/46)、[#56](https://github.com/kkun84/swarm-review/pull/56)、[#58](https://github.com/kkun84/swarm-review/pull/58))
+- GitHubのプルリクエストをGitHub Actionsでレビューし、変更された行にレビューコメントを付けるアクション(`action.yml`)([#40](https://github.com/kkun84/swarm-review/pull/40))
+- Review Boardのレビュー依頼に、差分のレビューの指摘をレビューコメントとして投稿する([#41](https://github.com/kkun84/swarm-review/pull/41))
+- 書き出しスクリプトの`findings`で結果ファイルの指摘を読み、`reply`で指摘に返信する。状態の名前はGitHubのissueに合わせ、完了としてクローズ(`completed`)、予定なしとしてクローズ(`not_planned`、理由が要る)、再オープン(`open`)をする([#50](https://github.com/kkun84/swarm-review/pull/50)、[#51](https://github.com/kkun84/swarm-review/pull/51)、[#57](https://github.com/kkun84/swarm-review/pull/57))
+- 書き出しスクリプトの`table`で、指摘と対応の一覧を、Excelでそのまま開けるBOM付きのCSVに書き出す([#54](https://github.com/kkun84/swarm-review/pull/54))
+- VS Codeの指摘のコメントから返信する。返信欄の下の「完了としてクローズ」「予定なしとしてクローズ」(理由を書く)でクローズし、見出しの「再オープン」で戻す。履歴の実行の行に、対応を求める指摘の数を出す。結果ファイルをコピーし、ほかの人が返信した結果をクリップボードから取り込む([#52](https://github.com/kkun84/swarm-review/pull/52)、[#57](https://github.com/kkun84/swarm-review/pull/57)、[#62](https://github.com/kkun84/swarm-review/pull/62))
+- レビューした後に指摘の行が変わったか消えた指摘を、VS Codeのコメントの見出しと書き出しスクリプトの`findings`で古い指摘として示す。コメントの見出しの「今のファイルで開く」で、ワークスペースの今のファイルを指摘の行で開く。行が上下にずれただけなら、ずれた先の行で開く([#55](https://github.com/kkun84/swarm-review/pull/55))
+- チャットで`/swarm-review-respond`を送ると、結果ファイルの対応を求める指摘をソースコードで直し、何をしたかを指摘ごとに返信として結果ファイルに書き足す。古い指摘は直さず、今のコードを読んで分かったことを返信する([#53](https://github.com/kkun84/swarm-review/pull/53)、[#55](https://github.com/kkun84/swarm-review/pull/55))
+- mainに変更が入るたびに、`.vsix`を添付したプレリリースをGitHubのReleasesに出す。拡張機能のページの「変更履歴」に、この一覧を出す([#65](https://github.com/kkun84/swarm-review/pull/65))
+- 動作を試すための4種類のサンプルと、出るはずの指摘の一覧([#10](https://github.com/kkun84/swarm-review/pull/10))
+
+[Unreleased]: https://github.com/kkun84/swarm-review/commits/main/
