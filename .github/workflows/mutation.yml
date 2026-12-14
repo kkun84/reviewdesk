@@ -3,6 +3,7 @@
 # どちらも指標で、検出できなかったミュータントやgapがあっても失敗にしない。
 # 全件の実行は時間がかかるので、PRでは動かさず、1日1回と手動で動かし、スコアをジョブの概要に書く。
 # PRでは、ci.ymlが変更した行だけを動かす。
+# 全件の結果(.mutator)をActionsのキャッシュに残し、PRの変異テストが判定を使い回せるようにする。
 #
 # Actionsはタグではなくコミットのハッシュで固定する。更新はDependabotが行う。
 name: Mutation
@@ -32,19 +33,25 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
       - name: Install
         id: install
         run: pnpm install --frozen-lockfile
       - name: Mutation tests (all)
         run: |
-          pnpm mutation | tee "$RUNNER_TEMP/mutation.txt"
+          pnpm mutation --concurrency "$(nproc)" | tee "$RUNNER_TEMP/mutation.txt"
           {
             echo "### ミューテーションテスト（全件）"
             echo '```text'
             grep -E '^(mutants|Killed|score)' "$RUNNER_TEMP/mutation.txt" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: ${{ !cancelled() && steps.install.conclusion == 'success' }}
+        with:
+          path: |
+            .mutator
+            !.mutator/report
+          key: mutator-${{ github.ref }}-${{ github.run_id }}-${{ github.run_attempt }}
       # oracle-gaps自体が失敗(拒否や内部エラー)したら失敗にする。
       - name: Oracle gaps
         if: ${{ !cancelled() && steps.install.conclusion == 'success' }}

@@ -212,7 +212,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 カバレッジは、コードが実行されたことしか示さない。実装を書き換えてもテストが落ちない箇所を見つけるために、`@mizchi/mutator`で`core`と`services`の実装を1か所ずつ書き換え、単体テストと結合テストが落ちるかを確かめる。
 
 - 生き残りとスコアは指標として扱い、失敗にはしない。100%を強制すると、ミュータントを落とすためだけに実装をなぞるテストが増える
-- 全件の実行は時間がかかるので、毎回は動かさない。PRでは`--since`で変更した行と、変えたテストが届くコードだけを動かす。全件は1日1回の定期実行で動かし、スコアを記録する。作者の[運用の勧め](https://zenn.dev/mizchi/articles/mutation-test-quality)に従う
+- 全件の実行は時間がかかるので、毎回は動かさない。PRでは`--since`で変更した行と、変えたテストが届くコードだけを、マージの条件にしない別のジョブで動かす。全件は1日1回の定期実行で動かし、スコアを記録する。作者の[運用の勧め](https://zenn.dev/mizchi/articles/mutation-test-quality)に従う
 - 差分の外でアサーションを弱めた変更は、差分の実行では見つからない。mutatorは、前に検出していたテストを消した場合だけを差分の実行でも確かめる。それ以外は、定期実行のスコアの低下で気付く
 - `src/services/ports.ts`は対象から外す。サービスの識別子の文字列だけで、空にしても観測できない
 - 等価ミュータントは、理由を付けて`mutator.accepted.json`に記録する
@@ -226,6 +226,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 - 準備は、起動前に書くファイルで行う。ユーザー設定は`settings.json`に、開くファイルは一時的なワークスペースに書く。テストは`settings`、`files`、`openFolder`のオプションで指定する
 - 内部のデータで合否を決めたいテストは、E2Eではなく結合テストに書く
 - 起動のたびに一時的なユーザーデータを作る。パスは短くする。macOSではソケットのパスが約103文字までのためである
+- テストごとにVS Codeを起動するので、同じファイルのテストも並列に動かす(`fullyParallel`)。Playwrightはファイルの中のテストを既定では順に動かし、テストが1つのファイルにしか無いと、ワーカーを増やしても1つしか使わなかった。ワーカーの数はPlaywrightの既定(CPUの数の半分)にする。4コアの手元で、2つのワーカーで47秒が31秒になり、4つにしても28秒だった
 - `ELECTRON_RUN_AS_NODE`を外してから起動する。他のツールがこれを設定していると、VS CodeがNode.jsとして起動してしまう
 - 他の拡張は無効にする
 - ロケーターはroleとラベルで書き、VS Codeの画面の操作は`e2e/pages`にまとめる
@@ -266,8 +267,10 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 
 ## CI
 
-- LinuxとWindowsで、lint、型検査、テスト、ビルド、E2Eを動かす。有名な拡張の多くがこの2つを使っている。WindowsではNixが動かないので、Node.jsとpnpmを直接入れる。バージョンは`.node-version`と`package.json`の`packageManager`から読む。`engines.node`は`^24.22.3`の範囲にする。完全に固定すると、Node.jsを自前で用意するDependabotがインストールで止まるため。Linuxでは`scripts/check-env.ts`が、Nixの入れたNode.jsとpnpmがこの2つと一致することを検査する。こうして、バージョンを書く場所を`flake.lock`、`.node-version`、`package.json`に限り、食い違えばCIで落とす
-- PRでは、Linuxで変更した行のミューテーションテストを動かし、結果をジョブの概要に書く。全件のミューテーションテストとTanStack Oraclesのgapは、時間がかかるので`mutation.yml`で1日1回動かす
+- LinuxとWindowsで、lint、型検査、テスト、ビルド、E2Eを動かす。有名な拡張の多くがこの2つを使っている。WindowsではNixが動かないので、`pnpm/setup`でpnpmの単体の実行ファイルを入れ、そのpnpmでNode.jsを入れる。バージョンは`.node-version`と`package.json`の`packageManager`から読む。`pnpm/action-setup`と`actions/setup-node`の組み合わせは使わない。npmでpnpmを入れてから目的のバージョンに入れ替えるので、Windowsで20〜30秒かかっていた。`engines.node`は`^24.22.3`の範囲にする。完全に固定すると、Node.jsを自前で用意するDependabotがインストールで止まるため。Linuxでは`scripts/check-env.ts`が、Nixの入れたNode.jsとpnpmがこの2つと一致することを検査する。こうして、バージョンを書く場所を`flake.lock`、`.node-version`、`package.json`に限り、食い違えばCIで落とす
+- PRでは、Linuxで変更した行のミューテーションテストを動かし、結果をジョブの概要に書く。失敗にしない指標なので、マージの条件にしない別のジョブにし、検査とE2Eの結果を待たせない。ランナーのCPUの数だけ並列に動かす。mutatorの既定は半分である
+- 変異テストの結果(`.mutator`)はActionsのキャッシュに残す。mutatorは、コードと届くテストが変わっていないミュータントの判定を使い回す。PRでは、同じPRの前回の実行の結果か、無ければ`mutation.yml`がmainで残した全件の結果から始める。全件のミューテーションテストとTanStack Oraclesのgapは、時間がかかるので`mutation.yml`で1日1回動かす
+- Nixのパッケージはcache.nixos.orgから取り、Actionsのキャッシュには置かない。開発環境はnixpkgsのパッケージを並べるだけで、自前でビルドする物が無い。以前使っていた`magic-nix-cache-action`は、ストアのパスを1つずつActionsのキャッシュに上げる。2026年1月からのActionsのキャッシュの上限(リポジトリごとに1分200件)に当たり、後始末に最大12分かかったうえ、同じリポジトリの他のキャッシュも429で読めなくなっていた
 - CIは、手元の`pnpm check`がまとめて動かす検査を、1つずつのステップに分けて動かす。どの検査で落ちたかが一覧で分かる。`scripts/ci-steps.test.ts`が、`pnpm check`の検査がLinuxとWindowsのジョブに全部あることを確かめる
 - CodeQLと、プルリクエストで増える依存関係のレビューを動かす。既に入っている依存の`pnpm audit`は、週1回の定期実行で動かす。プルリクエストで動かすと、修正版の無い勧告が出たときに無関係な変更まで落ちる
 - Actionsは、タグではなくコミットのハッシュで固定する。リポジトリの設定（`.github/settings/`）でもハッシュでの固定を必須にする

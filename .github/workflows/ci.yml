@@ -1,9 +1,15 @@
 # 検査、テスト、ビルド、E2E。Linuxの検査のジョブが.vsixを作り、成果物に残す。
 #
 # Linuxでは、手元と同じNixの開発環境で動かす。WindowsではNixが動かないので、
-# .node-versionのバージョンのNode.jsと、packageManagerのバージョンのpnpmを直接入れる。
+# pnpm/setupで、packageManagerのバージョンのpnpmと、.node-versionのバージョンのNode.jsを入れる。
 # Linuxのcheck-envが、Nixのバージョンとこの2つが一致することを確かめている。
 # Gitのフック(lefthook)は手元でだけ入れる。CIでは設定が正しいかだけを確かめる。
+#
+# Nixのパッケージはcache.nixos.orgから取る。開発環境はnixpkgsのパッケージを並べるだけで、
+# 自前でビルドする物が無いので、Actionsのキャッシュに置いても速くならない。
+#
+# マージの条件は、変異テスト以外のジョブにする。変異テストは指標で、失敗にしないので、
+# 別のジョブにしてマージを待たせない。
 #
 # Actionsはタグではなくコミットのハッシュで固定する。更新はDependabotが行う。
 name: CI
@@ -25,7 +31,7 @@ jobs:
   check:
     name: check (Linux)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     defaults:
       run:
         shell: nix develop --command bash -euo pipefail {0}
@@ -33,12 +39,8 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # 変更した行のミューテーションテストが、比べる相手のブランチを使う。
-          fetch-depth: 0
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
       - name: Install
-        id: install
         run: |
           pnpm check-env
           pnpm install --frozen-lockfile
@@ -65,23 +67,60 @@ jobs:
           path: "*.vsix"
           archive: false
           if-no-files-found: error
-      # 変更した行のミューテーションテスト。結果は指標で、検出できなかったミュータントがあっても失敗にしない。
-      # 全件の実行は時間がかかるので、PRでは動かさず、mutation.ymlで1日1回動かす。
+
+  # 変更した行のミューテーションテスト。結果は指標で、検出できなかったミュータントがあっても失敗にしない。
+  # 全件の実行は時間がかかるので、PRでは動かさず、mutation.ymlで1日1回動かす。
+  # mutatorは前回の結果(.mutator)から、コードと届くテストが変わっていないミュータントの判定を使い回す。
+  # 同じPRの前回の実行の結果か、無ければmutation.ymlがmainで残した全件の結果から始める。
+  mutation:
+    name: mutation (changed lines)
+    if: github.event_name == 'pull_request'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: nix develop --command bash -euo pipefail {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          # 比べる相手のブランチの履歴が要る。
+          fetch-depth: 0
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        with:
+          path: |
+            .mutator
+            !.mutator/report
+          key: mutator-${{ github.ref }}-${{ github.run_id }}-${{ github.run_attempt }}
+          restore-keys: |
+            mutator-${{ github.ref }}-
+            mutator-refs/heads/main-
+      - name: Install
+        run: pnpm install --frozen-lockfile
+      # ランナーのCPUの数だけ並列に動かす。既定は半分。
       - name: Mutation tests (changed lines)
-        if: github.event_name == 'pull_request'
         run: |
-          pnpm exec mutator --since "origin/${GITHUB_BASE_REF}" --include-test-changes | tee "$RUNNER_TEMP/mutation.txt"
+          pnpm exec mutator --since "origin/${GITHUB_BASE_REF}" --include-test-changes --concurrency "$(nproc)" | tee "$RUNNER_TEMP/mutation.txt"
           {
             echo "### ミューテーションテスト（変更した行）"
             echo '```text'
             grep -E '^(mutants|Killed|score)' "$RUNNER_TEMP/mutation.txt" || true
             echo '```'
           } >> "$GITHUB_STEP_SUMMARY"
+      # 途中で止まっても、終わったミュータントの判定を次の実行に残す。
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: always()
+        with:
+          path: |
+            .mutator
+            !.mutator/report
+          key: mutator-${{ github.ref }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   e2e:
     name: e2e (Linux)
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: write
@@ -93,7 +132,6 @@ jobs:
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: E2E with the minimum supported VSCodium
@@ -108,7 +146,7 @@ jobs:
   windows:
     name: check (Windows)
     runs-on: windows-2025
-    timeout-minutes: 30
+    timeout-minutes: 15
     permissions:
       contents: read
       actions: write
@@ -116,11 +154,13 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: pnpm/action-setup@73e46992e05b19abd31f2f3c20e0e7370d762115 # v6.1.1
-      - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
+      # pnpmの単体の実行ファイルを入れ、そのpnpmでNode.jsを入れる。npmを経由しない。
+      # pnpmのストアはmainでだけ保存し、PRでは読むだけにする。
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
-          node-version-file: .node-version
-          cache: pnpm
+          install: false
+          cache: true
+          save-cache: ${{ github.event_name != 'pull_request' }}
       - name: Install
         run: pnpm install --frozen-lockfile
       # 手元のpnpm checkと同じ検査を、どこで落ちたかが分かるように1つずつ動かす。
@@ -148,13 +188,12 @@ jobs:
   nix:
     name: nix
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - uses: DeterminateSystems/magic-nix-cache-action@84c0677f58dcedf3b91f8223ce36a9ea5b3c84b7 # v15
       - name: nix flake check
         run: nix flake check --print-build-logs
       - name: shellcheck and actionlint
