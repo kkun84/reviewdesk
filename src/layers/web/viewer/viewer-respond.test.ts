@@ -12,7 +12,7 @@ import { CopyText, StampReply, ViewerMessage } from "./viewer-model.ts"
 const sarif = renderSarif(sampleRun)
 const guid = findingGuid(0)
 const time = "2026-12-13T01:00:00.000Z"
-const pasteBox = HtmlLocator.role("textbox", { name: "SARIFを貼り付ける" })
+const pasteBox = HtmlLocator.role("textbox", { name: "レビュー結果を貼り付ける" })
 const nameBox = HtmlLocator.role("textbox", { name: "あなたの名前" })
 const replyBox = HtmlLocator.role("textbox", { name: "返信" })
 const button = (name: string) => HtmlLocator.role("button", { name })
@@ -44,7 +44,7 @@ describe("Viewerで指摘に対応する", () => {
     })
   )
 
-  it.effect("予定なしとしてクローズすると、理由が返信として残り、対応が要る指摘が減り、コピーするSARIFに入る", () =>
+  it.effect("予定なしとしてクローズすると、理由が返信として残り、対応が要る指摘が減り、コピーするレビュー結果に入る", () =>
     Effect.gen(function* () {
       const reply = { time, author: { name: "suzuki", kind: "person" as const }, text: "仕様どおり。", state: "not_planned" as const }
       const updated = Result.getOrThrow(addReply(sarif, guid, reply)).text
@@ -67,12 +67,12 @@ describe("Viewerで指摘に対応する", () => {
         .toHaveValue("")
         .expect(button("再オープン"))
         .toExist()
-        .expect(Locator.text("返信はこのページの中だけにあります。SARIFをコピーして持ち帰ってください。"))
+        .expect(Locator.text("返信はこのページの中だけにあります。レビュー結果をコピーして持ち帰ってください。"))
         .toExist()
-        .click(button("SARIFをコピー"))
-        .expectExact(CopyText.make({ text: updated, target: "sarif" }))
-        .resolve(CopyText, ViewerMessage.Copied({ target: "sarif" }))
-        .expect(Locator.text("返信はこのページの中だけにあります。SARIFをコピーして持ち帰ってください。"))
+        .click(button("レビュー結果をコピー"))
+        .expectExact(CopyText.make({ text: updated, target: "result" }))
+        .resolve(CopyText, ViewerMessage.Copied({ target: "result" }))
+        .expect(Locator.text("返信はこのページの中だけにあります。レビュー結果をコピーして持ち帰ってください。"))
         .toBeAbsent()
     })
   )

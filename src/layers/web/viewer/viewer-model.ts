@@ -6,7 +6,7 @@ import { filesWithFindings } from "../../../core/run-view.ts"
 import { canRespond, replyOf, ResponseAction, type Draft } from "./discussion.ts"
 import { parseOnce } from "./parse-once.ts"
 
-const CopyTarget = Schema.Literals(["sarif", "table"])
+const CopyTarget = Schema.Literals(["result", "table"])
 
 type CopyTarget = typeof CopyTarget.Type
 
@@ -84,7 +84,7 @@ const tableOf = (text: string): string => {
 export const canRespondTo = (model: Model, guid: string, action: ResponseAction): boolean =>
   isLoaded(model) && canRespond(draftOf(model, guid), action)
 
-export const copied = (text: string, target: CopyTarget): string => (target === "sarif" ? text : tableOf(text))
+export const copied = (text: string, target: CopyTarget): string => (target === "result" ? text : tableOf(text))
 
 export const respond = (loaded: Loaded, guid: string, action: ResponseAction, time: string): Loaded => {
   const draft = draftOf(loaded, guid)

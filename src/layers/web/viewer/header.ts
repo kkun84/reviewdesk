@@ -41,7 +41,7 @@ export const CopyFailed = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, m
     .children(
       h.p.attr("role", "alert").children(texts.copyFailed),
       h.label(
-        model.copy.target === "sarif" ? texts.sarifText : texts.tableText,
+        model.copy.target === "result" ? texts.resultText : texts.tableText,
         h.textarea.attrs({ rows: "6", readonly: "" }).value(copied(model.text, model.copy.target))
       )
     )
@@ -58,7 +58,7 @@ export const Toolbar = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, run:
     ),
     h.button
       .attrs({ type: "button" })
-      .on("click", ViewerMessage.ClickedCopy({ target: "sarif" }))
+      .on("click", ViewerMessage.ClickedCopy({ target: "result" }))
       .children(texts.copy),
     h.button
       .attrs({ type: "button" })

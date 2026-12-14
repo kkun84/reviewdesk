@@ -82,7 +82,7 @@ export const Viewer = Html.component({
       onLoaded($.model, (loaded) => ({
         ...loaded,
         copy: { target, result: "copied" },
-        unsaved: loaded.unsaved && target !== "sarif"
+        unsaved: loaded.unsaved && target !== "result"
       })),
     FailedCopy: ($, { target }) => onLoaded($.model, (loaded) => ({ ...loaded, copy: { target, result: "failed" } })),
     ClickedOpenAnother: () => ViewerModel.Empty({ pasted: "", invalid: null })

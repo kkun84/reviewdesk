@@ -14,7 +14,7 @@ export interface Texts {
   readonly copyTable: string
   readonly copied: string
   readonly copyFailed: string
-  readonly sarifText: string
+  readonly resultText: string
   readonly tableText: string
   readonly author: string
   readonly needAuthor: string
@@ -44,15 +44,15 @@ export interface Texts {
 export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
   ja: {
     title: "swarm-reviewの結果",
-    intro: "レビューの結果のSARIFファイル(.review-history/<実行ID>.sarif)の中身を貼り付けてください。",
-    pasteLabel: "SARIFを貼り付ける",
+    intro: "結果ファイル(.review-history/<実行ID>.sarif)の中身を貼り付けてください。",
+    pasteLabel: "レビュー結果を貼り付ける",
     showPasted: "表示する",
     invalid: (reason) => `swarm-reviewの結果として読めません: ${reason}`,
-    copy: "SARIFをコピー",
+    copy: "レビュー結果をコピー",
     copyTable: "表をコピー",
     copied: "コピーしました。",
     copyFailed: "コピーできませんでした。下の欄の中身を選んでコピーしてください。",
-    sarifText: "SARIFの中身",
+    resultText: "レビュー結果の中身",
     tableText: "表の中身",
     author: "あなたの名前",
     needAuthor: "返信するには、上の欄に名前を入れてください。",
@@ -63,9 +63,9 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     change: { open: "再オープンした", completed: "完了としてクローズした", not_planned: "予定なしとしてクローズした" },
     agent: "エージェント",
     open: (count) => `対応が要る指摘 ${count}件`,
-    notSaved: "返信はこのページの中だけにあります。SARIFをコピーして持ち帰ってください。",
+    notSaved: "返信はこのページの中だけにあります。レビュー結果をコピーして持ち帰ってください。",
     respondFailed: (reason) => `返信を書き込めませんでした: ${reason}`,
-    openAnother: "別のSARIFを貼り付ける",
+    openAnother: "別のレビュー結果を貼り付ける",
     kind: { paths: "ファイル", diff: "差分" },
     counts: (findings, files) => `${findings}件 / ${files}ファイル`,
     stopped: "中断",
@@ -80,15 +80,15 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
   },
   en: {
     title: "swarm-review results",
-    intro: "Paste the contents of a review result SARIF file (.review-history/<run ID>.sarif).",
-    pasteLabel: "Paste SARIF",
+    intro: "Paste the contents of a result file (.review-history/<run ID>.sarif).",
+    pasteLabel: "Paste Review Result",
     showPasted: "Show",
     invalid: (reason) => `This is not a swarm-review result: ${reason}`,
-    copy: "Copy SARIF",
+    copy: "Copy Review Result",
     copyTable: "Copy Table",
     copied: "Copied.",
     copyFailed: "Could not copy. Select the contents of the box below and copy them.",
-    sarifText: "SARIF contents",
+    resultText: "Review result contents",
     tableText: "Table contents",
     author: "Your name",
     needAuthor: "Enter your name in the box above to reply.",
@@ -99,9 +99,9 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     change: { open: "Reopened", completed: "Closed as completed", not_planned: "Closed as not planned" },
     agent: "Agent",
     open: (count) => `${count} findings need action`,
-    notSaved: "Replies live only in this page. Copy the SARIF to take them back.",
+    notSaved: "Replies live only in this page. Copy the review result to take them back.",
     respondFailed: (reason) => `Could not add the reply: ${reason}`,
-    openAnother: "Paste another SARIF",
+    openAnother: "Paste Another Review Result",
     kind: { paths: "Files", diff: "Diff" },
     counts: (findings, files) => `${findings} findings / ${files} files`,
     stopped: "Stopped",
