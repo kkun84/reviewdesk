@@ -47,24 +47,55 @@ const replyComment = (reply: Reply): vscode.Comment => ({
   timestamp: new Date(reply.time)
 })
 
+const sentComments = new WeakMap<vscode.CommentThread, string>()
+
+const commentsKey = (run: ReviewRun, placed: PlacedFinding): string =>
+  JSON.stringify([
+    run.tool.name,
+    run.endTime,
+    placed.outOfRange,
+    placed.finding.message,
+    placed.finding.region,
+    stateOf(placed.finding),
+    placed.finding.replies
+  ])
+
+const commentsOf = (run: ReviewRun, placed: PlacedFinding): Array<vscode.Comment> => [
+  findingComment(run, placed),
+  ...placed.finding.replies.map((reply) => replyComment(reply))
+]
+
+export const updateThread = (thread: vscode.CommentThread, run: ReviewRun, placed: PlacedFinding): void => {
+  const state = stateOf(placed.finding)
+  const key = commentsKey(run, placed)
+  const resolved = state === "open" ? vscode.CommentThreadState.Unresolved : vscode.CommentThreadState.Resolved
+
+  thread.range = toRange(placed.range)
+
+  if (sentComments.get(thread) !== key) {
+    thread.comments = commentsOf(run, placed)
+    sentComments.set(thread, key)
+  }
+
+  if (thread.label !== placed.criterion) thread.label = placed.criterion
+
+  if (thread.contextValue !== state) thread.contextValue = state
+
+  if (thread.state !== resolved) thread.state = resolved
+}
+
 export const createThread = (
   controller: vscode.CommentController,
-  document: vscode.TextDocument,
+  uri: vscode.Uri,
   run: ReviewRun,
   placed: PlacedFinding
 ): vscode.CommentThread => {
-  const state = stateOf(placed.finding)
+  const comments = commentsOf(run, placed)
+  const thread = controller.createCommentThread(uri, toRange(placed.range), comments)
 
-  const thread = controller.createCommentThread(document.uri, toRange(placed.range), [
-    findingComment(run, placed),
-    ...placed.finding.replies.map((reply) => replyComment(reply))
-  ])
-
-  thread.canReply = true
-  thread.label = placed.criterion
-  thread.contextValue = state
-  thread.state = state === "open" ? vscode.CommentThreadState.Unresolved : vscode.CommentThreadState.Resolved
+  sentComments.set(thread, commentsKey(run, placed))
   thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded
+  updateThread(thread, run, placed)
 
   return thread
 }

@@ -71,6 +71,10 @@ export class Workbench {
     return this.window.locator(".editor-group-container.active .monaco-editor .view-lines").first()
   }
 
+  get commentThreads(): Locator {
+    return this.window.locator(".review-widget")
+  }
+
   commentThread(text: string | RegExp): Locator {
     return this.window.locator(".review-widget").filter({ hasText: text })
   }
