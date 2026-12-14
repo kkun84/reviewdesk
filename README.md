@@ -171,7 +171,7 @@ REVIEWBOARD_API_TOKEN=<トークン> node <スキルのフォルダ>/scripts/swa
 
 ## ブラウザーで結果を見る
 
-VS Codeが無い人にも結果を見せられるよう、結果ファイルをブラウザーで見るための、1つのHTMLファイルを用意しています。`pnpm build`で`dist/swarm-review-viewer.html`に作られます。このファイル1つを、静的なホスティングに置くか、配ってください。
+VS Codeが無い人にも結果を見せられるよう、結果ファイルをブラウザーで見るための、1つのHTMLファイル(`swarm-review-viewer.html`)を用意しています。[GitHubのReleases](https://github.com/kkun84/swarm-review/releases)からダウンロードできます(手元では`pnpm build`で`dist/swarm-review-viewer.html`に作られます)。このファイル1つを、静的なホスティングに置くか、配ってください。
 
 1. HTMLを開き、結果のファイル(`.review-history/<実行ID>.sarif`)の中身を貼り付けて「表示する」を押します
 2. 実行の概要と、指摘の付いたファイルが並びます。ファイルを選ぶと、レビュー時点のコードと、各行の指摘が出ます。差分のレビューでは、変更前と変更後の行を並べます
@@ -221,14 +221,14 @@ pnpm package         # プレリリースの.vsixを作る。バージョンはm
 
 ## リリース
 
-mainに変更が入るたびに、CIの検査を全部通った後で、[GitHubのReleases](https://github.com/kkun84/swarm-review/releases)にプレリリース(`v0.1.<mainのコミットの数>`)を出し、`.vsix`を添付します。Marketplaceには公開しません。安定版はまだ出していません。
+mainに変更が入るたびに、CIの検査を全部通った後で、[GitHubのReleases](https://github.com/kkun84/swarm-review/releases)にプレリリース(`v0.1.<mainのコミットの数>`)を出し、`.vsix`と`swarm-review-viewer.html`を添付します。Marketplaceには公開しません。安定版はまだ出していません。
 
 1. Releasesから、使いたいプレリリースの`.vsix`をダウンロードします
 2. VS Codeの拡張機能のビューの「…」から「VSIXからのインストール」を選び、ダウンロードしたファイルを選びます
 
 変更の一覧は[CHANGELOG.md](CHANGELOG.md)にあり、VS Codeの拡張機能のページの「変更履歴」にも出ます。各プレリリースのリリースノートには、前のプレリリースから増えた項目と、入ったプルリクエストの一覧が載ります。
 
-プルリクエストのCIでも、`check (Linux)`のジョブが作った`.vsix`がActionsの実行の成果物に残ります。zipに包んでいないので、ダウンロードしたファイルをそのままインストールできます。
+プルリクエストのCIでも、`check (Linux)`のジョブが作った`.vsix`と`swarm-review-viewer.html`がActionsの実行の成果物に残ります。zipに包んでいないので、ダウンロードしたファイルをそのまま使えます。
 
 ## 文書
 
