@@ -14,7 +14,7 @@ disable-model-invocation: true
 - 結果ファイル: swarm-reviewが履歴フォルダ(既定は`.review-history`)に保存した`<実行ID>.sarif`
 - ワークスペース: 結果ファイルの履歴フォルダがあるフォルダ。スクリプトはここを作業ディレクトリにして動かす
 - 書き出しスクリプト: このSKILL.mdと同じフォルダの`scripts/swarm-review.mjs`。Node.jsで動き、依存パッケージは要らない
-- 状態: 指摘ごとの`open`(未対応)、`fixed`(対応済み)、`dropped`(対応しない)。`dropped`には理由が付く
+- 状態: 指摘ごとの`open`(オープン)、`completed`(完了としてクローズ)、`not_planned`(予定なしとしてクローズ)。GitHubのissueと同じ。`not_planned`には理由が付く
 
 ## 手順
 
@@ -58,7 +58,7 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs findings <結果�
 - `requiresAction`が`true`の指摘
 - `level`が`note`で状態が`open`の指摘のうち、利用者が返信か依頼の文で直すよう求めたもの
 
-状態が`fixed`か`dropped`の指摘は直さない。古い指摘(`anchor`の`kind`が`outdated`か`deleted`)も直さず、今のコードを読んで分かったこと(もう直っている、別の所へ移ったなど)を返信する。状態は変えない。利用者の返信に直し方の指定があれば、それに従う。
+状態が`completed`か`not_planned`の指摘は直さない。古い指摘(`anchor`の`kind`が`outdated`か`deleted`)も直さず、今のコードを読んで分かったこと(もう直っている、別の所へ移ったなど)を返信する。状態は変えない。利用者の返信に直し方の指定があれば、それに従う。
 
 ### 直すファイル
 
@@ -70,18 +70,18 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs findings <結果�
 
 指摘1件ごとに、直すか、直さずに残すかを決める。
 
-- 直した: 何をどう直したかを1〜2文で返信し、状態を`fixed`にする
+- 直した: 何をどう直したかを1〜2文で返信し、状態を`completed`にする
 - 直せない、または直すと危ない(動きが大きく変わる、ほかの所への影響を確かめられない、利用者の判断が要るなど): 直さず、その理由を返信する。状態は変えず`open`のまま残す
 - 今のコードに指摘の内容が見当たらない: 直さず、今のコードを読んで分かったことを返信する。状態は変えない
 
 返信は次のとおり書く。`--agent`を必ず付ける。
 
 ```sh
-node <このスキルのフォルダ>/scripts/swarm-review.mjs reply --finding <guid> --author <このエージェントの名前> --agent --state fixed --message <何をしたか> <結果ファイル>
+node <このスキルのフォルダ>/scripts/swarm-review.mjs reply --finding <guid> --author <このエージェントの名前> --agent --state completed --message <何をしたか> <結果ファイル>
 node <このスキルのフォルダ>/scripts/swarm-review.mjs reply --finding <guid> --author <このエージェントの名前> --agent --message <直さなかった理由> <結果ファイル>
 ```
 
-`--state dropped`は使わない。対応しないと決めるのは利用者だけ。
+`--state not_planned`は使わない。予定なしとしてクローズすると決めるのは利用者だけ。
 
 ### 終える
 

@@ -310,7 +310,7 @@ describe("main のfindingsとreply", () => {
       "Copilot",
       "--agent",
       "--state",
-      "fixed",
+      "completed",
       "--message",
       "直した。",
       join(root, HISTORY)
@@ -326,10 +326,10 @@ describe("main のfindingsとreply", () => {
         resultFile: HISTORY,
         open: 0,
         guid,
-        reply: { author: { name: "Copilot", kind: "agent" }, text: "直した。", state: "fixed" }
+        reply: { author: { name: "Copilot", kind: "agent" }, text: "直した。", state: "completed" }
       }
     })
-    expect(after).toMatchObject({ exitCode: 0, output: { open: 0, findings: [{ state: "fixed", requiresAction: false }] } })
+    expect(after).toMatchObject({ exitCode: 0, output: { open: 0, findings: [{ state: "completed", requiresAction: false }] } })
   })
 
   it("tableで、指摘の一覧をCSVファイルに書き出す", async () => {
@@ -345,9 +345,20 @@ describe("main のfindingsとreply", () => {
   it("--agentを付けなければ、人の返信として書く", async () => {
     await write({ [HISTORY]: renderSarif(sampleRun) })
 
-    const replied = await cli("reply", "--finding", guid, "--author", "tanaka", "--state", "dropped", "--message", "仕様どおり", HISTORY)
+    const replied = await cli(
+      "reply",
+      "--finding",
+      guid,
+      "--author",
+      "tanaka",
+      "--state",
+      "not_planned",
+      "--message",
+      "仕様どおり",
+      HISTORY
+    )
 
-    expect(replied.output).toMatchObject({ reply: { author: { name: "tanaka", kind: "person" }, state: "dropped" } })
+    expect(replied.output).toMatchObject({ reply: { author: { name: "tanaka", kind: "person" }, state: "not_planned" } })
   })
 
   it("書けない返信と読めない結果ファイルは、終了コード1で理由を返す", async () => {

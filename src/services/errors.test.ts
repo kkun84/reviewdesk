@@ -44,7 +44,7 @@ describe("エラーの型", () => {
     ["NotPostable", new NotPostable({ errors: ["e"] }), { errors: ["e"] }],
     ["MissingApiToken", new MissingApiToken({ variable: "V" }), { variable: "V" }],
     ["ImportRejected", new ImportRejected({ file: "r.sarif", detail: "d" }), { file: "r.sarif", detail: "d" }],
-    ["MissingReplyText", new MissingReplyText({ dropping: true }), { dropping: true }],
+    ["MissingReplyText", new MissingReplyText({ notPlanned: true }), { notPlanned: true }],
     [
       "UnknownFindingsFile",
       new UnknownFindingsFile({ workDirectory: "w", findings: "findings/x.jsonl" }),

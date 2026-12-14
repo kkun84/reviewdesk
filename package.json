@@ -115,14 +115,14 @@
         "category": "%command.category%"
       },
       {
-        "command": "swarmReview.markFixed",
-        "title": "%command.markFixed.title%",
+        "command": "swarmReview.closeAsCompleted",
+        "title": "%command.closeAsCompleted.title%",
         "category": "%command.category%",
         "icon": "$(check)"
       },
       {
-        "command": "swarmReview.markDropped",
-        "title": "%command.markDropped.title%",
+        "command": "swarmReview.closeAsNotPlanned",
+        "title": "%command.closeAsNotPlanned.title%",
         "category": "%command.category%"
       },
       {
@@ -203,11 +203,11 @@
           "when": "false"
         },
         {
-          "command": "swarmReview.markFixed",
+          "command": "swarmReview.closeAsCompleted",
           "when": "false"
         },
         {
-          "command": "swarmReview.markDropped",
+          "command": "swarmReview.closeAsNotPlanned",
           "when": "false"
         },
         {
@@ -268,20 +268,20 @@
           "group": "inline@1"
         },
         {
-          "command": "swarmReview.markDropped",
+          "command": "swarmReview.closeAsNotPlanned",
           "when": "commentController == swarmReview && commentThread =~ /^open\\b/",
           "group": "inline@2"
         }
       ],
       "comments/commentThread/title": [
         {
-          "command": "swarmReview.markFixed",
+          "command": "swarmReview.closeAsCompleted",
           "when": "commentController == swarmReview && commentThread =~ /^open\\b/",
           "group": "inline@1"
         },
         {
           "command": "swarmReview.reopen",
-          "when": "commentController == swarmReview && commentThread =~ /^(fixed|dropped)\\b/",
+          "when": "commentController == swarmReview && commentThread =~ /^(completed|not_planned)\\b/",
           "group": "inline@1"
         },
         {

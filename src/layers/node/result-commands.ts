@@ -54,7 +54,7 @@ export const reply = ({ values, positionals }: Parsed, layer: Layer.Layer<FileSt
 
   if (author === undefined || author.trim() === "") return usage("--authorで書いた人の名前を指定してください")
 
-  if (state !== undefined && !isState(state)) return usage(`--stateはopen、fixed、droppedのどれかです: ${state}`)
+  if (state !== undefined && !isState(state)) return usage(`--stateはopen、completed、not_plannedのどれかです: ${state}`)
 
   if (message === undefined) return usage("--messageで返信の文を指定してください")
 
