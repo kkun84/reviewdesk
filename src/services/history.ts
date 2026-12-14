@@ -2,6 +2,7 @@ import { Array as Arr, Effect, Order } from "effect"
 import { parseSarif } from "../core/parse-run.ts"
 import { baseName, isDirectChild, joinPath } from "../core/paths.ts"
 import { isResultFile, RESULT_EXTENSION, type ReviewRun } from "../core/review-run.ts"
+import { runIdTime } from "../core/run-id.ts"
 import { decodeText } from "../core/text.ts"
 import { NotARun } from "./errors.ts"
 import { FileStore, Settings } from "./ports.ts"
@@ -10,7 +11,15 @@ export type RunEntry =
   | { readonly status: "complete"; readonly id: string; readonly file: string; readonly run: ReviewRun }
   | { readonly status: "invalid"; readonly id: string; readonly file: string; readonly reason: string }
 
-const newestFirst: Order.Order<RunEntry> = Order.flip(Order.mapInput(Order.String, (entry: RunEntry) => entry.id))
+const startedAt = (entry: RunEntry): number =>
+  entry.status === "complete" ? Date.parse(entry.run.startTime) : (runIdTime(entry.id)?.getTime() ?? Number.NEGATIVE_INFINITY)
+
+const newestFirst: Order.Order<RunEntry> = Order.flip(
+  Order.combine(
+    Order.mapInput(Order.Number, startedAt),
+    Order.mapInput(Order.String, (entry: RunEntry) => entry.id)
+  )
+)
 
 const runIdOf = (file: string): string => baseName(file).slice(0, -RESULT_EXTENSION.length)
 

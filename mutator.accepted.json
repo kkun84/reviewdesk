@@ -291,6 +291,10 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/run-state.ts:16:39 \"readManifest\" -> \"\""
   },
+  "6t3pxhta1u": {
+    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/run-id.ts:9:21 /(\\d{4})-(\\d{2})-(\\d{2})_(\\d{2})-(\\d{2})-(\\d{2})_/u -> /(\\d{4})-(\\d{2})-(\\d{2})_(\\d{2})-(\\d{2})-(\\d{2})_/"
+  },
   "7qeuuirov3": {
     "reason": "書き換える前にparseSarifで読めることを確かめているので、ここの読み取りは失敗せず、誤りの場所の文字列は出てこない",
     "where": "src/core/replies.ts:32:44 \"runs\" -> \"\""

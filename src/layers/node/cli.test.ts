@@ -81,7 +81,7 @@ describe("main", () => {
   })
 
   it("ワークスペース全体(.)をレビューした実行は、読み手が読め、作業フォルダは消える", async () => {
-    await write({ ".review-history/20261210T000000Z-0000.sarif": "{}" })
+    await write({ ".review-history/2026-12-10_00-00-00_0000.sarif": "{}" })
     const started = await begun("--criteria", "rc", ".")
     expect(started.output).toMatchObject({ ok: true, kind: "paths", targets: [""] })
     expect(started.workDirectory.startsWith(tmpdir())).toBe(true)
@@ -92,7 +92,7 @@ describe("main", () => {
     const finished = await cli("finish", started.workDirectory)
     expect(finished).toMatchObject({ exitCode: 0, output: { ok: true, findings: 1 } })
     assert("resultFile" in finished.output)
-    expect(finished.output.resultFile).toMatch(/^\.review-history\/\d{8}T\d{6}Z-[0-9a-f]{4}\.sarif$/u)
+    expect(finished.output.resultFile).toMatch(/^\.review-history\/\d{4}-\d{2}-\d{2}_\d{2}-\d{2}-\d{2}_[0-9a-f]{4}\.sarif$/u)
     expect(parseSarif(await readFile(join(root, finished.output.resultFile), "utf8")).ok).toBe(true)
     expect(await exists(started.workDirectory)).toBe(false)
   })
@@ -193,7 +193,7 @@ describe("main の絶対パス", () => {
   })
 })
 
-const RESULT = ".review-history/20261213T073503Z-e688.sarif"
+const RESULT = ".review-history/2026-12-13_07-35-03_e688.sarif"
 const SERVER = "https://rb.example.com"
 
 const resultFile = renderSarif({
@@ -294,7 +294,7 @@ describe("main のreview-board", () => {
 })
 
 describe("main のfindingsとreply", () => {
-  const HISTORY = ".review-history/20261213T073503Z-e688.sarif"
+  const HISTORY = ".review-history/2026-12-13_07-35-03_e688.sarif"
   const guid = findingGuid(0)
 
   it("replyで書いた状態と返信を、findingsで読める", async () => {

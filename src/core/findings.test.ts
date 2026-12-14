@@ -5,7 +5,7 @@ import type { Manifest } from "./manifest.ts"
 const criterion = { id: "naming", shortDescription: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }
 
 const paths: Manifest = {
-  runId: "20261211T081300Z-0001",
+  runId: "2026-12-11_08-13-00_0001",
   kind: "paths",
   startTime: "2026-12-11T08:13:00.000Z",
   historyFolder: ".review-history",
