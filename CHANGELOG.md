@@ -31,4 +31,8 @@
 - mainに変更が入るたびに、`.vsix`を添付したプレリリースをGitHubのReleasesに出す。拡張機能のページの「変更履歴」に、この一覧を出す([#65](https://github.com/kkun84/swarm-review/pull/65))
 - 動作を試すための4種類のサンプルと、出るはずの指摘の一覧([#10](https://github.com/kkun84/swarm-review/pull/10))
 
+### Changed
+
+- 「レビュー履歴」ビューの一覧は、読み直しのボタンを押さなくても、履歴フォルダの結果ファイルが増えた、変わった、消えた時と、履歴フォルダができた、消えた時に自動で読み直す。読み直しのボタンは無くした。設定`files.watcherExclude`で履歴フォルダを除外していると、一覧は自動で変わらない([#63](https://github.com/kkun84/swarm-review/pull/63))
+
 [Unreleased]: https://github.com/kkun84/swarm-review/commits/main/
