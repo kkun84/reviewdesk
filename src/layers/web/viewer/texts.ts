@@ -1,5 +1,6 @@
 import { Schema } from "effect"
-import type { Level, ReviewKind } from "../../../core/review-run.ts"
+import type { FindingState, Level, ReviewKind } from "../../../core/review-run.ts"
+import type { ResponseAction } from "./discussion.ts"
 
 export const Language = Schema.Literals(["ja", "en"])
 
@@ -10,9 +11,22 @@ export interface Texts {
   readonly showPasted: string
   readonly invalid: (reason: string) => string
   readonly copy: string
+  readonly copyTable: string
   readonly copied: string
   readonly copyFailed: string
   readonly sarifText: string
+  readonly tableText: string
+  readonly author: string
+  readonly needAuthor: string
+  readonly replyText: string
+  readonly replyPlaceholder: string
+  readonly action: Readonly<Record<ResponseAction, string>>
+  readonly state: Readonly<Record<FindingState, string>>
+  readonly change: Readonly<Record<FindingState, string>>
+  readonly agent: string
+  readonly open: (count: number) => string
+  readonly notSaved: string
+  readonly respondFailed: (reason: string) => string
   readonly openAnother: string
   readonly kind: Readonly<Record<ReviewKind, string>>
   readonly counts: (findings: number, files: number) => string
@@ -35,9 +49,22 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     showPasted: "表示する",
     invalid: (reason) => `swarm-reviewの結果として読めません: ${reason}`,
     copy: "SARIFをコピー",
+    copyTable: "表をコピー",
     copied: "コピーしました。",
     copyFailed: "コピーできませんでした。下の欄の中身を選んでコピーしてください。",
     sarifText: "SARIFの中身",
+    tableText: "表の中身",
+    author: "あなたの名前",
+    needAuthor: "返信するには、上の欄に名前を入れてください。",
+    replyText: "返信",
+    replyPlaceholder: "返信を書きます。対応しない時は理由を書きます。",
+    action: { reply: "返信", fixed: "対応済みにする", dropped: "対応しない", open: "未対応に戻す" },
+    state: { open: "未対応", fixed: "対応済み", dropped: "対応しない" },
+    change: { open: "未対応に戻した", fixed: "対応済みにした", dropped: "対応しないとした" },
+    agent: "エージェント",
+    open: (count) => `対応が要る指摘 ${count}件`,
+    notSaved: "返信はこのページの中だけにあります。SARIFをコピーして持ち帰ってください。",
+    respondFailed: (reason) => `返信を書き込めませんでした: ${reason}`,
     openAnother: "別のSARIFを貼り付ける",
     kind: { paths: "ファイル", diff: "差分" },
     counts: (findings, files) => `${findings}件 / ${files}ファイル`,
@@ -58,9 +85,22 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     showPasted: "Show",
     invalid: (reason) => `This is not a swarm-review result: ${reason}`,
     copy: "Copy SARIF",
+    copyTable: "Copy Table",
     copied: "Copied.",
     copyFailed: "Could not copy. Select the contents of the box below and copy them.",
     sarifText: "SARIF contents",
+    tableText: "Table contents",
+    author: "Your name",
+    needAuthor: "Enter your name in the box above to reply.",
+    replyText: "Reply",
+    replyPlaceholder: "Write a reply. To leave a finding unfixed, write the reason.",
+    action: { reply: "Reply", fixed: "Mark as Fixed", dropped: "Won't Fix", open: "Reopen" },
+    state: { open: "Not addressed", fixed: "Fixed", dropped: "Won't fix" },
+    change: { open: "Reopened", fixed: "Marked as fixed", dropped: "Marked as won't fix" },
+    agent: "Agent",
+    open: (count) => `${count} findings need action`,
+    notSaved: "Replies live only in this page. Copy the SARIF to take them back.",
+    respondFailed: (reason) => `Could not add the reply: ${reason}`,
     openAnother: "Paste another SARIF",
     kind: { paths: "Files", diff: "Diff" },
     counts: (findings, files) => `${findings} findings / ${files} files`,
