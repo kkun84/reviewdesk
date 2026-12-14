@@ -22,7 +22,7 @@ import { isWithin } from "./paths.ts"
 import {
   AUTHOR_KINDS,
   diffPair,
-  dropReason,
+  notPlannedReason,
   FINDING_STATES,
   SOURCE_ROOT,
   STATE_BASES,
@@ -217,8 +217,11 @@ const readReply = (value: unknown, path: string): Read<Reply> =>
     const text = yield* string((yield* object(json["message"], `${path}.message`))["text"], `${path}.message.text`)
     const state = yield* optional(json["state"], (v) => oneOf(v, FINDING_STATES, `${path}.state`))
 
-    if (text === "" && (state === undefined || state === "dropped")) {
-      return yield* fail(`${path}.message.text`, state === undefined ? "状態を変えない返信の文が空です" : "対応しない理由が空です")
+    if (text === "" && (state === undefined || state === "not_planned")) {
+      return yield* fail(
+        `${path}.message.text`,
+        state === undefined ? "状態を変えない返信の文が空です" : "予定なしとしてクローズする理由が空です"
+      )
     }
 
     return {
@@ -254,12 +257,12 @@ const readSuppression = (value: unknown, path: string): Read<string> =>
 const checkSuppressions = (json: JsonObject, path: string, reason: string | undefined): Read<void> =>
   Result.flatMap(arrayOf(json["suppressions"], `${path}.suppressions`, readSuppression), (suppressions) => {
     if (reason === undefined) {
-      return suppressions.length === 0 ? Result.void : fail(`${path}.suppressions`, "対応しないと決めていない指摘に抑制があります")
+      return suppressions.length === 0 ? Result.void : fail(`${path}.suppressions`, "予定なしとしてクローズしていない指摘に抑制があります")
     }
 
     return suppressions.length === 1 && suppressions[0] === reason
       ? Result.void
-      : fail(`${path}.suppressions`, "最後に対応しないとした返信の理由を持つ抑制が1つではありません")
+      : fail(`${path}.suppressions`, "最後に予定なしとしてクローズした返信の理由を持つ抑制が1つではありません")
   })
 
 const readFinding = (value: unknown, path: string, artifacts: Artifacts, criteria: ReadonlyArray<Criterion>): Read<Finding> =>
@@ -286,7 +289,7 @@ const readFinding = (value: unknown, path: string, artifacts: Artifacts, criteri
       replies: yield* readReplies(json, path)
     }
 
-    yield* checkSuppressions(json, path, dropReason(finding))
+    yield* checkSuppressions(json, path, notPlannedReason(finding))
 
     return finding
   })

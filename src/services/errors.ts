@@ -96,7 +96,7 @@ export class ImportRejected extends Schema.TaggedError<ImportRejected, { readonl
 }) {}
 
 export class MissingReplyText extends Schema.TaggedError<MissingReplyText, { readonly brand: unique symbol }>()("MissingReplyText", {
-  dropping: Schema.Boolean
+  notPlanned: Schema.Boolean
 }) {}
 
 export type BeginError = NoWorkspaceFolder | FileAccessFailed | NoCriteria | InvalidCriteria | InvalidTarget

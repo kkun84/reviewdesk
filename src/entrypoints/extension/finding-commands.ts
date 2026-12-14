@@ -19,8 +19,8 @@ const respond = (cache: RunCache, comments: FindingComments, id: string, { threa
       Effect.mapError(() => new InvalidCommandArguments({ command: id, detail: "not a finding thread" }))
     )
 
-    if (text.trim() === "" && (state === undefined || state === "dropped")) {
-      return yield* new MissingReplyText({ dropping: state === "dropped" })
+    if (text.trim() === "" && (state === undefined || state === "not_planned")) {
+      return yield* new MissingReplyText({ notPlanned: state === "not_planned" })
     }
 
     yield* inFolder(target.folder)(
@@ -49,8 +49,8 @@ const notify = (message: string): Effect.Effect<void> =>
 
 export const findingCommands = (cache: RunCache, comments: FindingComments): ReadonlyArray<Command> => [
   answer(cache, comments, "swarmReview.reply"),
-  resolve(cache, comments, "swarmReview.markFixed", "fixed"),
-  answer(cache, comments, "swarmReview.markDropped", "dropped"),
+  resolve(cache, comments, "swarmReview.closeAsCompleted", "completed"),
+  answer(cache, comments, "swarmReview.closeAsNotPlanned", "not_planned"),
   resolve(cache, comments, "swarmReview.reopen", "open"),
   defineCommand("swarmReview.copyRun", RunNodeArgs, ({ folder, entry }) =>
     inFolder(folder.key)(readResultText(entry.file)).pipe(

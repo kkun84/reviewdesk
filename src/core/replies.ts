@@ -5,7 +5,7 @@ import { parseSarif } from "./parse-run.ts"
 import { joinPath, normalizePath } from "./paths.ts"
 import { artifactContents } from "./run-view.ts"
 import {
-  dropReason,
+  notPlannedReason,
   replyJson,
   requiresAction,
   stateOf,
@@ -145,7 +145,7 @@ export type CurrentFiles = ReadonlyMap<string, string | undefined>
 
 export const findingViews = (run: ReviewRun, currents: CurrentFiles = new Map()): ReadonlyArray<FindingView> =>
   run.findings.map((finding) => {
-    const reason = dropReason(finding)
+    const reason = notPlannedReason(finding)
     const file = fileOf(run, run.artifacts[finding.artifactIndex])
 
     return {

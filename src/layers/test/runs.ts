@@ -49,10 +49,11 @@ const REPLY_TEXTS = ["", "直した。", "仕様どおりなので直さない�
 const rawReply: fc.Arbitrary<RawReply> = fc.record({
   agent: fc.boolean(),
   text: fc.constantFrom(...REPLY_TEXTS),
-  state: fc.constantFrom<FindingState | undefined>(undefined, "open", "fixed", "dropped")
+  state: fc.constantFrom<FindingState | undefined>(undefined, "open", "completed", "not_planned")
 })
 
-const replyText = (raw: RawReply): string => (raw.text === "" && (raw.state === undefined || raw.state === "dropped") ? "理由" : raw.text)
+const replyText = (raw: RawReply): string =>
+  raw.text === "" && (raw.state === undefined || raw.state === "not_planned") ? "理由" : raw.text
 
 export const findingGuid = (at: number): string => guidFromBytes(Array.from({ length: 16 }, (_, byte) => (at * 16 + byte) % 256))
 

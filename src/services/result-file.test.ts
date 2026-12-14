@@ -82,10 +82,10 @@ describe("replyToFinding", () => {
   it.effect("今の時刻で返信を足し、同じ結果ファイルを置き換える", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(NOW)
-      const replied = yield* replyToFinding({ resultFile: RESULT, guid, author: agent, text: "直した。", state: "fixed" })
+      const replied = yield* replyToFinding({ resultFile: RESULT, guid, author: agent, text: "直した。", state: "completed" })
       const { run, names } = yield* writtenRun
 
-      const reply = { time: "2026-12-14T01:02:03.000Z", author: agent, text: "直した。", state: "fixed" }
+      const reply = { time: "2026-12-14T01:02:03.000Z", author: agent, text: "直した。", state: "completed" }
 
       expect(replied).toStrictEqual({ open: 0, guid, reply })
       expect(names).toStrictEqual([RESULT])
@@ -127,7 +127,7 @@ describe("importReplies", () => {
     time: "2026-12-14T01:02:03.000Z",
     author: { name: "tanaka", kind: "person" as const },
     text: "対象外。",
-    state: "dropped" as const
+    state: "not_planned" as const
   }
 
   const [finding] = sampleRun.findings

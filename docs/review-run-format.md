@@ -157,7 +157,7 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 | `results[].level`                           | `error`、`warning`、`note`のどれか。意味は「指摘の重さ」                                                                                                                                                                                                                                                                                                                                                          |
 | `results[].message`                         | `text`だけを書く                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `results[].locations`                       | 要素は1つだけ。`artifactLocation.index`は`artifacts`の添字で、指す要素には`contents.text`がある                                                                                                                                                                                                                                                                                                                   |
-| `results[].suppressions`                    | 「対応しない」とした指摘は1要素(`kind`は`external`、`status`は`accepted`、`justification`は理由)。それ以外は空の配列                                                                                                                                                                                                                                                                                              |
+| `results[].suppressions`                    | 予定なしとしてクローズした指摘は1要素(`kind`は`external`、`status`は`accepted`、`justification`は理由)。それ以外は空の配列                                                                                                                                                                                                                                                                                        |
 | `results[].properties.reviewRun.replies`    | 返信がある時だけ書く。「返信と状態」                                                                                                                                                                                                                                                                                                                                                                              |
 | `region`                                    | 行と列は1始まり。`endColumn`は範囲の最後の文字の次の列。`startColumn`が無ければ行頭から、`endColumn`が無ければ終了行の末尾まで。`endLine`が無ければ`startLine`と同じ                                                                                                                                                                                                                                              |
 
@@ -185,9 +185,9 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 
 ## 返信と状態
 
-指摘の状態は、未対応(`open`)、対応済み(`fixed`)、対応しない(`dropped`)の3つである。返信が無ければ未対応で、状態を変えた返信があれば、そのうち最後の返信の状態になる。未対応として数えるのは、`error`と`warning`のうち状態が未対応の指摘である。
+指摘の状態は、オープン(`open`)、クローズ(完了)(`completed`)、クローズ(予定なし)(`not_planned`)の3つである。名前と値は、GitHubのissueの状態とクローズの理由(`state_reason`)に合わせる。返信が無ければオープンで、状態を変えた返信があれば、そのうち最後の返信の状態になる。対応が要る指摘として数えるのは、`error`と`warning`のうち状態がオープンの指摘である。
 
-返信は、対応しない理由と、誰がどう対応したかを残すために書く。宛先、通知、未読は無い。
+返信は、予定なしとしてクローズした理由と、誰がどう対応したかを残すために書く。宛先、通知、未読は無い。
 
 ```json
 {
@@ -218,13 +218,13 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
           "timeUtc": "2026-12-12T01:00:00.000Z",
           "author": { "name": "GitHub Copilot", "kind": "agent" },
           "message": { "text": "変数名をcountに変えた。" },
-          "state": "fixed"
+          "state": "completed"
         },
         {
           "timeUtc": "2026-12-12T02:30:00.000Z",
           "author": { "name": "suzuki", "kind": "person" },
           "message": { "text": "外部の仕様書の名前に合わせている。" },
-          "state": "dropped"
+          "state": "not_planned"
         }
       ]
     }
@@ -232,16 +232,16 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 }
 ```
 
-| 項目           | 決まり                                                                                                    |
-| -------------- | --------------------------------------------------------------------------------------------------------- |
-| `timeUtc`      | 返信を書いた時刻。SARIFの日時の形(§3.9)                                                                   |
-| `author.name`  | 書いた人の名前。人ならOSのユーザー名、エージェントならエージェントの名前                                  |
-| `author.kind`  | 人なら`person`、エージェントなら`agent`                                                                   |
-| `message.text` | 返信の文。書式の無い文で、`{`と`}`はそのまま書く。状態を変えない返信と、`dropped`にする返信では空にしない |
-| `state`        | 状態を変える時だけ書く。`open`、`fixed`、`dropped`のどれか                                                |
+| 項目           | 決まり                                                                                                        |
+| -------------- | ------------------------------------------------------------------------------------------------------------- |
+| `timeUtc`      | 返信を書いた時刻。SARIFの日時の形(§3.9)                                                                       |
+| `author.name`  | 書いた人の名前。人ならOSのユーザー名、エージェントならエージェントの名前                                      |
+| `author.kind`  | 人なら`person`、エージェントなら`agent`                                                                       |
+| `message.text` | 返信の文。書式の無い文で、`{`と`}`はそのまま書く。状態を変えない返信と、`not_planned`にする返信では空にしない |
+| `state`        | 状態を変える時だけ書く。`open`、`completed`、`not_planned`のどれか                                            |
 
 - 返信は書いた順に並べる。足す時は最後に足し、前の返信は書き換えない
-- 「対応しない」は`suppressions`でも表す。状態が`dropped`の指摘は、最後に`dropped`とした返信の文を理由(`justification`)にした要素を1つ持つ。それ以外の指摘の`suppressions`は空の配列である。MicrosoftのSARIF Viewerは`suppressions`のある指摘を既定で隠し、reviewdogは投稿しない
+- 予定なしとしてクローズしたことは`suppressions`でも表す。状態が`not_planned`の指摘は、最後に`not_planned`とした返信の文を理由(`justification`)にした要素を1つ持つ。それ以外の指摘の`suppressions`は空の配列である。MicrosoftのSARIF Viewerは`suppressions`のある指摘を既定で隠し、reviewdogは投稿しない
 - `status`の`underReview`は使わない。道具によって、抑制されていないと読むものと抑制済みと読むものがある
 - 実行をまたいだ指摘の突き合わせ(`baselineState`、`fingerprints`)はしない。AIの指摘は毎回文が変わり、同じ指摘かを確かめられない
 - 2つの結果ファイルの返信を合わせる時は、指摘の`guid`の並びが同じファイルだけを合わせる。同じ返信は1つにし、時刻の順に並べる
