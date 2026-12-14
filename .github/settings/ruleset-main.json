@@ -39,6 +39,7 @@
           { "context": "e2e (Linux)" },
           { "context": "check (Windows)" },
           { "context": "nix" },
+          { "context": "release notes" },
           { "context": "Analyze (actions)" },
           { "context": "Analyze (javascript-typescript)" },
           { "context": "dependency-review" }
