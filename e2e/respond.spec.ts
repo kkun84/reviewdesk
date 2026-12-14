@@ -1,7 +1,9 @@
 import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { Schema } from "effect"
+import type { Locator } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
+import type { Workbench } from "./pages/workbench.ts"
 import { reviewedWorkspace } from "./review-runs.ts"
 
 const MESSAGE = "tmp2は役割が読み取れない。"
@@ -102,19 +104,36 @@ test("書きかけの返信があるうちに他の人の返信が結果ファ�
   await expect(workbench.commentThreads).toHaveCount(1)
 })
 
-test("「Close as completed」でクローズし、「Reopen」で再オープンできる", async ({ workbench, workspace }) => {
-  const { view } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
+const expectState = async (workbench: Workbench, view: Locator, open: RegExp, change: string) => {
+  await expect(workbench.treeItem(view, open)).toBeVisible()
+  await expect(workbench.commentThread(MESSAGE).getByText(change, { exact: true })).toBeVisible()
+}
 
-  const press = async (button: string, open: RegExp, change: string) => {
-    await workbench.commentThread(MESSAGE).getByRole("button", { name: button }).click()
-    await expect(workbench.treeItem(view, open)).toBeVisible()
-    await expect(workbench.commentThread(MESSAGE).getByText(change, { exact: true })).toBeVisible()
-  }
+const closeAsCompleted = async (workbench: Workbench, text: string) => {
+  const { view, thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
 
-  await press("Close as completed", /· 0 open/u, "Closed as completed")
-  await press("Reopen", /· 1 open/u, "Reopened")
+  await workbench.reply(thread, text)
+  await thread.getByRole("button", { name: "Close as completed" }).click()
+  await expectState(workbench, view, /· 0 open/u, "Closed as completed")
+
+  return view
+}
+
+test("返信欄を空のまま「Close as completed」を押すとクローズし、見出しの「Reopen」で再オープンできる", async ({ workbench, workspace }) => {
+  const view = await closeAsCompleted(workbench, "")
+
+  await workbench.commentThread(MESSAGE).getByRole("button", { name: "Reopen" }).dispatchEvent("click")
+  await expectState(workbench, view, /· 1 open/u, "Reopened")
 
   expect((await savedResult(workspace)).replies).toStrictEqual([{ state: "completed" }, { state: "open" }])
+})
+
+test("返信欄に書いて「Close as completed」を押すと、その文がクローズのコメントとして残る", async ({ workbench, workspace }) => {
+  await closeAsCompleted(workbench, "名前をcountに直した。")
+
+  await expect(workbench.commentThread(MESSAGE).getByText("名前をcountに直した。")).toBeVisible()
+  expect(await savedResult(workspace)).toStrictEqual({ reasons: [], replies: [{ state: "completed" }] })
+  expect(await readFile(await resultFile(workspace), "utf8")).toContain("名前をcountに直した。")
 })
 
 test("実行の右クリックで結果をクリップボードにコピーし、書き足した結果を取り込める", async ({ editor, workbench, workspace }) => {
