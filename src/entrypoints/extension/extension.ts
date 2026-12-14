@@ -16,7 +16,7 @@ export const activate = (context: vscode.ExtensionContext): void => {
   const cache = new RunCache()
   const comments = findingComments(cache)
   context.subscriptions.push(
-    reviewDocuments(cache),
+    reviewDocuments(cache, comments),
     historyView(cache),
     comments.disposable,
     watchHistory(() => void runtime.runPromise(refresh(cache).pipe(reportFailures("swarmReview.refresh")))),
