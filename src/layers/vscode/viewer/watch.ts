@@ -5,12 +5,14 @@ import { workspaceFolders } from "../workspace.ts"
 
 const RELOAD_DELAY_MS = 300
 
-const pathInHistory = (root: vscode.Uri, uri: vscode.Uri): string | undefined => {
-  if (uri.path === root.path) {
+const pathInHistory = (history: string, uri: vscode.Uri): string | undefined => {
+  const relative = vscode.workspace.asRelativePath(uri, false)
+
+  if (relative === history) {
     return ""
   }
 
-  return uri.path.startsWith(`${root.path}/`) ? uri.path.slice(root.path.length + 1) : undefined
+  return relative.startsWith(`${history}/`) ? relative.slice(history.length + 1) : undefined
 }
 
 export const watchHistory = (reload: () => void): vscode.Disposable => {
@@ -31,11 +33,10 @@ export const watchHistory = (reload: () => void): vscode.Disposable => {
     unwatch()
     watchers = workspaceFolders().map((folder) => {
       const history = historyFolderOf(folder)
-      const root = vscode.Uri.joinPath(folder.uri, ...history.split("/"))
       const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, `${history}/**`))
 
       const onChange = (uri: vscode.Uri): void => {
-        const path = pathInHistory(root, uri)
+        const path = pathInHistory(history, uri)
 
         if (path !== undefined && affectsRunList(path)) {
           schedule()
