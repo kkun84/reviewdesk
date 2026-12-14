@@ -49,7 +49,7 @@ const notify = (message: string): Effect.Effect<void> =>
 
 export const findingCommands = (cache: RunCache, comments: FindingComments): ReadonlyArray<Command> => [
   answer(cache, comments, "swarmReview.reply"),
-  resolve(cache, comments, "swarmReview.closeAsCompleted", "completed"),
+  answer(cache, comments, "swarmReview.closeAsCompleted", "completed"),
   answer(cache, comments, "swarmReview.closeAsNotPlanned", "not_planned"),
   resolve(cache, comments, "swarmReview.reopen", "open"),
   defineCommand("swarmReview.copyRun", RunNodeArgs, ({ folder, entry }) =>

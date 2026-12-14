@@ -117,8 +117,7 @@
       {
         "command": "swarmReview.closeAsCompleted",
         "title": "%command.closeAsCompleted.title%",
-        "category": "%command.category%",
-        "icon": "$(check)"
+        "category": "%command.category%"
       },
       {
         "command": "swarmReview.closeAsNotPlanned",
@@ -268,17 +267,17 @@
           "group": "inline@1"
         },
         {
-          "command": "swarmReview.closeAsNotPlanned",
+          "command": "swarmReview.closeAsCompleted",
           "when": "commentController == swarmReview && commentThread =~ /^open\\b/",
           "group": "inline@2"
+        },
+        {
+          "command": "swarmReview.closeAsNotPlanned",
+          "when": "commentController == swarmReview && commentThread =~ /^open\\b/",
+          "group": "inline@3"
         }
       ],
       "comments/commentThread/title": [
-        {
-          "command": "swarmReview.closeAsCompleted",
-          "when": "commentController == swarmReview && commentThread =~ /^open\\b/",
-          "group": "inline@1"
-        },
         {
           "command": "swarmReview.reopen",
           "when": "commentController == swarmReview && commentThread =~ /^(completed|not_planned)\\b/",
