@@ -1,6 +1,5 @@
 import { Effect, Result } from "effect"
 import type { Read } from "../core/json-reader.ts"
-import { parseSarif } from "../core/parse-run.ts"
 import {
   commentsFor,
   commentTargets,
@@ -13,9 +12,9 @@ import {
   type DiffComment,
   type ReviewBoardFile
 } from "../core/review-board.ts"
-import { decodeText } from "../core/text.ts"
-import { DraftReviewExists, InvalidResultFile, NotPostable, ReviewBoardRequestFailed, type ReviewBoardError } from "./errors.ts"
+import { DraftReviewExists, NotPostable, ReviewBoardRequestFailed, type ReviewBoardError } from "./errors.ts"
 import { FileStore, ReviewBoardApi, type ApiRequest } from "./ports.ts"
+import { loadRun } from "./result-file.ts"
 
 interface ReviewBoardPost {
   readonly reviewRequest: number
@@ -90,12 +89,6 @@ const ensureNoDraft = Effect.fn("ensureNoDraft")(function* (reviewRequest: numbe
   return yield* reply.status === NOT_FOUND
     ? Effect.void
     : Effect.fail(isOk(reply.status) ? new DraftReviewExists({ reviewRequest }) : failed(request, reply.status, reply.text))
-})
-
-const loadRun = Effect.fn("loadRun")(function* (file: string) {
-  const parsed = parseSarif(decodeText(yield* (yield* FileStore).read(file)))
-
-  return parsed.ok ? parsed.run : yield* new InvalidResultFile({ file, detail: parsed.reason })
 })
 
 const planComments = Effect.fn("planComments")(function* (options: ReviewBoardPost) {

@@ -1,7 +1,17 @@
 import { Order, Result } from "effect"
 import { array, fail, isObject, object, parseJson, type JsonObject, type Read } from "./json-reader.ts"
 import { parseSarif } from "./parse-run.ts"
-import { replyJson, requiresAction, suppressionsJson, type Reply, type ReviewRun } from "./review-run.ts"
+import {
+  dropReason,
+  replyJson,
+  requiresAction,
+  stateOf,
+  suppressionsJson,
+  type FindingState,
+  type Level,
+  type Reply,
+  type ReviewRun
+} from "./review-run.ts"
 
 const RUN = "runs[0]"
 
@@ -26,7 +36,12 @@ const withReplies = (result: JsonObject, replies: ReadonlyArray<Reply>): JsonObj
   }
 }
 
-const rewrite = (text: string, repliesAt: (at: number) => ReadonlyArray<Reply>): Read<string> =>
+export interface Rewritten {
+  readonly text: string
+  readonly run: ReviewRun
+}
+
+const rewrite = (text: string, repliesAt: (at: number) => ReadonlyArray<Reply>): Read<Rewritten> =>
   Result.gen(function* () {
     const log = yield* object(yield* parseJson(text, "結果ファイル"), "結果ファイル")
     const runs = yield* array(log["runs"], "runs")
@@ -38,12 +53,11 @@ const rewrite = (text: string, repliesAt: (at: number) => ReadonlyArray<Reply>):
     )
 
     const output = `${JSON.stringify({ ...log, runs: [{ ...run, results: rewritten }, ...runs.slice(1)] }, undefined, 2)}\n`
-    yield* parsed(output, "書き換えた結果ファイル")
 
-    return output
+    return { text: output, run: yield* parsed(output, "書き換えた結果ファイル") }
   })
 
-export const addReply = (text: string, guid: string, reply: Reply): Read<string> =>
+export const addReply = (text: string, guid: string, reply: Reply): Read<Rewritten> =>
   Result.gen(function* () {
     const { findings } = yield* parsed(text, "結果ファイル")
     const target = findings.findIndex((finding) => finding.guid === guid)
@@ -69,7 +83,7 @@ const mergedReplies = (local: ReadonlyArray<Reply>, incoming: ReadonlyArray<Repl
 
 const guidsOf = (run: ReviewRun): string => run.findings.map((finding) => finding.guid).join(",")
 
-export const mergeReplies = (local: string, incoming: string): Read<string> =>
+export const mergeReplies = (local: string, incoming: string): Read<Rewritten> =>
   Result.gen(function* () {
     const base = yield* parsed(local, "手元の結果ファイル")
     const other = yield* parsed(incoming, "取り込む結果ファイル")
@@ -82,3 +96,36 @@ export const mergeReplies = (local: string, incoming: string): Read<string> =>
   })
 
 export const openCount = (run: ReviewRun): number => run.findings.filter((finding) => requiresAction(finding)).length
+
+export interface FindingView {
+  readonly guid: string
+  readonly file: string
+  readonly startLine: number
+  readonly endLine: number
+  readonly criterion: string
+  readonly level: Level
+  readonly message: string
+  readonly state: FindingState
+  readonly reason?: string
+  readonly requiresAction: boolean
+  readonly replies: ReadonlyArray<Reply>
+}
+
+export const findingViews = (run: ReviewRun): ReadonlyArray<FindingView> =>
+  run.findings.map((finding) => {
+    const reason = dropReason(finding)
+
+    return {
+      guid: finding.guid,
+      file: run.artifacts[finding.artifactIndex]?.path ?? "",
+      startLine: finding.region.startLine,
+      endLine: finding.region.endLine ?? finding.region.startLine,
+      criterion: finding.criterionId,
+      level: finding.level,
+      message: finding.message,
+      state: stateOf(finding),
+      ...(reason === undefined ? {} : { reason }),
+      requiresAction: requiresAction(finding),
+      replies: finding.replies
+    }
+  })
