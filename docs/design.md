@@ -83,17 +83,17 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 
 ## 機能の組み立て
 
-| 部分           | 置き場所                                                   | 役割                                                                 |
-| -------------- | ---------------------------------------------------------- | -------------------------------------------------------------------- |
-| 保存形式       | `core/review-run.ts`、`core/parse-run.ts`                  | `ReviewRun`と結果ファイルの相互変換と検証                            |
-| 作業状態       | `core/manifest.ts`、`core/findings.ts`、`core/assemble.ts` | レビュー中の割り振りと、サブエージェントの指摘の検証とまとめ         |
-| 始める・終える | `services/begin-run.ts`、`services/finish-run.ts`          | スキルの書き出しスクリプトの`begin`、`check`、`finish`               |
-| 履歴を読む     | `services/history.ts`                                      | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる   |
-| Review Board   | `core/review-board.ts`、`services/review-board.ts`         | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿 |
-| 対応の記録     | `core/replies.ts`、`services/result-file.ts`               | スキルの書き出しスクリプトの`findings`と`reply`。返信と状態を足す    |
-| ファイル       | `services/ports.ts`の`FileStore`                           | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する |
-| 表示の変換     | `core/run-view.ts`、`core/run-overview.ts`                 | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置、概要を作る   |
-| ビューアー     | `layers/vscode/viewer`                                     | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー                 |
+| 部分           | 置き場所                                                            | 役割                                                                        |
+| -------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------- |
+| 保存形式       | `core/review-run.ts`、`core/parse-run.ts`                           | `ReviewRun`と結果ファイルの相互変換と検証                                   |
+| 作業状態       | `core/manifest.ts`、`core/findings.ts`、`core/assemble.ts`          | レビュー中の割り振りと、サブエージェントの指摘の検証とまとめ                |
+| 始める・終える | `services/begin-run.ts`、`services/finish-run.ts`                   | スキルの書き出しスクリプトの`begin`、`check`、`finish`                      |
+| 履歴を読む     | `services/history.ts`                                               | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる          |
+| Review Board   | `core/review-board.ts`、`services/review-board.ts`                  | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿        |
+| 対応の記録     | `core/replies.ts`、`services/result-file.ts`                        | スクリプトの`findings`と`reply`、拡張機能の返信と取り込み。返信と状態を足す |
+| ファイル       | `services/ports.ts`の`FileStore`                                    | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する        |
+| 表示の変換     | `core/run-view.ts`、`core/run-overview.ts`                          | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置、概要を作る          |
+| ビューアー     | `layers/vscode/viewer`、`entrypoints/extension/finding-commands.ts` | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー、返信と状態のコマンド  |
 
 ### スキルと書き出しスクリプト
 
@@ -149,7 +149,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 - 結果ファイルには、指摘の付いたファイルと変更だけが入る。そのため、概要に出せるのも指摘の付いたファイルだけで、指摘の無いファイルや変更の数は出さない。レビューの対象のファイルを全て出すには、書き手が対象のファイルを`artifacts`に書く必要がある
 - 概要は`swarm-review:`スキームの仮想のMarkdown文書(`layers/vscode/viewer/run-overview.ts`)で、組み込みのMarkdownのプレビュー(`markdown.showPreview`)で、実行ごとに固定したプレビューとして開く。VS CodeのUXガイドラインは、Webviewを本当に必要な時だけに使うよう求めている。組み込みのプレビューなら、配色のテーマ、検索、スクリーンリーダーへの対応を自前で作らずに済み、利用者が編集することも無い。値は`core/run-overview.ts`で作り、Markdownの記号は`core/markdown.ts`で打ち消してから埋め込む
 - 概要のファイルの名前は、そのファイルのスナップショットへの相対リンクにする。Markdownのプレビューは、`http`、`https`、`mailto`、`vscode`以外のスキームのリンクと`command:`のリンクを開かず、相対リンクだけを、文書のURIを基準に解決して`vscode.open`で開く。`#L6`のフラグメントがあれば、その行を選んで開く。`vscode://`の拡張のURIハンドラーは、開く前に確認のダイアログを出すので使わない。差分のレビューのリンクは変更後の文書を1つだけ開き、差分ビューはツリーから開く
-- 指摘はComments APIのスレッドで表示し、返信はできなくする(`canReply = false`)。各欄にはComments APIの意味どおりの値を入れる。コメントの書き手(`author.name`)は指摘を書いた道具の名前(結果ファイルの`tool.driver.name`)、スレッドの`label`はスレッドの主題である観点の`shortDescription`、コメントの`label`は指摘のレベル、本文は指摘の文、`timestamp`はレビューを終えた時刻(結果ファイルの`invocations[0].endTimeUtc`)にする。GitHubで、Copilotのレビューのコメントの書き手が観点ではなく「Copilot」になるのと同じ考え方である。コメントパネルは書き手と本文を出し、スレッドの`label`を出さないので、パネルの行には観点名が出ない。パネルに出すために観点名を別の欄へ入れることはしない。コメントの日時を終えた時刻にするのは、コメントの日時は書いた時刻で、道具の指摘はレビューを終えた時に結果ファイルとして出るためである。SARIFの`result.provenance.firstDetectionTimeUtc`は、実行をまたいで同じ指摘を突き合わせる時に書く項目で、今は書かない。Sarif.Multitoolの突き合わせも、`provenance`の無い指摘を見つけた時刻を`invocations[0].endTimeUtc`(無ければ`startTimeUtc`)とする。スレッドは文書を開いた時に作り、閉じた時に消す。開いていない実行の指摘がコメントパネルに並ばないようにするため。範囲の端を見せるために、装飾も付ける
+- 指摘はComments APIのスレッドで表示し、返信の欄を付ける(`canReply = true`)。各欄にはComments APIの意味どおりの値を入れる。コメントの書き手(`author.name`)は指摘を書いた道具の名前(結果ファイルの`tool.driver.name`)、スレッドの`label`はスレッドの主題である観点の`shortDescription`、コメントの`label`は指摘のレベルと状態(「警告 · 未対応」)、本文は指摘の文、`timestamp`はレビューを終えた時刻(結果ファイルの`invocations[0].endTimeUtc`)にする。GitHubで、Copilotのレビューのコメントの書き手が観点ではなく「Copilot」になるのと同じ考え方である。コメントパネルは書き手と本文を出し、スレッドの`label`を出さないので、パネルの行には観点名が出ない。パネルに出すために観点名を別の欄へ入れることはしない。コメントの日時を終えた時刻にするのは、コメントの日時は書いた時刻で、道具の指摘はレビューを終えた時に結果ファイルとして出るためである。SARIFの`result.provenance.firstDetectionTimeUtc`は、実行をまたいで同じ指摘を突き合わせる時に書く項目で、今は書かない。Sarif.Multitoolの突き合わせも、`provenance`の無い指摘を見つけた時刻を`invocations[0].endTimeUtc`(無ければ`startTimeUtc`)とする。スレッドは文書を開いた時に作り、閉じた時に消す。開いていない実行の指摘がコメントパネルに並ばないようにするため。範囲の端を見せるために、装飾も付ける
 - 差分のレビューで変更の組にあるファイルは`vscode.diff`で開き、変更後の側の文書に指摘のスレッドを作る。組に無いファイルは1つの文書として開く
 - 履歴ルートを`FileSystemWatcher`で見張り、直下の`.sarif`のファイルが増減したら読み直す。書き手は`.sarif.tmp`に書いてから名前を変えるので、書きかけの結果は一覧に出ない
 - マルチルートのワークスペースでは、フォルダごとに履歴を読み、見張る。ツリーは、フォルダが2つ以上ある時だけフォルダの節を挟む。読み直しには世代の番号を付け、古い読み込みの結果で新しい結果を上書きしない

@@ -1,8 +1,10 @@
 import * as vscode from "vscode"
-import type { Finding, ReviewRun } from "../../../core/review-run.ts"
-import { artifactContents, placeFindings, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
+import { Effect } from "effect"
+import type { ReviewRun } from "../../../core/review-run.ts"
+import { artifactContents, placeFindings, type PlacedFinding } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
 import { parseDocumentUri, resolveLocation, runLocations, SCHEME, type DocumentRef } from "./document-uri.ts"
+import { createThread, toRange, updateThread, type FindingTarget } from "./finding-thread.ts"
 import type { RunCache } from "./run-cache.ts"
 import { overviewMarkdown, overviewTitle } from "./run-overview.ts"
 
@@ -72,7 +74,7 @@ const readOnly = (uri: vscode.Uri): never => {
   throw vscode.FileSystemError.NoPermissions(uri)
 }
 
-export const reviewDocuments = (cache: RunCache): vscode.Disposable => {
+export const reviewDocuments = (cache: RunCache, comments: Pick<FindingComments, "prepare">): vscode.Disposable => {
   const changed = new vscode.EventEmitter<Array<vscode.FileChangeEvent>>()
   let stamp = Date.now()
 
@@ -115,10 +117,12 @@ export const reviewDocuments = (cache: RunCache): vscode.Disposable => {
 
       return [...node.entries]
     },
-    readFile: (uri) => {
+    readFile: async (uri) => {
       const node = lookup(uri)
 
       if (node.type !== vscode.FileType.File) throw vscode.FileSystemError.FileIsADirectory(uri)
+
+      await comments.prepare(uri)
 
       return encoder.encode(node.contents)
     },
@@ -138,45 +142,63 @@ export const reviewDocuments = (cache: RunCache): vscode.Disposable => {
 const placedOf = (run: ReviewRun, artifact: number | null): ReadonlyArray<PlacedFinding> =>
   artifact === null ? [] : placeFindings(run, artifact)
 
-const toRange = (range: TextRange): vscode.Range =>
-  new vscode.Range(range.startLine, range.startCharacter, range.endLine, range.endCharacter)
-
-const levelLabel = (finding: Finding): string =>
-  ({ error: vscode.l10n.t("Error"), warning: vscode.l10n.t("Warning"), note: vscode.l10n.t("Note") })[finding.level]
-
-const createThread = (
-  controller: vscode.CommentController,
-  document: vscode.TextDocument,
-  run: ReviewRun,
-  placed: PlacedFinding
-): vscode.CommentThread => {
-  const { finding, criterion, range, outOfRange } = placed
-
-  const body = new vscode.MarkdownString().appendText(
-    outOfRange
-      ? `${vscode.l10n.t("(The recorded position is outside this file: line {0})", finding.region.startLine)}\n\n${finding.message}`
-      : finding.message
-  )
-
-  const comment: vscode.Comment = {
-    author: { name: run.tool.name },
-    body,
-    mode: vscode.CommentMode.Preview,
-    label: levelLabel(finding),
-    timestamp: new Date(run.endTime)
-  }
-
-  const thread = controller.createCommentThread(document.uri, toRange(range), [comment])
-  thread.canReply = false
-  thread.label = criterion
-  thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded
-
-  return thread
+export interface FindingComments {
+  readonly disposable: vscode.Disposable
+  readonly targets: ReadonlyMap<vscode.CommentThread, FindingTarget>
+  readonly prepare: (uri: vscode.Uri) => Promise<void>
 }
 
-export const findingComments = (cache: RunCache): vscode.Disposable => {
+const THREAD_CHANGES_SENT_WITHIN_MS = 200
+
+const settle = (): Promise<void> => Effect.runPromise(Effect.sleep(THREAD_CHANGES_SENT_WITHIN_MS))
+
+interface Located {
+  readonly artifact: number | null
+  readonly folder: string
+  readonly file: string
+  readonly run: ReviewRun
+}
+
+interface SyncedThreads {
+  readonly next: ReadonlyMap<string, vscode.CommentThread>
+  readonly created: boolean
+}
+
+const syncThreads = (
+  controller: vscode.CommentController,
+  uri: vscode.Uri,
+  found: Located,
+  shown: ReadonlyMap<string, vscode.CommentThread>,
+  targets: Map<vscode.CommentThread, FindingTarget>
+): SyncedThreads => {
+  const next = new Map<string, vscode.CommentThread>()
+  let created = false
+
+  for (const placed of placedOf(found.run, found.artifact)) {
+    const existing = shown.get(placed.finding.guid)
+    const thread = existing ?? createThread(controller, uri, found.run, placed)
+
+    if (existing === undefined) created = true
+    else updateThread(existing, found.run, placed)
+
+    targets.set(thread, { folder: found.folder, file: found.file, guid: placed.finding.guid })
+    next.set(placed.finding.guid, thread)
+  }
+
+  for (const [guid, thread] of shown) {
+    if (next.has(guid)) continue
+
+    targets.delete(thread)
+    thread.dispose()
+  }
+
+  return { next, created }
+}
+
+export const findingComments = (cache: RunCache): FindingComments => {
   const controller = vscode.comments.createCommentController("swarmReview", vscode.l10n.t("Swarm Review"))
-  const threads = new Map<string, { readonly key: string; readonly threads: ReadonlyArray<vscode.CommentThread> }>()
+  const threads = new Map<string, ReadonlyMap<string, vscode.CommentThread>>()
+  const targets = new Map<vscode.CommentThread, FindingTarget>()
 
   const decoration = vscode.window.createTextEditorDecorationType({
     backgroundColor: new vscode.ThemeColor("editor.rangeHighlightBackground"),
@@ -185,40 +207,43 @@ export const findingComments = (cache: RunCache): vscode.Disposable => {
     borderWidth: "1px"
   })
 
-  const located = (document: vscode.TextDocument): { readonly artifact: number | null; readonly run: ReviewRun } | undefined => {
-    const ref = parseDocumentUri(document.uri)
-    const run = ref?.kind === "file" ? cache.run(ref.folder, ref.id) : undefined
-    const artifact = run === undefined || ref?.kind !== "file" ? undefined : resolveLocation(run, ref)
+  const located = (uri: vscode.Uri): Located | undefined => {
+    const ref = parseDocumentUri(uri)
+    const entry = ref?.kind === "file" ? cache.entry(ref.folder, ref.id) : undefined
 
-    return run === undefined || artifact === undefined ? undefined : { artifact, run }
+    if (ref?.kind !== "file" || entry?.status !== "complete") return undefined
+
+    const artifact = resolveLocation(entry.run, ref)
+
+    return artifact === undefined ? undefined : { artifact, folder: ref.folder, file: entry.file, run: entry.run }
   }
 
-  const hide = (document: vscode.TextDocument): void => {
-    for (const thread of threads.get(document.uri.toString())?.threads ?? []) {
+  const hide = (uri: vscode.Uri): void => {
+    for (const thread of threads.get(uri.toString())?.values() ?? []) {
+      targets.delete(thread)
       thread.dispose()
     }
 
-    threads.delete(document.uri.toString())
+    threads.delete(uri.toString())
   }
 
-  const show = (document: vscode.TextDocument): void => {
-    const found = located(document)
-    const shown = threads.get(document.uri.toString())
-
-    if (found !== undefined && shown?.key === found.run.endTime) {
-      return
-    }
-
-    hide(document)
+  const sync = (uri: vscode.Uri): boolean => {
+    const found = located(uri)
 
     if (found === undefined) {
-      return
+      hide(uri)
+
+      return false
     }
 
-    threads.set(document.uri.toString(), {
-      key: found.run.endTime,
-      threads: placedOf(found.run, found.artifact).map((placed) => createThread(controller, document, found.run, placed))
-    })
+    const { next, created } = syncThreads(controller, uri, found, threads.get(uri.toString()) ?? new Map(), targets)
+    threads.set(uri.toString(), next)
+
+    return created
+  }
+
+  const prepare = async (uri: vscode.Uri): Promise<void> => {
+    if (sync(uri)) await settle()
   }
 
   const decorate = (): void => {
@@ -227,7 +252,7 @@ export const findingComments = (cache: RunCache): vscode.Disposable => {
         continue
       }
 
-      const found = located(editor.document)
+      const found = located(editor.document.uri)
       editor.setDecorations(
         decoration,
         found === undefined ? [] : placedOf(found.run, found.artifact).map((placed) => toRange(placed.range))
@@ -236,16 +261,24 @@ export const findingComments = (cache: RunCache): vscode.Disposable => {
   }
 
   const refresh = (): void => {
+    const open = new Set(vscode.workspace.textDocuments.map((document) => document.uri.toString()))
+
+    for (const uri of threads.keys()) {
+      if (!open.has(uri)) hide(vscode.Uri.parse(uri))
+    }
+
     for (const document of vscode.workspace.textDocuments) {
-      show(document)
+      sync(document.uri)
     }
 
     decorate()
   }
 
   const disposable = vscode.Disposable.from(
-    vscode.workspace.onDidOpenTextDocument(show),
-    vscode.workspace.onDidCloseTextDocument(hide),
+    vscode.workspace.onDidOpenTextDocument((document) => sync(document.uri)),
+    vscode.workspace.onDidCloseTextDocument((document) => {
+      hide(document.uri)
+    }),
     vscode.window.onDidChangeVisibleTextEditors(decorate),
     cache.onDidChange(refresh),
     controller,
@@ -254,5 +287,5 @@ export const findingComments = (cache: RunCache): vscode.Disposable => {
 
   refresh()
 
-  return disposable
+  return { disposable, targets, prepare }
 }
