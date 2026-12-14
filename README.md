@@ -204,7 +204,7 @@ pnpm test:e2e        # E2E。LinuxではNixの`.#e2e`シェルの中でxvfb-run 
 pnpm mutation:diff   # origin/mainから変えた行だけのミューテーションテスト
 pnpm mutation        # ミューテーションテストを全件。レポートは.mutator/report/index.html
 pnpm oracle:gaps     # TanStack Oraclesの法則が見分けられない変異を数える。レポートは.oracle-gaps/summary.md
-pnpm package         # .vsixを作る
+pnpm package         # プレリリースの.vsixを作る。バージョンはmainのコミットの数から決まる
 ```
 
 開発はLinuxかWSLの上で、Nixの開発環境で行います。Windowsでは、WSLの中でリポジトリをWSLのファイルシステム(`~/`の下)に置き、VS CodeのWSL拡張機能で開きます。`/mnt/c`の下に置くと、ファイルの読み書きが遅くなります。Windowsの上で動くことは、CIの`check (Windows)`で確かめます。
@@ -221,14 +221,20 @@ pnpm package         # .vsixを作る
 
 ## リリース
 
-`package.json`の`version`を上げ、`v`で始まる同じバージョンのタグを付けてpushすると、`.vsix`がReleaseに添付されます。Marketplaceには公開しません。
+mainに変更が入るたびに、CIの検査を全部通った後で、[GitHubのReleases](https://github.com/kkun84/swarm-review/releases)にプレリリース(`v0.1.<mainのコミットの数>`)を出し、`.vsix`を添付します。Marketplaceには公開しません。安定版はまだ出していません。
 
-リリースの前でも、mainへのpushとプルリクエストのCIでは、`check (Linux)`のジョブが作った`.vsix`がActionsの実行の成果物に残ります。zipに包んでいないので、ダウンロードしたファイルをそのままインストールできます。
+1. Releasesから、使いたいプレリリースの`.vsix`をダウンロードします
+2. VS Codeの拡張機能のビューの「…」から「VSIXからのインストール」を選び、ダウンロードしたファイルを選びます
+
+変更の一覧は[CHANGELOG.md](CHANGELOG.md)にあり、VS Codeの拡張機能のページの「変更履歴」にも出ます。各プレリリースのリリースノートには、前のプレリリースから増えた項目と、入ったプルリクエストの一覧が載ります。
+
+プルリクエストのCIでも、`check (Linux)`のジョブが作った`.vsix`がActionsの実行の成果物に残ります。zipに包んでいないので、ダウンロードしたファイルをそのままインストールできます。
 
 ## 文書
 
 - [docs/review-run-format.md](docs/review-run-format.md): レビュー結果の保存形式
 - [docs/design.md](docs/design.md): 設計と、採用しなかったもの
 - [docs/lint-history.md](docs/lint-history.md): lintの設定を既定から変えた理由
+- [CHANGELOG.md](CHANGELOG.md): 利用者に関わる変更の一覧
 - [AGENTS.md](AGENTS.md): AIエージェント向けの指示
 - [examples/README.md](examples/README.md): 動作確認用のサンプル。Python、C言語、TypeScript、Markdownの文書の4種類

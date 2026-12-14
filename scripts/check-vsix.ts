@@ -12,7 +12,8 @@ const allowed = (file: string): boolean =>
     "package.nls.json",
     "package.nls.ja.json",
     "README.md",
-    "LICENSE"
+    "LICENSE",
+    "CHANGELOG.md"
   ].includes(file) || /^l10n\/bundle\.l10n(?:\.[\w-]+)?\.json$/u.test(file)
 
 const files = await listFiles({ cwd: fileURLToPath(new URL("../", import.meta.url)), packageManager: PackageManager.None })

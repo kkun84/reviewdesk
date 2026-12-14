@@ -188,7 +188,9 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 - 拡張機能は`dist/extension.js`にESMで出力する。VS Code 1.100以降は、`"type": "module"`の拡張をESMとして読み込む
 - スキルの書き出しスクリプトは、1回バンドルしたものを各スキルの`scripts/swarm-review.mjs`にESMで出力する。スキルのフォルダを1つだけ別の場所に置いても動くように、スキルどうしでスクリプトを共有しない。生成物なのでGitには入れない
 - HTMLのビューアーは、`src/entrypoints/web/viewer.ts`をブラウザー向けにバンドルし、`src/entrypoints/web/viewer.html`の`<script>`の所に埋め込んで、`dist/swarm-review-viewer.html`に出力する。外のファイルを読まないので、このファイル1つを置けば動く
-- `scripts/package.ts`が配布用の`.vsix`を作る。`scripts/check-vsix.ts`が、`.vsix`に`dist/extension.js`、各スキルのSKILL.mdと書き出しスクリプト、文言と説明書以外が入っていないことを検査する
+- `scripts/package.ts`が配布用の`.vsix`を作る。`scripts/check-vsix.ts`が、`.vsix`に`dist/extension.js`、各スキルのSKILL.mdと書き出しスクリプト、文言と説明書と`CHANGELOG.md`以外が入っていないことを検査する
+- `.vsix`はすべてプレリリースとして作る。VS Codeは拡張機能のバージョンに`major.minor.patch`の形しか受け付けず、SemVerのプレリリースの印(`-beta.1`など)を使えない。公式の文書は、プレリリースのマイナーを奇数、安定版を偶数にすることを勧めている。そこで`package.json`の`version`には奇数のマイナーとパッチの0(今は`0.1.0`)だけを書き、パッチはmainの最初の親をたどったコミットの数にする。mainはスカッシュのマージだけなので、この数はmainのコミットごとに1つずつ増え、同じコミットからはいつも同じバージョンになる。バージョンは`vsce`の`version`と`updatePackageJson: false`で`.vsix`の中にだけ書き、`package.json`は書き換えない。CIがmainにコミットを書き戻す必要が無い
+- `CHANGELOG.md`は[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)の形で、利用者に関わる変更を書く。`.vsix`に入れると、VS Codeの拡張機能のページの「変更履歴」に出る。安定版をまだ出していないので、変更は全部Unreleasedの節に書く。プレリリースのたびに節を作ると、プレリリースはmainのコミットと同じ数だけあるので、コミットの一覧と変わらなくなる。`scripts/release/changelog.ts`が形を検査し、テストでこのリポジトリの`CHANGELOG.md`を確かめる
 - `budgets.json`に、バンドルの大きさの上限を書く
 
 最低のVS Codeは1.143とする。ESMの読み込みに1.100以降が要り、Node.js 24を同梱している必要がある。そのうえで、CIのLinuxのE2Eが使うnixpkgsのVSCodiumが1.143なので、実際に確かめているバージョンを最低のバージョンにした。`@types/vscode`は、1.143以下で公開されている最も新しい1.140に固定し、最低のバージョンより新しいAPIを型の段階で使えなくする。`@types/vscode`には1.143が公開されていない。
@@ -284,7 +286,8 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 - Actionsは、タグではなくコミットのハッシュで固定する。リポジトリの設定（`.github/settings/`）でもハッシュでの固定を必須にする
 - 依存関係の更新はDependabotに任せる。npm、GitHub Actions、Nixのいずれも、公開から7日経つまで更新しない。Renovateは使わない。Dependabotは設定ファイルだけで動き、GitHubのアプリを入れる必要がないため
 - Linuxの検査のジョブが`.vsix`を作り、Actionsの成果物に残す。`actions/upload-artifact`のv7からの`archive: false`で、zipに包まずに上げる。実行の画面から`.vsix`をそのままダウンロードしてインストールできる。この形では、成果物の名前が`.vsix`のファイル名になる
-- タグを付けると、`.vsix`を作ってGitHubのReleaseに添付する。Marketplaceには公開しない
+- mainへのpushでは、全部の検査を通った後で、`prerelease`のジョブが`check (Linux)`の作った`.vsix`をそのまま添付して、GitHubのReleasesにプレリリースを出す。検査したものと出すものが同じになるよう、作り直さない。タグは`v`と`.vsix`のバージョンで、mainのそのコミットに付ける。リリースノートには、`scripts/release-notes.ts`が前のプレリリースのタグの`CHANGELOG.md`と比べて新しく増えたUnreleasedの項目と、GitHubが作るプルリクエストの一覧を載せる。同じタグがあれば何もしないので、ジョブを再実行しても二重に出ない。mainの実行はコミットごとに別のconcurrencyのグループにし、続けてマージしても前の実行を止めない。Marketplaceには公開しない。安定版を出す仕組みはまだ無い
+- `.vsix`のSHA-256は書き出さない。GitHubのReleasesが、添付したファイルごとにSHA-256を出す
 
 ## 採用しなかったもの
 
