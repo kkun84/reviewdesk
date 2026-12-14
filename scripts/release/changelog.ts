@@ -2,12 +2,12 @@ const changeTypes = ["Added", "Changed", "Deprecated", "Removed", "Fixed", "Secu
 
 type ChangeType = (typeof changeTypes)[number]
 
-export interface ChangeGroup {
+interface ChangeGroup {
   readonly type: ChangeType
   readonly entries: ReadonlyArray<string>
 }
 
-export interface Changelog {
+interface Changelog {
   readonly problems: ReadonlyArray<string>
   readonly unreleased: ReadonlyArray<ChangeGroup>
 }
