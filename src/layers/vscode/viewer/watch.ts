@@ -1,16 +1,39 @@
 import * as vscode from "vscode"
-import { affectsRunList } from "../../../core/run-view.ts"
+import { RESULT_EXTENSION } from "../../../core/review-run.ts"
 import { historyFolderOf } from "../settings.ts"
 import { workspaceFolders } from "../workspace.ts"
 
 const RELOAD_DELAY_MS = 300
 
-const pathInHistory = (root: vscode.Uri, uri: vscode.Uri): string | undefined => {
-  if (uri.path === root.path) {
-    return ""
+const IGNORE_CHANGE_EVENTS = true
+
+const watchFolder = (folder: vscode.WorkspaceFolder, onChange: () => void): vscode.Disposable => {
+  const segments = historyFolderOf(folder).split("/")
+  const root = vscode.Uri.joinPath(folder.uri, ...segments)
+  const results = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, `*${RESULT_EXTENSION}`))
+
+  const siblings = vscode.workspace.createFileSystemWatcher(
+    new vscode.RelativePattern(vscode.Uri.joinPath(folder.uri, ...segments.slice(0, -1)), "*"),
+    false,
+    IGNORE_CHANGE_EVENTS,
+    false
+  )
+
+  const onRootChange = (uri: vscode.Uri): void => {
+    if (uri.path === root.path) {
+      onChange()
+    }
   }
 
-  return uri.path.startsWith(`${root.path}/`) ? uri.path.slice(root.path.length + 1) : undefined
+  return vscode.Disposable.from(
+    results,
+    results.onDidCreate(onChange),
+    results.onDidChange(onChange),
+    results.onDidDelete(onChange),
+    siblings,
+    siblings.onDidCreate(onRootChange),
+    siblings.onDidDelete(onRootChange)
+  )
 }
 
 export const watchHistory = (reload: () => void): vscode.Disposable => {
@@ -29,21 +52,7 @@ export const watchHistory = (reload: () => void): vscode.Disposable => {
 
   const watch = (): void => {
     unwatch()
-    watchers = workspaceFolders().map((folder) => {
-      const history = historyFolderOf(folder)
-      const root = vscode.Uri.joinPath(folder.uri, ...history.split("/"))
-      const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, `${history}/**`))
-
-      const onChange = (uri: vscode.Uri): void => {
-        const path = pathInHistory(root, uri)
-
-        if (path !== undefined && affectsRunList(path)) {
-          schedule()
-        }
-      }
-
-      return vscode.Disposable.from(watcher, watcher.onDidCreate(onChange), watcher.onDidChange(onChange), watcher.onDidDelete(onChange))
-    })
+    watchers = workspaceFolders().map((folder) => watchFolder(folder, schedule))
     schedule()
   }
 

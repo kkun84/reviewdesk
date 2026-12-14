@@ -1,15 +1,6 @@
 import { assert, describe, expect, it } from "vitest"
 import { sampleRun, toRun } from "../layers/test/runs.ts"
-import {
-  affectsRunList,
-  criterionLabel,
-  fileDescription,
-  filesWithFindings,
-  localTimeLabel,
-  pairView,
-  placeFindings,
-  subjectLabel
-} from "./run-view.ts"
+import { criterionLabel, fileDescription, filesWithFindings, localTimeLabel, pairView, placeFindings, subjectLabel } from "./run-view.ts"
 
 const finding = (file: number, startLine: number) => ({
   criterion: 0,
@@ -210,18 +201,5 @@ describe("placeFindings", () => {
 describe("localTimeLabel", () => {
   it("現地時刻を分まで書く", () => {
     expect(localTimeLabel(new Date(2026, 0, 2, 3, 4, 5))).toBe("2026-01-02 03:04")
-  })
-})
-
-describe("affectsRunList", () => {
-  it.each([
-    ["", true],
-    ["20261211T081300Z-0001.sarif", true],
-    ["20261211T081300Z-0001.sarif.tmp", false],
-    [".sarif", false],
-    ["20261211T081300Z-0001", false],
-    ["sub/20261211T081300Z-0001.sarif", false]
-  ])("%sの変化で一覧を読み直すか: %s", (path, expected) => {
-    expect(affectsRunList(path)).toBe(expected)
   })
 })

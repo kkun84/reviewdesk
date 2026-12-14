@@ -15,6 +15,10 @@
     "reason": "指摘のartifactIndexは読み手が範囲を検査済みなので、artifacts[at]は必ずあり、空の文字列の既定値には届かない。型を満たすためだけの既定値",
     "where": "src/core/run-view.ts:28:64 \"\" -> \"Stryker was here!\""
   },
+  "14rptfhtsrn": {
+    "reason": "組は少なくとも片側を持ち、parseSarifが添字の範囲を確かめるので、どちらのパスも無いことは無く、既定値は使われない",
+    "where": "src/core/run-view.ts:101:43 \"\" -> \"Stryker was here!\""
+  },
   "14zh2d69x4l": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/paths.ts:21:17 /\\/{2,}/gu -> /\\/{2,}/g"
@@ -54,10 +58,6 @@
   "1fugltnxb07": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/history.ts:52:27 \"runFile\" -> \"\""
-  },
-  "1hcoke818i6": {
-    "reason": "組は少なくとも片側を持ち、parseSarifが添字の範囲を確かめるので、どちらのパスも無いことは無く、既定値は使われない",
-    "where": "src/core/run-view.ts:42:63 \"\" -> \"Stryker was here!\""
   },
   "1hxy23c9dn4": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",

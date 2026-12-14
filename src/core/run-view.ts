@@ -1,5 +1,5 @@
 import { fitRange, regionToRange } from "./position.ts"
-import { isResultFile, pairWithAfter, type DiffPair, type DiffState, type DiffStatus, type Finding, type ReviewRun } from "./review-run.ts"
+import { pairWithAfter, type DiffPair, type DiffState, type DiffStatus, type Finding, type ReviewRun } from "./review-run.ts"
 import { splitLines } from "./text.ts"
 
 export interface FileFindings {
@@ -150,6 +150,3 @@ const pad = (value: number): string => String(value).padStart(2, "0")
 
 export const localTimeLabel = (time: Date): string =>
   `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())} ${pad(time.getHours())}:${pad(time.getMinutes())}`
-
-export const affectsRunList = (pathInHistory: string): boolean =>
-  pathInHistory === "" || (!pathInHistory.includes("/") && isResultFile(pathInHistory))
