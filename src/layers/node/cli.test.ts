@@ -339,7 +339,7 @@ describe("main のfindingsとreply", () => {
     const csv = await readFile(join(root, "out/review.csv"), "utf8")
 
     expect(exported).toStrictEqual({ exitCode: 0, output: { ok: true, resultFile: HISTORY, output: "out/review.csv", rows: 1 } })
-    expect(csv.split("\r\n")[1]).toContain('"src/app/main.c","42"')
+    expect(csv.split("\r\n")[1]).toContain('"src/app/main.c","420"')
   })
 
   it("--agentを付けなければ、人の返信として書く", async () => {

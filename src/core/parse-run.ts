@@ -18,10 +18,12 @@ import {
   type Read
 } from "./json-reader.ts"
 import { readRevision as readRevisionFields } from "./diff-spec.ts"
+import { linesOfReplacement, type Fix } from "./fix.ts"
 import { isWithin } from "./paths.ts"
 import {
   AUTHOR_KINDS,
   diffPair,
+  lineSpan,
   notPlannedReason,
   FINDING_STATES,
   SOURCE_ROOT,
@@ -174,10 +176,15 @@ const readEntry = (value: unknown, path: string, diff: boolean): Read<Entry> =>
     }
   })
 
+interface Snapshot {
+  readonly index: number
+  readonly contents: string
+}
+
 interface Artifacts {
   readonly entries: ReadonlyArray<Entry>
   readonly artifacts: ReadonlyArray<Artifact>
-  readonly internal: ReadonlyArray<number | undefined>
+  readonly internal: ReadonlyArray<Snapshot | undefined>
 }
 
 const readArtifacts = (value: unknown, diff: boolean): Read<Artifacts> =>
@@ -189,12 +196,12 @@ const readArtifacts = (value: unknown, diff: boolean): Read<Artifacts> =>
       return {
         entries,
         artifacts: entries.flatMap(({ side, path, contents }) => (contents === undefined ? [] : [{ side, path, contents }])),
-        internal: entries.map((_, at) => (kept.includes(at) ? kept.indexOf(at) : undefined))
+        internal: entries.map(({ contents }, at) => (contents === undefined ? undefined : { index: kept.indexOf(at), contents }))
       }
     }
   )
 
-const snapshotAt = (artifacts: Artifacts, value: unknown, path: string): Read<number> =>
+const snapshotAt = (artifacts: Artifacts, value: unknown, path: string): Read<Snapshot> =>
   Result.flatMap(index(value, path), (at) => {
     const internal = artifacts.internal[at]
 
@@ -265,6 +272,56 @@ const checkSuppressions = (json: JsonObject, path: string, reason: string | unde
       : fail(`${path}.suppressions`, "最後に予定なしとしてクローズした返信の理由を持つ抑制が1つではありません")
   })
 
+const single = (value: unknown, path: string): Read<unknown> =>
+  Result.flatMap(array(value, path), (items) => (items.length === 1 ? Result.succeed(items[0]) : fail(path, "要素が1つではありません")))
+
+interface FixTarget {
+  readonly artifactIndex: number
+  readonly contents: string
+  readonly region: Region
+}
+
+const readFix = (value: unknown, path: string, artifacts: Artifacts, target: FixTarget): Read<Fix> =>
+  Result.gen(function* () {
+    const json = yield* object(value, path)
+    const changePath = `${path}.artifactChanges[0]`
+    const change = yield* object(yield* single(json["artifactChanges"], `${path}.artifactChanges`), changePath)
+    const location = yield* object(change["artifactLocation"], `${changePath}.artifactLocation`)
+    const { index: at } = yield* snapshotAt(artifacts, location["index"], `${changePath}.artifactLocation.index`)
+
+    if (at !== target.artifactIndex) {
+      return yield* fail(`${changePath}.artifactLocation.index`, "指摘のファイルではありません")
+    }
+
+    const replacementPath = `${changePath}.replacements[0]`
+    const replacement = yield* object(yield* single(change["replacements"], `${changePath}.replacements`), replacementPath)
+    const inserted = yield* object(replacement["insertedContent"], `${replacementPath}.insertedContent`)
+
+    const lines = linesOfReplacement(target.contents, lineSpan(target.region), {
+      deletedRegion: yield* readRegion(replacement["deletedRegion"], `${replacementPath}.deletedRegion`),
+      insertedContent: yield* string(inserted["text"], `${replacementPath}.insertedContent.text`)
+    })
+
+    if (lines === undefined) {
+      return yield* fail(replacementPath, "指摘の行を置き換える形ではありません")
+    }
+
+    return { description: yield* readMessage(json["description"], `${path}.description`), lines }
+  })
+
+const readFixes = (json: JsonObject, path: string, artifacts: Artifacts, target: FixTarget): Read<{ readonly fix?: Fix }> =>
+  Result.gen(function* () {
+    const fixes = yield* optional(json["fixes"], (v) => array(v, `${path}.fixes`))
+
+    if (fixes === undefined || fixes.length === 0) return {}
+
+    if (fixes.length > 1) {
+      return yield* fail(`${path}.fixes`, "修正案が2つ以上あります")
+    }
+
+    return { fix: yield* readFix(fixes[0], `${path}.fixes[0]`, artifacts, target) }
+  })
+
 const readFinding = (value: unknown, path: string, artifacts: Artifacts, criteria: ReadonlyArray<Criterion>): Read<Finding> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
@@ -279,13 +336,22 @@ const readFinding = (value: unknown, path: string, artifacts: Artifacts, criteri
     const physical = yield* object(location["physicalLocation"], `${locationPath}.physicalLocation`)
     const artifactLocation = yield* object(physical["artifactLocation"], `${locationPath}.physicalLocation.artifactLocation`)
 
+    const { index: artifactIndex, contents } = yield* snapshotAt(
+      artifacts,
+      artifactLocation["index"],
+      `${locationPath}.physicalLocation.artifactLocation.index`
+    )
+
+    const region = yield* readRegion(physical["region"], `${locationPath}.physicalLocation.region`)
+
     const finding = {
       guid: yield* readGuid(json["guid"], `${path}.guid`),
       criterionId,
       level: yield* oneOf(json["level"], ["error", "warning", "note"], `${path}.level`),
       message: yield* readMessage(json["message"], `${path}.message`),
-      artifactIndex: yield* snapshotAt(artifacts, artifactLocation["index"], `${locationPath}.physicalLocation.artifactLocation.index`),
-      region: yield* readRegion(physical["region"], `${locationPath}.physicalLocation.region`),
+      artifactIndex,
+      region,
+      ...(yield* readFixes(json, path, artifacts, { artifactIndex, contents, region })),
       replies: yield* readReplies(json, path)
     }
 
@@ -325,8 +391,8 @@ const readPair = (artifacts: Artifacts, entry: Entry, at: number): Read<Readonly
     }
 
     const previousPath = `${RUN}.artifacts[${at}].properties.reviewRun.previous`
-    const before = entry.previous === undefined ? null : yield* snapshotAt(artifacts, entry.previous, `${previousPath}.index`)
-    const pair = diffPair(statusOf(role, before), before, after)
+    const before = entry.previous === undefined ? null : (yield* snapshotAt(artifacts, entry.previous, `${previousPath}.index`)).index
+    const pair = diffPair(statusOf(role, before), before, after.index)
 
     return pair === undefined ? yield* fail(previousPath, `${role}なのにありません`) : [pair]
   })

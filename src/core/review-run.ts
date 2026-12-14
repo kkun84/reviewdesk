@@ -1,3 +1,4 @@
+import { replaceLines, type Fix } from "./fix.ts"
 import { fencedBlock } from "./markdown.ts"
 import { folderUri, isWithin, pathToUri } from "./paths.ts"
 
@@ -20,11 +21,21 @@ export interface Region {
   readonly endColumn?: number
 }
 
-export const coveredLines = (region: Region): ReadonlyArray<number> => {
-  const end = region.endLine ?? region.startLine
-  const last = end > region.startLine && region.endColumn === 1 ? end - 1 : end
+export interface LineSpan {
+  readonly startLine: number
+  readonly endLine: number
+}
 
-  return Array.from({ length: last - region.startLine + 1 }, (_, at) => region.startLine + at)
+export const lineSpan = (region: Region): LineSpan => {
+  const end = region.endLine ?? region.startLine
+
+  return { startLine: region.startLine, endLine: end > region.startLine && region.endColumn === 1 ? end - 1 : end }
+}
+
+export const coveredLines = (region: Region): ReadonlyArray<number> => {
+  const { startLine, endLine } = lineSpan(region)
+
+  return Array.from({ length: endLine - startLine + 1 }, (_, at) => startLine + at)
 }
 
 export interface Target {
@@ -81,6 +92,7 @@ export interface Finding {
   readonly message: string
   readonly artifactIndex: number
   readonly region: Region
+  readonly fix?: Fix
   readonly replies: ReadonlyArray<Reply>
 }
 
@@ -288,6 +300,26 @@ const repliesJson = (finding: Finding) => ({
   ...(finding.replies.length === 0 ? {} : { properties: { reviewRun: { replies: finding.replies.map((reply) => replyJson(reply)) } } })
 })
 
+const fixesJson = (finding: Finding, artifact: Artifact | undefined) => {
+  if (finding.fix === undefined || artifact === undefined) return {}
+
+  const replacement = replaceLines(artifact.contents, lineSpan(finding.region), finding.fix.lines)
+
+  return {
+    fixes: [
+      {
+        description: { text: escapeBraces(finding.fix.description) },
+        artifactChanges: [
+          {
+            artifactLocation: { ...locationOf(artifact.side, artifact.path), index: finding.artifactIndex },
+            replacements: [{ deletedRegion: replacement.deletedRegion, insertedContent: { text: replacement.insertedContent } }]
+          }
+        ]
+      }
+    ]
+  }
+}
+
 const invocationJson = (run: ReviewRun) => ({
   executionSuccessful: run.successful,
   startTimeUtc: run.startTime,
@@ -333,6 +365,7 @@ export const toSarif = (run: ReviewRun<DocumentedCriterion>) => ({
               }
             }
           ],
+          ...fixesJson(finding, artifact),
           ...repliesJson(finding)
         }
       }),

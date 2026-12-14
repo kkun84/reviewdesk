@@ -10,6 +10,8 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 - `artifacts[].properties.reviewRun.previous`: 差分のレビューで、変更後のファイルと組になる変更前のファイル。SARIFの`roles`は`renamed`を表せるが、元のファイルを指す項目が無い
 - `results[].properties.reviewRun.replies`: 指摘への返信と状態の変更の記録。SARIFには、指摘への返信や、誰がいつ対応したかを並べる項目が無い
 
+指摘の修正案は、SARIFの標準の項目`results[].fixes`に書く(「修正案」)。
+
 レビューの後に返信や状態を足す時は、同じ結果ファイルを書き換える。書き換えるのは`results[].suppressions`と`results[].properties.reviewRun.replies`だけで、それ以外の項目は変えない(「返信と状態」)。
 
 ## 結果ファイル
@@ -158,6 +160,7 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 | `results[].message`                         | `text`だけを書く                                                                                                                                                                                                                                                                                                                                                                                                  |
 | `results[].locations`                       | 要素は1つだけ。`artifactLocation.index`は`artifacts`の添字で、指す要素には`contents.text`がある                                                                                                                                                                                                                                                                                                                   |
 | `results[].suppressions`                    | 予定なしとしてクローズした指摘は1要素(`kind`は`external`、`status`は`accepted`、`justification`は理由)。それ以外は空の配列                                                                                                                                                                                                                                                                                        |
+| `results[].fixes`                           | 修正案がある時だけ書く。要素は1つだけ。「修正案」                                                                                                                                                                                                                                                                                                                                                                 |
 | `results[].properties.reviewRun.replies`    | 返信がある時だけ書く。「返信と状態」                                                                                                                                                                                                                                                                                                                                                                              |
 | `region`                                    | 行と列は1始まり。`endColumn`は範囲の最後の文字の次の列。`startColumn`が無ければ行頭から、`endColumn`が無ければ終了行の末尾まで。`endLine`が無ければ`startLine`と同じ                                                                                                                                                                                                                                              |
 
@@ -182,6 +185,66 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 | `note`    | 小さな問題か、改善の機会 | 求めない |
 
 「問題かどうかを人に判断してほしい」という分類(SARIFの`kind: review`)は使わない。確信を持てない点も、レビューの担当者が`warning`か`note`に決める。
+
+## 修正案
+
+レビューの担当者は、指摘に修正案を1つ付けられる。修正案は、指摘の行を丸ごと置き換える行の並びで、SARIFの`fixes`(§3.55)に書く。MicrosoftのSARIF Viewerは修正案をクイックフィックスとして当て、reviewdogはGitHubのプルリクエストのレビューコメントで提案(suggestion)にする。
+
+```json
+{
+  "guid": "0f8fad5b-d9cb-469f-a165-70867728950e",
+  "ruleId": "naming",
+  "ruleIndex": 0,
+  "level": "warning",
+  "message": { "text": "変数名tmp2は役割が読み取れない。" },
+  "locations": [
+    {
+      "physicalLocation": {
+        "artifactLocation": { "uri": "src/app/main.c", "uriBaseId": "%SRCROOT%", "index": 0 },
+        "region": { "startLine": 2, "endLine": 3 }
+      }
+    }
+  ],
+  "fixes": [
+    {
+      "description": { "text": "役割の分かる名前countにする" },
+      "artifactChanges": [
+        {
+          "artifactLocation": { "uri": "src/app/main.c", "uriBaseId": "%SRCROOT%", "index": 0 },
+          "replacements": [
+            {
+              "deletedRegion": { "startLine": 2, "endLine": 3 },
+              "insertedContent": { "text": "  int count = 0;\n  return count;" }
+            }
+          ]
+        }
+      ]
+    }
+  ],
+  "suppressions": []
+}
+```
+
+| 項目                                   | 決まり                                                                                                                       |
+| -------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------- |
+| `description.text`                     | 修正案の説明。書式の無い文で、`{`と`}`は`{{`と`}}`と書く                                                                     |
+| `artifactChanges`                      | 要素は1つだけ。`artifactLocation`は指摘の`artifactLocation`と同じ。修正案は指摘の付いたファイルだけを変える                  |
+| `replacements`                         | 要素は1つだけ。指摘の行(`region`の開始行から終了行まで。終了列が1で終了行が開始行より後なら、終了行の前の行まで)を置き換える |
+| `replacements[0].deletedRegion`        | 行を置き換える時は、指摘の行の`startLine`と`endLine`だけを書き、列を書かない。終了行の改行は残る(§3.30.2)                    |
+| `replacements[0].insertedContent.text` | 置き換え後の行を、スナップショットの最初の改行(無ければLF)でつないだもの。最後の行の後には改行を付けない                     |
+
+行を消す修正案(置き換え後の行が無いもの)は、行の改行も消すため、`deletedRegion`に列を書く。`insertedContent.text`は空にする。
+
+- 指摘の行の後に行があれば、指摘の開始行の1列目から、終了行の次の行の1列目までを消す(`{ "startLine": 2, "startColumn": 1, "endLine": 4, "endColumn": 1 }`)
+- 指摘の行がファイルの最後で、前に行があれば、前の行の末尾から終了行の末尾までを消す
+- ファイルの全ての行を消す時は、行だけの範囲を消す
+
+読み手は、`deletedRegion`と`insertedContent.text`から置き換え後の行を読み、同じ行を書き手の規則で書き直して一致するかを確かめる。一致しない修正案、指摘の付いたファイル以外を変える修正案、2つ以上の修正案のある指摘は、実行全体を開かない(「開けない実行」)。
+
+他のビューアーでの扱いには、次の制約がある(2026-12-14に各ツールのソースで確認)。
+
+- MicrosoftのSARIF Viewerは、範囲の開始を行の最初の空白でない文字まで進めるため、字下げのある行の置き換えでは、元の字下げの後ろに置き換え後の行が入る
+- reviewdogは、列の付いた`deletedRegion`の行をバイト数で切るため、ファイルの最後の行を消す修正案で、前の行か消す行にASCII以外の文字があると、提案の行が崩れる。行を消す修正案で、消す範囲の次の行が差分の中に無ければ、提案にできず、コメントに提案の誤り(reviewdog suggestion error)を折りたたんで添える
 
 ## 返信と状態
 
@@ -387,6 +450,6 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 
 ## 開けない実行
 
-読み手は、書き手が書く項目が欠けているか型が違う実行と、指摘の`guid`が重なる実行と、`suppressions`が返信の状態と合わない実行と、`index`が`artifacts`の範囲の外か中身の無い要素を指す実行を開かず、履歴ビューに理由を表示する。理由は`runs[0].results[0].ruleId: tool.driver.rulesにありません(other)`のように、誤りの場所をJSONのパスで示す。
+読み手は、書き手が書く項目が欠けているか型が違う実行と、指摘の`guid`が重なる実行と、書き手の規則で書き直せない修正案のある実行と、`suppressions`が返信の状態と合わない実行と、`index`が`artifacts`の範囲の外か中身の無い要素を指す実行を開かず、履歴ビューに理由を表示する。理由は`runs[0].results[0].ruleId: tool.driver.rulesにありません(other)`のように、誤りの場所をJSONのパスで示す。
 
 スナップショットの行数を超える位置は、その指摘だけを「位置がファイルの外」と添えて先頭行に表示する。LLMが書いた位置は外れることがあるので、実行全体は拒まない。

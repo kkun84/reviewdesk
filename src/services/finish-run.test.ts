@@ -1,4 +1,4 @@
-import { describe, expect, it } from "@effect/vitest"
+import { assert, describe, expect, it } from "@effect/vitest"
 import { Cause, Effect, Exit, Option } from "effect"
 import { TestClock } from "effect/testing"
 import { parseSarif } from "../core/parse-run.ts"
@@ -27,7 +27,12 @@ const workspace: TestOptions["files"] = {
   "v2/long.c": "a\nb\nC\nd\ne\n"
 }
 
-type FindingsFile = ReadonlyArray<Readonly<Record<string, string | number>> | ReadonlyArray<never>>
+interface FixLine {
+  readonly description: string
+  readonly lines: ReadonlyArray<string>
+}
+
+type FindingsFile = ReadonlyArray<Readonly<Record<string, string | number | FixLine>> | ReadonlyArray<never>>
 
 interface DiffFile {
   readonly before: Readonly<Record<string, string>>
@@ -200,6 +205,42 @@ describe("finishRun", () => {
           { criterionId: "naming", artifactIndex: 0 }
         ]
       })
+    }).pipe(Effect.provide(testLayer({ files: workspace })))
+  )
+})
+
+describe("finishRun の修正案", () => {
+  it.effect("修正案を、スナップショットの指摘の行を置き換える形で書く", () =>
+    Effect.gen(function* () {
+      const { finished, files } = yield* review(PATHS, {
+        "findings/naming.jsonl": [
+          { file: "src/app/main.c", startLine: 1, message: "tmp2", fix: { description: "名前を変える", lines: ["int count;"] } }
+        ],
+        "findings/security__input.jsonl": NO_INPUT
+      })
+
+      expect(Exit.isSuccess(finished)).toBe(true)
+      const parsed = parseSarif(text(files, RESULT) ?? "")
+      assert(parsed.ok)
+      expect(parsed.run.findings[0]?.fix).toStrictEqual({ description: "名前を変える", lines: ["int count;"] })
+    }).pipe(Effect.provide(testLayer({ files: workspace })))
+  )
+
+  it.effect("ファイルに無い行を置き換える修正案は、指摘の場所とともに挙げる", () =>
+    Effect.gen(function* () {
+      const { finished } = yield* review(PATHS, {
+        "findings/naming.jsonl": [
+          { file: "src/app/main.c", startLine: 5, endLine: 6, message: "m", fix: { description: "消す", lines: [] } }
+        ],
+        "findings/security__input.jsonl": NO_INPUT
+      })
+
+      expect(failureOf(finished)).toStrictEqual(
+        new InvalidFindings({
+          errors: ["findings/naming.jsonl: 1行目: src/app/main.cに5〜6行目がないので、修正案で置き換えられません"],
+          missing: []
+        })
+      )
     }).pipe(Effect.provide(testLayer({ files: workspace })))
   )
 })
