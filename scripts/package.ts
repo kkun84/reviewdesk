@@ -1,9 +1,15 @@
-import { readFile } from "node:fs/promises"
+import { fileURLToPath } from "node:url"
 import { createVSIX } from "@vscode/vsce"
-import { Schema } from "effect"
+import { currentVersion, readManifest } from "./release/current-version.ts"
 
 const root = new URL("../", import.meta.url)
-const Manifest = Schema.Struct({ name: Schema.String, version: Schema.String })
-const manifest = Schema.decodeUnknownSync(Manifest)(JSON.parse(await readFile(new URL("package.json", root), "utf8")))
+const version = currentVersion(root)
 
-await createVSIX({ cwd: root.pathname, dependencies: false, packagePath: `${manifest.name}-${manifest.version}.vsix` })
+await createVSIX({
+  cwd: fileURLToPath(root),
+  dependencies: false,
+  packagePath: `${readManifest(root).name}-${version}.vsix`,
+  version,
+  updatePackageJson: false,
+  preRelease: true
+})
