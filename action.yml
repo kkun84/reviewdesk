@@ -1,6 +1,6 @@
 # プルリクエストの変更をswarm-reviewのスキルでレビューし、指摘をプルリクエストの変更行へのレビューコメントとして投稿する。
 #
-# Copilot CLIを非対話で動かしてスキルを呼び、結果のSARIFをreviewdogで投稿する。結果のSARIFとCopilot CLIのセッションの記録を成果物に残す。
+# Copilot CLIを非対話で動かしてスキルを呼び、結果ファイルをreviewdogで投稿する。結果ファイルとCopilot CLIのセッションの記録を成果物に残す。
 # 使い方と要る権限はREADME.mdの「GitHubのプルリクエストでレビューする」にある。
 name: Swarm Review
 description: レビュー観点のMarkdownファイルでプルリクエストの変更を並列にレビューし、変更行にレビューコメントを付ける
@@ -34,7 +34,7 @@ inputs:
 
 outputs:
   result-file:
-    description: 結果ファイル(SARIF)のパス
+    description: 結果ファイル(SARIF 2.1.0の形式)のパス
     value: ${{ steps.review.outputs.result-file }}
 
 runs:
