@@ -24,6 +24,7 @@
 - GitHubのプルリクエストをGitHub Actionsでレビューし、変更された行にレビューコメントを付けるアクション(`action.yml`)([#40](https://github.com/kkun84/swarm-review/pull/40))
 - Review Boardのレビュー依頼に、差分のレビューの指摘をレビューコメントとして投稿する([#41](https://github.com/kkun84/swarm-review/pull/41))
 - 書き出しスクリプトの`findings`で結果ファイルの指摘を読み、`reply`で指摘に返信して、状態を未対応、対応済み、対応しないに変える([#50](https://github.com/kkun84/swarm-review/pull/50)、[#51](https://github.com/kkun84/swarm-review/pull/51))
+- mainに変更が入るたびに、`.vsix`を添付したプレリリースをGitHubのReleasesに出す。拡張機能のページの「変更履歴」に、この一覧を出す([#65](https://github.com/kkun84/swarm-review/pull/65))
 - 動作を試すための4種類のサンプルと、出るはずの指摘の一覧([#10](https://github.com/kkun84/swarm-review/pull/10))
 
 [Unreleased]: https://github.com/kkun84/swarm-review/commits/main/
