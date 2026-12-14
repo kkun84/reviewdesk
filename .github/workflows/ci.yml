@@ -99,7 +99,10 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       # ランナーのCPUの数だけ並列に動かす。既定は半分。
+      # 差分の注釈はPRに一部しか出ない(#60では37個のうち10個)。検出できなかったミュータントは全部ジョブの概要に書く。
       - name: Mutation tests (changed lines)
+        env:
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
           pnpm exec mutator --since "origin/${GITHUB_BASE_REF}" --include-test-changes --concurrency "$(nproc)" | tee "$RUNNER_TEMP/mutation.txt"
           {
@@ -107,6 +110,7 @@ jobs:
             echo '```text'
             grep -E '^(mutants|Killed|score)' "$RUNNER_TEMP/mutation.txt" || true
             echo '```'
+            node scripts/mutation-summary/cli.ts --blob-base "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${HEAD_SHA}"
           } >> "$GITHUB_STEP_SUMMARY"
       # 途中で止まっても、終わったミュータントの判定を次の実行に残す。
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0

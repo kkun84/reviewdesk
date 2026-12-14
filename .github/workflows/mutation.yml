@@ -1,7 +1,7 @@
 # 全件のミューテーションテストと、TanStack Oraclesのgap。
 #
 # どちらも指標で、検出できなかったミュータントやgapがあっても失敗にしない。
-# 全件の実行は時間がかかるので、PRでは動かさず、1日1回と手動で動かし、スコアをジョブの概要に書く。
+# 全件の実行は時間がかかるので、PRでは動かさず、1日1回と手動で動かし、スコアと検出できなかったミュータントをジョブの概要に書く。
 # PRでは、ci.ymlが変更した行だけを動かす。
 # 全件の結果(.mutator)をActionsのキャッシュに残し、PRの変異テストが判定を使い回せるようにする。
 #
@@ -44,6 +44,7 @@ jobs:
             echo '```text'
             grep -E '^(mutants|Killed|score)' "$RUNNER_TEMP/mutation.txt" || true
             echo '```'
+            node scripts/mutation-summary/cli.ts --blob-base "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}"
           } >> "$GITHUB_STEP_SUMMARY"
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: ${{ !cancelled() && steps.install.conclusion == 'success' }}
