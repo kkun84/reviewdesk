@@ -8,7 +8,7 @@ export default defineConfig({
   retries: 0,
   timeout: 60_000,
   expect: { timeout: 15_000 },
-  workers: 2,
+  fullyParallel: true,
   reporter: process.env["CI"] === undefined ? "list" : [["list"], ["github"]],
   use: { trace: "retain-on-failure" }
 })
