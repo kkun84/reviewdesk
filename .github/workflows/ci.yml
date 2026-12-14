@@ -1,4 +1,4 @@
-# 検査、テスト、ビルド、E2E。
+# 検査、テスト、ビルド、E2E。Linuxの検査のジョブが.vsixを作り、成果物に残す。
 #
 # Linuxでは、手元と同じNixの開発環境で動かす。WindowsではNixが動かないので、
 # .node-versionのバージョンのNode.jsと、packageManagerのバージョンのpnpmを直接入れる。
@@ -56,6 +56,15 @@ jobs:
         run: pnpm budget
       - name: Check the .vsix contents
         run: pnpm check:vsix
+      - name: Package
+        run: pnpm package
+      # zipに包まず.vsixのまま残し、実行の画面からそのままダウンロードできるようにする。
+      # archive: falseでは、成果物の名前はファイル名になる。
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          path: "*.vsix"
+          archive: false
+          if-no-files-found: error
       # 変更した行のミューテーションテスト。結果は指標で、検出できなかったミュータントがあっても失敗にしない。
       # 全件の実行は時間がかかるので、PRでは動かさず、mutation.ymlで1日1回動かす。
       - name: Mutation tests (changed lines)

@@ -184,6 +184,8 @@ pnpm package         # .vsixを作る
 
 `package.json`の`version`を上げ、`v`で始まる同じバージョンのタグを付けてpushすると、`.vsix`がReleaseに添付されます。Marketplaceには公開しません。
 
+リリースの前でも、mainへのpushとプルリクエストのCIでは、`check (Linux)`のジョブが作った`.vsix`がActionsの実行の成果物に残ります。zipに包んでいないので、ダウンロードしたファイルをそのままインストールできます。
+
 ## 文書
 
 - [docs/review-run-format.md](docs/review-run-format.md): レビュー結果の保存形式

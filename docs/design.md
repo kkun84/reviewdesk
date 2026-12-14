@@ -272,6 +272,7 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 - CodeQLと、プルリクエストで増える依存関係のレビューを動かす。既に入っている依存の`pnpm audit`は、週1回の定期実行で動かす。プルリクエストで動かすと、修正版の無い勧告が出たときに無関係な変更まで落ちる
 - Actionsは、タグではなくコミットのハッシュで固定する。リポジトリの設定（`.github/settings/`）でもハッシュでの固定を必須にする
 - 依存関係の更新はDependabotに任せる。npm、GitHub Actions、Nixのいずれも、公開から7日経つまで更新しない。Renovateは使わない。Dependabotは設定ファイルだけで動き、GitHubのアプリを入れる必要がないため
+- Linuxの検査のジョブが`.vsix`を作り、Actionsの成果物に残す。`actions/upload-artifact`のv7からの`archive: false`で、zipに包まずに上げる。実行の画面から`.vsix`をそのままダウンロードしてインストールできる。この形では、成果物の名前が`.vsix`のファイル名になる
 - タグを付けると、`.vsix`を作ってGitHubのReleaseに添付する。Marketplaceには公開しない
 
 ## 採用しなかったもの
