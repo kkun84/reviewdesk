@@ -49,7 +49,7 @@
   "devDependencies": {
     "@effect/tsgo": "0.76.0",
     "@effect/vitest": "4.2.0",
-    "@mizchi/mutator": "0.5.7",
+    "@mizchi/mutator": "0.5.8",
     "@oxlint/plugins": "1.96.0",
     "@playwright/test": "1.65.2",
     "@tanstack/oracles": "0.0.1",

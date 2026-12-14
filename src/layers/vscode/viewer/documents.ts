@@ -73,7 +73,7 @@ const readOnly = (uri: vscode.Uri): never => {
   throw vscode.FileSystemError.NoPermissions(uri)
 }
 
-export interface ReviewDocuments {
+interface ReviewDocuments {
   readonly disposable: vscode.Disposable
   readonly comments: FindingComments
 }

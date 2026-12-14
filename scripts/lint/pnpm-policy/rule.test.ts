@@ -29,10 +29,15 @@ describe("checkWorkspace", () => {
     expect(checkWorkspace(valid.replace("10080", "10079"))).toStrictEqual(["pnpm-workspace.yaml: minimumReleaseAge must be >= 10080"])
   })
 
-  it("除外の一覧を指摘する", () => {
-    expect(checkWorkspace(`${valid}\nminimumReleaseAgeExclude:\n  - foo`)).toStrictEqual([
-      "pnpm-workspace.yaml: minimumReleaseAgeExclude is not allowed"
+  it("許可していない除外を指摘する", () => {
+    expect(checkWorkspace(`${valid}\nminimumReleaseAgeExclude:\n  - foo\n  - "@mizchi/mutator@0.5.9"`)).toStrictEqual([
+      'pnpm-workspace.yaml: minimumReleaseAgeExclude must not exclude "foo"',
+      'pnpm-workspace.yaml: minimumReleaseAgeExclude must not exclude "@mizchi/mutator@0.5.9"'
     ])
+  })
+
+  it("許可した除外は通す", () => {
+    expect(checkWorkspace(`${valid}\nminimumReleaseAgeExclude:\n  - "@mizchi/mutator@0.5.8"`)).toStrictEqual([])
   })
 
   it("許可していないパッケージのビルドを指摘する", () => {

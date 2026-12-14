@@ -3,12 +3,7 @@
   "compilerOptions": {
     "lib": ["ES2024", "DOM", "DOM.Iterable"],
     "types": [],
-    "composite": true,
-    "noEmit": false,
-    "emitDeclarationOnly": true,
-    "outDir": "./node_modules/.tmp/web",
     "tsBuildInfoFile": "./node_modules/.tmp/tsconfig.web.tsbuildinfo"
   },
-  "include": ["src/layers/web", "src/entrypoints/web", "src/core", "src/layers/test/runs.ts"],
-  "exclude": ["src/core/**/*.test.ts"]
+  "include": ["src/layers/web", "src/entrypoints/web"]
 }

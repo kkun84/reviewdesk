@@ -10,7 +10,7 @@ export interface RunRef {
   readonly id: string
 }
 
-export type Segment = DiffSide | "files"
+type Segment = DiffSide | "files"
 
 const SEGMENTS: ReadonlyArray<string> = ["files", "before", "after"] satisfies ReadonlyArray<Segment>
 

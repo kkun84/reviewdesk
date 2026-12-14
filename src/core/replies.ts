@@ -41,7 +41,7 @@ const withReplies = (result: JsonObject, replies: ReadonlyArray<Reply>): JsonObj
   }
 }
 
-export interface Rewritten {
+interface Rewritten {
   readonly text: string
   readonly run: ReviewRun
 }
