@@ -2,7 +2,7 @@ import { differs, pass, violation } from "@tanstack/oracles"
 import * as fc from "fast-check"
 import { describe, expect, it } from "vitest"
 import { observeOutcome, oracleProperty } from "../layers/test/oracles.ts"
-import { applyReplacement, currentReplacement, fixDiff, linesOfReplacement, offsetsOf, replaceLines } from "./fix.ts"
+import { applyReplacement, currentReplacement, fixAnchor, fixDiff, linesOfReplacement, offsetsOf, replaceLines } from "./fix.ts"
 import type { Region } from "./review-run.ts"
 
 const SOURCE_LINES = ["int a = 1;", "", "  return a; {0}", "é 🙂 日本語"]
@@ -285,5 +285,43 @@ describe("currentReplacement", () => {
 
   it("指摘の行が変わっていれば、置き換えない", () => {
     expect(currentReplacement("a\nb\n", { startLine: 2, endLine: 2 }, FIX, "a\nB\n")).toBeUndefined()
+  })
+})
+
+describe("fixAnchor", () => {
+  const GUARD = { description: "d", lines: ["  if (x) return;", "  foo();"] }
+  const SNAPSHOT = "f() {\n  foo();\n}\n"
+  const APPLIED = "f() {\n  if (x) return;\n  foo();\n}\n"
+
+  it("指摘の行を残して行を足す修正案を当てた後は、古い指摘にし、もう一度は当てない", () => {
+    expect(fixAnchor(SNAPSHOT, APPLIED, { startLine: 2, endLine: 2 }, GUARD)).toStrictEqual({ kind: "outdated" })
+    expect(currentReplacement(SNAPSHOT, { startLine: 2, endLine: 2 }, GUARD, APPLIED)).toBeUndefined()
+  })
+
+  it("修正案の後ろの行に指摘の行がある形で当てた後も、古い指摘にする", () => {
+    const after = { description: "d", lines: ["  foo();", "  bar();"] }
+
+    expect(fixAnchor(SNAPSHOT, "f() {\n  foo();\n  bar();\n}\n", { startLine: 2, endLine: 2 }, after)).toStrictEqual({ kind: "outdated" })
+  })
+
+  it("当てる前は今の行の位置を返す", () => {
+    expect(fixAnchor(SNAPSHOT, `// x\n${SNAPSHOT}`, { startLine: 2, endLine: 2 }, GUARD)).toStrictEqual({
+      kind: "current",
+      startLine: 3,
+      endLine: 3
+    })
+  })
+
+  it("修正案の行が指摘の行と同じなら、当てた後とは見なさない", () => {
+    expect(fixAnchor(SNAPSHOT, SNAPSHOT, { startLine: 2, endLine: 2 }, { description: "d", lines: ["  foo();"] })).toStrictEqual({
+      kind: "current",
+      startLine: 2,
+      endLine: 2
+    })
+  })
+
+  it("修正案の無い指摘と消えたファイルは、行の対応だけで決める", () => {
+    expect(fixAnchor(SNAPSHOT, APPLIED, { startLine: 2, endLine: 2 })).toStrictEqual({ kind: "current", startLine: 3, endLine: 3 })
+    expect(fixAnchor(SNAPSHOT, undefined, { startLine: 2, endLine: 2 }, GUARD)).toStrictEqual({ kind: "deleted" })
   })
 })

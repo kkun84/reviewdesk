@@ -1,4 +1,4 @@
-import { anchorIn } from "./anchor.ts"
+import { anchorIn, type Anchor } from "./anchor.ts"
 import type { LineSpan, Region } from "./review-run.ts"
 import { splitLines } from "./text.ts"
 
@@ -112,8 +112,32 @@ export const fixDiff = (snapshot: string, span: LineSpan, fix: Fix): ReadonlyArr
   ...fix.lines.map((line) => `+${line}`)
 ]
 
-export const currentReplacement = (snapshot: string, span: LineSpan, fix: Fix, current: string): Replacement | undefined => {
+const sameLines = (left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean =>
+  left.length === right.length && left.every((line, index) => line === right[index])
+
+const holdsFixAroundSpan = (current: ReadonlyArray<string>, span: LineSpan, lines: ReadonlyArray<string>): boolean => {
+  for (let first = Math.max(1, span.endLine - lines.length + 1); first <= span.startLine; first += 1) {
+    if (sameLines(current.slice(first - 1, first - 1 + lines.length), lines)) return true
+  }
+
+  return false
+}
+
+export const fixAnchor = (snapshot: string, current: string | undefined, span: LineSpan, fix?: Fix): Anchor => {
   const anchor = anchorIn(snapshot, current, span.startLine, span.endLine)
+  const original = splitLines(snapshot).slice(span.startLine - 1, span.endLine)
+
+  return fix === undefined ||
+    current === undefined ||
+    anchor.kind !== "current" ||
+    sameLines(fix.lines, original) ||
+    !holdsFixAroundSpan(splitLines(current), anchor, fix.lines)
+    ? anchor
+    : { kind: "outdated" }
+}
+
+export const currentReplacement = (snapshot: string, span: LineSpan, fix: Fix, current: string): Replacement | undefined => {
+  const anchor = fixAnchor(snapshot, current, span, fix)
 
   return anchor.kind === "current" ? replaceLines(current, anchor, fix.lines) : undefined
 }

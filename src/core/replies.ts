@@ -1,6 +1,6 @@
 import { Order, Result } from "effect"
-import { anchorIn, type Anchor } from "./anchor.ts"
-import type { Fix } from "./fix.ts"
+import type { Anchor } from "./anchor.ts"
+import { fixAnchor, type Fix } from "./fix.ts"
 import { array, fail, isObject, object, parseJson, type JsonObject, type Read } from "./json-reader.ts"
 import { parseSarif } from "./parse-run.ts"
 import { joinPath, normalizePath } from "./paths.ts"
@@ -141,7 +141,9 @@ const anchorOf = (run: ReviewRun, finding: Finding, workspaceFile: string | unde
 
   const { startLine, endLine } = lineSpan(finding.region)
 
-  return { anchor: anchorIn(artifactContents(run, finding.artifactIndex), currents.get(workspaceFile), startLine, endLine) }
+  return {
+    anchor: fixAnchor(artifactContents(run, finding.artifactIndex), currents.get(workspaceFile), { startLine, endLine }, finding.fix)
+  }
 }
 
 export type CurrentFiles = ReadonlyMap<string, string | undefined>
