@@ -1,0 +1,266 @@
+import { Result } from "effect"
+import { assert, describe, expect, it } from "vitest"
+import { findingGuid, sampleRun, toRun } from "../layers/test/runs.ts"
+import { array, object, parseJson, type JsonObject } from "./json-reader.ts"
+import { parseSarif } from "./parse-run.ts"
+import { addReply, mergeReplies, openCount } from "./replies.ts"
+import { dropReason, renderSarif, replyJson, stateOf, suppressionsJson, type Reply, type ReviewRun } from "./review-run.ts"
+
+const finding = (level: "error" | "warning" | "note") => ({
+  criterion: 0,
+  file: 0,
+  level,
+  message: "m",
+  startLine: 1,
+  lines: 0,
+  startColumn: undefined,
+  width: undefined
+})
+
+const threeLevels = toRun({
+  kind: "paths",
+  successful: true,
+  criteria: ["naming"],
+  files: ["src/app/main.c"],
+  findings: [finding("error"), finding("warning"), finding("note")]
+})
+
+const fixed: Reply = {
+  time: "2026-12-13T01:00:00.000Z",
+  author: { name: "GitHub Copilot", kind: "agent" },
+  text: "直した。",
+  state: "fixed"
+}
+
+const dropped: Reply = {
+  time: "2026-12-13T02:00:00.000Z",
+  author: { name: "suzuki", kind: "person" },
+  text: "仕様どおり。",
+  state: "dropped"
+}
+
+const reopened: Reply = {
+  time: "2026-12-13T03:00:00.000Z",
+  author: { name: "suzuki", kind: "person" },
+  text: "やはり直す。",
+  state: "open"
+}
+
+const comment: Reply = { time: "2026-12-13T00:30:00.000Z", author: { name: "tanaka", kind: "person" }, text: "どの変数のこと？" }
+
+const read = (text: string): ReviewRun => {
+  const parsed = parseSarif(text)
+  assert(parsed.ok)
+
+  return parsed.run
+}
+
+const added = (text: string, guid: string, reply: Reply): string => Result.getOrThrow(addReply(text, guid, reply))
+
+const runOf = (text: string): { readonly log: JsonObject; readonly run: JsonObject; readonly results: ReadonlyArray<JsonObject> } =>
+  Result.getOrThrow(
+    Result.gen(function* () {
+      const log = yield* object(yield* parseJson(text, "結果ファイル"), "結果ファイル")
+      const run = yield* object((yield* array(log["runs"], "runs"))[0], "runs[0]")
+      const results = yield* Result.all((yield* array(run["results"], "results")).map((result) => object(result, "result")))
+
+      return { log, run, results }
+    })
+  )
+
+const logOf = (text: string): JsonObject => runOf(text).log
+
+const resultsOf = (text: string): ReadonlyArray<JsonObject> => runOf(text).results
+
+const withoutResults = (text: string): JsonObject => {
+  const {
+    log,
+    run: { results: _results, ...run }
+  } = runOf(text)
+
+  return { ...log, runs: [run] }
+}
+
+const edit = (text: string, change: (parts: ReturnType<typeof runOf>) => JsonObject): string => JSON.stringify(change(runOf(text)))
+
+const withoutProperties = ({ properties: _properties, ...result }: JsonObject): JsonObject => result
+
+describe("addReply", () => {
+  const sample = renderSarif(sampleRun)
+  const guid = findingGuid(0)
+
+  it("返信を指摘の末尾に足し、最後に状態を変えた返信を指摘の状態にする", () => {
+    const run = read(added(added(added(sample, guid, comment), guid, fixed), guid, dropped))
+    const target = run.findings[0]
+    assert(target !== undefined)
+
+    expect(target.replies).toEqual([comment, fixed, dropped])
+    expect(stateOf(target)).toBe("dropped")
+    expect(dropReason(target)).toBe("仕様どおり。")
+  })
+
+  it("対応しないとした時だけ、理由を抑制としてsuppressionsに書く", () => {
+    const droppedText = added(sample, guid, dropped)
+    expect(resultsOf(droppedText).map((result) => result["suppressions"])).toEqual([
+      [{ kind: "external", status: "accepted", justification: "仕様どおり。" }]
+    ])
+
+    expect(resultsOf(added(droppedText, guid, reopened)).map((result) => result["suppressions"])).toEqual([[]])
+  })
+
+  it("返信と抑制のほかは、結果ファイルを変えない", () => {
+    const after = added(sample, guid, fixed)
+
+    expect(withoutResults(after)).toEqual(withoutResults(sample))
+    expect(resultsOf(after).map((result) => withoutProperties(result))).toEqual(
+      resultsOf(sample).map((result) => withoutProperties(result))
+    )
+  })
+
+  it("返信の宛先でない指摘は、結果ファイルの中で1文字も変えない", () => {
+    const text = renderSarif(threeLevels)
+
+    expect(resultsOf(added(text, findingGuid(1), fixed))).toEqual([resultsOf(text)[0], expect.anything(), resultsOf(text)[2]])
+  })
+
+  it("指摘のほかの独自の項目と、2つ目の実行を残す", () => {
+    const extended = edit(sample, ({ log, run, results }) => ({
+      ...log,
+      runs: [
+        { ...run, results: results.map((result) => ({ ...result, properties: { tags: ["x"], reviewRun: { note: "y" } } })) },
+        { tool: { driver: { name: "other" } } }
+      ]
+    }))
+
+    const after = logOf(added(added(extended, guid, comment), guid, fixed))
+
+    expect(after["runs"]).toEqual([
+      expect.objectContaining({
+        results: [
+          expect.objectContaining({
+            properties: {
+              tags: ["x"],
+              reviewRun: { note: "y", replies: [replyJson(comment), replyJson(fixed)] }
+            }
+          })
+        ]
+      }),
+      { tool: { driver: { name: "other" } } }
+    ])
+  })
+
+  it("指摘のreviewRunがオブジェクトでなければ、返信の列だけを持つオブジェクトに置き換える", () => {
+    const odd = edit(sample, ({ log, run, results }) => ({
+      ...log,
+      runs: [{ ...run, results: results.map((result) => ({ ...result, properties: { reviewRun: "x" } })) }]
+    }))
+
+    expect(resultsOf(added(odd, guid, fixed))[0]).toMatchObject({ properties: { reviewRun: { replies: [replyJson(fixed)] } } })
+    expect(resultsOf(added(odd, guid, fixed))[0]).not.toHaveProperty("properties.reviewRun.0")
+  })
+
+  it("結果ファイルに無いguidには返信を足さない", () => {
+    expect(addReply(sample, findingGuid(5), fixed)).toStrictEqual(
+      Result.fail(`guid: 結果ファイルにこの指摘がありません(${findingGuid(5)})`)
+    )
+  })
+
+  it("理由の無い対応しないは、書き換えた結果ファイルが読めないので書かない", () => {
+    expect(Result.flip(addReply(sample, guid, { ...dropped, text: "" }))).toStrictEqual(
+      Result.succeed(expect.stringMatching(/^書き換えた結果ファイル: .*対応しない理由が空です$/u))
+    )
+  })
+
+  it("読めない結果ファイルには返信を足さない", () => {
+    expect(Result.flip(addReply("{", guid, fixed))).toStrictEqual(Result.succeed(expect.stringMatching(/^結果ファイル: /u)))
+  })
+})
+
+describe("mergeReplies", () => {
+  const sample = renderSarif(sampleRun)
+  const guid = findingGuid(0)
+
+  it("両方の返信を重ねずに合わせ、時刻の順に並べる", () => {
+    const local = added(added(sample, guid, comment), guid, dropped)
+    const incoming = added(added(sample, guid, comment), guid, fixed)
+    const target = read(Result.getOrThrow(mergeReplies(local, incoming))).findings[0]
+    assert(target !== undefined)
+
+    expect(target.replies).toEqual([comment, fixed, dropped])
+    expect(stateOf(target)).toBe("dropped")
+  })
+
+  it("時刻の順に並べ、同じ時刻なら手元の返信を先にする", () => {
+    const late: Reply = { ...comment, time: "2026-12-13T05:00:00.000Z", text: "後で見る。" }
+    const sameTime: Reply = { ...fixed, text: "取り込む側の返信" }
+    const local = added(added(sample, guid, fixed), guid, late)
+    const incoming = added(added(added(sample, guid, comment), guid, sameTime), guid, dropped)
+    const target = read(Result.getOrThrow(mergeReplies(local, incoming))).findings[0]
+
+    expect(target?.replies).toEqual([comment, fixed, sameTime, dropped, late])
+  })
+
+  it("秒の小数の有無が違っても、文字の順ではなく時刻の順に並べる", () => {
+    const whole: Reply = { ...comment, time: "2026-12-13T04:00:01Z", text: "1秒ちょうど" }
+    const fraction: Reply = { ...comment, time: "2026-12-13T04:00:01.500Z", text: "1.5秒" }
+    const merged = mergeReplies(added(sample, guid, fraction), added(sample, guid, whole))
+
+    expect(read(Result.getOrThrow(merged)).findings[0]?.replies).toEqual([whole, fraction])
+  })
+
+  it("指摘の数が同じでも、guidが違えば合わせない", () => {
+    const other = sample.replace(guid, findingGuid(7))
+
+    expect(mergeReplies(sample, other)).toStrictEqual(Result.fail("results: 指摘のguidの並びが違うので、別の実行の結果ファイルです"))
+  })
+
+  it("読めない結果ファイルは、手元と取り込む側のどちらかを書いて合わせない", () => {
+    expect([mergeReplies("{", sample), mergeReplies(sample, "{")].map((merged) => Result.flip(merged))).toStrictEqual([
+      Result.succeed(expect.stringMatching(/^手元の結果ファイル: /u)),
+      Result.succeed(expect.stringMatching(/^取り込む結果ファイル: /u))
+    ])
+  })
+
+  it("指摘のguidの並びが違う結果ファイルは合わせない", () => {
+    expect(mergeReplies(sample, renderSarif(threeLevels))).toStrictEqual(
+      Result.fail("results: 指摘のguidの並びが違うので、別の実行の結果ファイルです")
+    )
+  })
+})
+
+describe("openCount", () => {
+  const text = renderSarif(threeLevels)
+
+  it("対応を求めるのはerrorとwarningで、noteは数えない", () => {
+    expect(openCount(read(text))).toBe(2)
+  })
+
+  it("直したか、対応しないとした指摘は数えない", () => {
+    const answered = added(added(text, findingGuid(0), fixed), findingGuid(1), dropped)
+
+    expect(openCount(read(answered))).toBe(0)
+  })
+
+  it("未対応に戻した指摘はまた数える", () => {
+    const answered = added(added(text, findingGuid(0), fixed), findingGuid(0), reopened)
+
+    expect(openCount(read(answered))).toBe(2)
+  })
+})
+
+describe("指摘の状態", () => {
+  it("状態を変えない返信は、その前の状態を保つ", () => {
+    expect([stateOf({ replies: [] }), stateOf({ replies: [dropped, comment] })]).toStrictEqual(["open", "dropped"])
+  })
+
+  it("対応しない理由は、今の状態が対応しないの時だけある", () => {
+    expect([dropReason({ replies: [dropped, comment] }), dropReason({ replies: [dropped, reopened] })]).toStrictEqual([
+      "仕様どおり。",
+      undefined
+    ])
+    expect([
+      suppressionsJson({ replies: [fixed] }),
+      suppressionsJson({ replies: [dropped, { ...dropped, text: "最後の理由" }] })
+    ]).toStrictEqual([[], [{ kind: "external", status: "accepted", justification: "最後の理由" }]])
+  })
+})

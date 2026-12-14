@@ -4,6 +4,7 @@ import { dirname, join } from "node:path"
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest"
 import { parseSarif } from "../../core/parse-run.ts"
 import { renderSarif } from "../../core/review-run.ts"
+import { findingGuid } from "../test/runs.ts"
 import { main } from "./cli.ts"
 
 let root = ""
@@ -192,7 +193,17 @@ const resultFile = renderSarif({
   successful: true,
   criteria: [{ id: "naming", shortDescription: "命名", completed: true, document: { fullDescription: "名前を見る。", body: "# 命名\n" } }],
   artifacts: [{ side: "after", path: "src/a.c", contents: "int a;\n" }],
-  findings: [{ criterionId: "naming", level: "warning", message: "a & <b>", artifactIndex: 0, region: { startLine: 1 } }],
+  findings: [
+    {
+      guid: findingGuid(0),
+      criterionId: "naming",
+      level: "warning",
+      message: "a & <b>",
+      artifactIndex: 0,
+      region: { startLine: 1 },
+      replies: []
+    }
+  ],
   kind: "diff",
   diff: {
     before: { revision: { repositoryUri: "svn://example/repo", revisionId: "10" } },
