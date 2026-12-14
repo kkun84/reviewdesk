@@ -5,8 +5,9 @@ import type { ReviewRun } from "../../../core/review-run.ts"
 import { fileDescription, filesWithFindings, type FileFindings } from "../../../core/run-view.ts"
 import { FileCode, PairCode, type Discuss } from "./code-view.ts"
 import { Discussion, type ResponseAction } from "./discussion.ts"
+import { FixView } from "./fix-view.ts"
 import type { Texts } from "./texts.ts"
-import { ViewerMessage, type Loaded } from "./viewer-model.ts"
+import { CopyTarget, isFixCopy, ViewerMessage, type Loaded } from "./viewer-model.ts"
 
 interface FileEntry {
   readonly file: FileFindings
@@ -46,13 +47,20 @@ const CodePane = (
   run: ReviewRun,
   selected: number | null,
   author: string,
-  drafts: Readonly<Record<string, string>>
+  drafts: Readonly<Record<string, string>>,
+  copy: Loaded["copy"]
 ) => {
   const file = selected === null ? undefined : filesWithFindings(run)[selected]
   const pair = file?.pair === undefined || run.kind !== "diff" ? undefined : run.diff.pairs[file.pair]
 
   const discuss: Discuss<typeof ViewerMessage.Type> = (finding) =>
-    Discussion(h, texts, finding, { author, text: drafts[finding.guid] ?? "" }, EVENTS)
+    h.div.children(
+      FixView(h, texts, run, finding, {
+        copied: copy?.result === "copied" && isFixCopy(copy.target, finding.guid),
+        copy: ViewerMessage.ClickedCopy({ target: CopyTarget.Fix({ guid: finding.guid }) })
+      }),
+      Discussion(h, texts, finding, { author, text: drafts[finding.guid] ?? "" }, EVENTS)
+    )
 
   if (file === undefined)
     return h.section
@@ -80,5 +88,5 @@ export const Panes = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, run: R
         h.h2(texts.files),
         Tree(h, buildTree(filesWithFindings(run).map((file, index) => ({ path: file.path, value: { file, index } }))), model.selected)
       ),
-    h.lazy(CodePane, texts, run, model.selected, model.author, model.drafts)
+    h.lazy(CodePane, texts, run, model.selected, model.author, model.drafts, model.copy)
   )

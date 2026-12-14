@@ -6,9 +6,9 @@ import { filesWithFindings } from "../../../core/run-view.ts"
 import { canRespond, replyOf, ResponseAction, type Draft } from "./discussion.ts"
 import { parseOnce } from "./parse-once.ts"
 
-const CopyTarget = Schema.Literals(["result", "table"])
+export const CopyTarget = UiSchema.TaggedEnum({ Result: {}, Table: {}, Fix: { guid: Schema.String } })
 
-type CopyTarget = typeof CopyTarget.Type
+export type CopyTarget = typeof CopyTarget.Type
 
 export const ViewerMessage = UiSchema.TaggedEnum({
   UpdatedPaste: { text: Schema.String },
@@ -84,7 +84,17 @@ const tableOf = (text: string): string => {
 export const canRespondTo = (model: Model, guid: string, action: ResponseAction): boolean =>
   isLoaded(model) && canRespond(draftOf(model, guid), action)
 
-export const copied = (text: string, target: CopyTarget): string => (target === "result" ? text : tableOf(text))
+const fixLinesOf = (text: string, guid: string): string => {
+  const parsed = parseOnce(text)
+  const fix = parsed.ok ? parsed.run.findings.find((finding) => finding.guid === guid)?.fix : undefined
+
+  return fix === undefined ? "" : fix.lines.join("\n")
+}
+
+export const copied = (text: string, target: CopyTarget): string =>
+  CopyTarget.match(target, { Result: () => text, Table: () => tableOf(text), Fix: ({ guid }) => fixLinesOf(text, guid) })
+
+export const isFixCopy = (target: CopyTarget, guid: string): boolean => CopyTarget.is("Fix")(target) && target.guid === guid
 
 export const respond = (loaded: Loaded, guid: string, action: ResponseAction, time: string): Loaded => {
   const draft = draftOf(loaded, guid)

@@ -7,6 +7,7 @@ import { Language, TEXTS, type Texts } from "./texts.ts"
 import {
   canRespondTo,
   copied,
+  CopyTarget,
   CopyText,
   isEmpty,
   isLoaded,
@@ -82,7 +83,7 @@ export const Viewer = Html.component({
       onLoaded($.model, (loaded) => ({
         ...loaded,
         copy: { target, result: "copied" },
-        unsaved: loaded.unsaved && target !== "result"
+        unsaved: loaded.unsaved && !CopyTarget.is("Result")(target)
       })),
     FailedCopy: ($, { target }) => onLoaded($.model, (loaded) => ({ ...loaded, copy: { target, result: "failed" } })),
     ClickedOpenAnother: () => ViewerModel.Empty({ pasted: "", invalid: null })
