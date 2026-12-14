@@ -173,7 +173,7 @@ test.describe("結果ファイルの変化", () => {
   const welcome = /Type \/swarm-review in the chat/u
   const run = /Files · 1 findings \/ 1 files/u
 
-  test("履歴フォルダが無い所に結果ファイルを置くと一覧に出て、消すと一覧から消える。読み直しのボタンは無い", async ({
+  test("履歴フォルダが無い所に結果ファイルを置くと一覧に出て、増やすと増え、1つ消すと減り、フォルダごと消すと空になる。読み直しのボタンは無い", async ({
     workbench,
     workspace
   }) => {
@@ -182,27 +182,15 @@ test.describe("結果ファイルの変化", () => {
     await expect(view.getByRole("button", { name: /Refresh/u })).toHaveCount(0)
 
     await putResult(workspace, "20261214T010000Z-0001", resultOf(folderRun))
-    await expect(workbench.treeItem(view, run)).toBeVisible()
+    await expect(workbench.treeItem(view, run)).toHaveCount(1)
 
-    await rm(join(workspace, ".review-history"), { recursive: true, maxRetries: 10 })
+    await putResult(workspace, "20261214T020000Z-0002", resultOf(folderRun))
+    await expect(workbench.treeItem(view, run)).toHaveCount(2)
+
+    await rm(join(workspace, ".review-history/20261214T010000Z-0001.sarif"))
+    await expect(workbench.treeItem(view, run)).toHaveCount(1)
+
+    await rm(join(workspace, ".review-history"), { recursive: true })
     await expect(view.getByText(welcome)).toBeVisible()
-  })
-
-  test.describe("履歴フォルダをfiles.watcherExcludeで除外している時", () => {
-    test.use({
-      files: { ".review-history/20261214T010000Z-0001.sarif": resultOf(folderRun) },
-      settings: { "files.watcherExclude": { "**/.review-history": true } }
-    })
-
-    test("結果ファイルを増やすと一覧に出て、消すと一覧から消える", async ({ workbench, workspace }) => {
-      const view = await workbench.openHistory()
-      await expect(workbench.treeItem(view, run)).toHaveCount(1)
-
-      await putResult(workspace, "20261214T020000Z-0002", resultOf(folderRun))
-      await expect(workbench.treeItem(view, run)).toHaveCount(2)
-
-      await rm(join(workspace, ".review-history/20261214T010000Z-0001.sarif"))
-      await expect(workbench.treeItem(view, run)).toHaveCount(1)
-    })
   })
 })

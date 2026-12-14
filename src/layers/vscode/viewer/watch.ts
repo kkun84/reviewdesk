@@ -6,30 +6,13 @@ import { workspaceFolders } from "../workspace.ts"
 const RELOAD_DELAY_MS = 300
 
 const watchFolder = (folder: vscode.WorkspaceFolder, onChange: () => void): vscode.Disposable => {
-  const segments = historyFolderOf(folder).split("/")
-  const root = vscode.Uri.joinPath(folder.uri, ...segments)
-  const results = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, `*${RESULT_EXTENSION}`))
+  const history = historyFolderOf(folder)
 
-  const siblings = vscode.workspace.createFileSystemWatcher(
-    new vscode.RelativePattern(vscode.Uri.joinPath(folder.uri, ...segments.slice(0, -1)), "*")
+  const watcher = vscode.workspace.createFileSystemWatcher(
+    new vscode.RelativePattern(folder, `{${history},${history}/*${RESULT_EXTENSION}}`)
   )
 
-  const onRootChange = (uri: vscode.Uri): void => {
-    if (uri.path === root.path) {
-      onChange()
-    }
-  }
-
-  return vscode.Disposable.from(
-    results,
-    results.onDidCreate(onChange),
-    results.onDidChange(onChange),
-    results.onDidDelete(onChange),
-    siblings,
-    siblings.onDidCreate(onRootChange),
-    siblings.onDidChange(onRootChange),
-    siblings.onDidDelete(onRootChange)
-  )
+  return vscode.Disposable.from(watcher, watcher.onDidCreate(onChange), watcher.onDidChange(onChange), watcher.onDidDelete(onChange))
 }
 
 export const watchHistory = (reload: () => void): vscode.Disposable => {
