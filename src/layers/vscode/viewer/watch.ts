@@ -5,18 +5,13 @@ import { workspaceFolders } from "../workspace.ts"
 
 const RELOAD_DELAY_MS = 300
 
-const IGNORE_CHANGE_EVENTS = true
-
 const watchFolder = (folder: vscode.WorkspaceFolder, onChange: () => void): vscode.Disposable => {
   const segments = historyFolderOf(folder).split("/")
   const root = vscode.Uri.joinPath(folder.uri, ...segments)
   const results = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(root, `*${RESULT_EXTENSION}`))
 
   const siblings = vscode.workspace.createFileSystemWatcher(
-    new vscode.RelativePattern(vscode.Uri.joinPath(folder.uri, ...segments.slice(0, -1)), "*"),
-    false,
-    IGNORE_CHANGE_EVENTS,
-    false
+    new vscode.RelativePattern(vscode.Uri.joinPath(folder.uri, ...segments.slice(0, -1)), "*")
   )
 
   const onRootChange = (uri: vscode.Uri): void => {
@@ -32,6 +27,7 @@ const watchFolder = (folder: vscode.WorkspaceFolder, onChange: () => void): vsco
     results.onDidDelete(onChange),
     siblings,
     siblings.onDidCreate(onRootChange),
+    siblings.onDidChange(onRootChange),
     siblings.onDidDelete(onRootChange)
   )
 }
