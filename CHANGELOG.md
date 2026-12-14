@@ -29,7 +29,7 @@
 - レビューした後に指摘の行が変わったか消えた指摘を、VS Codeのコメントの見出しと書き出しスクリプトの`findings`で古い指摘として示す。コメントの見出しの「今のファイルで開く」で、ワークスペースの今のファイルを指摘の行で開く。行が上下にずれただけなら、ずれた先の行で開く([#55](https://github.com/kkun84/swarm-review/pull/55))
 - チャットで`/swarm-review-respond`を送ると、結果ファイルの対応を求める指摘をソースコードで直し、何をしたかを指摘ごとに返信として結果ファイルに書き足す。古い指摘は直さず、今のコードを読んで分かったことを返信する([#53](https://github.com/kkun84/swarm-review/pull/53)、[#55](https://github.com/kkun84/swarm-review/pull/55))
 - mainに変更が入るたびに、`.vsix`を添付したプレリリースをGitHubのReleasesに出す。拡張機能のページの「変更履歴」に、この一覧を出す([#65](https://github.com/kkun84/swarm-review/pull/65))
-- GitHubのReleasesのプレリリースに、ブラウザーで見るHTMLのビューアー(`swarm-review-viewer.html`)も添付する
+- GitHubのReleasesのプレリリースに、ブラウザーで見るHTMLのビューアー(`swarm-review-viewer.html`)も添付する([#76](https://github.com/kkun84/swarm-review/pull/76))
 - 動作を試すための4種類のサンプルと、出るはずの指摘の一覧([#10](https://github.com/kkun84/swarm-review/pull/10))
 
 [Unreleased]: https://github.com/kkun84/swarm-review/commits/main/
