@@ -12,6 +12,7 @@
   "command.markFixed.title": "Mark as Fixed",
   "command.markDropped.title": "Won't Fix",
   "command.reopen.title": "Reopen",
+  "command.openCurrent.title": "Open Current File",
   "command.copyRun.title": "Copy Review Result",
   "command.importRun.title": "Import Replies from Clipboard",
   "viewContainer.title": "Swarm Review",

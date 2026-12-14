@@ -66,3 +66,19 @@ export const watchHistory = (reload: () => void): vscode.Disposable => {
     for (const subscription of subscriptions) subscription.dispose()
   })
 }
+
+export const watchWorkspaceFiles = (changed: () => void): vscode.Disposable => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  const watcher = vscode.workspace.createFileSystemWatcher("**/*")
+
+  const schedule = (): void => {
+    clearTimeout(timer)
+    timer = setTimeout(changed, RELOAD_DELAY_MS)
+  }
+
+  return vscode.Disposable.from(watcher.onDidChange(schedule), watcher.onDidCreate(schedule), watcher.onDidDelete(schedule), watcher, {
+    dispose: () => {
+      clearTimeout(timer)
+    }
+  })
+}

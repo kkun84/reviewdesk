@@ -50,6 +50,15 @@ export class Workbench {
     await this.treeItem(view, file).click()
   }
 
+  async openSingleFinding(file: RegExp, message: string): Promise<{ readonly view: Locator; readonly thread: Locator }> {
+    const view = await this.openHistory()
+    await this.openRunFile(view, /Files · 1 findings \/ 1 files · 1 open/u, file)
+    const thread = this.commentThread(message)
+    await expect(thread).toBeVisible()
+
+    return { view, thread }
+  }
+
   async openRunOverview(view: Locator, run: RegExp): Promise<FrameLocator> {
     await this.treeItem(view, run).click()
     await expect(this.editorTab(/^\[Preview\] Review .+\.md/u)).toBeVisible()

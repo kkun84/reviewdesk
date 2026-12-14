@@ -2,7 +2,6 @@ import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { Schema } from "effect"
 import { expect, test } from "./fixtures.ts"
-import type { Workbench } from "./pages/workbench.ts"
 import { reviewedWorkspace } from "./review-runs.ts"
 
 const MESSAGE = "tmp2は役割が読み取れない。"
@@ -58,22 +57,13 @@ const withReply = (text: string, reply: string): string =>
     `"suppressions": [], "properties": { "reviewRun": { "replies": [{ "timeUtc": "2026-12-12T01:00:00.000Z", "author": { "name": "suzuki", "kind": "person" }, "message": { "text": "${reply}" } }] } }`
   )
 
-const openFinding = async (workbench: Workbench) => {
-  const view = await workbench.openHistory()
-  await workbench.openRunFile(view, /Files · 1 findings \/ 1 files · 1 open/u, /^main\.c/u)
-  const thread = workbench.commentThread(MESSAGE)
-  await expect(thread).toBeVisible()
-
-  return { view, thread }
-}
-
 test.use({ files: run, settings: { "comments.collapseOnResolve": false } })
 
 test("返信欄に理由を書いて「Won't Fix」を押すと、結果ファイルに理由が残り、スレッドが対応しないになる", async ({
   workbench,
   workspace
 }) => {
-  const { view, thread } = await openFinding(workbench)
+  const { view, thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
 
   await workbench.reply(thread, "テスト用のコードなので対象外。")
   await thread.getByRole("button", { name: "Won't Fix" }).click()
@@ -87,7 +77,7 @@ test("返信欄に理由を書いて「Won't Fix」を押すと、結果ファ�
 })
 
 test("理由を書かずに「Won't Fix」を押すと、理由を求め、結果ファイルを変えない", async ({ workbench, workspace }) => {
-  const { thread } = await openFinding(workbench)
+  const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
   const before = await readFile(await resultFile(workspace), "utf8")
 
   await workbench.reply(thread, "")
@@ -101,7 +91,7 @@ test("書きかけの返信があるうちに他の人の返信が結果ファ�
   workbench,
   workspace
 }) => {
-  const { thread } = await openFinding(workbench)
+  const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
   const file = await resultFile(workspace)
 
   await workbench.reply(thread, "書きかけの返信")
@@ -113,7 +103,7 @@ test("書きかけの返信があるうちに他の人の返信が結果ファ�
 })
 
 test("「Mark as Fixed」で対応済みにし、「Reopen」で未対応に戻せる", async ({ workbench, workspace }) => {
-  const { view } = await openFinding(workbench)
+  const { view } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
 
   const press = async (button: string, open: RegExp, change: RegExp) => {
     await workbench.commentThread(MESSAGE).getByRole("button", { name: button }).click()
@@ -128,7 +118,7 @@ test("「Mark as Fixed」で対応済みにし、「Reopen」で未対応に戻�
 })
 
 test("実行の右クリックで結果をクリップボードにコピーし、書き足した結果を取り込める", async ({ editor, workbench, workspace }) => {
-  const { view } = await openFinding(workbench)
+  const { view } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
   const runItem = workbench.treeItem(view, /Files · 1 findings/u)
 
   await workbench.contextMenu(runItem, "Copy Review Result")

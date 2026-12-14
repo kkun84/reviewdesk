@@ -1,4 +1,5 @@
 import * as vscode from "vscode"
+import type { Anchor } from "../../../core/anchor.ts"
 import { stateOf, type Finding, type FindingState, type Reply, type ReviewRun } from "../../../core/review-run.ts"
 import type { PlacedFinding, TextRange } from "../../../core/run-view.ts"
 
@@ -6,6 +7,7 @@ export interface FindingTarget {
   readonly folder: string
   readonly file: string
   readonly guid: string
+  readonly run: ReviewRun
 }
 
 export const toRange = (range: TextRange): vscode.Range =>
@@ -47,6 +49,17 @@ const replyComment = (reply: Reply): vscode.Comment => ({
   timestamp: new Date(reply.time)
 })
 
+const anchorLabel = (anchor?: Anchor): ReadonlyArray<string> =>
+  anchor === undefined
+    ? []
+    : {
+        current: [],
+        outdated: [vscode.l10n.t("Outdated")],
+        deleted: [vscode.l10n.t("Outdated (file deleted)")]
+      }[anchor.kind]
+
+const anchorContext = (anchor?: Anchor): ReadonlyArray<string> => (anchor === undefined || anchor.kind === "deleted" ? [] : ["inWorkspace"])
+
 const sentComments = new WeakMap<vscode.CommentThread, string>()
 
 const commentsKey = (run: ReviewRun, placed: PlacedFinding): string =>
@@ -65,10 +78,21 @@ const commentsOf = (run: ReviewRun, placed: PlacedFinding): Array<vscode.Comment
   ...placed.finding.replies.map((reply) => replyComment(reply))
 ]
 
-export const updateThread = (thread: vscode.CommentThread, run: ReviewRun, placed: PlacedFinding): void => {
+const describeThread = (thread: vscode.CommentThread, placed: PlacedFinding, anchor?: Anchor): void => {
   const state = stateOf(placed.finding)
-  const key = commentsKey(run, placed)
+  const label = [placed.criterion, ...anchorLabel(anchor)].join(" · ")
+  const contextValue = [state, ...anchorContext(anchor)].join(" ")
   const resolved = state === "open" ? vscode.CommentThreadState.Unresolved : vscode.CommentThreadState.Resolved
+
+  if (thread.label !== label) thread.label = label
+
+  if (thread.contextValue !== contextValue) thread.contextValue = contextValue
+
+  if (thread.state !== resolved) thread.state = resolved
+}
+
+export const updateThread = (thread: vscode.CommentThread, run: ReviewRun, placed: PlacedFinding, anchor?: Anchor): void => {
+  const key = commentsKey(run, placed)
 
   thread.range = toRange(placed.range)
 
@@ -77,25 +101,21 @@ export const updateThread = (thread: vscode.CommentThread, run: ReviewRun, place
     sentComments.set(thread, key)
   }
 
-  if (thread.label !== placed.criterion) thread.label = placed.criterion
-
-  if (thread.contextValue !== state) thread.contextValue = state
-
-  if (thread.state !== resolved) thread.state = resolved
+  describeThread(thread, placed, anchor)
 }
 
 export const createThread = (
   controller: vscode.CommentController,
   uri: vscode.Uri,
   run: ReviewRun,
-  placed: PlacedFinding
+  placed: PlacedFinding,
+  anchor?: Anchor
 ): vscode.CommentThread => {
-  const comments = commentsOf(run, placed)
-  const thread = controller.createCommentThread(uri, toRange(placed.range), comments)
+  const thread = controller.createCommentThread(uri, toRange(placed.range), commentsOf(run, placed))
 
   sentComments.set(thread, commentsKey(run, placed))
   thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded
-  updateThread(thread, run, placed)
+  updateThread(thread, run, placed, anchor)
 
   return thread
 }
