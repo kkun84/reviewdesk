@@ -13,8 +13,8 @@ export const errorMessage = Match.type<CommandError>().pipe(
     ReplyRejected: (error) => vscode.l10n.t("Could not write the reply to {0}: {1}", error.file, error.detail),
     ImportRejected: (error) => vscode.l10n.t("Could not import the clipboard into {0}: {1}", error.file, error.detail),
     MissingReplyText: (error) =>
-      error.dropping
-        ? vscode.l10n.t("Write the reason for not fixing it in the reply box.")
+      error.notPlanned
+        ? vscode.l10n.t("Write the reason for closing as not planned in the reply box.")
         : vscode.l10n.t("Write a reply in the reply box.")
   })
 )

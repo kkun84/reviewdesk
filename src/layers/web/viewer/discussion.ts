@@ -5,7 +5,7 @@ import { stateOf, type Finding, type FindingState, type Reply } from "../../../c
 import { localTimeLabel } from "../../../core/run-view.ts"
 import type { Texts } from "./texts.ts"
 
-export const ResponseAction = Schema.Literals(["reply", "fixed", "dropped", "open"])
+export const ResponseAction = Schema.Literals(["reply", "completed", "not_planned", "open"])
 
 export type ResponseAction = typeof ResponseAction.Type
 
@@ -15,7 +15,7 @@ export interface Draft {
 }
 
 export const canRespond = (draft: Draft, action: ResponseAction): boolean =>
-  draft.author.trim() !== "" && (action === "fixed" || action === "open" || draft.text.trim() !== "")
+  draft.author.trim() !== "" && (action === "completed" || action === "open" || draft.text.trim() !== "")
 
 export const replyOf = (draft: Draft, action: ResponseAction, time: string): Reply => ({
   time,
@@ -25,9 +25,9 @@ export const replyOf = (draft: Draft, action: ResponseAction, time: string): Rep
 })
 
 const ACTIONS: Readonly<Record<FindingState, ReadonlyArray<ResponseAction>>> = {
-  open: ["reply", "fixed", "dropped"],
-  fixed: ["reply", "open"],
-  dropped: ["reply", "open"]
+  open: ["reply", "completed", "not_planned"],
+  completed: ["reply", "open"],
+  not_planned: ["reply", "open"]
 }
 
 export interface DiscussionEvents<M> {

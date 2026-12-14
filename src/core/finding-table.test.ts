@@ -22,19 +22,21 @@ describe("findingTable", () => {
   it("見出しの行のあとに、指摘1件を1行にして並べる", () => {
     expect(findingTable([view({})])).toStrictEqual([
       ["ファイル", "行", "観点", "重さ", "指摘の文", "状態", "理由", "対応した人", "日時"],
-      ["src/app/main.c", "12", "criteria/naming.md", "warning", "名前が分かりにくい。", "未対応", "", "", ""]
+      ["src/app/main.c", "12", "criteria/naming.md", "warning", "名前が分かりにくい。", "オープン", "", "", ""]
     ])
   })
 
   it("対応した人と日時には、状態を最後に変えた返信を使う", () => {
-    const fixed = {
+    const completed = {
       time: "2026-12-13T02:00:00.000Z",
       author: { name: "GitHub Copilot", kind: "agent" as const },
       text: "直した。",
-      state: "fixed" as const
+      state: "completed" as const
     }
 
-    const [, row] = findingTable([view({ state: "fixed", replies: [comment, fixed, { ...comment, time: "2026-12-13T03:00:00.000Z" }] })])
+    const [, row] = findingTable([
+      view({ state: "completed", replies: [comment, completed, { ...comment, time: "2026-12-13T03:00:00.000Z" }] })
+    ])
 
     expect(row).toStrictEqual([
       "src/app/main.c",
@@ -42,16 +44,16 @@ describe("findingTable", () => {
       "criteria/naming.md",
       "warning",
       "名前が分かりにくい。",
-      "対応済み",
+      "クローズ(完了)",
       "",
       "GitHub Copilot",
       "2026-12-13T02:00:00.000Z"
     ])
   })
 
-  it("対応しない指摘には理由を出す", () => {
-    const dropped = { ...comment, text: "仕様どおり。", state: "dropped" as const }
-    const [, row] = findingTable([view({ level: "error", state: "dropped", reason: "仕様どおり。", replies: [dropped] })])
+  it("予定なしとしてクローズした指摘には理由を出す", () => {
+    const notPlanned = { ...comment, text: "仕様どおり。", state: "not_planned" as const }
+    const [, row] = findingTable([view({ level: "error", state: "not_planned", reason: "仕様どおり。", replies: [notPlanned] })])
 
     expect(row).toStrictEqual([
       "src/app/main.c",
@@ -59,18 +61,18 @@ describe("findingTable", () => {
       "criteria/naming.md",
       "error",
       "名前が分かりにくい。",
-      "対応しない",
+      "クローズ(予定なし)",
       "仕様どおり。",
       "suzuki",
       "2026-12-13T01:00:00.000Z"
     ])
   })
 
-  it("未対応に戻した指摘には、対応した人と日時を出さない", () => {
+  it("再オープンした指摘には、対応した人と日時を出さない", () => {
     const reopened = { ...comment, state: "open" as const }
-    const [, row] = findingTable([view({ replies: [{ ...comment, state: "fixed" }, reopened] })])
+    const [, row] = findingTable([view({ replies: [{ ...comment, state: "completed" }, reopened] })])
 
-    expect(row?.slice(5)).toStrictEqual(["未対応", "", "", ""])
+    expect(row?.slice(5)).toStrictEqual(["オープン", "", "", ""])
   })
 })
 

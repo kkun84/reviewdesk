@@ -59,31 +59,31 @@ const withReply = (text: string, reply: string): string =>
 
 test.use({ files: run, settings: { "comments.collapseOnResolve": false } })
 
-test("返信欄に理由を書いて「Won't Fix」を押すと、結果ファイルに理由が残り、スレッドが対応しないになる", async ({
+test("返信欄に理由を書いて「Close as not planned」を押すと、結果ファイルに理由が残り、スレッドが予定なしとしてクローズされる", async ({
   workbench,
   workspace
 }) => {
   const { view, thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
 
   await workbench.reply(thread, "テスト用のコードなので対象外。")
-  await thread.getByRole("button", { name: "Won't Fix" }).click()
+  await thread.getByRole("button", { name: "Close as not planned" }).click()
 
   await expect(workbench.commentThread(MESSAGE).getByText("テスト用のコードなので対象外。")).toBeVisible()
-  await expect(workbench.commentThread(MESSAGE).getByText(/Marked as won't fix/u)).toBeVisible()
+  await expect(workbench.commentThread(MESSAGE).getByText("Closed as not planned", { exact: true })).toBeVisible()
   await expect(workbench.commentThread(MESSAGE).getByRole("button", { name: "Reopen" })).toBeVisible()
-  await expect(workbench.commentThread(MESSAGE).getByRole("button", { name: "Won't Fix" })).toHaveCount(0)
+  await expect(workbench.commentThread(MESSAGE).getByRole("button", { name: "Close as not planned" })).toHaveCount(0)
   await expect(workbench.treeItem(view, /Files · 1 findings \/ 1 files · 0 open/u)).toBeVisible()
-  expect(await savedResult(workspace)).toStrictEqual({ reasons: ["テスト用のコードなので対象外。"], replies: [{ state: "dropped" }] })
+  expect(await savedResult(workspace)).toStrictEqual({ reasons: ["テスト用のコードなので対象外。"], replies: [{ state: "not_planned" }] })
 })
 
-test("理由を書かずに「Won't Fix」を押すと、理由を求め、結果ファイルを変えない", async ({ workbench, workspace }) => {
+test("理由を書かずに「Close as not planned」を押すと、理由を求め、結果ファイルを変えない", async ({ workbench, workspace }) => {
   const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
   const before = await readFile(await resultFile(workspace), "utf8")
 
   await workbench.reply(thread, "")
-  await thread.getByRole("button", { name: "Won't Fix" }).click()
+  await thread.getByRole("button", { name: "Close as not planned" }).click()
 
-  await expect(workbench.notification(/Write the reason for not fixing it in the reply box/u)).toBeVisible()
+  await expect(workbench.notification(/Write the reason for closing as not planned in the reply box/u)).toBeVisible()
   expect(await readFile(await resultFile(workspace), "utf8")).toBe(before)
 })
 
@@ -102,19 +102,19 @@ test("書きかけの返信があるうちに他の人の返信が結果ファ�
   await expect(workbench.commentThreads).toHaveCount(1)
 })
 
-test("「Mark as Fixed」で対応済みにし、「Reopen」で未対応に戻せる", async ({ workbench, workspace }) => {
+test("「Close as completed」でクローズし、「Reopen」で再オープンできる", async ({ workbench, workspace }) => {
   const { view } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
 
-  const press = async (button: string, open: RegExp, change: RegExp) => {
+  const press = async (button: string, open: RegExp, change: string) => {
     await workbench.commentThread(MESSAGE).getByRole("button", { name: button }).click()
     await expect(workbench.treeItem(view, open)).toBeVisible()
-    await expect(workbench.commentThread(MESSAGE).getByText(change)).toBeVisible()
+    await expect(workbench.commentThread(MESSAGE).getByText(change, { exact: true })).toBeVisible()
   }
 
-  await press("Mark as Fixed", /· 0 open/u, /Marked as fixed/u)
-  await press("Reopen", /· 1 open/u, /Reopened/u)
+  await press("Close as completed", /· 0 open/u, "Closed as completed")
+  await press("Reopen", /· 1 open/u, "Reopened")
 
-  expect((await savedResult(workspace)).replies).toStrictEqual([{ state: "fixed" }, { state: "open" }])
+  expect((await savedResult(workspace)).replies).toStrictEqual([{ state: "completed" }, { state: "open" }])
 })
 
 test("実行の右クリックで結果をクリップボードにコピーし、書き足した結果を取り込める", async ({ editor, workbench, workspace }) => {
@@ -129,7 +129,7 @@ test("実行の右クリックで結果をクリップボードにコピーし�
 
   const answered = copied.replace(
     '"suppressions": []',
-    '"suppressions": [{ "kind": "external", "status": "accepted", "justification": "対象外。" }], "properties": { "reviewRun": { "replies": [{ "timeUtc": "2026-12-14T01:02:03Z", "author": { "name": "tanaka", "kind": "person" }, "message": { "text": "対象外。" }, "state": "dropped" }] } }'
+    '"suppressions": [{ "kind": "external", "status": "accepted", "justification": "対象外。" }], "properties": { "reviewRun": { "replies": [{ "timeUtc": "2026-12-14T01:02:03Z", "author": { "name": "tanaka", "kind": "person" }, "message": { "text": "対象外。" }, "state": "not_planned" }] } }'
   )
 
   await editor.app.evaluate(({ clipboard }: ElectronClipboard, text: string) => {
@@ -139,5 +139,5 @@ test("実行の右クリックで結果をクリップボードにコピーし�
 
   await expect(workbench.notification(/Imported 1 replies\. 0 findings still need action\./u)).toBeVisible()
   await expect(workbench.treeItem(view, /· 0 open/u)).toBeVisible()
-  expect(await savedResult(workspace)).toStrictEqual({ reasons: ["対象外。"], replies: [{ state: "dropped" }] })
+  expect(await savedResult(workspace)).toStrictEqual({ reasons: ["対象外。"], replies: [{ state: "not_planned" }] })
 })

@@ -434,7 +434,7 @@ const REPLIED = toRun({
   successful: true,
   criteria: ["naming"],
   files: ["src/app/main.c"],
-  findings: [{ ...finding(0), replies: [{ agent: false, text: "仕様どおりなので直さない。{0}も文字のまま", state: "dropped" }] }]
+  findings: [{ ...finding(0), replies: [{ agent: false, text: "仕様どおりなので直さない。{0}も文字のまま", state: "not_planned" }] }]
 })
 
 const REPLY = { timeUtc: "2026-12-12T01:00:00.000Z", author: { name: "suzuki", kind: "person" }, message: { text: "確かめた。" } }
@@ -501,13 +501,13 @@ const REJECTED: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown, str
     "返信の無い指摘の抑制",
     [...RESULT, "suppressions"],
     [{ kind: "external", status: "accepted", justification: "理由" }],
-    "runs[0].results[0].suppressions: 対応しないと決めていない指摘に抑制があります"
+    "runs[0].results[0].suppressions: 予定なしとしてクローズしていない指摘に抑制があります"
   ],
   [
-    "対応しないとした指摘の抑制の欠け",
+    "予定なしとしてクローズした指摘の抑制の欠け",
     [...RESULT, "properties"],
-    { reviewRun: { replies: [{ ...REPLY, state: "dropped" }] } },
-    "runs[0].results[0].suppressions: 最後に対応しないとした返信の理由を持つ抑制が1つではありません"
+    { reviewRun: { replies: [{ ...REPLY, state: "not_planned" }] } },
+    "runs[0].results[0].suppressions: 最後に予定なしとしてクローズした返信の理由を持つ抑制が1つではありません"
   ],
   [
     "状態を変えない空の返信",
@@ -516,16 +516,16 @@ const REJECTED: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown, str
     "runs[0].results[0].properties.reviewRun.replies[0].message.text: 状態を変えない返信の文が空です"
   ],
   [
-    "理由の無い対応しない",
+    "理由の無い予定なしとしてのクローズ",
     [...RESULT, "properties"],
-    { reviewRun: { replies: [{ ...REPLY, message: { text: "" }, state: "dropped" }] } },
-    "runs[0].results[0].properties.reviewRun.replies[0].message.text: 対応しない理由が空です"
+    { reviewRun: { replies: [{ ...REPLY, message: { text: "" }, state: "not_planned" }] } },
+    "runs[0].results[0].properties.reviewRun.replies[0].message.text: 予定なしとしてクローズする理由が空です"
   ],
   [
     "知らない状態",
     [...RESULT, "properties"],
     { reviewRun: { replies: [{ ...REPLY, state: "underReview" }] } },
-    "runs[0].results[0].properties.reviewRun.replies[0].state: open、fixed、droppedのどれでもありません"
+    "runs[0].results[0].properties.reviewRun.replies[0].state: open、completed、not_plannedのどれでもありません"
   ],
   [
     "前に余計な文字のあるguid",
@@ -558,9 +558,9 @@ describe("parseSarif の拒む形", () => {
     expect(parseEdited(path, replacement)).toStrictEqual({ ok: false, reason })
   })
 
-  it("対応しない理由と違う抑制と、2つ目の抑制を拒む", () => {
+  it("予定なしとしてクローズした理由と違う抑制と、2つ目の抑制を拒む", () => {
     const suppression = { kind: "external", status: "accepted", justification: "仕様どおりなので直さない。{0}も文字のまま" }
-    const reason = "runs[0].results[0].suppressions: 最後に対応しないとした返信の理由を持つ抑制が1つではありません"
+    const reason = "runs[0].results[0].suppressions: 最後に予定なしとしてクローズした返信の理由を持つ抑制が1つではありません"
 
     expect([
       edited(REPLIED, [...RESULT, "suppressions", 0, "justification"], "別の理由"),

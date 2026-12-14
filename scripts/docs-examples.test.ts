@@ -71,7 +71,7 @@ describe("文書の例", () => {
 
     assert(parsed.ok)
 
-    expect(parsed.run.findings.map((finding) => finding.replies.map((reply) => reply.state))).toStrictEqual([["fixed", "dropped"]])
+    expect(parsed.run.findings.map((finding) => finding.replies.map((reply) => reply.state))).toStrictEqual([["completed", "not_planned"]])
   })
 
   it("READMEの観点ファイルの例を、beginが受け付ける", () => {

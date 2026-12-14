@@ -17,10 +17,18 @@ const levelLabel = (finding: Finding): string =>
   ({ error: vscode.l10n.t("Error"), warning: vscode.l10n.t("Warning"), note: vscode.l10n.t("Note") })[finding.level]
 
 const stateLabel = (state: FindingState): string =>
-  ({ open: vscode.l10n.t("Not Addressed"), fixed: vscode.l10n.t("Fixed"), dropped: vscode.l10n.t("Won't Fix") })[state]
+  ({
+    open: vscode.l10n.t({ message: "Open", comment: "finding state" }),
+    completed: vscode.l10n.t("Closed as completed"),
+    not_planned: vscode.l10n.t("Closed as not planned")
+  })[state]
 
 const changeLabel = (state: FindingState): string =>
-  ({ open: vscode.l10n.t("Reopened"), fixed: vscode.l10n.t("Marked as fixed"), dropped: vscode.l10n.t("Marked as won't fix") })[state]
+  ({
+    open: vscode.l10n.t("Reopened"),
+    completed: vscode.l10n.t({ message: "Closed as completed", comment: "state change" }),
+    not_planned: vscode.l10n.t({ message: "Closed as not planned", comment: "state change" })
+  })[state]
 
 const findingComment = (run: ReviewRun, placed: PlacedFinding): vscode.Comment => {
   const { finding, outOfRange } = placed

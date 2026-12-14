@@ -3,7 +3,11 @@ import type { FindingState } from "./review-run.ts"
 
 const HEADER = ["ファイル", "行", "観点", "重さ", "指摘の文", "状態", "理由", "対応した人", "日時"]
 
-const STATE_LABELS: Readonly<Record<FindingState, string>> = { open: "未対応", fixed: "対応済み", dropped: "対応しない" }
+const STATE_LABELS: Readonly<Record<FindingState, string>> = {
+  open: "オープン",
+  completed: "クローズ(完了)",
+  not_planned: "クローズ(予定なし)"
+}
 
 const BOM = String.fromCodePoint(0xfe_ff)
 

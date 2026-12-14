@@ -4,7 +4,7 @@ import { findingGuid, sampleRun, toRun } from "../layers/test/runs.ts"
 import { array, object, parseJson, type JsonObject } from "./json-reader.ts"
 import { parseSarif } from "./parse-run.ts"
 import { addReply, findingViews, mergeReplies, openCount } from "./replies.ts"
-import { dropReason, renderSarif, replyJson, stateOf, suppressionsJson, type Reply, type ReviewRun } from "./review-run.ts"
+import { notPlannedReason, renderSarif, replyJson, stateOf, suppressionsJson, type Reply, type ReviewRun } from "./review-run.ts"
 
 const finding = (level: "error" | "warning" | "note") => ({
   criterion: 0,
@@ -25,18 +25,18 @@ const threeLevels = toRun({
   findings: [finding("error"), finding("warning"), finding("note")]
 })
 
-const fixed: Reply = {
+const completed: Reply = {
   time: "2026-12-13T01:00:00.000Z",
   author: { name: "GitHub Copilot", kind: "agent" },
   text: "直した。",
-  state: "fixed"
+  state: "completed"
 }
 
-const dropped: Reply = {
+const notPlanned: Reply = {
   time: "2026-12-13T02:00:00.000Z",
   author: { name: "suzuki", kind: "person" },
   text: "仕様どおり。",
-  state: "dropped"
+  state: "not_planned"
 }
 
 const reopened: Reply = {
@@ -90,26 +90,26 @@ describe("addReply", () => {
   const guid = findingGuid(0)
 
   it("返信を指摘の末尾に足し、最後に状態を変えた返信を指摘の状態にする", () => {
-    const run = read(added(added(added(sample, guid, comment), guid, fixed), guid, dropped))
+    const run = read(added(added(added(sample, guid, comment), guid, completed), guid, notPlanned))
     const target = run.findings[0]
     assert(target !== undefined)
 
-    expect(target.replies).toEqual([comment, fixed, dropped])
-    expect(stateOf(target)).toBe("dropped")
-    expect(dropReason(target)).toBe("仕様どおり。")
+    expect(target.replies).toEqual([comment, completed, notPlanned])
+    expect(stateOf(target)).toBe("not_planned")
+    expect(notPlannedReason(target)).toBe("仕様どおり。")
   })
 
-  it("対応しないとした時だけ、理由を抑制としてsuppressionsに書く", () => {
-    const droppedText = added(sample, guid, dropped)
-    expect(resultsOf(droppedText).map((result) => result["suppressions"])).toEqual([
+  it("予定なしとしてクローズした時だけ、理由を抑制としてsuppressionsに書く", () => {
+    const notPlannedText = added(sample, guid, notPlanned)
+    expect(resultsOf(notPlannedText).map((result) => result["suppressions"])).toEqual([
       [{ kind: "external", status: "accepted", justification: "仕様どおり。" }]
     ])
 
-    expect(resultsOf(added(droppedText, guid, reopened)).map((result) => result["suppressions"])).toEqual([[]])
+    expect(resultsOf(added(notPlannedText, guid, reopened)).map((result) => result["suppressions"])).toEqual([[]])
   })
 
   it("返信と抑制のほかは、結果ファイルを変えない", () => {
-    const after = added(sample, guid, fixed)
+    const after = added(sample, guid, completed)
 
     expect(withoutResults(after)).toEqual(withoutResults(sample))
     expect(resultsOf(after).map((result) => withoutProperties(result))).toEqual(
@@ -120,7 +120,7 @@ describe("addReply", () => {
   it("返信の宛先でない指摘は、結果ファイルの中で1文字も変えない", () => {
     const text = renderSarif(threeLevels)
 
-    expect(resultsOf(added(text, findingGuid(1), fixed))).toEqual([resultsOf(text)[0], expect.anything(), resultsOf(text)[2]])
+    expect(resultsOf(added(text, findingGuid(1), completed))).toEqual([resultsOf(text)[0], expect.anything(), resultsOf(text)[2]])
   })
 
   it("指摘のほかの独自の項目と、2つ目の実行を残す", () => {
@@ -132,7 +132,7 @@ describe("addReply", () => {
       ]
     }))
 
-    const after = logOf(added(added(extended, guid, comment), guid, fixed))
+    const after = logOf(added(added(extended, guid, comment), guid, completed))
 
     expect(after["runs"]).toEqual([
       expect.objectContaining({
@@ -140,7 +140,7 @@ describe("addReply", () => {
           expect.objectContaining({
             properties: {
               tags: ["x"],
-              reviewRun: { note: "y", replies: [replyJson(comment), replyJson(fixed)] }
+              reviewRun: { note: "y", replies: [replyJson(comment), replyJson(completed)] }
             }
           })
         ]
@@ -155,30 +155,30 @@ describe("addReply", () => {
       runs: [{ ...run, results: results.map((result) => ({ ...result, properties: { reviewRun: "x" } })) }]
     }))
 
-    expect(resultsOf(added(odd, guid, fixed))[0]).toMatchObject({ properties: { reviewRun: { replies: [replyJson(fixed)] } } })
-    expect(resultsOf(added(odd, guid, fixed))[0]).not.toHaveProperty("properties.reviewRun.0")
+    expect(resultsOf(added(odd, guid, completed))[0]).toMatchObject({ properties: { reviewRun: { replies: [replyJson(completed)] } } })
+    expect(resultsOf(added(odd, guid, completed))[0]).not.toHaveProperty("properties.reviewRun.0")
   })
 
   it("書き換えた文と、その文を読んだ実行を返す", () => {
-    const rewritten = Result.getOrThrow(addReply(sample, guid, fixed))
+    const rewritten = Result.getOrThrow(addReply(sample, guid, completed))
 
     expect(rewritten.run).toEqual(read(rewritten.text))
   })
 
   it("結果ファイルに無いguidには返信を足さない", () => {
-    expect(addReply(sample, findingGuid(5), fixed)).toStrictEqual(
+    expect(addReply(sample, findingGuid(5), completed)).toStrictEqual(
       Result.fail(`guid: 結果ファイルにこの指摘がありません(${findingGuid(5)})`)
     )
   })
 
-  it("理由の無い対応しないは、書き換えた結果ファイルが読めないので書かない", () => {
-    expect(Result.flip(addReply(sample, guid, { ...dropped, text: "" }))).toStrictEqual(
-      Result.succeed(expect.stringMatching(/^書き換えた結果ファイル: .*対応しない理由が空です$/u))
+  it("理由の無い予定なしとしてのクローズは、書き換えた結果ファイルが読めないので書かない", () => {
+    expect(Result.flip(addReply(sample, guid, { ...notPlanned, text: "" }))).toStrictEqual(
+      Result.succeed(expect.stringMatching(/^書き換えた結果ファイル: .*予定なしとしてクローズする理由が空です$/u))
     )
   })
 
   it("読めない結果ファイルには返信を足さない", () => {
-    expect(Result.flip(addReply("{", guid, fixed))).toStrictEqual(Result.succeed(expect.stringMatching(/^結果ファイル: /u)))
+    expect(Result.flip(addReply("{", guid, completed))).toStrictEqual(Result.succeed(expect.stringMatching(/^結果ファイル: /u)))
   })
 })
 
@@ -187,23 +187,23 @@ describe("mergeReplies", () => {
   const guid = findingGuid(0)
 
   it("両方の返信を重ねずに合わせ、時刻の順に並べる", () => {
-    const local = added(added(sample, guid, comment), guid, dropped)
-    const incoming = added(added(sample, guid, comment), guid, fixed)
+    const local = added(added(sample, guid, comment), guid, notPlanned)
+    const incoming = added(added(sample, guid, comment), guid, completed)
     const target = Result.getOrThrow(mergeReplies(local, incoming)).run.findings[0]
     assert(target !== undefined)
 
-    expect(target.replies).toEqual([comment, fixed, dropped])
-    expect(stateOf(target)).toBe("dropped")
+    expect(target.replies).toEqual([comment, completed, notPlanned])
+    expect(stateOf(target)).toBe("not_planned")
   })
 
   it("時刻の順に並べ、同じ時刻なら手元の返信を先にする", () => {
     const late: Reply = { ...comment, time: "2026-12-13T05:00:00.000Z", text: "後で見る。" }
-    const sameTime: Reply = { ...fixed, text: "取り込む側の返信" }
-    const local = added(added(sample, guid, fixed), guid, late)
-    const incoming = added(added(added(sample, guid, comment), guid, sameTime), guid, dropped)
+    const sameTime: Reply = { ...completed, text: "取り込む側の返信" }
+    const local = added(added(sample, guid, completed), guid, late)
+    const incoming = added(added(added(sample, guid, comment), guid, sameTime), guid, notPlanned)
     const target = Result.getOrThrow(mergeReplies(local, incoming)).run.findings[0]
 
-    expect(target?.replies).toEqual([comment, fixed, sameTime, dropped, late])
+    expect(target?.replies).toEqual([comment, completed, sameTime, notPlanned, late])
   })
 
   it("秒の小数の有無が違っても、文字の順ではなく時刻の順に並べる", () => {
@@ -241,14 +241,14 @@ describe("openCount", () => {
     expect(openCount(read(text))).toBe(2)
   })
 
-  it("直したか、対応しないとした指摘は数えない", () => {
-    const answered = added(added(text, findingGuid(0), fixed), findingGuid(1), dropped)
+  it("クローズした指摘は数えない", () => {
+    const answered = added(added(text, findingGuid(0), completed), findingGuid(1), notPlanned)
 
     expect(openCount(read(answered))).toBe(0)
   })
 
-  it("未対応に戻した指摘はまた数える", () => {
-    const answered = added(added(text, findingGuid(0), fixed), findingGuid(0), reopened)
+  it("再オープンした指摘はまた数える", () => {
+    const answered = added(added(text, findingGuid(0), completed), findingGuid(0), reopened)
 
     expect(openCount(read(answered))).toBe(2)
   })
@@ -256,17 +256,17 @@ describe("openCount", () => {
 
 describe("指摘の状態", () => {
   it("状態を変えない返信は、その前の状態を保つ", () => {
-    expect([stateOf({ replies: [] }), stateOf({ replies: [dropped, comment] })]).toStrictEqual(["open", "dropped"])
+    expect([stateOf({ replies: [] }), stateOf({ replies: [notPlanned, comment] })]).toStrictEqual(["open", "not_planned"])
   })
 
-  it("対応しない理由は、今の状態が対応しないの時だけある", () => {
-    expect([dropReason({ replies: [dropped, comment] }), dropReason({ replies: [dropped, reopened] })]).toStrictEqual([
+  it("予定なしとしてクローズした理由は、今の状態がクローズ(予定なし)の時だけある", () => {
+    expect([notPlannedReason({ replies: [notPlanned, comment] }), notPlannedReason({ replies: [notPlanned, reopened] })]).toStrictEqual([
       "仕様どおり。",
       undefined
     ])
     expect([
-      suppressionsJson({ replies: [fixed] }),
-      suppressionsJson({ replies: [dropped, { ...dropped, text: "最後の理由" }] })
+      suppressionsJson({ replies: [completed] }),
+      suppressionsJson({ replies: [notPlanned, { ...notPlanned, text: "最後の理由" }] })
     ]).toStrictEqual([[], [{ kind: "external", status: "accepted", justification: "最後の理由" }]])
   })
 })
@@ -281,7 +281,7 @@ describe("findingViews", () => {
   })
 
   it("指摘ごとに、ファイル、行の範囲、観点、重さ、文、状態、返信を並べる", () => {
-    const answered = read(added(added(renderSarif(spanning), findingGuid(0), comment), findingGuid(0), dropped))
+    const answered = read(added(added(renderSarif(spanning), findingGuid(0), comment), findingGuid(0), notPlanned))
 
     expect(findingViews(answered)).toStrictEqual([
       {
@@ -293,10 +293,10 @@ describe("findingViews", () => {
         criterion: "naming",
         level: "error",
         message: "m",
-        state: "dropped",
-        reason: dropped.text,
+        state: "not_planned",
+        reason: notPlanned.text,
         requiresAction: false,
-        replies: [comment, dropped]
+        replies: [comment, notPlanned]
       },
       {
         guid: findingGuid(1),
@@ -348,7 +348,7 @@ describe("findingViews", () => {
     expect(findingViews(run, new Map([["src/other.c", ""]]))[0]).not.toHaveProperty("anchor")
   })
 
-  it("未対応のerrorとwarningには対応を求める", () => {
+  it("オープンのerrorとwarningには対応を求める", () => {
     expect(findingViews(read(renderSarif(threeLevels))).map((view) => view.requiresAction)).toStrictEqual([true, true, false])
   })
 })

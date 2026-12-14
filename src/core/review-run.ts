@@ -54,9 +54,9 @@ export interface Artifact {
   readonly contents: string
 }
 
-export type FindingState = "open" | "fixed" | "dropped"
+export type FindingState = "open" | "completed" | "not_planned"
 
-export const FINDING_STATES: ReadonlyArray<FindingState> = ["open", "fixed", "dropped"]
+export const FINDING_STATES: ReadonlyArray<FindingState> = ["open", "completed", "not_planned"]
 
 export type AuthorKind = "person" | "agent"
 
@@ -90,10 +90,10 @@ const lastStateChange = (finding: Answered): Reply | undefined => finding.replie
 
 export const stateOf = (finding: Answered): FindingState => lastStateChange(finding)?.state ?? "open"
 
-export const dropReason = (finding: Answered): string | undefined => {
+export const notPlannedReason = (finding: Answered): string | undefined => {
   const last = lastStateChange(finding)
 
-  return last?.state === "dropped" ? last.text : undefined
+  return last?.state === "not_planned" ? last.text : undefined
 }
 
 export const requiresAction = (finding: Finding): boolean => finding.level !== "note" && stateOf(finding) === "open"
@@ -278,7 +278,7 @@ export const replyJson = (reply: Reply) => ({
 })
 
 export const suppressionsJson = (finding: Answered) => {
-  const reason = dropReason(finding)
+  const reason = notPlannedReason(finding)
 
   return reason === undefined ? [] : [{ kind: "external" as const, status: "accepted" as const, justification: reason }]
 }
