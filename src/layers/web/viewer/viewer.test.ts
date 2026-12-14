@@ -9,11 +9,11 @@ import { Viewer } from "./viewer.ts"
 import { CopyText, ViewerMessage } from "./viewer-model.ts"
 
 const sarif = renderSarif(sampleRun)
-const pasteBox = HtmlLocator.role("textbox", { name: "SARIFを貼り付ける" })
+const pasteBox = HtmlLocator.role("textbox", { name: "レビュー結果を貼り付ける" })
 const show = HtmlLocator.role("button", { name: "表示する" })
 
 describe("Viewerで結果を読み込む", () => {
-  it.effect("貼り付けたSARIFの実行の概要と最初のファイルの指摘を見せ、別のSARIFを貼り付ける画面に戻れる", () =>
+  it.effect("貼り付けたレビュー結果の概要と最初のファイルの指摘を見せ、別のレビュー結果を貼り付ける画面に戻れる", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
@@ -27,7 +27,7 @@ describe("Viewerで結果を読み込む", () => {
         .toExist()
         .expect(Locator.text("(記録された位置がこのファイルの外です: 42行目)"))
         .toExist()
-        .click(HtmlLocator.role("button", { name: "別のSARIFを貼り付ける" }))
+        .click(HtmlLocator.role("button", { name: "別のレビュー結果を貼り付ける" }))
         .expect(pasteBox)
         .toHaveValue("")
     })
@@ -71,21 +71,21 @@ describe("Viewerで差分のレビューを見る", () => {
 })
 
 describe("Viewerから結果を持ち出す", () => {
-  it.effect("コピーできた時は知らせ、できなかった時はSARIFを選んでコピーできる欄を出す", () =>
+  it.effect("コピーできた時は知らせ、できなかった時はレビュー結果を選んでコピーできる欄を出す", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
-      const copy = HtmlLocator.role("button", { name: "SARIFをコピー" })
+      const copy = HtmlLocator.role("button", { name: "レビュー結果をコピー" })
 
       s.type(pasteBox, sarif)
         .click(show)
         .click(copy)
-        .expectExact(CopyText.make({ text: sarif, target: "sarif" }))
-        .resolve(CopyText, ViewerMessage.Copied({ target: "sarif" }))
+        .expectExact(CopyText.make({ text: sarif, target: "result" }))
+        .resolve(CopyText, ViewerMessage.Copied({ target: "result" }))
         .expect(HtmlLocator.role("status"))
         .toHaveText("コピーしました。")
         .click(copy)
-        .resolve(CopyText, ViewerMessage.FailedCopy({ target: "sarif" }))
-        .expect(HtmlLocator.role("textbox", { name: "SARIFの中身" }))
+        .resolve(CopyText, ViewerMessage.FailedCopy({ target: "result" }))
+        .expect(HtmlLocator.role("textbox", { name: "レビュー結果の中身" }))
         .toHaveValue(sarif)
     })
   )
