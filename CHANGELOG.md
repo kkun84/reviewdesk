@@ -30,6 +30,7 @@
 - チャットで`/swarm-review-respond`を送ると、結果ファイルの対応を求める指摘をソースコードで直し、何をしたかを指摘ごとに返信として結果ファイルに書き足す。古い指摘は直さず、今のコードを読んで分かったことを返信する([#53](https://github.com/kkun84/swarm-review/pull/53)、[#55](https://github.com/kkun84/swarm-review/pull/55))
 - レビューの担当者は、直し方が指摘の行の中だけで決まる指摘に、指摘の行を置き換える修正案を付ける。修正案は結果ファイルのSARIF標準の`fixes`に書き、書き出しスクリプトの`findings`で読める。`/swarm-review-respond`は修正案を確かめてから直しに使う([#66](https://github.com/kkun84/swarm-review/pull/66))
 - VS Codeの指摘のコメントに、修正案の説明と、指摘の行をどう置き換えるかの差分を出す。指摘の行がレビューの後に変わっていなければ、見出しの「修正案を当てる」で、ワークスペースの今のファイルの指摘の行を修正案の行に置き換える。保存はしない([#67](https://github.com/kkun84/swarm-review/pull/67))
+- HTMLのビューアーで、指摘の下に修正案の説明と差分を出す。「修正案の行をコピー」で置き換え後の行をコピーし、自分のエディターで指摘の行に貼る([#69](https://github.com/kkun84/swarm-review/pull/69))
 - mainに変更が入るたびに、`.vsix`を添付したプレリリースをGitHubのReleasesに出す。拡張機能のページの「変更履歴」に、この一覧を出す([#65](https://github.com/kkun84/swarm-review/pull/65))
 - GitHubのReleasesのプレリリースに、ブラウザーで見るHTMLのビューアー(`swarm-review-viewer.html`)も添付する([#76](https://github.com/kkun84/swarm-review/pull/76))
 - 動作を試すための4種類のサンプルと、出るはずの指摘の一覧([#10](https://github.com/kkun84/swarm-review/pull/10))
