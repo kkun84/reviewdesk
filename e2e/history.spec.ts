@@ -184,7 +184,7 @@ test.describe("結果ファイルの変化", () => {
     await putResult(workspace, "20261214T010000Z-0001", resultOf(folderRun))
     await expect(workbench.treeItem(view, run)).toBeVisible()
 
-    await rm(join(workspace, ".review-history"), { recursive: true })
+    await rm(join(workspace, ".review-history"), { recursive: true, maxRetries: 10 })
     await expect(view.getByText(welcome)).toBeVisible()
   })
 
