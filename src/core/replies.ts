@@ -1,6 +1,7 @@
 import { Order, Result } from "effect"
 import { array, fail, isObject, object, parseJson, type JsonObject, type Read } from "./json-reader.ts"
 import { parseSarif } from "./parse-run.ts"
+import { joinPath, normalizePath } from "./paths.ts"
 import {
   dropReason,
   replyJson,
@@ -9,6 +10,7 @@ import {
   suppressionsJson,
   type FindingState,
   type Level,
+  type Artifact,
   type Reply,
   type ReviewRun
 } from "./review-run.ts"
@@ -100,6 +102,7 @@ export const openCount = (run: ReviewRun): number => run.findings.filter((findin
 export interface FindingView {
   readonly guid: string
   readonly file: string
+  readonly workspaceFile?: string
   readonly startLine: number
   readonly endLine: number
   readonly criterion: string
@@ -111,13 +114,28 @@ export interface FindingView {
   readonly replies: ReadonlyArray<Reply>
 }
 
+const workspaceFileOf = (run: ReviewRun, path: string): string | undefined => {
+  if (run.kind === "paths") return path
+
+  const tree = run.diff.after.workingTree
+
+  return tree === undefined ? undefined : normalizePath(joinPath(tree, path))
+}
+
+const fileOf = (run: ReviewRun, artifact: Artifact | undefined) => {
+  const path = artifact?.path ?? ""
+  const workspaceFile = workspaceFileOf(run, path)
+
+  return { file: path, ...(workspaceFile === undefined ? {} : { workspaceFile }) }
+}
+
 export const findingViews = (run: ReviewRun): ReadonlyArray<FindingView> =>
   run.findings.map((finding) => {
     const reason = dropReason(finding)
 
     return {
       guid: finding.guid,
-      file: run.artifacts[finding.artifactIndex]?.path ?? "",
+      ...fileOf(run, run.artifacts[finding.artifactIndex]),
       startLine: finding.region.startLine,
       endLine: finding.region.endLine ?? finding.region.startLine,
       criterion: finding.criterionId,

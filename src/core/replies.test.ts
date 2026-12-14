@@ -287,6 +287,7 @@ describe("findingViews", () => {
       {
         guid: findingGuid(0),
         file: "src/app/main.c",
+        workspaceFile: "src/app/main.c",
         startLine: 1,
         endLine: 1,
         criterion: "naming",
@@ -300,6 +301,7 @@ describe("findingViews", () => {
       {
         guid: findingGuid(1),
         file: "src/app/main.c",
+        workspaceFile: "src/app/main.c",
         startLine: 3,
         endLine: 5,
         criterion: "naming",
@@ -310,6 +312,29 @@ describe("findingViews", () => {
         replies: []
       }
     ])
+  })
+
+  const diffRun = (afterRevision: boolean) =>
+    toRun({
+      kind: "diff",
+      successful: true,
+      criteria: ["naming"],
+      files: ["src/app/main.c"],
+      afterRevision,
+      workingTree: "packages/app",
+      findings: [finding("error")]
+    })
+
+  it("差分のレビューで変更後が作業ツリーなら、作業ツリーの根から辿ったワークスペースのファイルを示す", () => {
+    const [view] = findingViews(read(renderSarif(diffRun(false))))
+
+    expect([view?.file, view?.workspaceFile]).toStrictEqual(["src/app/main.c", "packages/app/src/app/main.c"])
+  })
+
+  it("差分のレビューで変更後がコミットかリビジョンなら、ワークスペースのファイルを示さない", () => {
+    const [view] = findingViews(read(renderSarif(diffRun(true))))
+
+    expect(view).not.toHaveProperty("workspaceFile")
   })
 
   it("未対応のerrorとwarningには対応を求める", () => {

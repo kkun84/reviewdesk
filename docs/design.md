@@ -7,6 +7,7 @@ Swarm Reviewの構成と、その構成にした理由を書く。
 レビュー観点のMarkdownファイルを多数使うコードレビューを、エージェントのスキルで並列に行い、結果を保存して後から読み取り専用で見られるようにする。
 
 - レビューはスキル(`skills/swarm-review/SKILL.md`)が行う。観点1件につきサブエージェントを1体起動し、同時に最大10体で動かす。拡張機能はLanguage Model APIを使わない
+- 指摘への対応はスキル(`skills/swarm-review-respond/SKILL.md`)が行う。対応を求める指摘のうち、利用者が対応しないとしていないものを既定で直し、何をしたかを返信として書き足す。結果ファイルの読み書きは書き出しスクリプトの`findings`と`reply`だけで行い、どのエージェントでも同じSKILL.mdで動くようにする。対応しないと決めるのは利用者だけなので、スキルは状態を`dropped`にしない
 - 結果は、実行1回を1つのSARIFのファイルにして、ワークスペースの履歴フォルダに保存する。形式は[review-run-format.md](review-run-format.md)にある
 - 拡張機能は、スキルの配布と、結果のビューアーを受け持つ。ビューアーはレビュー時点のスナップショットを表示するので、元のファイルを編集しても指摘の位置がずれない
 - GitHubのプルリクエストでは、リポジトリの`action.yml`がCopilot CLIでスキルを動かし、指摘をreviewdogでレビューコメントとして投稿する
@@ -30,7 +31,8 @@ src/
     cli/         スキルの書き出しスクリプトの入口
     web/         HTMLのビューアーの入口と、1つのHTMLにまとめる元の雛形
 skills/
-  swarm-review/  スキル。scripts/はpnpm buildが作る
+  swarm-review/          レビューのスキル。scripts/はpnpm buildが作る
+  swarm-review-respond/  指摘を直して返信するスキル。scripts/はpnpm buildが作る
 e2e/
   vscode.ts      エディタの起動と後片付け
   fixtures.ts    テストに渡すフィクスチャ
@@ -83,17 +85,17 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 
 ## 機能の組み立て
 
-| 部分           | 置き場所                                                            | 役割                                                                        |
-| -------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------- |
-| 保存形式       | `core/review-run.ts`、`core/parse-run.ts`                           | `ReviewRun`と結果ファイルの相互変換と検証                                   |
-| 作業状態       | `core/manifest.ts`、`core/findings.ts`、`core/assemble.ts`          | レビュー中の割り振りと、サブエージェントの指摘の検証とまとめ                |
-| 始める・終える | `services/begin-run.ts`、`services/finish-run.ts`                   | スキルの書き出しスクリプトの`begin`、`check`、`finish`                      |
-| 履歴を読む     | `services/history.ts`                                               | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる          |
-| Review Board   | `core/review-board.ts`、`services/review-board.ts`                  | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿        |
-| 対応の記録     | `core/replies.ts`、`services/result-file.ts`                        | スクリプトの`findings`と`reply`、拡張機能の返信と取り込み。返信と状態を足す |
-| ファイル       | `services/ports.ts`の`FileStore`                                    | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する        |
-| 表示の変換     | `core/run-view.ts`、`core/run-overview.ts`                          | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置、概要を作る          |
-| ビューアー     | `layers/vscode/viewer`、`entrypoints/extension/finding-commands.ts` | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー、返信と状態のコマンド  |
+| 部分           | 置き場所                                                            | 役割                                                                                    |
+| -------------- | ------------------------------------------------------------------- | --------------------------------------------------------------------------------------- |
+| 保存形式       | `core/review-run.ts`、`core/parse-run.ts`                           | `ReviewRun`と結果ファイルの相互変換と検証                                               |
+| 作業状態       | `core/manifest.ts`、`core/findings.ts`、`core/assemble.ts`          | レビュー中の割り振りと、サブエージェントの指摘の検証とまとめ                            |
+| 始める・終える | `services/begin-run.ts`、`services/finish-run.ts`                   | スキルの書き出しスクリプトの`begin`、`check`、`finish`                                  |
+| 履歴を読む     | `services/history.ts`                                               | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる                      |
+| Review Board   | `core/review-board.ts`、`services/review-board.ts`                  | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿                    |
+| 対応の記録     | `core/replies.ts`、`services/result-file.ts`                        | スクリプトの`findings`と`reply`、拡張機能の返信と取り込み、対応スキル。返信と状態を足す |
+| ファイル       | `services/ports.ts`の`FileStore`                                    | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する                    |
+| 表示の変換     | `core/run-view.ts`、`core/run-overview.ts`                          | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置、概要を作る                      |
+| ビューアー     | `layers/vscode/viewer`、`entrypoints/extension/finding-commands.ts` | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー、返信と状態のコマンド              |
 
 ### スキルと書き出しスクリプト
 
@@ -180,9 +182,9 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、スキルの書き出しスクリプトを作る。
 
 - 拡張機能は`dist/extension.js`にESMで出力する。VS Code 1.100以降は、`"type": "module"`の拡張をESMとして読み込む
-- スキルの書き出しスクリプトは`skills/swarm-review/scripts/swarm-review.mjs`にESMで出力する。生成物なのでGitには入れない
+- スキルの書き出しスクリプトは、1回バンドルしたものを各スキルの`scripts/swarm-review.mjs`にESMで出力する。スキルのフォルダを1つだけ別の場所に置いても動くように、スキルどうしでスクリプトを共有しない。生成物なのでGitには入れない
 - HTMLのビューアーは、`src/entrypoints/web/viewer.ts`をブラウザー向けにバンドルし、`src/entrypoints/web/viewer.html`の`<script>`の所に埋め込んで、`dist/swarm-review-viewer.html`に出力する。外のファイルを読まないので、このファイル1つを置けば動く
-- `scripts/package.ts`が配布用の`.vsix`を作る。`scripts/check-vsix.ts`が、`.vsix`に`dist/extension.js`、スキルの2ファイル、文言と説明書以外が入っていないことを検査する
+- `scripts/package.ts`が配布用の`.vsix`を作る。`scripts/check-vsix.ts`が、`.vsix`に`dist/extension.js`、各スキルのSKILL.mdと書き出しスクリプト、文言と説明書以外が入っていないことを検査する
 - `budgets.json`に、バンドルの大きさの上限を書く
 
 最低のVS Codeは1.143とする。ESMの読み込みに1.100以降が要り、Node.js 24を同梱している必要がある。そのうえで、CIのLinuxのE2Eが使うnixpkgsのVSCodiumが1.143なので、実際に確かめているバージョンを最低のバージョンにした。`@types/vscode`は、1.143以下で公開されている最も新しい1.140に固定し、最低のバージョンより新しいAPIを型の段階で使えなくする。`@types/vscode`には1.143が公開されていない。
