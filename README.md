@@ -129,10 +129,12 @@ VS Codeでは、指摘のコメントで次のとおりです。返信を書い�
 ```sh
 node <スキルのフォルダ>/scripts/swarm-review.mjs findings .review-history/<実行ID>.sarif
 node <スキルのフォルダ>/scripts/swarm-review.mjs reply --finding <指摘のguid> --author <名前> --state dropped --message <対応しない理由> .review-history/<実行ID>.sarif
+node <スキルのフォルダ>/scripts/swarm-review.mjs table --output review.csv .review-history/<実行ID>.sarif
 ```
 
 - `findings`は、指摘ごとのguid、ファイル、ワークスペースで直すファイル、行、観点、重さ、状態、理由、返信と、対応を求める指摘の数をJSONで出します。変更後をコミットかリビジョンにした差分のレビューでは、ワークスペースで直すファイルは出ません
 - `reply`は、指摘に返信を1つ足して、同じ結果ファイルを置き換えます。`--state`に`open`、`fixed`、`dropped`を付けると状態も変わります。エージェントが書く時は`--agent`を付けます
+- `table`は、指摘の一覧をCSVファイルに書き出します。列はファイル、行、観点、重さ、指摘の文、状態、理由、対応した人、日時です。対応した人と日時は、対応済みか対応しないにした返信のものです。ExcelでそのままUTF-8として開けるようにBOMを付けます。`=`、`+`、`-`、`@`で始まるセルは、Excelが式として扱わないように先頭に`'`を付けます
 
 ### 指摘をエージェントに直させる
 

@@ -1,0 +1,94 @@
+import { describe, expect, it } from "vitest"
+import { findingTable, toCsv } from "./finding-table.ts"
+import type { FindingView } from "./replies.ts"
+
+const view = (overrides: Partial<FindingView>): FindingView => ({
+  guid: "g",
+  file: "src/app/main.c",
+  startLine: 12,
+  endLine: 14,
+  criterion: "criteria/naming.md",
+  level: "warning",
+  message: "名前が分かりにくい。",
+  state: "open",
+  requiresAction: true,
+  replies: [],
+  ...overrides
+})
+
+const comment = { time: "2026-12-13T01:00:00.000Z", author: { name: "suzuki", kind: "person" as const }, text: "見た。" }
+
+describe("findingTable", () => {
+  it("見出しの行のあとに、指摘1件を1行にして並べる", () => {
+    expect(findingTable([view({})])).toStrictEqual([
+      ["ファイル", "行", "観点", "重さ", "指摘の文", "状態", "理由", "対応した人", "日時"],
+      ["src/app/main.c", "12", "criteria/naming.md", "warning", "名前が分かりにくい。", "未対応", "", "", ""]
+    ])
+  })
+
+  it("対応した人と日時には、状態を最後に変えた返信を使う", () => {
+    const fixed = {
+      time: "2026-12-13T02:00:00.000Z",
+      author: { name: "GitHub Copilot", kind: "agent" as const },
+      text: "直した。",
+      state: "fixed" as const
+    }
+
+    const [, row] = findingTable([view({ state: "fixed", replies: [comment, fixed, { ...comment, time: "2026-12-13T03:00:00.000Z" }] })])
+
+    expect(row).toStrictEqual([
+      "src/app/main.c",
+      "12",
+      "criteria/naming.md",
+      "warning",
+      "名前が分かりにくい。",
+      "対応済み",
+      "",
+      "GitHub Copilot",
+      "2026-12-13T02:00:00.000Z"
+    ])
+  })
+
+  it("対応しない指摘には理由を出す", () => {
+    const dropped = { ...comment, text: "仕様どおり。", state: "dropped" as const }
+    const [, row] = findingTable([view({ level: "error", state: "dropped", reason: "仕様どおり。", replies: [dropped] })])
+
+    expect(row).toStrictEqual([
+      "src/app/main.c",
+      "12",
+      "criteria/naming.md",
+      "error",
+      "名前が分かりにくい。",
+      "対応しない",
+      "仕様どおり。",
+      "suzuki",
+      "2026-12-13T01:00:00.000Z"
+    ])
+  })
+
+  it("未対応に戻した指摘には、対応した人と日時を出さない", () => {
+    const reopened = { ...comment, state: "open" as const }
+    const [, row] = findingTable([view({ replies: [{ ...comment, state: "fixed" }, reopened] })])
+
+    expect(row?.slice(5)).toStrictEqual(["未対応", "", "", ""])
+  })
+})
+
+describe("toCsv", () => {
+  it("ExcelがUTF-8と分かるようにBOMを付け、全てのセルを二重引用符で囲んでCRLFで区切る", () => {
+    expect(
+      toCsv([
+        ["a", "b"],
+        ["c", "d"]
+      ])
+    ).toBe('﻿"a","b"\r\n"c","d"\r\n')
+  })
+
+  it("二重引用符を重ね、改行とカンマはセルの中に残す", () => {
+    expect(toCsv([['"x", y\nz']])).toBe('﻿"""x"", y\nz"\r\n')
+  })
+
+  it("Excelが式として読む文字で始まるセルは、先頭に'を付けて文字にする", () => {
+    expect(toCsv([["=1+1", "+a", "-b", "@c", "\td", "\re", "f=g"]])).toBe(`﻿"'=1+1","'+a","'-b","'@c","'\td","'\re","f=g"\r\n`)
+  })
+})

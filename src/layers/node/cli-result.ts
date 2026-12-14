@@ -8,6 +8,7 @@ const USAGE = `使い方:
   swarm-review.mjs check <作業フォルダか指摘ファイル>
   swarm-review.mjs finish [--partial] <作業フォルダ>
   swarm-review.mjs findings <結果ファイル>
+  swarm-review.mjs table --output <CSVファイル> <結果ファイル>
   swarm-review.mjs reply --finding <指摘のguid> --author <名前> [--agent] [--state open|fixed|dropped] --message <文> <結果ファイル>
   swarm-review.mjs review-board --server <Review BoardのURL> --review-request <レビュー依頼の番号> <結果ファイル>`
 
