@@ -47,24 +47,27 @@ const replyComment = (reply: Reply): vscode.Comment => ({
   timestamp: new Date(reply.time)
 })
 
+export const updateThread = (thread: vscode.CommentThread, run: ReviewRun, placed: PlacedFinding): void => {
+  const state = stateOf(placed.finding)
+
+  thread.range = toRange(placed.range)
+  thread.comments = [findingComment(run, placed), ...placed.finding.replies.map((reply) => replyComment(reply))]
+  thread.label = placed.criterion
+  thread.contextValue = state
+  thread.state = state === "open" ? vscode.CommentThreadState.Unresolved : vscode.CommentThreadState.Resolved
+}
+
 export const createThread = (
   controller: vscode.CommentController,
   document: vscode.TextDocument,
   run: ReviewRun,
   placed: PlacedFinding
 ): vscode.CommentThread => {
-  const state = stateOf(placed.finding)
-
-  const thread = controller.createCommentThread(document.uri, toRange(placed.range), [
-    findingComment(run, placed),
-    ...placed.finding.replies.map((reply) => replyComment(reply))
-  ])
+  const thread = controller.createCommentThread(document.uri, toRange(placed.range), [])
 
   thread.canReply = true
-  thread.label = placed.criterion
-  thread.contextValue = state
-  thread.state = state === "open" ? vscode.CommentThreadState.Unresolved : vscode.CommentThreadState.Resolved
   thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded
+  updateThread(thread, run, placed)
 
   return thread
 }

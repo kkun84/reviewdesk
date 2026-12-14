@@ -3,7 +3,7 @@ import type { ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents, placeFindings, type PlacedFinding } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
 import { parseDocumentUri, resolveLocation, runLocations, SCHEME, type DocumentRef } from "./document-uri.ts"
-import { createThread, toRange, type FindingTarget } from "./finding-thread.ts"
+import { createThread, toRange, updateThread, type FindingTarget } from "./finding-thread.ts"
 import type { RunCache } from "./run-cache.ts"
 import { overviewMarkdown, overviewTitle } from "./run-overview.ts"
 
@@ -146,7 +146,7 @@ export interface FindingComments {
 
 export const findingComments = (cache: RunCache): FindingComments => {
   const controller = vscode.comments.createCommentController("swarmReview", vscode.l10n.t("Swarm Review"))
-  const threads = new Map<string, { readonly run: ReviewRun; readonly threads: ReadonlyArray<vscode.CommentThread> }>()
+  const threads = new Map<string, ReadonlyMap<string, vscode.CommentThread>>()
   const targets = new Map<vscode.CommentThread, FindingTarget>()
 
   const decoration = vscode.window.createTextEditorDecorationType({
@@ -170,7 +170,7 @@ export const findingComments = (cache: RunCache): FindingComments => {
   }
 
   const hide = (document: vscode.TextDocument): void => {
-    for (const thread of threads.get(document.uri.toString())?.threads ?? []) {
+    for (const thread of threads.get(document.uri.toString())?.values() ?? []) {
       targets.delete(thread)
       thread.dispose()
     }
@@ -180,27 +180,34 @@ export const findingComments = (cache: RunCache): FindingComments => {
 
   const show = (document: vscode.TextDocument): void => {
     const found = located(document)
-    const shown = threads.get(document.uri.toString())
-
-    if (found !== undefined && shown?.run === found.run) {
-      return
-    }
-
-    hide(document)
 
     if (found === undefined) {
+      hide(document)
+
       return
     }
 
-    threads.set(document.uri.toString(), {
-      run: found.run,
-      threads: placedOf(found.run, found.artifact).map((placed) => {
-        const thread = createThread(controller, document, found.run, placed)
-        targets.set(thread, { folder: found.folder, file: found.file, guid: placed.finding.guid })
+    const shown = threads.get(document.uri.toString()) ?? new Map<string, vscode.CommentThread>()
+    const next = new Map<string, vscode.CommentThread>()
 
-        return thread
-      })
-    })
+    for (const placed of placedOf(found.run, found.artifact)) {
+      const existing = shown.get(placed.finding.guid)
+      const thread = existing ?? createThread(controller, document, found.run, placed)
+
+      if (existing !== undefined) updateThread(existing, found.run, placed)
+
+      targets.set(thread, { folder: found.folder, file: found.file, guid: placed.finding.guid })
+      next.set(placed.finding.guid, thread)
+    }
+
+    for (const [guid, thread] of shown) {
+      if (next.has(guid)) continue
+
+      targets.delete(thread)
+      thread.dispose()
+    }
+
+    threads.set(document.uri.toString(), next)
   }
 
   const decorate = (): void => {

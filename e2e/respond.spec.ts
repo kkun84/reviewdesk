@@ -1,4 +1,4 @@
-import { readdir, readFile } from "node:fs/promises"
+import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
 import { Schema } from "effect"
 import { expect, test } from "./fixtures.ts"
@@ -52,6 +52,12 @@ const savedResult = async (workspace: string) => {
   return { reasons: saved.suppressions.map((suppression) => suppression.justification), replies: saved.properties?.reviewRun.replies ?? [] }
 }
 
+const withReply = (text: string, reply: string): string =>
+  text.replace(
+    '"suppressions": []',
+    `"suppressions": [], "properties": { "reviewRun": { "replies": [{ "timeUtc": "2026-12-12T01:00:00.000Z", "author": { "name": "suzuki", "kind": "person" }, "message": { "text": "${reply}" } }] } }`
+  )
+
 const openFinding = async (workbench: Workbench) => {
   const view = await workbench.openHistory()
   await workbench.openRunFile(view, /Files · 1 findings \/ 1 files · 1 open/u, /^main\.c/u)
@@ -61,7 +67,7 @@ const openFinding = async (workbench: Workbench) => {
   return { view, thread }
 }
 
-test.use({ files: run })
+test.use({ files: run, settings: { "comments.collapseOnResolve": false } })
 
 test("返信欄に理由を書いて「Won't Fix」を押すと、結果ファイルに理由が残り、スレッドが対応しないになる", async ({
   workbench,
@@ -89,6 +95,21 @@ test("理由を書かずに「Won't Fix」を押すと、理由を求め、結�
 
   await expect(workbench.notification(/Write the reason for not fixing it in the reply box/u)).toBeVisible()
   expect(await readFile(await resultFile(workspace), "utf8")).toBe(before)
+})
+
+test("書きかけの返信があるうちに他の人の返信が結果ファイルに入っても、スレッドは1つのままで、書きかけの返信が消えない", async ({
+  workbench,
+  workspace
+}) => {
+  const { thread } = await openFinding(workbench)
+  const file = await resultFile(workspace)
+
+  await workbench.reply(thread, "書きかけの返信")
+  await writeFile(file, withReply(await readFile(file, "utf8"), "別の人の返信。"))
+
+  await expect(workbench.commentThread(MESSAGE).getByText("別の人の返信。")).toBeVisible()
+  await expect(workbench.commentThread(MESSAGE).getByText("書きかけの返信")).toBeVisible()
+  await expect(workbench.commentThreads).toHaveCount(1)
 })
 
 test("「Mark as Fixed」で対応済みにし、「Reopen」で未対応に戻せる", async ({ workbench, workspace }) => {
