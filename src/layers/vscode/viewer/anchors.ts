@@ -1,8 +1,10 @@
 import * as vscode from "vscode"
 import { Effect } from "effect"
 import type { Anchor } from "../../../core/anchor.ts"
+import type { Fix } from "../../../core/fix.ts"
 import { findingViews } from "../../../core/replies.ts"
-import type { ReviewRun } from "../../../core/review-run.ts"
+import { lineSpan, type LineSpan, type ReviewRun } from "../../../core/review-run.ts"
+import { artifactContents } from "../../../core/run-view.ts"
 import { currentFiles } from "../../../services/result-file.ts"
 import { inFolder } from "../workspace.ts"
 import type { FindingTarget } from "./finding-thread.ts"
@@ -40,3 +42,26 @@ export const currentPlace = (target: FindingTarget) =>
       }
     })
   )
+
+export interface FixPlace {
+  readonly uri: vscode.Uri
+  readonly file: string
+  readonly snapshot: string
+  readonly span: LineSpan
+  readonly fix: Fix
+}
+
+export const fixPlace = (target: FindingTarget): FixPlace | undefined => {
+  const finding = target.run.findings.find((candidate) => candidate.guid === target.guid)
+  const file = findingViews(target.run).find((view) => view.guid === target.guid)?.workspaceFile
+
+  return finding?.fix === undefined || file === undefined
+    ? undefined
+    : {
+        uri: vscode.Uri.joinPath(vscode.Uri.parse(target.folder), file),
+        file,
+        snapshot: artifactContents(target.run, finding.artifactIndex),
+        span: lineSpan(finding.region),
+        fix: finding.fix
+      }
+}

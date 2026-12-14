@@ -2,7 +2,7 @@ import { differs, pass, violation } from "@tanstack/oracles"
 import * as fc from "fast-check"
 import { describe, expect, it } from "vitest"
 import { observeOutcome, oracleProperty } from "../layers/test/oracles.ts"
-import { applyReplacement, linesOfReplacement, offsetsOf, replaceLines } from "./fix.ts"
+import { applyReplacement, currentReplacement, fixDiff, linesOfReplacement, offsetsOf, replaceLines } from "./fix.ts"
 import type { Region } from "./review-run.ts"
 
 const SOURCE_LINES = ["int a = 1;", "", "  return a; {0}", "é 🙂 日本語"]
@@ -260,5 +260,30 @@ describe("linesOfReplacement", () => {
     expect(
       linesOfReplacement(TEXT, { startLine: 1, endLine: 1 }, { deletedRegion: { startLine: 1 }, insertedContent: "x\r\ny" })
     ).toBeUndefined()
+  })
+})
+
+describe("fixDiff", () => {
+  it("指摘の行を-で、修正案の行を+で並べる", () => {
+    expect(fixDiff("a\nb\nc\n", { startLine: 2, endLine: 3 }, { description: "d", lines: ["x"] })).toStrictEqual(["-b", "-c", "+x"])
+  })
+
+  it("行を消す修正案は-の行だけになる", () => {
+    expect(fixDiff("a\r\nb\r\n", { startLine: 1, endLine: 1 }, { description: "d", lines: [] })).toStrictEqual(["-a"])
+  })
+})
+
+describe("currentReplacement", () => {
+  const FIX = { description: "d", lines: ["x"] }
+
+  it("指摘の行がずれただけなら、今のファイルのずれた先の行を置き換える", () => {
+    expect(currentReplacement("a\nb\n", { startLine: 2, endLine: 2 }, FIX, "z\r\na\r\nb\r\n")).toStrictEqual({
+      deletedRegion: { startLine: 3 },
+      insertedContent: "x"
+    })
+  })
+
+  it("指摘の行が変わっていれば、置き換えない", () => {
+    expect(currentReplacement("a\nb\n", { startLine: 2, endLine: 2 }, FIX, "a\nB\n")).toBeUndefined()
   })
 })

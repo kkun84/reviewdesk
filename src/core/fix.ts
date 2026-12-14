@@ -1,4 +1,6 @@
+import { anchorIn } from "./anchor.ts"
 import type { LineSpan, Region } from "./review-run.ts"
+import { splitLines } from "./text.ts"
 
 export interface Fix {
   readonly description: string
@@ -101,4 +103,17 @@ export const linesOfReplacement = (text: string, span: LineSpan, replacement: Re
   const written = replaceLines(text, span, read)
 
   return !read.some((line) => hasLineBreak(line)) && sameRegion(written.deletedRegion, replacement.deletedRegion) ? read : undefined
+}
+
+export const fixDiff = (snapshot: string, span: LineSpan, fix: Fix): ReadonlyArray<string> => [
+  ...splitLines(snapshot)
+    .slice(span.startLine - 1, span.endLine)
+    .map((line) => `-${line}`),
+  ...fix.lines.map((line) => `+${line}`)
+]
+
+export const currentReplacement = (snapshot: string, span: LineSpan, fix: Fix, current: string): Replacement | undefined => {
+  const anchor = anchorIn(snapshot, current, span.startLine, span.endLine)
+
+  return anchor.kind === "current" ? replaceLines(current, anchor, fix.lines) : undefined
 }

@@ -11,6 +11,7 @@
   "command.closeAsCompleted.title": "Close as completed",
   "command.closeAsNotPlanned.title": "Close as not planned",
   "command.reopen.title": "Reopen",
+  "command.applyFix.title": "Apply Suggested Change",
   "command.openCurrent.title": "Open Current File",
   "command.copyRun.title": "Copy Review Result",
   "command.importRun.title": "Import Replies from Clipboard",
