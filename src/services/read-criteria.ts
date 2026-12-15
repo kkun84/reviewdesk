@@ -5,7 +5,7 @@ import { readFrontMatter, splitFrontMatter, type CriterionFile } from "../core/f
 import { CRITERIA_DIR, FINDINGS_DIR, type ManifestCriterion } from "../core/manifest.ts"
 import { joinPath } from "../core/paths.ts"
 import { decodeText } from "../core/text.ts"
-import { InvalidCriteria, NoCriteria } from "./errors.ts"
+import { InvalidCriteria, InvalidManifest, NoCriteria } from "./errors.ts"
 import { FileStore } from "./ports.ts"
 import { walk } from "./walk.ts"
 
@@ -67,5 +67,23 @@ export const readCriteria = Effect.fn("readCriteria")(function* (folder: string)
           }
         ]
       : []
+  )
+})
+
+export const readCriterionDocuments = Effect.fn("readCriterionDocuments")(function* (
+  workDirectory: string,
+  criteria: ReadonlyArray<ManifestCriterion>
+) {
+  const store = yield* FileStore
+
+  return yield* Effect.forEach(criteria, (criterion) =>
+    store.read(joinPath(workDirectory, criterion.snapshot)).pipe(
+      Effect.flatMap((bytes) =>
+        Result.match(parseCriterionFile(decodeText(bytes), criterion.snapshot), {
+          onSuccess: ({ document }) => Effect.succeed({ id: criterion.id, shortDescription: criterion.shortDescription, document }),
+          onFailure: (reasons) => Effect.fail(new InvalidManifest({ workDirectory, detail: reasons.join("\n") }))
+        })
+      )
+    )
   )
 })

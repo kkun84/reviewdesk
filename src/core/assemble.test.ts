@@ -3,7 +3,7 @@ import * as fc from "fast-check"
 import { assert, describe, expect, it } from "vitest"
 import { observeOutcome, oracleProperty } from "../layers/test/oracles.ts"
 import { assemble, guidFromBytes, planArtifacts, type Subject } from "./assemble.ts"
-import type { DiffChange } from "./diff-spec.ts"
+import type { DiffChange } from "./review-run.ts"
 import type { FindingDraft } from "./findings.ts"
 import type { Manifest } from "./manifest.ts"
 
@@ -260,12 +260,14 @@ describe("assemble", () => {
       findings: drafts,
       guidBytes: Array.from({ length: 16 }, () => 0x2a),
       endTime: "2026-12-11T08:20:00.000Z",
-      missing: ["naming"]
+      missing: ["naming"],
+      files: ["src/b.c", "src/a.c", "src/b.c"]
     })
 
     expect(run).toStrictEqual({
       kind: "paths",
       targets: [{ path: "src", directory: true }],
+      files: ["src/a.c", "src/b.c"],
       tool: manifest.tool,
       startTime: manifest.startTime,
       endTime: "2026-12-11T08:20:00.000Z",
@@ -277,7 +279,9 @@ describe("assemble", () => {
       ]
     })
   })
+})
 
+describe("assemble の差分", () => {
   it("差分のレビューでは、状態と組を結果に書く", () => {
     const subject: Subject = {
       kind: "diff",
@@ -285,7 +289,12 @@ describe("assemble", () => {
         before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
         after: { workingTree: "v2" },
         folders: { before: "v1", after: "v2" },
-        changes: [{ status: "added", before: null, after: "n.c" }]
+        changes: [
+          { status: "added", before: null, after: "n.c" },
+          { status: "renamed", before: "a.c", after: "gone.c" },
+          { status: "deleted", before: "gone.c", after: null },
+          { status: "renamed", before: "c.c", after: "b.c" }
+        ]
       }
     }
 
@@ -302,7 +311,8 @@ describe("assemble", () => {
       findings: drafts,
       guidBytes: Array.from({ length: 16 }, () => 0x2a),
       endTime: "2026-12-11T08:20:00.000Z",
-      missing: []
+      missing: [],
+      files: ["ignored.c"]
     })
 
     expect(run).toMatchObject({
@@ -311,11 +321,18 @@ describe("assemble", () => {
       diff: {
         before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
         after: { workingTree: "v2" },
+        changes: [
+          { status: "renamed", before: "c.c", after: "b.c" },
+          { status: "deleted", before: "gone.c", after: null },
+          { status: "renamed", before: "a.c", after: "gone.c" },
+          { status: "added", before: null, after: "n.c" }
+        ],
         pairs: [{ status: "added", before: null, after: 0 }]
       }
     })
     assert(run.kind === "diff")
-    expect(Object.keys(run.diff)).toStrictEqual(["before", "after", "pairs"])
+    expect(Object.keys(run)).not.toContain("files")
+    expect(Object.keys(run.diff)).toStrictEqual(["before", "after", "changes", "pairs"])
   })
 })
 

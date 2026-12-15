@@ -99,3 +99,51 @@ describe("runOverview", () => {
     ])
   })
 })
+
+describe("runOverview のレビューしたファイル", () => {
+  it("パスのレビューでは、レビューした全てのファイルを指摘の件数とともに挙げ、指摘のあるファイルには開く先を添える", () => {
+    const run = toRun({
+      kind: "paths",
+      successful: true,
+      criteria: ["naming"],
+      files: ["src/a.c", "src/b.c", "lib/c.c"],
+      listed: [{ path: "src/clean.c", status: "modified" }],
+      findings: [finding(0, 0, "warning"), finding(0, 0, "note"), finding(0, 2, "error")]
+    })
+
+    const overview = runOverview(run)
+
+    expect(overview.files.map((file) => file.path)).toStrictEqual(["src/a.c", "lib/c.c"])
+    expect(overview.reviewed).toStrictEqual([
+      { path: "src/a.c", findings: 2, file: 0 },
+      { path: "src/b.c", findings: 0 },
+      { path: "src/clean.c", findings: 0 }
+    ])
+    expect(overview.unreviewed).toStrictEqual([1])
+  })
+
+  it("差分のレビューでは、全ての変更を変更の種類とともに挙げ、変更していないファイルの指摘はレビューしたファイルの外に分ける", () => {
+    const run = toRun({
+      kind: "diff",
+      successful: true,
+      criteria: ["naming"],
+      files: ["a.c", "b.c"],
+      statuses: ["renamed", "unchanged"],
+      listed: [
+        { path: "c.c", status: "deleted" },
+        { path: "d.c", status: "copied" }
+      ],
+      findings: [finding(0, 0, "warning"), finding(0, 1, "warning")]
+    })
+
+    const overview = runOverview(run)
+
+    expect(overview.reviewed).toStrictEqual([
+      { path: "a.c", status: "renamed", from: "old/a.c", findings: 1, file: 0 },
+      { path: "c.c", status: "deleted", findings: 0 },
+      { path: "d.c", status: "copied", from: "old/d.c", findings: 0 }
+    ])
+    expect(overview.unreviewed).toStrictEqual([1])
+    expect(overview.files[1]?.path).toBe("b.c")
+  })
+})

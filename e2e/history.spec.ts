@@ -23,16 +23,19 @@ const folderRun = await reviewedWorkspace({
 })
 
 const diffRun = await reviewedWorkspace({
-  files: { ...criteria, "v2/mod.c": "int renamed;\n" },
+  files: { ...criteria, "v2/mod.c": "int renamed;\n", "v2/new.c": "int fresh;\n" },
   begin: ["--criteria", "review-criteria", "--diff"],
   diff: {
     before: { "mod.c": "int old;\n" },
     changes: {
       before: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d", label: "main" },
       after: { workingTree: "v2" },
-      changes: [{ status: "modified", before: "mod.c", after: "mod.c" }]
+      changes: [
+        { status: "modified", before: "mod.c", after: "mod.c" },
+        { status: "added", after: "new.c" }
+      ]
     },
-    patch: "--- mod.c\n+++ mod.c\n@@ -1 +1 @@\n-int old;\n+int renamed;\n"
+    patch: "--- mod.c\n+++ mod.c\n@@ -1 +1 @@\n-int old;\n+int renamed;\n--- /dev/null\n+++ new.c\n@@ -0,0 +1 @@\n+int fresh;\n"
   },
   findings: {
     naming: [{ file: "mod.c", startLine: 1, message: "renamedの意味が広い。" }],
@@ -73,7 +76,9 @@ test.describe("フォルダのレビュー", () => {
     await expect(workbench.activeEditorText).not.toContainText("EDITED")
   })
 
-  test("実行の行をクリックすると、概要が読み取り専用のプレビューで開き、行は開かない", async ({ workbench }) => {
+  test("実行の行をクリックすると、概要が読み取り専用のプレビューで開き、行は開かない。概要には指摘の無いファイルも出る", async ({
+    workbench
+  }) => {
     const view = await workbench.openHistory()
     const run = /Files · 1 findings \/ 1 files/u
     const preview = await workbench.openRunOverview(view, run)
@@ -81,8 +86,15 @@ test.describe("フォルダのレビュー", () => {
     await expect(preview.getByRole("heading", { level: 1, name: "src" })).toBeVisible()
     await expect(preview.getByText("Finished", { exact: true }).first()).toBeVisible()
     await expect(preview.getByRole("listitem").filter({ hasText: /^src\/$/u })).toBeVisible()
-    await expect(preview.getByRole("heading", { level: 2, name: "Files with findings" })).toBeVisible()
-    await expectRows(preview, [/src\/app\/main\.c 1/u, /命名規則 naming 1 Finished/u, /入力検証 security\/input 0 Finished/u])
+    await expect(preview.getByRole("heading", { level: 2, name: "Reviewed files" })).toBeVisible()
+    await expect(preview.getByText("2 files (1 with findings, 1 without findings)")).toBeVisible()
+    await expectRows(preview, [
+      /src\/app\/clean\.c ✓ No findings/u,
+      /src\/app\/main\.c 1/u,
+      /命名規則 naming 1 Finished/u,
+      /入力検証 security\/input 0 Finished/u
+    ])
+    await expect(preview.getByRole("link", { name: "src/app/clean.c" })).toHaveCount(0)
     await expect(workbench.treeItem(view, run)).toHaveAttribute("aria-expanded", "false")
   })
 
@@ -103,12 +115,12 @@ test.describe("フォルダのレビュー", () => {
 test.describe("差分のレビュー", () => {
   test.use({ files: diffRun })
 
-  test("概要に、比べた2つの状態と、指摘のあるファイルの変更の種類が出る", async ({ workbench }) => {
+  test("概要に、比べた2つの状態と、変更した全てのファイルの変更の種類と指摘の件数が出る", async ({ workbench }) => {
     const view = await workbench.openHistory()
     const preview = await workbench.openRunOverview(view, /Diff · 1 findings/u)
 
     await expect(preview.getByRole("heading", { level: 2, name: "Compared states" })).toBeVisible()
-    await expectRows(preview, [/Revision a1b2c3d/u, /Working tree +v2\//u, /mod\.c Modified 1/u])
+    await expectRows(preview, [/Revision a1b2c3d/u, /Working tree +v2\//u, /mod\.c Modified 1/u, /new\.c Added ✓ No findings/u])
   })
 
   test("概要のファイルのリンクをクリックすると、差分ビューになり、変更後の側に指摘が出る", async ({ workbench }) => {

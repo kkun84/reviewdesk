@@ -43,6 +43,9 @@ const entriesOf = (state: TestState, others: ReadonlyArray<string>, folder: stri
   const add = (path: string, type: EntryType): void => {
     if (!path.startsWith(prefix)) return
     const [name = "", ...rest] = path.slice(prefix.length).split("/")
+
+    if (name === "") return
+
     entries.set(name, rest.length > 0 ? "directory" : type)
   }
 
@@ -86,7 +89,14 @@ const fileStore = (state: Ref.Ref<TestState>, options: TestOptions): typeof File
         files: new Map(current.files).set(path, data),
         directories: new Set([...current.directories, ...parentsOf(path)])
       })),
-    list: (path) => inspect(path, (current) => entriesOf(current, others, path)),
+    list: (path) =>
+      inspect(path, (current) => current.files.has(path)).pipe(
+        Effect.flatMap((file) =>
+          file
+            ? Effect.fail(new FileAccessFailed({ path, detail: "not a directory" }))
+            : inspect(path, (current) => entriesOf(current, others, path))
+        )
+      ),
     exists: (path) =>
       inspect(
         path,

@@ -33,6 +33,7 @@
 - HTMLのビューアーで、指摘の下に修正案の説明と差分を出す。「修正案の行をコピー」で置き換え後の行をコピーし、自分のエディターで指摘の行に貼る([#69](https://github.com/kkun84/swarm-review/pull/69))
 - mainに変更が入るたびに、`.vsix`を添付したプレリリースをGitHubのReleasesに出す。拡張機能のページの「変更履歴」に、この一覧を出す([#65](https://github.com/kkun84/swarm-review/pull/65))
 - GitHubのReleasesのプレリリースに、ブラウザーで見るHTMLのビューアー(`swarm-review-viewer.html`)も添付する([#76](https://github.com/kkun84/swarm-review/pull/76))
+- レビューの概要に、レビューしたファイルを全て並べ、指摘の無かったファイルには「指摘なし」と出す。差分のレビューでは、指摘の無い変更や削除したファイルも変更の種類とともに出す([#PR](https://github.com/kkun84/swarm-review/pull/PR))
 - 動作を試すための4種類のサンプルと、出るはずの指摘の一覧([#10](https://github.com/kkun84/swarm-review/pull/10))
 
 ### Changed

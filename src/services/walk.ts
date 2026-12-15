@@ -1,5 +1,6 @@
 import { Effect } from "effect"
-import { joinPath } from "../core/paths.ts"
+import { isSafeRelativePath, isWithin, joinPath } from "../core/paths.ts"
+import type { Target } from "../core/review-run.ts"
 import type { FileAccessFailed, NoWorkspaceFolder } from "./errors.ts"
 import { FileStore } from "./ports.ts"
 
@@ -26,4 +27,14 @@ export const walk = Effect.fn("walk")(function* (folder: string) {
     })
 
   return (yield* visit("")).toSorted()
+})
+
+export const reviewedFiles = Effect.fn("reviewedFiles")(function* (targets: ReadonlyArray<Target>, historyFolder: string) {
+  const found = yield* Effect.forEach(targets, (target) =>
+    target.directory
+      ? Effect.map(walk(target.path), (paths) => paths.map((path) => joinPath(target.path, path)))
+      : Effect.succeed([target.path])
+  )
+
+  return found.flat().filter((path) => isSafeRelativePath(path) && !isWithin(path, historyFolder))
 })

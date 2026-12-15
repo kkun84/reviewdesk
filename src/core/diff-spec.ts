@@ -5,6 +5,7 @@ import { isSafeRelativePath, isWorkspacePath, joinPath, normalizePath } from "./
 import {
   DIFF_STATUSES,
   diffPair,
+  type DiffChange,
   type DiffPairOf,
   type DiffBaseline,
   type DiffSide,
@@ -12,8 +13,6 @@ import {
   type DiffStatus,
   type Revision
 } from "./review-run.ts"
-
-export type DiffChange = DiffPairOf<string>
 
 export interface DiffSpec {
   readonly before: DiffBaseline

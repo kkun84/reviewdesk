@@ -27,9 +27,11 @@ import {
   notPlannedReason,
   FINDING_STATES,
   SOURCE_ROOT,
+  sortChanges,
   STATE_BASES,
   type Artifact,
   type Criterion,
+  type DiffChange,
   type DiffInfo,
   type DiffPair,
   type DiffSide,
@@ -129,12 +131,17 @@ const readCriteria = (driver: JsonObject, invocation: JsonObject): Read<Readonly
     return rules.map(({ id, shortDescription }) => ({ id, shortDescription, completed: !unfinished.includes(id) }))
   })
 
+interface Previous {
+  readonly path: string
+  readonly index: number | undefined
+}
+
 interface Entry {
   readonly path: string
   readonly side: DiffSide | undefined
   readonly roles: ReadonlyArray<string>
   readonly contents: string | undefined
-  readonly previous: number | undefined
+  readonly previous: Previous | undefined
 }
 
 const sideOf = (base: string, diff: boolean): DiffSide | undefined | null => {
@@ -143,12 +150,29 @@ const sideOf = (base: string, diff: boolean): DiffSide | undefined | null => {
   return base === STATE_BASES.before ? "before" : base === STATE_BASES.after ? "after" : null
 }
 
-const readPrevious = (json: JsonObject, path: string): Read<number | undefined> => {
+const readPreviousLocation = (value: unknown, path: string): Read<Previous> =>
+  Result.gen(function* () {
+    const location = yield* object(value, path)
+    const base = yield* string(location["uriBaseId"], `${path}.uriBaseId`)
+
+    if (base !== STATE_BASES.before) {
+      return yield* fail(`${path}.uriBaseId`, `${STATE_BASES.before}ではありません(${base})`)
+    }
+
+    const file = yield* uriToPath(yield* nonEmptyString(location["uri"], `${path}.uri`), `${path}.uri`)
+
+    if (!isSafeRelativePath(file)) {
+      return yield* fail(`${path}.uri`, `${base}の中を指す相対パスではありません(${file})`)
+    }
+
+    return { path: file, index: yield* optional(location["index"], (v) => index(v, `${path}.index`)) }
+  })
+
+const readPrevious = (json: JsonObject, path: string): Read<Previous | undefined> => {
   const props = isObject(json["properties"]) ? json["properties"]["reviewRun"] : undefined
   const previous = isObject(props) ? props["previous"] : undefined
-  const at = `${path}.properties.reviewRun.previous`
 
-  return optional(previous, (value) => Result.flatMap(object(value, at), (location) => index(location["index"], `${at}.index`)))
+  return optional(previous, (value) => readPreviousLocation(value, `${path}.properties.reviewRun.previous`))
 }
 
 const readEntry = (value: unknown, path: string, diff: boolean): Read<Entry> =>
@@ -390,7 +414,8 @@ const readState = (bases: JsonObject, name: string): Read<{ readonly label?: str
       : yield* fail(`${path}.uri`, `ワークスペースの中のフォルダを指す相対パスではありません(${workingTree})`)
   })
 
-const statusOf = (role: ChangeRole, before: number | null) => (role === "added" ? (before === null ? "added" : "copied") : role)
+const statusOf = (role: ChangeRole, previous: Previous | undefined) =>
+  role === "added" ? (previous === undefined ? "added" : "copied") : role
 
 const readPair = (artifacts: Artifacts, entry: Entry, at: number): Read<ReadonlyArray<DiffPair>> =>
   Result.gen(function* () {
@@ -402,11 +427,33 @@ const readPair = (artifacts: Artifacts, entry: Entry, at: number): Read<Readonly
     }
 
     const previousPath = `${RUN}.artifacts[${at}].properties.reviewRun.previous`
-    const before = entry.previous === undefined ? null : (yield* snapshotAt(artifacts, entry.previous, `${previousPath}.index`)).index
-    const pair = diffPair(statusOf(role, before), before, after.index)
+    const before = entry.previous === undefined ? null : (yield* snapshotAt(artifacts, entry.previous.index, `${previousPath}.index`)).index
+    const pair = diffPair(statusOf(role, entry.previous), before, after.index)
 
     return pair === undefined ? yield* fail(previousPath, `${role}なのにありません`) : [pair]
   })
+
+const readChange = (entry: Entry, at: number): Read<ReadonlyArray<DiffChange>> => {
+  if (!entry.roles.includes("analysisTarget")) return Result.succeed([])
+
+  if (entry.side === "before") {
+    return entry.roles.includes("deleted")
+      ? Result.succeed([{ status: "deleted", before: entry.path, after: null }])
+      : fail(`${RUN}.artifacts[${at}].roles`, "変更前のファイルなのにdeletedがありません")
+  }
+
+  const role = CHANGE_ROLES.find((candidate) => entry.roles.includes(candidate))
+
+  if (role === undefined) {
+    return fail(`${RUN}.artifacts[${at}].roles`, "変更の種類がありません")
+  }
+
+  const change = diffPair(statusOf(role, entry.previous), entry.previous?.path ?? null, entry.path)
+
+  return change === undefined
+    ? fail(`${RUN}.artifacts[${at}].properties.reviewRun.previous`, `${role}なのにありません`)
+    : Result.succeed([change])
+}
 
 const readRevision = (value: unknown, path: string): Read<Revision> =>
   Result.flatMap(object(value, path), (json) => readRevisionFields(json, path))
@@ -428,6 +475,7 @@ const readDiff = (run: JsonObject, artifacts: Artifacts): Read<DiffInfo> =>
   Result.gen(function* () {
     const bases = yield* object(run["originalUriBaseIds"], `${RUN}.originalUriBaseIds`)
     const pairs = yield* Result.all(artifacts.entries.map((entry, at) => readPair(artifacts, entry, at)))
+    const changes = yield* Result.all(artifacts.entries.map((entry, at) => readChange(entry, at)))
     const reviewRun = yield* object((yield* object(run["properties"], `${RUN}.properties`))["reviewRun"], `${RUN}.properties.reviewRun`)
     const { label } = yield* readState(bases, STATE_BASES.before)
     const revision = yield* readRevision(reviewRun["baseRevision"], `${RUN}.properties.reviewRun.baseRevision`)
@@ -435,6 +483,7 @@ const readDiff = (run: JsonObject, artifacts: Artifacts): Read<DiffInfo> =>
     return {
       before: label === undefined ? { revision } : { label, revision },
       after: yield* readAfter(bases, run),
+      changes: sortChanges(changes.flat()),
       pairs: pairs.flat()
     }
   })
@@ -447,6 +496,15 @@ const readTargets = (artifacts: Artifacts): ReadonlyArray<Target> => {
     .map((entry) => ({ path: entry.path, directory: entry.roles.includes("directory") }))
     .toSorted((left, right) => (left.path < right.path ? -1 : 1))
 }
+
+const readFiles = (artifacts: Artifacts): ReadonlyArray<string> =>
+  [
+    ...new Set(
+      artifacts.entries
+        .filter((entry) => entry.roles.includes("analysisTarget") && !entry.roles.includes("directory"))
+        .map((entry) => entry.path)
+    )
+  ].toSorted()
 
 const readRun = (log: JsonObject): Read<ReviewRun> =>
   Result.gen(function* () {
@@ -485,7 +543,7 @@ const readRun = (log: JsonObject): Read<ReviewRun> =>
 
     return diff
       ? { ...record, kind: "diff" as const, diff: yield* readDiff(run, artifacts) }
-      : { ...record, kind: "paths" as const, targets: readTargets(artifacts) }
+      : { ...record, kind: "paths" as const, targets: readTargets(artifacts), files: readFiles(artifacts) }
   })
 
 export const parseSarif = (text: string): ParseResult =>

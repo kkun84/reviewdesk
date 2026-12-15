@@ -1,6 +1,6 @@
 import { replaceLines, type Fix } from "./fix.ts"
 import { fencedBlock } from "./markdown.ts"
-import { baseName, folderUri, isWithin, pathToUri } from "./paths.ts"
+import { baseName, folderUri, pathToUri } from "./paths.ts"
 
 export const RESULT_EXTENSION = ".swarm-review.sarif"
 
@@ -119,6 +119,13 @@ export type DiffPairOf<A> =
 
 export type DiffPair = DiffPairOf<number>
 
+export type DiffChange = DiffPairOf<string>
+
+const changeKey = (change: DiffChange): string => `${change.after ?? change.before}\u0000${change.status}`
+
+export const sortChanges = (changes: ReadonlyArray<DiffChange>): ReadonlyArray<DiffChange> =>
+  changes.toSorted((left, right) => (changeKey(left) < changeKey(right) ? -1 : 1))
+
 export const DIFF_STATUSES: ReadonlyArray<DiffStatus> = ["added", "deleted", "modified", "renamed", "copied"]
 
 export const diffPair = <A>(status: DiffStatus, before: A | null, after: A | null): DiffPairOf<A> | undefined => {
@@ -153,6 +160,7 @@ export type DiffState =
 export interface DiffInfo {
   readonly before: DiffBaseline
   readonly after: DiffState
+  readonly changes: ReadonlyArray<DiffChange>
   readonly pairs: ReadonlyArray<DiffPair>
 }
 
@@ -175,7 +183,7 @@ interface RunRecord<C extends Criterion> {
 }
 
 export type ReviewRun<C extends Criterion = Criterion> =
-  | (RunRecord<C> & { readonly kind: "paths"; readonly targets: ReadonlyArray<Target> })
+  | (RunRecord<C> & { readonly kind: "paths"; readonly targets: ReadonlyArray<Target>; readonly files: ReadonlyArray<string> })
   | (RunRecord<C> & { readonly kind: "diff"; readonly diff: DiffInfo })
 
 const SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -244,7 +252,7 @@ const previousOf = (run: ReviewRun, pair: DiffPair | undefined) => {
 }
 
 const isScanned = (run: ReviewRun, artifact: Artifact, pair: DiffPair | undefined): boolean =>
-  run.kind === "paths" ? run.targets.some((target) => isWithin(artifact.path, target.path)) : pair !== undefined
+  run.kind === "paths" ? run.files.includes(artifact.path) : pair !== undefined
 
 const scanRole = (run: ReviewRun, artifact: Artifact, pair: DiffPair | undefined, at: number) => {
   if (isScanned(run, artifact, pair)) return ["analysisTarget" as const]
@@ -265,15 +273,42 @@ const artifactJson = (run: ReviewRun, artifact: Artifact, at: number) => {
   }
 }
 
-const targetArtifacts = (run: ReviewRun) =>
+const pathEntries = (run: Extract<ReviewRun, { kind: "paths" }>) => {
+  const snapshots = new Set(run.artifacts.map((artifact) => artifact.path))
+  const directories = new Set(run.targets.filter((target) => target.directory).map((target) => target.path))
+  const paths = [...new Set([...run.files, ...directories])].toSorted()
+
+  return paths.flatMap((path) =>
+    snapshots.has(path)
+      ? []
+      : [
+          {
+            location: locationOf(undefined, path),
+            roles: directories.has(path) ? ["analysisTarget" as const, "directory" as const] : ["analysisTarget" as const]
+          }
+        ]
+  )
+}
+
+const isSnapshotted = (run: Extract<ReviewRun, { kind: "diff" }>, change: DiffChange): boolean =>
+  run.diff.pairs.some((pair) => pair.after !== null && run.artifacts[pair.after]?.path === change.after)
+
+const changeEntry = (change: DiffChange) => {
+  if (change.after === null) {
+    return { location: locationOf("before", change.before), roles: ["analysisTarget" as const, "deleted" as const] }
+  }
+
+  return {
+    location: locationOf("after", change.after),
+    roles: ["analysisTarget" as const, CHANGE_ROLES[change.status]],
+    ...(change.before === null ? {} : { properties: { reviewRun: { previous: locationOf("before", change.before) } } })
+  }
+}
+
+const listedArtifacts = (run: ReviewRun) =>
   run.kind === "paths"
-    ? run.targets
-        .filter((target) => !run.artifacts.some((artifact) => artifact.path === target.path))
-        .map((target) => ({
-          location: locationOf(undefined, target.path),
-          roles: target.directory ? ["analysisTarget" as const, "directory" as const] : ["analysisTarget" as const]
-        }))
-    : []
+    ? pathEntries(run)
+    : run.diff.changes.filter((change) => !isSnapshotted(run, change)).map((change) => changeEntry(change))
 
 const unfinished = (run: ReviewRun) =>
   run.criteria.flatMap((criterion, at) =>
@@ -344,7 +379,7 @@ export const toSarif = (run: ReviewRun<DocumentedCriterion>) => ({
       invocations: [invocationJson(run)],
       ...(run.kind === "diff" ? diffJson(run.diff) : {}),
       columnKind: "utf16CodeUnits" as const,
-      artifacts: [...run.artifacts.map((artifact, at) => artifactJson(run, artifact, at)), ...targetArtifacts(run)],
+      artifacts: [...run.artifacts.map((artifact, at) => artifactJson(run, artifact, at)), ...listedArtifacts(run)],
       results: run.findings.map((finding) => {
         const artifact = run.artifacts[finding.artifactIndex]
 

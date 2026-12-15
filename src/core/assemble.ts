@@ -5,6 +5,7 @@ import { joinPath } from "./paths.ts"
 import {
   diffPair,
   pairWithAfter,
+  sortChanges,
   type DiffInfo,
   type DiffPair,
   type DiffSide,
@@ -145,9 +146,15 @@ interface AssembleInput {
   readonly guidBytes: ReadonlyArray<number>
   readonly endTime: string
   readonly missing: ReadonlyArray<string>
+  readonly files: ReadonlyArray<string>
 }
 
-const diffInfo = ({ before, after }: DiffSpec, pairs: ReadonlyArray<DiffPair>): DiffInfo => ({ before, after, pairs })
+const diffInfo = ({ before, after, changes }: DiffSpec, pairs: ReadonlyArray<DiffPair>): DiffInfo => ({
+  before,
+  after,
+  changes: sortChanges(changes),
+  pairs
+})
 
 export const assemble = ({
   manifest,
@@ -158,7 +165,8 @@ export const assemble = ({
   findings,
   guidBytes,
   endTime,
-  missing
+  missing,
+  files
 }: AssembleInput): ReviewRun<DocumentedCriterion> => {
   const guids = guidsFromBytes(guidBytes, findings.length)
 
@@ -185,5 +193,5 @@ export const assemble = ({
 
   return subject.kind === "diff"
     ? { ...record, kind: "diff", diff: diffInfo(subject.spec, plan.pairs) }
-    : { ...record, kind: "paths", targets: subject.targets }
+    : { ...record, kind: "paths", targets: subject.targets, files: [...new Set(files)].toSorted() }
 }

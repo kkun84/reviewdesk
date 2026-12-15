@@ -56,7 +56,8 @@ describe("文書の例", () => {
         targets: [
           { path: "README.md", directory: false },
           { path: "src/app", directory: true }
-        ]
+        ],
+        files: ["README.md", "src/app/main.c", "src/app/util.c"]
       }
     })
   })
@@ -92,6 +93,12 @@ describe("文書の例", () => {
       run: {
         kind: "diff",
         diff: {
+          changes: [
+            { status: "added", before: null, after: "src/added.c" },
+            { status: "deleted", before: "src/gone.c", after: null },
+            { status: "renamed", before: "src/old.c", after: "src/new name.c" },
+            { status: "modified", before: "src/util.c", after: "src/util.c" }
+          ],
           pairs: [
             { status: "renamed", before: 2, after: 0 },
             { status: "modified", before: 3, after: 1 }

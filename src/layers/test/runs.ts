@@ -2,9 +2,11 @@ import * as fc from "fast-check"
 import { guidFromBytes } from "../../core/assemble.ts"
 import type { Fix } from "../../core/fix.ts"
 import { isWithin } from "../../core/paths.ts"
+import { sortChanges } from "../../core/review-run.ts"
 import type {
   Artifact,
   CriterionDocument,
+  DiffChange,
   DiffInfo,
   DiffPair,
   DiffStatus,
@@ -24,6 +26,7 @@ export interface RawRun {
   readonly criteria: ReadonlyArray<string>
   readonly files: ReadonlyArray<string>
   readonly statuses?: ReadonlyArray<RawStatus>
+  readonly listed?: ReadonlyArray<RawListed>
   readonly afterRevision?: boolean
   readonly workingTree?: string
   readonly findings: ReadonlyArray<{
@@ -38,6 +41,11 @@ export interface RawRun {
     readonly replies?: ReadonlyArray<RawReply>
     readonly fix?: RawFix
   }>
+}
+
+interface RawListed {
+  readonly path: string
+  readonly status: DiffStatus
 }
 
 interface RawReply {
@@ -98,6 +106,13 @@ export const rawRun: fc.Arbitrary<RawRun> = fc.record({
     minLength: 4,
     maxLength: 4
   }),
+  listed: fc.uniqueArray(
+    fc.record({
+      path: fc.constantFrom("src/clean.c", "src/sub/no findings.md", "src/日本語.txt"),
+      status: fc.constantFrom<DiffStatus>("added", "deleted", "modified", "renamed", "copied")
+    }),
+    { maxLength: 3, selector: (listed) => listed.path }
+  ),
   afterRevision: fc.boolean(),
   findings: fc.array(
     fc.record(
@@ -138,11 +153,20 @@ export const contentsOf = (path: string): string =>
 interface Layout {
   readonly artifacts: ReadonlyArray<Artifact>
   readonly pairs: ReadonlyArray<DiffPair>
+  readonly changes: ReadonlyArray<DiffChange>
+}
+
+const changeOf = (status: DiffStatus, path: string): DiffChange => {
+  if (status === "added") return { status, before: null, after: path }
+
+  if (status === "deleted") return { status, before: path, after: null }
+
+  return { status, before: status === "modified" ? path : `old/${path}`, after: path }
 }
 
 const layout = (raw: RawRun): Layout => {
   if (raw.kind !== "diff") {
-    return { artifacts: raw.files.map((path) => ({ side: undefined, path, contents: contentsOf(path) })), pairs: [] }
+    return { artifacts: raw.files.map((path) => ({ side: undefined, path, contents: contentsOf(path) })), pairs: [], changes: [] }
   }
 
   const artifacts: Array<Artifact> = []
@@ -175,7 +199,15 @@ const layout = (raw: RawRun): Layout => {
     return [{ status, before, after: push("after", path) }]
   })
 
-  return { artifacts, pairs }
+  const reviewed = raw.files.flatMap((path, at): ReadonlyArray<DiffChange> => {
+    const status = raw.statuses?.[at] ?? "added"
+
+    return status === "unchanged" ? [] : [changeOf(status, path)]
+  })
+
+  const listed = (raw.listed ?? []).map((item) => changeOf(item.status, item.path))
+
+  return { artifacts, pairs, changes: sortChanges([...reviewed, ...listed]) }
 }
 
 const REPOSITORY = "https://github.com/example/app.git"
@@ -185,7 +217,7 @@ const BEFORE = {
   revision: { repositoryUri: REPOSITORY, revisionId: "1111111111111111111111111111111111111111" }
 }
 
-const states = (afterRevision: boolean, workingTree: string): Omit<DiffInfo, "pairs"> =>
+const states = (afterRevision: boolean, workingTree: string): Omit<DiffInfo, "pairs" | "changes"> =>
   afterRevision
     ? {
         before: BEFORE,
@@ -209,8 +241,24 @@ export const withoutDocuments = (run: ReviewRun<DocumentedCriterion>): ReviewRun
   criteria: run.criteria.map(({ id, shortDescription, completed }) => ({ id, shortDescription, completed }))
 })
 
+const pathsRun = <R extends object>(record: R, raw: RawRun) => {
+  const targets = [
+    { path: "src", directory: true },
+    ...raw.files
+      .slice(0, 1)
+      .filter((path) => !isWithin(path, "src"))
+      .map((path) => ({ path, directory: false }))
+  ].toSorted((left, right) => (left.path < right.path ? -1 : 1))
+
+  const files = [...raw.files, ...(raw.listed ?? []).map((item) => item.path)].filter((path) =>
+    targets.some((target) => isWithin(path, target.path))
+  )
+
+  return { ...record, kind: "paths" as const, targets, files: files.toSorted() }
+}
+
 export const toRun = (raw: RawRun): ReviewRun<DocumentedCriterion> => {
-  const { artifacts, pairs } = layout(raw)
+  const { artifacts, pairs, changes } = layout(raw)
   const findable = artifacts.flatMap((artifact, at) => (artifact.side === "before" ? [] : [at]))
 
   const record = {
@@ -242,18 +290,8 @@ export const toRun = (raw: RawRun): ReviewRun<DocumentedCriterion> => {
   }
 
   return raw.kind === "diff"
-    ? { ...record, kind: raw.kind, diff: { ...states(raw.afterRevision === true, raw.workingTree ?? ""), pairs } }
-    : {
-        ...record,
-        kind: raw.kind,
-        targets: [
-          { path: "src", directory: true },
-          ...raw.files
-            .slice(0, 1)
-            .filter((path) => !isWithin(path, "src"))
-            .map((path) => ({ path, directory: false }))
-        ].toSorted((left, right) => (left.path < right.path ? -1 : 1))
-      }
+    ? { ...record, kind: raw.kind, diff: { ...states(raw.afterRevision === true, raw.workingTree ?? ""), changes, pairs } }
+    : pathsRun(record, raw)
 }
 
 export const sampleRun: ReviewRun<DocumentedCriterion> = toRun({

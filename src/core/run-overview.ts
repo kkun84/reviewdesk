@@ -1,4 +1,12 @@
-import { type DiffBaseline, type DiffState, type Level, type ReviewKind, type ReviewRun, type Target } from "./review-run.ts"
+import {
+  type DiffBaseline,
+  type DiffState,
+  type DiffStatus,
+  type Level,
+  type ReviewKind,
+  type ReviewRun,
+  type Target
+} from "./review-run.ts"
 import { filesWithFindings, subjectLabel, type FileFindings } from "./run-view.ts"
 
 interface CriterionOverview {
@@ -12,6 +20,14 @@ export interface Duration {
   readonly hours: number
   readonly minutes: number
   readonly seconds: number
+}
+
+interface ReviewedFile {
+  readonly path: string
+  readonly status?: DiffStatus
+  readonly from?: string
+  readonly findings: number
+  readonly file?: number
 }
 
 export type ScopeOverview =
@@ -33,6 +49,8 @@ export interface RunOverview {
   readonly findings: number
   readonly levels: Readonly<Record<Level, number>>
   readonly files: ReadonlyArray<FileFindings>
+  readonly reviewed: ReadonlyArray<ReviewedFile>
+  readonly unreviewed: ReadonlyArray<number>
   readonly criteria: ReadonlyArray<CriterionOverview>
   readonly scope: ScopeOverview
 }
@@ -64,7 +82,28 @@ const levelCounts = (run: ReviewRun): Readonly<Record<Level, number>> => ({
 const scopeOf = (run: ReviewRun): ScopeOverview =>
   run.kind === "paths" ? { kind: "paths", targets: run.targets } : { kind: "diff", before: run.diff.before, after: run.diff.after }
 
-export const runOverview = (run: ReviewRun): RunOverview => ({
+const withFindings = (path: string, files: ReadonlyArray<FileFindings>, matches: (file: FileFindings) => boolean) => {
+  const at = files.findIndex((file) => file.path === path && matches(file))
+  const found = files[at]
+
+  return found === undefined ? { findings: 0 } : { findings: found.findings.length, file: at }
+}
+
+const reviewedFiles = (run: ReviewRun, files: ReadonlyArray<FileFindings>): ReadonlyArray<ReviewedFile> => {
+  if (run.kind === "paths") {
+    return run.files.map((path) => ({ path, ...withFindings(path, files, (file) => file.artifact !== undefined) }))
+  }
+
+  return run.diff.changes.map((change) => {
+    const path = change.after ?? change.before
+    const from = change.status === "renamed" || change.status === "copied" ? { from: change.before } : {}
+    const found = change.after === null ? { findings: 0 } : withFindings(change.after, files, (file) => file.pair !== undefined)
+
+    return { path, status: change.status, ...from, ...found }
+  })
+}
+
+const summary = (run: ReviewRun) => ({
   kind: run.kind,
   subject: subjectLabel(run),
   successful: run.successful,
@@ -74,7 +113,6 @@ export const runOverview = (run: ReviewRun): RunOverview => ({
   duration: durationOf(run.startTime, run.endTime),
   findings: run.findings.length,
   levels: levelCounts(run),
-  files: filesWithFindings(run),
   criteria: run.criteria.map((criterion) => ({
     id: criterion.id,
     title: criterion.shortDescription,
@@ -83,3 +121,16 @@ export const runOverview = (run: ReviewRun): RunOverview => ({
   })),
   scope: scopeOf(run)
 })
+
+export const runOverview = (run: ReviewRun): RunOverview => {
+  const files = filesWithFindings(run)
+  const reviewed = reviewedFiles(run, files)
+  const listed = new Set(reviewed.map((file) => file.file))
+
+  return {
+    ...summary(run),
+    files,
+    reviewed,
+    unreviewed: files.flatMap((_, at) => (listed.has(at) ? [] : [at]))
+  }
+}
