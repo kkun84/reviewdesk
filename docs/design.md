@@ -226,7 +226,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 - `CHANGELOG.md`は[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)の形で、利用者に関わる変更を書く。`.vsix`に入れると、VS Codeの拡張機能のページの「変更履歴」に出る。安定版をまだ出していないので、変更は全部Unreleasedの節に書く。プレリリースのたびに節を作ると、プレリリースはmainのコミットと同じ数だけあるので、コミットの一覧と変わらなくなる。`scripts/release/changelog.ts`が形を検査し、テストでこのリポジトリの`CHANGELOG.md`を確かめる
 - `budgets.json`に、バンドルの大きさの上限を書く
 
-最低のVS Codeは1.143とする。ESMの読み込みに1.100以降が要り、Node.js 24を同梱している必要がある。そのうえで、CIのLinuxのE2Eが使うnixpkgsのVSCodiumが1.143なので、実際に確かめているバージョンを最低のバージョンにした。`@types/vscode`は、1.143以下で公開されている最も新しい1.140に固定し、最低のバージョンより新しいAPIを型の段階で使えなくする。`@types/vscode`には1.143が公開されていない。
+最低のVS Codeは1.150とする。ESMの読み込みに1.100以降が要り、Node.js 24を同梱している必要がある。そのうえで、CIのLinuxのE2Eが使うnixpkgsのVS Codeが1.150なので、実際に確かめているバージョンを最低のバージョンにした。`@types/vscode`は、1.150以下で公開から7日以上経っている最も新しい1.146に固定し、最低のバージョンより新しいAPIを型の段階で使えなくする。
 
 ## テスト
 
@@ -264,7 +264,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 ### E2Eの決まり
 
 - 操作は画面から行う。利用者と同じく、クリックと入力欄を使い、コマンドパレットは使わない
-- Nixの`xvfb-run`の画面は標準で640×480なので、ウィンドウが狭く、Swarm Reviewのアイコンはアクティビティバーの「Additional Views」の中に入る。このメニューの項目は、描画から100ミリ秒はマウスのボタンを離す操作を受け付けない(VSCodium 1.143の実装で確認)。そのため、項目はボタンを押してから離すまでを空けてクリックする(`e2e/pages/workbench.ts`の`MENU_CLICK_DELAY_MS`)。空けないと、エディタが暇な時にはクリックが100ミリ秒以内に届き、ビューが開かない
+- Nixの`xvfb-run`の画面は標準で640×480なので、ウィンドウが狭く、Swarm Reviewのアイコンはアクティビティバーの「Additional Views」の中に入る。このメニューの項目は、描画から100ミリ秒はマウスのボタンを離す操作を受け付けない(VS Codeの実装で確認)。そのため、項目はボタンを押してから離すまでを空けてクリックする(`e2e/pages/workbench.ts`の`MENU_CLICK_DELAY_MS`)。空けないと、エディタが暇な時にはクリックが100ミリ秒以内に届き、ビューが開かない
 - 合否は画面に出たもので決める。拡張が保存したファイルのように、利用者が後で開けば見られる結果は、直接読んでよい
 - 準備は、起動前に書くファイルで行う。ユーザー設定は`settings.json`に、開くファイルは一時的なワークスペースに書く。テストは`settings`、`files`、`openFolder`のオプションで指定する
 - 内部のデータで合否を決めたいテストは、E2Eではなく結合テストに書く
@@ -278,7 +278,7 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 
 ダウンロードは、Playwrightの`globalSetup`(`e2e/global-setup.ts`)で一度だけ行い、パスを`VSCODE_EXECUTABLE`に入れてワーカーに渡す。ワーカーごとにダウンロードすると、同じ`.vscode-test`に同時に展開し、片方が書き込み中の`Code.exe`をもう片方が起動して、Windowsで起動に失敗した。
 
-- Linuxでは、Nixの`e2e`シェルが`VSCODE_EXECUTABLE`にnixpkgsのVSCodiumを渡す。VSCodiumはVS Codeと同じソースから作られ、拡張機能のAPIも同じである。VS Code本体はunfreeで、nixpkgsのバイナリキャッシュに無く、ビルドの度にMicrosoftのサーバーから取得する必要があるので使わない。このバージョンは最低のバージョンでもある
+- Linuxでは、Nixの`e2e`シェルが`VSCODE_EXECUTABLE`にnixpkgsのVS Codeを渡す。VSCodiumは1.143で更新が止まっているため使わず、`flake.nix`で`vscode`だけunfreeを許可している。unfreeなので`cache.nixos.org`には無いが、Microsoftのサーバーから配布物を取って展開するだけなので速い。このバージョンは最低のバージョンでもある
 - Windowsでは、最新の安定版をダウンロードする
 - こうすると、CI全体で最低のバージョンと最新のバージョンの両方を確かめられる
 - Playwrightは`_electron`でVS Codeを起動するだけで、ブラウザは使わない。そのためPlaywrightのブラウザのダウンロードは要らず、`@playwright/test`のバージョンをnixpkgsに合わせる必要もない
@@ -313,7 +313,7 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 - LinuxとWindowsで、lint、型検査、テスト、ビルド、E2Eを動かす。有名な拡張の多くがこの2つを使っている。WindowsではNixが動かないので、`pnpm/setup`でpnpmの単体の実行ファイルを入れ、そのpnpmでNode.jsを入れる。バージョンは`.node-version`と`package.json`の`packageManager`から読む。`pnpm/action-setup`と`actions/setup-node`の組み合わせは使わない。npmでpnpmを入れてから目的のバージョンに入れ替えるので、Windowsで20〜30秒かかっていた。`engines.node`は`^24.22.3`の範囲にする。完全に固定すると、Node.jsを自前で用意するDependabotがインストールで止まるため。Linuxでは`scripts/check-env.ts`が、Nixの入れたNode.jsとpnpmがこの2つと一致することを検査する。こうして、バージョンを書く場所を`flake.lock`、`.node-version`、`package.json`に限り、食い違えばCIで落とす
 - PRでは、Linuxで変更した行のミューテーションテストを動かし、結果をジョブの概要に書く。失敗にしない指標なので、マージの条件にしない別のジョブにし、検査とE2Eの結果を待たせない。mutatorの設定の誤りや時間切れでジョブが失敗しても、マージは止まらない。PRにはジョブの失敗の印が出る。ランナーのCPUの数だけ並列に動かす。mutatorの既定は半分である
 - 変異テストの結果(`.mutator`)はActionsのキャッシュに残す。mutatorは、コードと届くテストが変わっていないミュータントの判定を使い回す。PRでは、同じPRの前回の実行の結果か、無ければ`mutation.yml`がmainで残した全件の結果から始める。全件のミューテーションテストとTanStack Oraclesのgapは、時間がかかるので`mutation.yml`で1日1回動かす
-- Nixのパッケージはcache.nixos.orgから取り、Actionsのキャッシュには置かない。開発環境はnixpkgsのパッケージを並べるだけで、自前でビルドする物が無い。以前使っていた`magic-nix-cache-action`は、ストアのパスを1つずつActionsのキャッシュに上げる。2026年1月からのActionsのキャッシュの上限(リポジトリごとに1分200件)に当たり、後始末に最大12分かかったうえ、同じリポジトリの他のキャッシュも429で読めなくなっていた
+- Nixのパッケージはcache.nixos.org(VS Code本体はMicrosoftのサーバー)から取り、Actionsのキャッシュには置かない。開発環境はnixpkgsのパッケージを並べるだけで、自前でコンパイルする物が無い。以前使っていた`magic-nix-cache-action`は、ストアのパスを1つずつActionsのキャッシュに上げる。2026年1月からのActionsのキャッシュの上限(リポジトリごとに1分200件)に当たり、後始末に最大12分かかったうえ、同じリポジトリの他のキャッシュも429で読めなくなっていた
 - CIは、手元の`pnpm check`がまとめて動かす検査を、1つずつのステップに分けて動かす。どの検査で落ちたかが一覧で分かる。`scripts/ci-steps.test.ts`が、`pnpm check`の検査がLinuxとWindowsのジョブに全部あることを確かめる
 - CodeQLと、プルリクエストで増える依存関係のレビューを動かす。既に入っている依存の`pnpm audit`は、週1回の定期実行で動かす。プルリクエストで動かすと、修正版の無い勧告が出たときに無関係な変更まで落ちる
 - Actionsは、タグではなくコミットのハッシュで固定する。リポジトリの設定（`.github/settings/`）でもハッシュでの固定を必須にする

@@ -7,8 +7,8 @@
 # Linuxのcheck-envが、Nixのバージョンとこの2つが一致することを確かめている。
 # Gitのフック(lefthook)は手元でだけ入れる。CIでは設定が正しいかだけを確かめる。
 #
-# Nixのパッケージはcache.nixos.orgから取る。開発環境はnixpkgsのパッケージを並べるだけで、
-# 自前でビルドする物が無いので、Actionsのキャッシュに置いても速くならない。
+# Nixのパッケージはcache.nixos.org(VS Code本体はMicrosoftのサーバー)から取る。
+# 開発環境はnixpkgsのパッケージを並べるだけで、自前でコンパイルする物が無いので、Actionsのキャッシュに置いても速くならない。
 #
 # マージの条件は、変異テストとプレリリース以外のジョブにする。変異テストは指標で、失敗にしないので、
 # 別のジョブにしてマージを待たせない。
@@ -154,7 +154,7 @@ jobs:
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Install
         run: pnpm install --frozen-lockfile
-      - name: E2E with the minimum supported VSCodium
+      - name: E2E with the minimum supported VS Code
         run: xvfb-run -a pnpm test:e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
