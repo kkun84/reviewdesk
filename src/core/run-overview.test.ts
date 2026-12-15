@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { sampleRun, toRun, withoutDocuments } from "../layers/test/runs.ts"
+import { sampleRun, toRun } from "../layers/test/runs.ts"
 import { runOverview } from "./run-overview.ts"
 
 const finding = (criterion: number, file: number, level: "error" | "warning" | "note") => ({
@@ -15,7 +15,7 @@ const finding = (criterion: number, file: number, level: "error" | "warning" | "
 
 describe("runOverview", () => {
   it("フォルダのレビューでは、対象、道具、時刻、件数を挙げる", () => {
-    const overview = runOverview(withoutDocuments(sampleRun))
+    const overview = runOverview(sampleRun)
 
     expect(overview).toMatchObject({
       kind: "paths",

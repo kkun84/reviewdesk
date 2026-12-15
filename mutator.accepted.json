@@ -263,6 +263,14 @@
     "reason": "添字が長さと等しい時は空の文字列として読み、ファイルの見出しにもハンクの見出しにも当たらずに抜けるので、結果は変わらない",
     "where": "src/core/patch.ts:163:10 at < lines.length -> at <= lines.length"
   },
+  "2ceuw51j1ye": {
+    "reason": "バッククォートはASCIIの1文字なので、uフラグの有無で一致が変わらない",
+    "where": "src/core/markdown.ts:9:17 /^`{3,}/u -> /^`{3,}/"
+  },
+  "2cod6ami4l6": {
+    "reason": "先頭でないバッククォートの並びを区切りとしても、最後にfencedBlockで書き直した文と比べるので、先頭が区切りでない文は必ず読まない",
+    "where": "src/core/markdown.ts:9:17 /^`{3,}/u -> /`{3,}/u"
+  },
   "2coenntongm": {
     "reason": "guidの数は指摘の数と同じだけ作るので、guids[at]が無い場合には届かない",
     "where": "src/core/assemble.ts:166:24 \"\" -> \"Stryker was here!\""

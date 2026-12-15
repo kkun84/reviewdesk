@@ -33,7 +33,14 @@ const record = {
   startTime: "2026-12-13T07:35:03.000Z",
   endTime: "2026-12-13T07:40:00.000Z",
   successful: true,
-  criteria: [{ id: "naming", shortDescription: "命名規則", completed: true }],
+  criteria: [
+    {
+      id: "naming",
+      shortDescription: "命名規則",
+      completed: true,
+      document: { fullDescription: "名前が役割を表すかを見る。", body: "# 命名規則\n" }
+    }
+  ],
   artifacts: [
     { side: "before", path: "src/a.c", contents: "int a;\nint c;\nint x;\nint d;\n" },
     { side: "after", path: "src/a.c", contents: AFTER },

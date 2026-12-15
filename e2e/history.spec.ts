@@ -55,6 +55,12 @@ const expectReviewedCode = async (workbench: Workbench, tab: RegExp, code: strin
   await expect(workbench.commentThread(comment)).toBeVisible()
 }
 
+const expectReadOnly = async (workbench: Workbench): Promise<void> => {
+  await workbench.activeEditorText.click()
+  await workbench.type("EDITED")
+  await expect(workbench.activeEditorText).not.toContainText("EDITED")
+}
+
 test.describe("フォルダのレビュー", () => {
   test.use({ files: folderRun })
 
@@ -71,9 +77,7 @@ test.describe("フォルダのレビュー", () => {
     await expect(panelItem.locator(".comment-metadata .timestamp")).toHaveText(/\S/u)
     await expect(view.getByText("tmp2は役割が読み取れない。")).toHaveCount(0)
 
-    await workbench.activeEditorText.click()
-    await workbench.type("EDITED")
-    await expect(workbench.activeEditorText).not.toContainText("EDITED")
+    await expectReadOnly(workbench)
   })
 
   test("実行の行をクリックすると、概要が読み取り専用のプレビューで開き、行は開かない。概要には指摘の無いファイルも出る", async ({
@@ -122,6 +126,21 @@ test.describe("フォルダのレビュー", () => {
     for (const name of ["Reveal in Explorer", "Copy Review Result", "Import Replies from Clipboard", "Delete Review"]) {
       await expect(menu.getByRole("menuitem", { name })).toBeVisible()
     }
+  })
+})
+
+test.describe("フォルダのレビューの観点ファイル", () => {
+  test.use({ files: folderRun })
+
+  test("概要の観点のリンクをクリックすると、レビュー時点の観点ファイルが読み取り専用で開く", async ({ workbench }) => {
+    await workbench.openOverviewLink(/1 needs action · src · 1 finding in 1 file/u, "命名規則")
+
+    await expect(workbench.editorTab(/^naming\.md/u)).toBeVisible()
+    await expect(workbench.activeEditorText).toContainText('fullDescription: "変数名が役割を表すかを見る。"')
+    await expect(workbench.activeEditorText).toContainText("変数名は役割を表す。")
+    await expect(workbench.commentThreads).toHaveCount(0)
+
+    await expectReadOnly(workbench)
   })
 })
 

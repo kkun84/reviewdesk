@@ -1,12 +1,12 @@
 import * as vscode from "vscode"
-import type { DiffPair, DiffSide, ReviewRun } from "../../../core/review-run.ts"
+import type { Criterion, DiffPair, DiffSide, ReviewRun } from "../../../core/review-run.ts"
 import { pairView } from "../../../core/run-view.ts"
 
 export const SCHEME = "swarm-review"
 
-type Segment = DiffSide | "files"
+type Segment = DiffSide | "files" | "criteria"
 
-const SEGMENTS: ReadonlyArray<string> = ["files", "before", "after"] satisfies ReadonlyArray<Segment>
+const SEGMENTS: ReadonlyArray<string> = ["files", "before", "after", "criteria"] satisfies ReadonlyArray<Segment>
 
 const isSegment = (name: string): name is Segment => SEGMENTS.includes(name)
 
@@ -60,13 +60,15 @@ export const pairLocations = (run: ReviewRun, pair: DiffPair): PairLocations => 
   return { before: { segment: "before", path: before.path }, after: { segment: "after", path: after.path } }
 }
 
-const isEmptySide = (run: ReviewRun, location: FileLocation): boolean =>
-  run.kind === "diff" &&
-  run.diff.pairs.some((pair) => {
-    const side = location.segment === "before" ? "before" : "after"
+const isEmptySide = (run: ReviewRun, location: FileLocation): boolean => {
+  const side = location.segment
 
-    return location.segment !== "files" && pair[side] === null && pairLocations(run, pair)[side].path === location.path
-  })
+  return (
+    run.kind === "diff" &&
+    (side === "before" || side === "after") &&
+    run.diff.pairs.some((pair) => pair[side] === null && pairLocations(run, pair)[side].path === location.path)
+  )
+}
 
 export const resolveLocation = (run: ReviewRun, location: FileLocation): number | null | undefined => {
   const at = run.artifacts.findIndex((artifact) => (artifact.side ?? "files") === location.segment && artifact.path === location.path)
@@ -76,7 +78,13 @@ export const resolveLocation = (run: ReviewRun, location: FileLocation): number 
   return isEmptySide(run, location) ? null : undefined
 }
 
+export const criterionLocation = (criterion: Pick<Criterion, "id">): FileLocation => ({ segment: "criteria", path: `${criterion.id}.md` })
+
+export const resolveCriterion = (run: ReviewRun, location: FileLocation): Criterion | undefined =>
+  location.segment === "criteria" ? run.criteria.find((criterion) => criterionLocation(criterion).path === location.path) : undefined
+
 export const runLocations = (run: ReviewRun): ReadonlyArray<FileLocation> => [
+  ...run.criteria.map((criterion) => criterionLocation(criterion)),
   ...run.artifacts.flatMap((_, at) => {
     const location = artifactLocation(run, at)
 

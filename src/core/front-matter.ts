@@ -1,6 +1,6 @@
 import { Result } from "effect"
 import { isObject, nonEmptyString, optional, string, type Read } from "./json-reader.ts"
-import type { CriterionDocument } from "./review-run.ts"
+import type { Criterion, CriterionDocument } from "./review-run.ts"
 
 const FRONT_MATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/u
 
@@ -61,3 +61,13 @@ export const readFrontMatter = (value: unknown, file: string): Result.Result<Fro
     ...failures([shortDescription, fullDescription, helpUri])
   ])
 }
+
+export const criterionFileText = ({ shortDescription, document }: Pick<Criterion, "shortDescription" | "document">): string =>
+  [
+    "---",
+    `shortDescription: ${JSON.stringify(shortDescription)}`,
+    `fullDescription: ${JSON.stringify(document.fullDescription)}`,
+    ...(document.helpUri === undefined ? [] : [`helpUri: ${JSON.stringify(document.helpUri)}`]),
+    "---",
+    document.body
+  ].join("\n")

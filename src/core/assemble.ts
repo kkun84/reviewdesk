@@ -9,7 +9,7 @@ import {
   type DiffInfo,
   type DiffPair,
   type DiffSide,
-  type DocumentedCriterion,
+  type Criterion,
   type Finding,
   type ReviewRun,
   type Target
@@ -138,7 +138,7 @@ const guidsFromBytes = (bytes: ReadonlyArray<number>, count: number): ReadonlyAr
 
 interface AssembleInput {
   readonly manifest: Manifest
-  readonly criteria: ReadonlyArray<Omit<DocumentedCriterion, "completed">>
+  readonly criteria: ReadonlyArray<Omit<Criterion, "completed">>
   readonly subject: Subject
   readonly plan: ArtifactPlan
   readonly loaded: ReadonlyArray<LoadedArtifact>
@@ -167,7 +167,7 @@ export const assemble = ({
   endTime,
   missing,
   files
-}: AssembleInput): ReviewRun<DocumentedCriterion> => {
+}: AssembleInput): ReviewRun => {
   const guids = guidsFromBytes(guidBytes, findings.length)
 
   const assembled: ReadonlyArray<Finding> = findings.map((finding, at) => ({

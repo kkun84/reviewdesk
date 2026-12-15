@@ -2,13 +2,13 @@ import { randomBytes } from "node:crypto"
 import * as vscode from "vscode"
 import { Effect, Schema } from "effect"
 import { filesWithFindings } from "../../../core/run-view.ts"
-import { openTarget, OVERVIEW_VIEW_TYPE } from "./open.ts"
+import { openCriterion, openTarget, OVERVIEW_VIEW_TYPE } from "./open.ts"
 import { loadResultUri } from "./result-uri.ts"
 import type { RunCache } from "./run-cache.ts"
 import { firstLine, overviewHtml } from "./run-overview.ts"
 import { watchResultFile } from "./watch.ts"
 
-const isOpenFileMessage = Schema.is(Schema.Struct({ file: Schema.Finite }))
+const isOverviewMessage = Schema.is(Schema.Union([Schema.Struct({ file: Schema.Finite }), Schema.Struct({ criterion: Schema.Finite })]))
 
 export const overviewEditor = (cache: RunCache): vscode.Disposable => {
   const load = async (uri: vscode.Uri): Promise<void> => {
@@ -55,12 +55,21 @@ export const overviewEditor = (cache: RunCache): vscode.Disposable => {
       const messages = webviewPanel.webview.onDidReceiveMessage((raw) => {
         const received: unknown = raw
 
-        if (!isOpenFileMessage(received)) return
-
         const run = cache.run(source)
-        const file = run === undefined ? undefined : filesWithFindings(run)[received.file]
 
-        if (run !== undefined && file !== undefined) {
+        if (run === undefined || !isOverviewMessage(received)) return
+
+        if ("criterion" in received) {
+          const criterion = run.criteria[received.criterion]
+
+          if (criterion !== undefined) void openCriterion(source, criterion)
+
+          return
+        }
+
+        const file = filesWithFindings(run)[received.file]
+
+        if (file !== undefined) {
           void openTarget(run, { source, artifact: file.artifact, pair: file.pair, line: firstLine(file) })
         }
       })
