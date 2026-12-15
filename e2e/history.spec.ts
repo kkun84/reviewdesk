@@ -60,7 +60,7 @@ test.describe("フォルダのレビュー", () => {
 
   test("履歴からファイルを開くと、レビュー時点のコードが読み取り専用で開き、指摘がコメントで出る", async ({ workbench }) => {
     const view = await workbench.openHistory()
-    await workbench.openRunFile(view, /Files · 1 findings \/ 1 files/u, /^main\.c/u)
+    await workbench.openRunFile(view, /1 needs action · src · 1 finding in 1 file/u, /^main\.c/u)
 
     await expectReviewedCode(workbench, /main\.c/u, "int tmp2 = 0;", "tmp2は役割が読み取れない。")
     await expect(workbench.commentThread("tmp2は役割が読み取れない。").getByText("命名規則", { exact: true })).toHaveCount(1)
@@ -80,7 +80,7 @@ test.describe("フォルダのレビュー", () => {
     workbench
   }) => {
     const view = await workbench.openHistory()
-    const run = /Files · 1 findings \/ 1 files/u
+    const run = /1 needs action · src · 1 finding in 1 file/u
     const preview = await workbench.openRunOverview(view, run)
 
     await expect(preview.getByRole("heading", { level: 1, name: "src" })).toBeVisible()
@@ -95,21 +95,33 @@ test.describe("フォルダのレビュー", () => {
       /入力検証 security\/input 0 Finished/u
     ])
     await expect(preview.getByRole("link", { name: "src/app/clean.c" })).toHaveCount(0)
+    await expect(preview.getByText("1 needs action", { exact: true })).toBeVisible()
+    await expect(preview.getByText("1 finding in 1 file (0 errors, 1 warning, 0 notes)", { exact: true })).toBeVisible()
+    await expect(preview.getByRole("term").filter({ hasText: "Result file" })).toBeVisible()
     await expect(workbench.treeItem(view, run)).toHaveAttribute("aria-expanded", "false")
   })
 
   test("概要のファイルのリンクをクリックすると、レビュー時点のコードが指摘のコメント付きで開く", async ({ workbench }) => {
-    await workbench.openOverviewLink(/Files · 1 findings \/ 1 files/u, "src/app/main.c")
+    await workbench.openOverviewLink(/1 needs action · src · 1 finding in 1 file/u, "src/app/main.c")
 
     await expectReviewedCode(workbench, /^main\.c/u, "int tmp2 = 0;", "tmp2は役割が読み取れない。")
   })
 
   test("指摘の無いファイルは、ツリーに出ず、フォルダだけの階層は1行にまとまる", async ({ workbench }) => {
     const view = await workbench.openHistory()
-    await workbench.expand(workbench.treeItem(view, /Files · /u))
+    await workbench.expand(workbench.treeItem(view, /· src ·/u))
     await expect(workbench.treeItem(view, /^main\.c/u)).toBeVisible()
     await expect(workbench.treeItem(view, /^clean\.c/u)).toHaveCount(0)
     await expect(workbench.treeItem(view, /^src\/app/u)).toBeVisible()
+  })
+
+  test("実行の行のボタンの操作は、右クリックのメニューからもできる", async ({ workbench }) => {
+    const view = await workbench.openHistory()
+    const menu = await workbench.openContextMenu(workbench.treeItem(view, /· src ·/u))
+
+    for (const name of ["Reveal in Explorer", "Copy Review Result", "Import Replies from Clipboard", "Delete Review"]) {
+      await expect(menu.getByRole("menuitem", { name })).toBeVisible()
+    }
   })
 })
 
@@ -118,14 +130,14 @@ test.describe("差分のレビュー", () => {
 
   test("概要に、比べた2つの状態と、変更した全てのファイルの変更の種類と指摘の件数が出る", async ({ workbench }) => {
     const view = await workbench.openHistory()
-    const preview = await workbench.openRunOverview(view, /Diff · 1 findings/u)
+    const preview = await workbench.openRunOverview(view, /1 needs action · main → v2 · 1 finding in 1 file/u)
 
     await expect(preview.getByRole("heading", { level: 2, name: "Compared states" })).toBeVisible()
     await expectRows(preview, [/Revision a1b2c3d/u, /Working tree +v2\//u, /mod\.c Modified 1/u, /new\.c Added ✓ No findings/u])
   })
 
   test("概要のファイルのリンクをクリックすると、差分ビューになり、変更後の側に指摘が出る", async ({ workbench }) => {
-    await workbench.openOverviewLink(/Diff · 1 findings/u, "mod.c")
+    await workbench.openOverviewLink(/1 needs action · main → v2 · 1 finding in 1 file/u, "mod.c")
 
     await expect(workbench.diffEditor).toBeVisible()
     await expect(workbench.commentThread("renamedの意味が広い。")).toBeVisible()
@@ -133,7 +145,7 @@ test.describe("差分のレビュー", () => {
 
   test("ファイルを開くと差分ビューになり、変更後の側に指摘が出る", async ({ workbench }) => {
     const view = await workbench.openHistory()
-    await workbench.openRunFile(view, /Diff · 1 findings/u, /^mod\.c/u)
+    await workbench.openRunFile(view, /1 needs action · main → v2 · 1 finding in 1 file/u, /^mod\.c/u)
 
     await expect(workbench.diffEditor).toBeVisible()
     await expect(workbench.commentThread("renamedの意味が広い。")).toBeVisible()
@@ -168,7 +180,7 @@ test.describe("結果ファイルを直接開く", () => {
 
     const thread = workbench.commentThread("tmp2は役割が読み取れない。")
     await workbench.reply(thread, "外部ファイルへの返信。")
-    await thread.getByRole("button", { name: "Close as completed" }).click()
+    await thread.getByRole("button", { name: "Close as Completed" }).click()
     await expect(thread.getByText("外部ファイルへの返信。")).toBeVisible()
     await expect(thread.getByText("Closed as completed", { exact: true })).toBeVisible()
   })
@@ -209,6 +221,29 @@ test.describe("履歴が無い場合", () => {
   })
 })
 
+test.describe("フォルダを開いていない場合", () => {
+  test.use({ openFolder: false })
+
+  test("フォルダを開くよう案内し、開くボタンを出す", async ({ workbench }) => {
+    const view = await workbench.openHistory()
+    await expect(view.getByText("Open a folder to see its review history.")).toBeVisible()
+    await expect(view.getByRole("button", { name: "Open Folder" })).toBeVisible()
+    await expect(view.getByText(/Type \/swarm-review in the chat/u)).toHaveCount(0)
+  })
+})
+
+test.describe("履歴フォルダの設定がワークスペースの外を指す場合", () => {
+  test.use({ files: folderRun, settings: { "swarmReview.historyFolder": "../outside" } })
+
+  test("既定の履歴フォルダを使うことを知らせ、既定の履歴フォルダの実行を並べる", async ({ workbench }) => {
+    const view = await workbench.openHistory()
+    await expect(
+      view.getByText(/swarmReview\.historyFolder is not a relative path inside the workspace folder, so \.review-history is used/u)
+    ).toBeVisible()
+    await expect(workbench.treeItem(view, /1 needs action · src/u)).toBeVisible()
+  })
+})
+
 const resultOf = (files: Readonly<Record<string, string>>): string => {
   const result = Object.entries(files).find(([path]) => path.startsWith(".review-history/") && path.endsWith(".swarm-review.sarif"))
 
@@ -226,7 +261,7 @@ const putResult = async (workspace: string, id: string, content: string): Promis
 
 test.describe("結果ファイルの変化", () => {
   const welcome = /Type \/swarm-review in the chat/u
-  const run = /Files · 1 findings \/ 1 files/u
+  const run = /1 needs action · src · 1 finding in 1 file/u
 
   test("履歴フォルダが無い所に結果ファイルを置くと一覧に出て、増やすと増え、1つ消すと減り、フォルダごと消すと空になる。読み直しのボタンは無い", async ({
     workbench,

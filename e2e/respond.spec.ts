@@ -61,29 +61,29 @@ const withReply = (text: string, reply: string): string =>
 
 test.use({ files: run, settings: { "comments.collapseOnResolve": false } })
 
-test("返信欄に理由を書いて「Close as not planned」を押すと、結果ファイルに理由が残り、スレッドが予定なしとしてクローズされる", async ({
+test("返信欄に理由を書いて「Close as Not Planned」を押すと、結果ファイルに理由が残り、スレッドが予定なしとしてクローズされる", async ({
   workbench,
   workspace
 }) => {
   const { view, thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
 
   await workbench.reply(thread, "テスト用のコードなので対象外。")
-  await thread.getByRole("button", { name: "Close as not planned" }).click()
+  await thread.getByRole("button", { name: "Close as Not Planned" }).click()
 
   await expect(workbench.commentThread(MESSAGE).getByText("テスト用のコードなので対象外。")).toBeVisible()
   await expect(workbench.commentThread(MESSAGE).getByText("Closed as not planned", { exact: true })).toBeVisible()
   await expect(workbench.commentThread(MESSAGE).getByRole("button", { name: "Reopen" })).toBeVisible()
-  await expect(workbench.commentThread(MESSAGE).getByRole("button", { name: "Close as not planned" })).toHaveCount(0)
-  await expect(workbench.treeItem(view, /Files · 1 findings \/ 1 files · 0 open/u)).toBeVisible()
+  await expect(workbench.commentThread(MESSAGE).getByRole("button", { name: "Close as Not Planned" })).toHaveCount(0)
+  await expect(workbench.treeItem(view, /0 need action · src · 1 finding in 1 file/u)).toBeVisible()
   expect(await savedResult(workspace)).toStrictEqual({ reasons: ["テスト用のコードなので対象外。"], replies: [{ state: "not_planned" }] })
 })
 
-test("理由を書かずに「Close as not planned」を押すと、理由を求め、結果ファイルを変えない", async ({ workbench, workspace }) => {
+test("理由を書かずに「Close as Not Planned」を押すと、理由を求め、結果ファイルを変えない", async ({ workbench, workspace }) => {
   const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
   const before = await readFile(await resultFile(workspace), "utf8")
 
   await workbench.reply(thread, "")
-  await thread.getByRole("button", { name: "Close as not planned" }).click()
+  await thread.getByRole("button", { name: "Close as Not Planned" }).click()
 
   await expect(workbench.notification(/Write the reason for closing as not planned in the reply box/u)).toBeVisible()
   expect(await readFile(await resultFile(workspace), "utf8")).toBe(before)
@@ -113,22 +113,22 @@ const closeAsCompleted = async (workbench: Workbench, text: string) => {
   const { view, thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
 
   await workbench.reply(thread, text)
-  await thread.getByRole("button", { name: "Close as completed" }).click()
-  await expectState(workbench, view, /· 0 open/u, "Closed as completed")
+  await thread.getByRole("button", { name: "Close as Completed" }).click()
+  await expectState(workbench, view, /0 need action ·/u, "Closed as completed")
 
   return view
 }
 
-test("返信欄を空のまま「Close as completed」を押すとクローズし、見出しの「Reopen」で再オープンできる", async ({ workbench, workspace }) => {
+test("返信欄を空のまま「Close as Completed」を押すとクローズし、見出しの「Reopen」で再オープンできる", async ({ workbench, workspace }) => {
   const view = await closeAsCompleted(workbench, "")
 
   await workbench.commentThread(MESSAGE).getByRole("button", { name: "Reopen" }).dispatchEvent("click")
-  await expectState(workbench, view, /· 1 open/u, "Reopened")
+  await expectState(workbench, view, /1 needs action ·/u, "Reopened")
 
   expect((await savedResult(workspace)).replies).toStrictEqual([{ state: "completed" }, { state: "open" }])
 })
 
-test("返信欄に書いて「Close as completed」を押すと、その文がクローズのコメントとして残る", async ({ workbench, workspace }) => {
+test("返信欄に書いて「Close as Completed」を押すと、その文がクローズのコメントとして残る", async ({ workbench, workspace }) => {
   await closeAsCompleted(workbench, "名前をcountに直した。")
 
   await expect(workbench.commentThread(MESSAGE).getByText("名前をcountに直した。")).toBeVisible()
@@ -138,7 +138,7 @@ test("返信欄に書いて「Close as completed」を押すと、その文が�
 
 test("実行の右クリックで結果をクリップボードにコピーし、書き足した結果を取り込める", async ({ editor, workbench, workspace }) => {
   const { view } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
-  const runItem = workbench.treeItem(view, /Files · 1 findings/u)
+  const runItem = workbench.treeItem(view, /1 finding in 1 file/u)
 
   await workbench.contextMenu(runItem, "Copy Review Result")
   await expect(workbench.notification(/Copied the review result/u)).toBeVisible()
@@ -156,7 +156,7 @@ test("実行の右クリックで結果をクリップボードにコピーし�
   }, answered)
   await workbench.contextMenu(runItem, "Import Replies from Clipboard")
 
-  await expect(workbench.notification(/Imported 1 replies\. 0 findings still need action\./u)).toBeVisible()
-  await expect(workbench.treeItem(view, /· 0 open/u)).toBeVisible()
+  await expect(workbench.notification(/Imported 1 reply\. 0 findings still need action\./u)).toBeVisible()
+  await expect(workbench.treeItem(view, /0 need action ·/u)).toBeVisible()
   expect(await savedResult(workspace)).toStrictEqual({ reasons: ["対象外。"], replies: [{ state: "not_planned" }] })
 })

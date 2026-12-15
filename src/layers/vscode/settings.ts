@@ -9,6 +9,14 @@ const decodeHistoryFolder = Schema.decodeUnknownResult(HistoryFolder)
 const configuredHistoryFolder = (folder: vscode.WorkspaceFolder): Result.Result<string, Schema.SchemaError> =>
   decodeHistoryFolder(vscode.workspace.getConfiguration("swarmReview", folder.uri).get("historyFolder"))
 
+export const historyFolderWarning = (): string =>
+  (vscode.workspace.workspaceFolders ?? []).some((folder) => Result.isFailure(configuredHistoryFolder(folder)))
+    ? vscode.l10n.t(
+        "The setting swarmReview.historyFolder is not a relative path inside the workspace folder, so {0} is used.",
+        DEFAULT_HISTORY_FOLDER
+      )
+    : ""
+
 export const historyFolderOf = (folder: vscode.WorkspaceFolder): string =>
   Result.match(configuredHistoryFolder(folder), { onSuccess: normalizePath, onFailure: () => DEFAULT_HISTORY_FOLDER })
 

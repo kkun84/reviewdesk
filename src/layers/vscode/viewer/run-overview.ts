@@ -5,9 +5,10 @@ import { runOverview, type Duration, type RunOverview, type ScopeOverview } from
 import { localTimeLabel } from "../../../core/local-time.ts"
 import type { FileFindings } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
+import { filesLabel, findingsInFilesLabel, levelsLabel, needActionLabel } from "./counts.ts"
 import { artifactLocation } from "./document-uri.ts"
 
-export const kindLabel = (kind: ReviewKind): string => ({ paths: vscode.l10n.t("Files"), diff: vscode.l10n.t("Diff") })[kind]
+const kindLabel = (kind: ReviewKind): string => ({ paths: vscode.l10n.t("Files"), diff: vscode.l10n.t("Diff") })[kind]
 
 const escapeHtml = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;")
@@ -22,7 +23,7 @@ export const startLabel = (entry: RunEntry): string => {
   return time === undefined ? entry.id : localTimeLabel(time)
 }
 
-const fact = (label: string, value: string): string => `<li><strong>${escapeHtml(label)}</strong>: ${escapeHtml(value)}</li>`
+const fact = (label: string, value: string): string => `<dt>${escapeHtml(label)}</dt><dd>${escapeHtml(value)}</dd>`
 
 const durationLabel = ({ hours, minutes, seconds }: Duration): string => {
   if (hours > 0) return vscode.l10n.t("{0} h {1} min {2} s", hours, minutes, seconds)
@@ -31,7 +32,7 @@ const durationLabel = ({ hours, minutes, seconds }: Duration): string => {
 }
 
 const facts = (overview: RunOverview, file: string): string =>
-  `<ul>${[
+  `<dl>${[
     fact(vscode.l10n.t("Kind"), kindLabel(overview.kind)),
     fact(vscode.l10n.t("Status"), overview.successful ? vscode.l10n.t("Finished") : vscode.l10n.t("Stopped")),
     fact(vscode.l10n.t("Started"), timeLabel(overview.startTime)),
@@ -39,7 +40,7 @@ const facts = (overview: RunOverview, file: string): string =>
     ...(overview.duration === undefined ? [] : [fact(vscode.l10n.t("Duration"), durationLabel(overview.duration))]),
     fact(vscode.l10n.t("Tool"), `${overview.tool.name} ${overview.tool.version}`),
     fact(vscode.l10n.t("Result file"), file)
-  ].join("")}</ul>`
+  ].join("")}</dl>`
 
 const targetLabel = (target: Target): string => {
   if (target.path === "") return "."
@@ -69,9 +70,14 @@ const STATE_FIELDS: ReadonlyArray<readonly [label: () => string, value: StateFie
   ]
 ]
 
-const htmlTable = (headers: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>): string =>
-  `<table><thead><tr>${headers.map((cell) => `<th>${cell}</th>`).join("")}</tr></thead><tbody>${rows
-    .map((row) => `<tr>${row.map((cell) => `<td>${cell}</td>`).join("")}</tr>`)
+const headerCell = (cell: string): string => (cell === "" ? "<td></td>" : `<th scope="col">${cell}</th>`)
+
+const bodyRow = ([first = "", ...rest]: ReadonlyArray<string>, rowHeaders: boolean): string =>
+  `<tr>${rowHeaders ? `<th scope="row">${first}</th>` : `<td>${first}</td>`}${rest.map((cell) => `<td>${cell}</td>`).join("")}</tr>`
+
+const htmlTable = (headers: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyArray<string>>, rowHeaders = false): string =>
+  `<table><thead><tr>${headers.map((cell) => headerCell(cell)).join("")}</tr></thead><tbody>${rows
+    .map((row) => bodyRow(row, rowHeaders))
     .join("")}</tbody></table>`
 
 const comparedStates = (before: DiffBaseline, after: DiffState): string =>
@@ -80,10 +86,9 @@ const comparedStates = (before: DiffBaseline, after: DiffState): string =>
     STATE_FIELDS.flatMap(([label, value]) => {
       const sides = [value(before), value(after)]
 
-      return sides.every((side) => side === undefined)
-        ? []
-        : [[`<strong>${escapeHtml(label())}</strong>`, ...sides.map((side) => escapeHtml(side ?? ""))]]
-    })
+      return sides.every((side) => side === undefined) ? [] : [[escapeHtml(label()), ...sides.map((side) => escapeHtml(side ?? ""))]]
+    }),
+    true
   )
 
 const scopeSection = (scope: ScopeOverview): string =>
@@ -93,17 +98,14 @@ const scopeSection = (scope: ScopeOverview): string =>
         .join("")}</ul>`
     : `<h2>${escapeHtml(vscode.l10n.t("Compared states"))}</h2>${comparedStates(scope.before, scope.after)}`
 
-const findingsSection = (overview: RunOverview): string =>
-  `<h2>${escapeHtml(vscode.l10n.t("Findings"))}</h2><p>${escapeHtml(
-    vscode.l10n.t(
-      "{0} findings / {1} files (errors {2}, warnings {3}, notes {4})",
-      overview.findings,
-      overview.files.length,
-      overview.levels.error,
-      overview.levels.warning,
-      overview.levels.note
-    )
-  )}</p>`
+const findingsSection = (overview: RunOverview, run: ReviewRun): string =>
+  `<h2>${escapeHtml(vscode.l10n.t("Findings"))}</h2>${
+    overview.findings === 0
+      ? `<p>${escapeHtml(vscode.l10n.t("No findings"))}</p>`
+      : `<p><strong>${escapeHtml(needActionLabel(run))}</strong></p><p>${escapeHtml(
+          vscode.l10n.t("{0} ({1})", findingsInFilesLabel(overview.findings, overview.files.length), levelsLabel(overview.levels))
+        )}</p>`
+  }`
 
 const canOpen = (run: ReviewRun, file: FileFindings): boolean => {
   if (file.pair !== undefined) return run.kind === "diff" && run.diff.pairs[file.pair] !== undefined
@@ -136,7 +138,12 @@ const reviewedSection = (overview: RunOverview, run: ReviewRun): string => {
   const header = [vscode.l10n.t("File"), ...changeHeader(overview), vscode.l10n.t("Findings")]
 
   const summaryLine = `<p>${escapeHtml(
-    vscode.l10n.t("{0} files ({1} with findings, {2} without findings)", overview.reviewed.length, overview.reviewed.length - clean, clean)
+    vscode.l10n.t(
+      "{0} ({1} with findings, {2} without findings)",
+      filesLabel(overview.reviewed.length),
+      overview.reviewed.length - clean,
+      clean
+    )
   )}</p>`
 
   return `<h2>${escapeHtml(vscode.l10n.t("Reviewed files"))}</h2>${summaryLine}${
@@ -186,9 +193,12 @@ const completeBody = (run: ReviewRun, file: string): string => {
 
   return [
     `<h1>${escapeHtml(overview.subject)}</h1>`,
+    overview.successful
+      ? ""
+      : `<p class="warn">${escapeHtml(vscode.l10n.t("This review stopped before it finished. Findings of unfinished criteria are missing."))}</p>`,
     facts(overview, file),
     scopeSection(overview.scope),
-    findingsSection(overview),
+    findingsSection(overview, run),
     reviewedSection(overview, run),
     unreviewedSection(overview, run),
     criteriaSection(overview)
@@ -198,13 +208,13 @@ const completeBody = (run: ReviewRun, file: string): string => {
 const invalidBody = (entry: Extract<RunEntry, { status: "invalid" }>): string =>
   [
     `<h1>${escapeHtml(vscode.l10n.t("Review {0} could not be loaded", startLabel(entry)))}</h1>`,
-    `<ul>${fact(vscode.l10n.t("Result file"), entry.file)}</ul>`,
+    `<dl>${fact(vscode.l10n.t("Result file"), entry.file)}</dl>`,
     `<h2>${escapeHtml(vscode.l10n.t("Reason"))}</h2>`,
     `<pre><code>${escapeHtml(entry.reason)}</code></pre>`
   ].join("")
 
 const STYLE =
-  "body{max-width:960px;margin:0 auto;padding:16px 24px 32px;color:var(--vscode-editor-foreground);background:var(--vscode-editor-background);font:var(--vscode-font-size)/1.6 var(--vscode-font-family)}h1,h2{font-weight:600;line-height:1.3;border-bottom:1px solid var(--vscode-panel-border);padding-bottom:4px}h1{font-size:1.6em;margin:0 0 12px}h2{font-size:1.25em;margin:24px 0 8px}ul{margin:8px 0;padding-left:22px}p,table,pre{margin:8px 0}a{color:var(--vscode-textLink-foreground);text-decoration:none}a:hover,a:focus{color:var(--vscode-textLink-activeForeground);text-decoration:underline}table{border-collapse:collapse}th,td{border:1px solid var(--vscode-panel-border);padding:6px 12px;text-align:left;vertical-align:top}pre,code{font-family:var(--vscode-editor-font-family)}pre{padding:12px;overflow:auto;background:var(--vscode-textCodeBlock-background)}.clean{color:var(--vscode-testing-iconPassed)}"
+  "body{max-width:960px;margin:0 auto;padding:16px 24px 32px;color:var(--vscode-editor-foreground);background:var(--vscode-editor-background);font:var(--vscode-font-size)/1.6 var(--vscode-font-family)}h1,h2{font-weight:600;line-height:1.3;border-bottom:1px solid var(--vscode-panel-border);padding-bottom:4px}h1{font-size:1.6em;margin:0 0 12px}h2{font-size:1.25em;margin:24px 0 8px}ul{margin:8px 0;padding-left:22px}p,table,pre,dl{margin:8px 0}dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 16px}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}.warn{padding:8px 12px;border:1px solid var(--vscode-inputValidation-warningBorder);background:var(--vscode-inputValidation-warningBackground);color:var(--vscode-inputValidation-warningForeground,inherit)}a{color:var(--vscode-textLink-foreground);text-decoration:none}a:hover,a:focus{color:var(--vscode-textLink-activeForeground);text-decoration:underline}a:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:2px}table{border-collapse:collapse}th,td{border:1px solid var(--vscode-panel-border);padding:6px 12px;text-align:left;vertical-align:top;overflow-wrap:anywhere}pre,code{font-family:var(--vscode-editor-font-family)}pre{padding:12px;overflow:auto;background:var(--vscode-textCodeBlock-background)}.clean{color:var(--vscode-testing-iconPassed)}"
 
 const SCRIPT =
   'const v=acquireVsCodeApi();addEventListener("click",e=>{const a=e.target instanceof Element&&e.target.closest("a[data-file]");if(a){e.preventDefault();v.postMessage({file:+a.dataset.file})}})'
@@ -213,5 +223,5 @@ export const overviewHtml = (entry: RunEntry, nonce: string): string => {
   const body = entry.status === "complete" ? completeBody(entry.run, entry.file) : invalidBody(entry)
   const csp = `default-src 'none'; style-src 'unsafe-inline'; script-src 'nonce-${nonce}';`
 
-  return `<!doctype html><html><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><style>${STYLE}</style></head><body>${body}<script nonce="${nonce}">${SCRIPT}</script></body></html>`
+  return `<!doctype html><html lang="${escapeHtml(vscode.env.language)}"><head><meta charset="utf-8"><meta http-equiv="Content-Security-Policy" content="${csp}"><title>${escapeHtml(startLabel(entry))}</title><style>${STYLE}</style></head><body>${body}<script nonce="${nonce}">${SCRIPT}</script></body></html>`
 }

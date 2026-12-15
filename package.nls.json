@@ -8,8 +8,8 @@
   "command.deleteRun.title": "Delete Review",
   "command.revealRun.title": "Reveal in Explorer",
   "command.reply.title": "Reply",
-  "command.closeAsCompleted.title": "Close as completed",
-  "command.closeAsNotPlanned.title": "Close as not planned",
+  "command.closeAsCompleted.title": "Close as Completed",
+  "command.closeAsNotPlanned.title": "Close as Not Planned",
   "command.reopen.title": "Reopen",
   "command.applyFix.title": "Apply Suggested Change",
   "command.openCurrent.title": "Open Current File",
@@ -18,7 +18,8 @@
   "customEditor.overview.displayName": "Review Overview",
   "viewContainer.title": "Swarm Review",
   "view.history.name": "Review History",
+  "view.history.welcome.noFolder": "Open a folder to see its review history.\n[Open Folder](command:vscode.openFolder)",
   "view.history.welcome": "No reviews yet.\nType /swarm-review in the chat to review files with every viewpoint in parallel. The results are saved in the history folder and shown here.",
   "config.title": "Swarm Review",
-  "config.historyFolder.description": "The workspace folder where review results are saved. Use the same folder as the --history option of the swarm-review skill."
+  "config.historyFolder.description": "The folder where review results are saved, as a relative path inside the workspace folder. Use the same folder as the `--history` option of the swarm-review skill."
 }
