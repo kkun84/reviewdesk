@@ -40,6 +40,7 @@
 - HTMLのビューアーで、コピーしていない返信か書きかけの返信がある間は、ページを離れる時と、別のレビュー結果を貼り付ける時に確かめる([#87](https://github.com/kkun84/swarm-review/pull/87))
 - VS Codeでフォルダを開いていない時は、「レビュー履歴」ビューに「フォルダを開く」ボタンを出す。設定`swarmReview.historyFolder`がワークスペースフォルダの中の相対パスでない時は、既定のフォルダを使うことをビューに出す([#88](https://github.com/kkun84/swarm-review/pull/88))
 - 「レビュー履歴」の実行の行を右クリックしたメニューからも、「エクスプローラーで表示」と「レビューを削除」を選べる([#88](https://github.com/kkun84/swarm-review/pull/88))
+- 失敗の通知のうち、詳細がログにあるものに「ログを表示」のボタンを付ける([#89](https://github.com/kkun84/swarm-review/pull/89))
 
 ### Changed
 
@@ -49,6 +50,9 @@
 - 「レビュー履歴」の実行の行の説明を、「要対応2件 · src · 5件 / 4ファイル」のように、対応が要る指摘の数、対象、件数の順にする。対応が要る指摘の無い実行は、アイコンを合格の印にする([#88](https://github.com/kkun84/swarm-review/pull/88))
 - 実行の概要に、対応が要る指摘の数を出す。途中で止まった実行は、指摘が欠けていることを先頭で知らせる([#88](https://github.com/kkun84/swarm-review/pull/88))
 - 「レビュー履歴」とHTMLのビューアーのファイルの一覧で、フォルダを1つだけ持つフォルダを、その先と1行にまとめる(`src/app`)([#86](https://github.com/kkun84/swarm-review/pull/86))
+- 「レビュー履歴」から開いたレビュー時点のコードのタブの名前を、「main.c (レビュー2026-12-11 17:13)」にする。差分のタブの名前も、パスではなくファイル名にする([#89](https://github.com/kkun84/swarm-review/pull/89))
+- クローズした指摘のコメントを、ファイルを開いた時は畳んでおく。指摘の範囲の下線を、指摘のレベルに合わせてエラー、警告、情報の色にする([#89](https://github.com/kkun84/swarm-review/pull/89))
+- VS Codeの指摘のコメントで、返信欄が空の間は「返信」と「予定なしとしてクローズ」を押せなくする。返信欄に、予定なしとしてクローズする時は理由を書くことを出す([#89](https://github.com/kkun84/swarm-review/pull/89))
 - レビューを削除する時の確認のボタンを「ごみ箱に移す」にし、結果ファイルがごみ箱に移ることを説明に出す([#88](https://github.com/kkun84/swarm-review/pull/88))
 - 英語の表示で、件数に合わせて単数と複数を書き分ける(「1 finding in 1 file」)。ボタンの名前を「Close as Completed」「Close as Not Planned」にする([#88](https://github.com/kkun84/swarm-review/pull/88))
 - HTMLのビューアーの画面を、上の帯、左の概要とファイルの一覧、右のコードに分け、一覧とコードを別々にスクロールさせる。概要の先頭に対応が要る指摘の数を出し、レベルごとの数と観点ごとの数を足す。途中で止まったレビューは、指摘が欠けていることを知らせる([#87](https://github.com/kkun84/swarm-review/pull/87))

@@ -62,7 +62,7 @@ test.describe("フォルダのレビュー", () => {
     const view = await workbench.openHistory()
     await workbench.openRunFile(view, /1 needs action · src · 1 finding in 1 file/u, /^main\.c/u)
 
-    await expectReviewedCode(workbench, /main\.c/u, "int tmp2 = 0;", "tmp2は役割が読み取れない。")
+    await expectReviewedCode(workbench, /^main\.c \(review \d{4}-\d{2}-\d{2} \d{2}:\d{2}\)/u, "int tmp2 = 0;", "tmp2は役割が読み取れない。")
     await expect(workbench.commentThread("tmp2は役割が読み取れない。").getByText("命名規則", { exact: true })).toHaveCount(1)
     await expect(workbench.commentThread("tmp2は役割が読み取れない。").getByText("swarm-review", { exact: true })).toBeVisible()
     await expect(workbench.commentThread("tmp2は役割が読み取れない。").locator(".timestamp")).toHaveText(/\S/u)
@@ -122,6 +122,31 @@ test.describe("フォルダのレビュー", () => {
     for (const name of ["Reveal in Explorer", "Copy Review Result", "Import Replies from Clipboard", "Delete Review"]) {
       await expect(menu.getByRole("menuitem", { name })).toBeVisible()
     }
+  })
+})
+
+test.describe("クローズした指摘", () => {
+  const closed = Object.fromEntries(
+    Object.entries(folderRun).map(([path, text]) => [
+      path,
+      path.endsWith(".sarif")
+        ? text.replace(
+            '"suppressions": []',
+            '"suppressions": [], "properties": { "reviewRun": { "replies": [{ "timeUtc": "2026-12-12T01:00:00.000Z", "author": { "name": "suzuki", "kind": "person" }, "message": { "text": "名前を直した。" }, "state": "completed" }] } }'
+          )
+        : text
+    ])
+  )
+
+  test.use({ files: closed })
+
+  test("クローズした指摘のスレッドは畳んで開き、実行の行は対応が要らないことを示す", async ({ workbench }) => {
+    const view = await workbench.openHistory()
+    await workbench.openRunFile(view, /0 need action · src · 1 finding in 1 file/u, /^main\.c/u)
+
+    await expect(workbench.activeEditorText).toContainText("int tmp2 = 0;")
+    await expect(await workbench.commentsPanelItem("tmp2は役割が読み取れない。")).toBeVisible()
+    await expect(workbench.commentThread("tmp2は役割が読み取れない。")).toBeHidden()
   })
 })
 

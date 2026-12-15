@@ -20,3 +20,8 @@ export const errorMessage = Match.type<CommandError>().pipe(
       vscode.l10n.t("The lines of this finding in {0} changed after the review, so the suggested change cannot be applied.", error.file)
   })
 )
+
+export const hasLoggedDetail = Match.type<CommandError>().pipe(
+  Match.tags({ UnexpectedFailure: () => true, FileAccessFailed: () => true }),
+  Match.orElse(() => false)
+)

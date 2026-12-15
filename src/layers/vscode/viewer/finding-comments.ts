@@ -6,7 +6,7 @@ import { placeFindings, type PlacedFinding } from "../../../core/run-view.ts"
 import { folderKeyOf } from "../workspace.ts"
 import { anchorsOf, type Anchors } from "./anchors.ts"
 import { parseDocumentUri, resolveLocation, SCHEME } from "./document-uri.ts"
-import { createThread, toRange, updateThread, type FindingTarget } from "./finding-thread.ts"
+import { createThread, rangeDecorations, updateThread, type FindingTarget } from "./finding-thread.ts"
 import type { RunCache } from "./run-cache.ts"
 
 const placedOf = (run: ReviewRun, artifact: number | null): ReadonlyArray<PlacedFinding> =>
@@ -40,14 +40,6 @@ interface SyncedThreads {
   readonly next: Map<string, ShownThread>
   readonly created: boolean
 }
-
-const rangeDecoration = (): vscode.TextEditorDecorationType =>
-  vscode.window.createTextEditorDecorationType({
-    backgroundColor: new vscode.ThemeColor("editor.rangeHighlightBackground"),
-    borderColor: new vscode.ThemeColor("editorWarning.foreground"),
-    borderStyle: "none none dotted none",
-    borderWidth: "1px"
-  })
 
 const shownThread = (thread: vscode.CommentThread, placed: PlacedFinding, anchor?: Anchor): ShownThread =>
   anchor === undefined ? { thread, placed } : { thread, placed, anchor }
@@ -99,12 +91,18 @@ const locate = (cache: RunCache, uri: vscode.Uri): Located | undefined => {
   return artifact === undefined ? undefined : { artifact, source: ref.source, folder: folderKeyOf(ref.source), run }
 }
 
-export const findingComments = (cache: RunCache): FindingComments => {
+const commentController = (): vscode.CommentController => {
   const controller = vscode.comments.createCommentController("swarmReview", vscode.l10n.t("Swarm Review"))
+  controller.options = { placeHolder: vscode.l10n.t("Write a reply. To close as not planned, write the reason.") }
+
+  return controller
+}
+
+export const findingComments = (cache: RunCache): FindingComments => {
+  const controller = commentController()
   const threads = new Map<string, Map<string, ShownThread>>()
   const targets = new Map<vscode.CommentThread, FindingTarget>()
-
-  const decoration = rangeDecoration()
+  const ranges = rangeDecorations()
 
   const located = (uri: vscode.Uri): Located | undefined => locate(cache, uri)
 
@@ -169,10 +167,7 @@ export const findingComments = (cache: RunCache): FindingComments => {
       }
 
       const found = located(editor.document.uri)
-      editor.setDecorations(
-        decoration,
-        found === undefined ? [] : placedOf(found.run, found.artifact).map((placed) => toRange(placed.range))
-      )
+      ranges.show(editor, found === undefined ? [] : placedOf(found.run, found.artifact))
     }
   }
 
@@ -202,7 +197,7 @@ export const findingComments = (cache: RunCache): FindingComments => {
     vscode.window.onDidChangeVisibleTextEditors(decorate),
     cache.onDidChange(refresh),
     controller,
-    decoration
+    ranges.disposable
   )
 
   refresh()

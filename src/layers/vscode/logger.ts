@@ -1,5 +1,5 @@
 import * as vscode from "vscode"
-import { Effect, Layer, Logger } from "effect"
+import { Context, Effect, Layer, Logger } from "effect"
 import type * as LogLevel from "effect/LogLevel"
 
 const methods = {
@@ -12,6 +12,10 @@ const methods = {
   All: "trace",
   None: "trace"
 } as const satisfies Record<LogLevel.LogLevel, keyof vscode.LogOutputChannel>
+
+export class LogView extends Context.Service<LogView, { readonly show: Effect.Effect<void> }>()(
+  "swarm-review/layers/vscode/logger/LogView"
+) {}
 
 export const LoggerLive = Layer.unwrap(
   Effect.gen(function* () {
@@ -27,6 +31,13 @@ export const LoggerLive = Layer.unwrap(
       channel[methods[options.logLevel]](Logger.formatSimple.log(options))
     })
 
-    return Logger.layer([logger])
+    return Layer.merge(
+      Logger.layer([logger]),
+      Layer.succeed(LogView, {
+        show: Effect.sync(() => {
+          channel.show()
+        })
+      })
+    )
   })
 )
