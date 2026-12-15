@@ -2,10 +2,10 @@ import * as vscode from "vscode"
 import { ManagedRuntime } from "effect"
 import { vscodeLayer } from "../../layers/vscode/index.ts"
 import { historyView } from "../../layers/vscode/viewer/history-tree.ts"
-import { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
+import { loadRuns, RunCache } from "../../layers/vscode/viewer/run-cache.ts"
 import { reviewDocuments } from "../../layers/vscode/viewer/documents.ts"
 import { watchHistory, watchWorkspaceFiles } from "../../layers/vscode/viewer/watch.ts"
-import { commands, refresh, reportFailures, type AppRuntime } from "./commands.ts"
+import { commands, reportFailures, type AppRuntime } from "./commands.ts"
 import { findingCommands } from "./finding-commands.ts"
 import { openCurrent } from "./open-current.ts"
 
@@ -21,8 +21,8 @@ export const activate = (context: vscode.ExtensionContext): void => {
     documents.disposable,
     historyView(cache),
     watchWorkspaceFiles(comments.reanchor),
-    watchHistory(() => void runtime.runPromise(refresh(cache).pipe(reportFailures("swarmReview.refresh")))),
-    ...[...commands(cache, context.extension.id), ...findingCommands(cache, comments), openCurrent(comments)].map((command) =>
+    watchHistory(() => void runtime.runPromise(loadRuns(cache).pipe(reportFailures("swarmReview.history")))),
+    ...[...commands(cache, context.extension.id), ...findingCommands(comments), openCurrent(comments)].map((command) =>
       command.register(runtime)
     )
   )

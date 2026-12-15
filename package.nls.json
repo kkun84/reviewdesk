@@ -2,7 +2,6 @@
   "displayName": "Swarm Review",
   "description": "Review code with many viewpoints in parallel through an agent skill, and browse the saved results read-only.",
   "command.category": "Swarm Review",
-  "command.refresh.title": "Refresh History",
   "command.openSettings.title": "Open Settings",
   "command.open.title": "Open Review Result",
   "command.openRun.title": "Open Review Overview",

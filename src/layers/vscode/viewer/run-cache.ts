@@ -1,6 +1,8 @@
+import { Effect } from "effect"
 import type { ReviewRun } from "../../../core/review-run.ts"
-import type { RunEntry } from "../../../services/history.ts"
-import type { FolderRef } from "../workspace.ts"
+import type { FileAccessFailed, NoWorkspaceFolder } from "../../../services/errors.ts"
+import { listRuns, type RunEntry } from "../../../services/history.ts"
+import { folderLayer, folderRef, workspaceFolders, type FolderRef } from "../workspace.ts"
 
 export interface FolderRuns {
   readonly folder: FolderRef
@@ -60,3 +62,17 @@ export class RunCache {
     }
   }
 }
+
+export const loadRuns = (cache: RunCache): Effect.Effect<void, FileAccessFailed | NoWorkspaceFolder> =>
+  Effect.gen(function* () {
+    const generation = cache.begin()
+
+    const groups = yield* Effect.forEach(workspaceFolders(), (folder) =>
+      listRuns().pipe(
+        Effect.provide(folderLayer(folder)),
+        Effect.map((runs) => ({ folder: folderRef(folder), runs }))
+      )
+    )
+
+    cache.set(generation, groups)
+  })

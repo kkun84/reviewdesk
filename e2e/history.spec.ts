@@ -1,7 +1,10 @@
+import { rename, rm } from "node:fs/promises"
+import { join } from "node:path"
 import type { FrameLocator } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
 import type { Workbench } from "./pages/workbench.ts"
 import { reviewedWorkspace } from "./review-runs.ts"
+import { writeFiles } from "./vscode.ts"
 
 const criteria = {
   "review-criteria/naming.md":
@@ -148,5 +151,46 @@ test.describe("履歴が無い場合", () => {
     const view = await workbench.openHistory()
     await view.getByRole("button", { name: "Open Settings" }).click()
     await expect(workbench.setting("History Folder")).toBeVisible()
+  })
+})
+
+const resultOf = (files: Readonly<Record<string, string>>): string => {
+  const result = Object.entries(files).find(([path]) => path.startsWith(".review-history/") && path.endsWith(".sarif"))
+
+  if (result === undefined) {
+    throw new TypeError("結果ファイルが見つかりません")
+  }
+
+  return result[1]
+}
+
+const putResult = async (workspace: string, id: string, content: string): Promise<void> => {
+  await writeFiles(workspace, { [`.review-history/${id}.sarif.tmp`]: content })
+  await rename(join(workspace, `.review-history/${id}.sarif.tmp`), join(workspace, `.review-history/${id}.sarif`))
+}
+
+test.describe("結果ファイルの変化", () => {
+  const welcome = /Type \/swarm-review in the chat/u
+  const run = /Files · 1 findings \/ 1 files/u
+
+  test("履歴フォルダが無い所に結果ファイルを置くと一覧に出て、増やすと増え、1つ消すと減り、フォルダごと消すと空になる。読み直しのボタンは無い", async ({
+    workbench,
+    workspace
+  }) => {
+    const view = await workbench.openHistory()
+    await expect(view.getByText(welcome)).toBeVisible()
+    await expect(view.getByRole("button", { name: /Refresh/u })).toHaveCount(0)
+
+    await putResult(workspace, "20261214T010000Z-0001", resultOf(folderRun))
+    await expect(workbench.treeItem(view, run)).toHaveCount(1)
+
+    await putResult(workspace, "20261214T020000Z-0002", resultOf(folderRun))
+    await expect(workbench.treeItem(view, run)).toHaveCount(2)
+
+    await rm(join(workspace, ".review-history/20261214T010000Z-0001.sarif"))
+    await expect(workbench.treeItem(view, run)).toHaveCount(1)
+
+    await rm(join(workspace, ".review-history"), { recursive: true })
+    await expect(view.getByText(welcome)).toBeVisible()
   })
 })

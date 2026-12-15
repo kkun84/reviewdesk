@@ -76,12 +76,6 @@
   "contributes": {
     "commands": [
       {
-        "command": "swarmReview.refresh",
-        "title": "%command.refresh.title%",
-        "category": "%command.category%",
-        "icon": "$(refresh)"
-      },
-      {
         "command": "swarmReview.openSettings",
         "title": "%command.openSettings.title%",
         "category": "%command.category%",
@@ -174,10 +168,6 @@
     "menus": {
       "commandPalette": [
         {
-          "command": "swarmReview.refresh",
-          "when": "false"
-        },
-        {
           "command": "swarmReview.openSettings",
           "when": "false"
         },
@@ -228,14 +218,9 @@
       ],
       "view/title": [
         {
-          "command": "swarmReview.refresh",
-          "when": "view == swarmReview.history",
-          "group": "navigation@1"
-        },
-        {
           "command": "swarmReview.openSettings",
           "when": "view == swarmReview.history",
-          "group": "navigation@2"
+          "group": "navigation@1"
         }
       ],
       "view/item/context": [

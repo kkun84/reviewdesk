@@ -23,6 +23,10 @@
     "reason": "指摘のartifactIndexは読み手が範囲を検査済みなので、artifacts[at]は必ずあり、空の文字列の既定値には届かない。型を満たすためだけの既定値",
     "where": "src/core/run-view.ts:28:64 \"\" -> \"Stryker was here!\""
   },
+  "14rptfhtsrn": {
+    "reason": "組は少なくとも片側を持ち、parseSarifが添字の範囲を確かめるので、どちらのパスも無いことは無く、既定値は使われない",
+    "where": "src/core/run-view.ts:101:43 \"\" -> \"Stryker was here!\""
+  },
   "14talcwv69a": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/finding-table.ts:10:23 /^[=+\\-@\\t\\r]/u -> /^[=+\\-@\\t\\r]/"

@@ -1,18 +1,18 @@
 import * as vscode from "vscode"
-import { affectsRunList } from "../../../core/run-view.ts"
+import { RESULT_EXTENSION } from "../../../core/review-run.ts"
 import { historyFolderOf } from "../settings.ts"
 import { workspaceFolders } from "../workspace.ts"
 
 const RELOAD_DELAY_MS = 300
 
-const pathInHistory = (history: string, uri: vscode.Uri): string | undefined => {
-  const relative = vscode.workspace.asRelativePath(uri, false)
+const watchFolder = (folder: vscode.WorkspaceFolder, onChange: () => void): vscode.Disposable => {
+  const history = historyFolderOf(folder)
 
-  if (relative === history) {
-    return ""
-  }
+  const watcher = vscode.workspace.createFileSystemWatcher(
+    new vscode.RelativePattern(folder, `{${history},${history}/*${RESULT_EXTENSION}}`)
+  )
 
-  return relative.startsWith(`${history}/`) ? relative.slice(history.length + 1) : undefined
+  return vscode.Disposable.from(watcher, watcher.onDidCreate(onChange), watcher.onDidChange(onChange), watcher.onDidDelete(onChange))
 }
 
 export const watchHistory = (reload: () => void): vscode.Disposable => {
@@ -31,20 +31,7 @@ export const watchHistory = (reload: () => void): vscode.Disposable => {
 
   const watch = (): void => {
     unwatch()
-    watchers = workspaceFolders().map((folder) => {
-      const history = historyFolderOf(folder)
-      const watcher = vscode.workspace.createFileSystemWatcher(new vscode.RelativePattern(folder, `${history}/**`))
-
-      const onChange = (uri: vscode.Uri): void => {
-        const path = pathInHistory(history, uri)
-
-        if (path !== undefined && affectsRunList(path)) {
-          schedule()
-        }
-      }
-
-      return vscode.Disposable.from(watcher, watcher.onDidCreate(onChange), watcher.onDidChange(onChange), watcher.onDidDelete(onChange))
-    })
+    watchers = workspaceFolders().map((folder) => watchFolder(folder, schedule))
     schedule()
   }
 

@@ -6,9 +6,9 @@ import { confirmAndDeleteRun } from "../../layers/vscode/viewer/delete-run.ts"
 import { openOverview, openTarget } from "../../layers/vscode/viewer/open.ts"
 import type { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
 import { resolveIn } from "../../layers/vscode/file-store.ts"
-import { findFolder, folderLayer, folderRef, inFolder, workspaceFolders } from "../../layers/vscode/workspace.ts"
+import { findFolder, inFolder } from "../../layers/vscode/workspace.ts"
 import { FileAccessFailed, InvalidCommandArguments, NotARun, UnexpectedFailure, type CommandError } from "../../services/errors.ts"
-import { checkRun, listRuns } from "../../services/history.ts"
+import { checkRun } from "../../services/history.ts"
 
 export type AppRuntime = ManagedRuntime.ManagedRuntime<never, never>
 
@@ -57,20 +57,6 @@ export const defineCommand = <A>(id: string, args: Schema.Codec<A>, run: (args: 
     )
 })
 
-export const refresh = (cache: RunCache): Effect.Effect<void, CommandError> =>
-  Effect.gen(function* () {
-    const generation = cache.begin()
-
-    const groups = yield* Effect.forEach(workspaceFolders(), (folder) =>
-      listRuns().pipe(
-        Effect.provide(folderLayer(folder)),
-        Effect.map((runs) => ({ folder: folderRef(folder), runs }))
-      )
-    )
-
-    cache.set(generation, groups)
-  })
-
 const OpenArgs = Schema.Struct({
   folder: Schema.String,
   id: Schema.String,
@@ -87,7 +73,6 @@ export const RunNodeArgs = Schema.Struct({
 })
 
 export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Command> => [
-  defineCommand("swarmReview.refresh", Schema.Unknown, () => refresh(cache)),
   defineCommand("swarmReview.openSettings", Schema.Unknown, () =>
     Effect.promise(() => Promise.resolve(vscode.commands.executeCommand("workbench.action.openSettings", `@ext:${extensionId}`)))
   ),
@@ -112,9 +97,7 @@ export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Co
       Effect.flatMap((entry) => Effect.promise(() => openOverview(run, entry)))
     )
   ),
-  defineCommand("swarmReview.deleteRun", RunNodeArgs, ({ folder, entry }) =>
-    confirmAndDeleteRun(folder.key, entry).pipe(Effect.flatMap((deleted) => (deleted ? refresh(cache) : Effect.void)))
-  ),
+  defineCommand("swarmReview.deleteRun", RunNodeArgs, ({ folder, entry }) => confirmAndDeleteRun(folder.key, entry)),
   defineCommand("swarmReview.revealRun", RunNodeArgs, ({ folder, entry }) =>
     Effect.gen(function* () {
       const file = yield* inFolder(folder.key)(checkRun(entry.file))
