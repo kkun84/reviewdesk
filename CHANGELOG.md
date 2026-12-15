@@ -35,6 +35,9 @@
 - GitHubのReleasesのプレリリースに、ブラウザーで見るHTMLのビューアー(`swarm-review-viewer.html`)も添付する([#76](https://github.com/kkun84/swarm-review/pull/76))
 - レビューの概要に、レビューしたファイルを全て並べ、指摘の無かったファイルには「指摘なし」と出す。差分のレビューでは、指摘の無い変更や削除したファイルも変更の種類とともに出す([#81](https://github.com/kkun84/swarm-review/pull/81))
 - 動作を試すための4種類のサンプルと、出るはずの指摘の一覧([#10](https://github.com/kkun84/swarm-review/pull/10))
+- HTMLのビューアーで、「クリップボードから読んで表示する」を押すと、貼り付けなくてもレビュー結果を読み込める([#87](https://github.com/kkun84/swarm-review/pull/87))
+- HTMLのビューアーで、ファイルの名前の下に、そのファイルの指摘へ飛ぶリンクを出す。指摘に行(「3〜5行目」)と状態を出し、指摘の範囲の行に帯を付ける。対応が要る指摘の無いファイルに✓を付ける([#87](https://github.com/kkun84/swarm-review/pull/87))
+- HTMLのビューアーで、コピーしていない返信か書きかけの返信がある間は、ページを離れる時と、別のレビュー結果を貼り付ける時に確かめる([#87](https://github.com/kkun84/swarm-review/pull/87))
 
 ### Changed
 
@@ -42,9 +45,18 @@
 - スナップショットのパスか作業ツリーのフォルダがワークスペースの外を指すレビュー結果(`../`を含むパスや絶対パス)を開かず、読み込めなかった実行として理由を出す([#79](https://github.com/kkun84/swarm-review/pull/79))
 - **Breaking:** 結果ファイルの名前を`YYYYMMDD-HHMMSS-<hex4>.swarm-review.sarif`に変え、履歴ビューでもファイルを直接開いた時でもレビューの概要がカスタムエディタで開くようにする。差分のレビューの概要からファイルを開いた時も差分ビューで開く([#80](https://github.com/kkun84/swarm-review/pull/80))
 - 「レビュー履歴」とHTMLのビューアーのファイルの一覧で、フォルダを1つだけ持つフォルダを、その先と1行にまとめる(`src/app`)([#86](https://github.com/kkun84/swarm-review/pull/86))
+- HTMLのビューアーの画面を、上の帯、左の概要とファイルの一覧、右のコードに分け、一覧とコードを別々にスクロールさせる。概要の先頭に対応が要る指摘の数を出し、レベルごとの数と観点ごとの数を足す。途中で止まったレビューは、指摘が欠けていることを知らせる([#87](https://github.com/kkun84/swarm-review/pull/87))
+- HTMLのビューアーの「コピーしました。」を、4秒で消す([#87](https://github.com/kkun84/swarm-review/pull/87))
+- HTMLのビューアーのページの題を、レビューの対象にする([#87](https://github.com/kkun84/swarm-review/pull/87))
 
 ### Fixed
 
 - 指摘の終わりの行(`endLine`)がとても大きい時に、書き出しスクリプトの`check`、`finish`、`review-board`が長く止まるか、誤りの場所を示さずに失敗するのを直す。Review Boardの差分に無い行は、`5〜6行目`のように範囲で挙げる([#79](https://github.com/kkun84/swarm-review/pull/79))
+- HTMLのビューアーの暗い配色で、選んだファイルの名前、エラーの文、指摘の状態が背景に近い色で読みにくいのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
+- HTMLのビューアーで、対象の名前が長いか幅が狭くて上の帯が2行になる時に、ファイルの一覧の上が帯の下に隠れるのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
+- HTMLのビューアーで、ファイルを切り替えても、前のファイルをスクロールした位置のままになるのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
+- HTMLのビューアーで、長い行を横にスクロールすると、指摘も一緒に画面の外へ出るのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
+- HTMLのビューアーで、レビュー結果を読み込んだ後と、貼り付ける画面に戻った後に、キーボードのフォーカスがページの先頭に戻るのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
+- HTMLのビューアーで、コードの文字がWindowsでビットマップの書体になるのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
 
 [Unreleased]: https://github.com/kkun84/swarm-review/commits/main/
