@@ -1,6 +1,6 @@
 import { Effect } from "effect"
 import { planArtifacts, type ArtifactNeed, type ArtifactPlan, type LoadedArtifact, type Subject } from "../core/assemble.ts"
-import { outsideChangedLines, type FindingDraft } from "../core/findings.ts"
+import { fixOutsideSnapshot, outsideChangedLines, type FindingDraft } from "../core/findings.ts"
 import type { Manifest, ManifestCriterion } from "../core/manifest.ts"
 import type { DiffSide } from "../core/review-run.ts"
 import { decodeText, isBinary } from "../core/text.ts"
@@ -68,5 +68,12 @@ export const inspectRun = Effect.fn("inspectRun")(function* (
     return { ok: false, errors: problems, missing } satisfies Inspection
   }
 
-  return { ok: true, subject, findings, missing, plan, loaded: loads.flatMap((item) => item.loaded) } satisfies Inspection
+  const loaded = loads.flatMap((item) => item.loaded)
+  const unfixable = findings.flatMap((finding, at) => fixOutsideSnapshot(finding, loaded[plan.findingAt[at] ?? 0]?.contents ?? ""))
+
+  if (unfixable.length > 0) {
+    return { ok: false, errors: unfixable, missing } satisfies Inspection
+  }
+
+  return { ok: true, subject, findings, missing, plan, loaded } satisfies Inspection
 })

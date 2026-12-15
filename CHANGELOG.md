@@ -28,6 +28,7 @@
 - VS Codeの指摘のコメントから返信する。返信欄の下の「完了としてクローズ」「予定なしとしてクローズ」(理由を書く)でクローズし、見出しの「再オープン」で戻す。履歴の実行の行に、対応を求める指摘の数を出す。結果ファイルをコピーし、ほかの人が返信した結果をクリップボードから取り込む([#52](https://github.com/kkun84/swarm-review/pull/52)、[#57](https://github.com/kkun84/swarm-review/pull/57)、[#62](https://github.com/kkun84/swarm-review/pull/62))
 - レビューした後に指摘の行が変わったか消えた指摘を、VS Codeのコメントの見出しと書き出しスクリプトの`findings`で古い指摘として示す。コメントの見出しの「今のファイルで開く」で、ワークスペースの今のファイルを指摘の行で開く。行が上下にずれただけなら、ずれた先の行で開く([#55](https://github.com/kkun84/swarm-review/pull/55))
 - チャットで`/swarm-review-respond`を送ると、結果ファイルの対応を求める指摘をソースコードで直し、何をしたかを指摘ごとに返信として結果ファイルに書き足す。古い指摘は直さず、今のコードを読んで分かったことを返信する([#53](https://github.com/kkun84/swarm-review/pull/53)、[#55](https://github.com/kkun84/swarm-review/pull/55))
+- レビューの担当者は、直し方が指摘の行の中だけで決まる指摘に、指摘の行を置き換える修正案を付ける。修正案は結果ファイルのSARIF標準の`fixes`に書き、書き出しスクリプトの`findings`で読める。`/swarm-review-respond`は修正案を確かめてから直しに使う([#66](https://github.com/kkun84/swarm-review/pull/66))
 - mainに変更が入るたびに、`.vsix`を添付したプレリリースをGitHubのReleasesに出す。拡張機能のページの「変更履歴」に、この一覧を出す([#65](https://github.com/kkun84/swarm-review/pull/65))
 - GitHubのReleasesのプレリリースに、ブラウザーで見るHTMLのビューアー(`swarm-review-viewer.html`)も添付する([#76](https://github.com/kkun84/swarm-review/pull/76))
 - 動作を試すための4種類のサンプルと、出るはずの指摘の一覧([#10](https://github.com/kkun84/swarm-review/pull/10))

@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from "vitest"
-import { outsideChangedLines, parseFindings } from "./findings.ts"
+import { fixOutsideSnapshot, outsideChangedLines, parseFindings } from "./findings.ts"
 import type { Manifest } from "./manifest.ts"
 
 const criterion = { id: "naming", shortDescription: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }
@@ -63,6 +63,47 @@ describe("parseFindings", () => {
       level: "error",
       region: { startLine: 3, startColumn: 2, endLine: 4, endColumn: 1 }
     })
+  })
+})
+
+describe("parseFindings の修正案", () => {
+  it("修正案の説明と置き換え後の行を読む", () => {
+    const result = parse(paths, [{ file: "src/a.c", startLine: 3, message: "m", fix: { description: "消す", lines: [] } }])
+    assert(result.ok)
+    expect(result.findings[0]?.fix).toStrictEqual({ description: "消す", lines: [] })
+  })
+
+  it("説明の無い修正案と、改行を含む行は拒む", () => {
+    expect(
+      parse(paths, [
+        { file: "src/a.c", startLine: 1, message: "m", fix: { lines: ["x"] } },
+        { file: "src/a.c", startLine: 1, message: "m", fix: { description: "d", lines: ["x\ny"] } },
+        { file: "src/a.c", startLine: 1, message: "m", fix: { description: "d", lines: "x" } }
+      ])
+    ).toStrictEqual({
+      ok: false,
+      errors: [
+        "1行目.fix.description: 文字列ではありません",
+        "2行目.fix.lines[0]: 1つの要素に改行があります。1行を1つの要素に書いてください",
+        "3行目.fix.lines: 配列ではありません"
+      ]
+    })
+  })
+})
+
+const fixed = (region: Readonly<Record<string, number>>, fixLines: ReadonlyArray<string>) => {
+  const parsed = parse(paths, [{ file: "a.c", message: "m", fix: { description: "d", lines: fixLines }, ...region }])
+  assert(parsed.ok)
+
+  return parsed.findings.flatMap((finding) => fixOutsideSnapshot(finding, "a\nb\n"))
+}
+
+describe("fixOutsideSnapshot", () => {
+  it("スナップショットにある行の修正案は通し、無い行の修正案は拒む", () => {
+    expect(fixed({ startLine: 2 }, [])).toStrictEqual([])
+    expect(fixed({ startLine: 3, endLine: 4 }, ["x"])).toStrictEqual([
+      "findings/naming.jsonl: 1行目: a.cに3〜4行目がないので、修正案で置き換えられません"
+    ])
   })
 })
 

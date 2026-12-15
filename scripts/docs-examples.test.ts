@@ -106,7 +106,12 @@ describe("文書の例", () => {
     assert(manifest.ok)
     expect(parseFindings(manifest.manifest, CRITERION, example)).toMatchObject({
       ok: true,
-      findings: [expect.anything(), expect.anything()]
+      findings: [
+        expect.anything(),
+        expect.anything(),
+        expect.objectContaining({ fix: { description: "tmpの宣言を消す", lines: [] } }),
+        expect.objectContaining({ fix: { description: "名前をcountにする", lines: ["  int count = 0;"] } })
+      ]
     })
   })
 
@@ -114,5 +119,22 @@ describe("文書の例", () => {
     expect(
       parseDiffSpec(jsonBlockAfter("skills/swarm-review/SKILL.md", "`changesFile`に、次の形のJSONを書く"), "/tmp/swarm-review-1")
     ).toMatchObject({ ok: true })
+  })
+})
+
+describe("文書の修正案の例", () => {
+  it("docs/review-run-format.mdの修正案の例を、結果ファイルの例の指摘に置くと、読み手が開ける", () => {
+    const parsed = parseSarif(
+      withResult(
+        jsonBlockAfter("docs/review-run-format.md", "## 結果ファイルの例"),
+        jsonBlockAfter("docs/review-run-format.md", "## 修正案")
+      )
+    )
+
+    assert(parsed.ok)
+
+    expect(parsed.run.findings.map((finding) => finding.fix)).toStrictEqual([
+      { description: "役割の分かる名前countにする", lines: ["  int count = 0;", "  return count;"] }
+    ])
   })
 })

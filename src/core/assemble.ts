@@ -169,6 +169,7 @@ export const assemble = ({
     message: finding.message,
     artifactIndex: plan.findingAt[at] ?? 0,
     region: finding.region,
+    ...(finding.fix === undefined ? {} : { fix: finding.fix }),
     replies: []
   }))
 

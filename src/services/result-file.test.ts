@@ -30,7 +30,7 @@ describe("listFindings", () => {
 
       expect(list.open).toBe(1)
       expect(list.findings.map((view) => [view.guid, view.file, view.startLine, view.state])).toStrictEqual([
-        [guid, "src/app/main.c", 42, "open"]
+        [guid, "src/app/main.c", 420, "open"]
       ])
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
   )
@@ -73,7 +73,7 @@ describe("exportTable", () => {
           .trimEnd()
           .split("\r\n")
           .map((line) => line.split('","')[1])
-      ).toStrictEqual(["行", "42"])
+      ).toStrictEqual(["行", "420"])
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
   )
 })

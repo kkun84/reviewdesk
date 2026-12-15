@@ -1,5 +1,6 @@
 import * as fc from "fast-check"
 import { guidFromBytes } from "../../core/assemble.ts"
+import type { Fix } from "../../core/fix.ts"
 import { isWithin } from "../../core/paths.ts"
 import type {
   Artifact,
@@ -35,6 +36,7 @@ export interface RawRun {
     readonly startColumn: number | undefined
     readonly width: number | undefined
     readonly replies?: ReadonlyArray<RawReply>
+    readonly fix?: RawFix
   }>
 }
 
@@ -67,6 +69,26 @@ const replyOf = (raw: RawReply, at: number): Reply => ({
 const PATHS = ["src/app/main.c", "src/app/util.c", "src/lib/a b.ts", "README.md", "日本語/ファイル.txt", "deep/x/y/z.py"]
 const MESSAGES = ["変数名が役割を表していない。", "if (a) { b }や{0}、{{を含む", "emoji 🙂 と結合文字 é", "改行を\n含む"]
 
+const FIX_LINES: ReadonlyArray<ReadonlyArray<string>> = [
+  [],
+  [""],
+  ["  return count {0};"],
+  ["if (a) {", "  b();", "}", ""],
+  ["emoji 🙂 と結合文字 é"]
+]
+
+export interface RawFix {
+  readonly description: string
+  readonly lines: number
+}
+
+const rawFix: fc.Arbitrary<RawFix> = fc.record({
+  description: fc.constantFrom(...MESSAGES),
+  lines: fc.nat(FIX_LINES.length - 1)
+})
+
+const fixOf = (raw: RawFix): Fix => ({ description: raw.description, lines: FIX_LINES[raw.lines] ?? [] })
+
 export const rawRun: fc.Arbitrary<RawRun> = fc.record({
   kind: fc.constantFrom<ReviewKind>("paths", "diff"),
   successful: fc.boolean(),
@@ -88,7 +110,8 @@ export const rawRun: fc.Arbitrary<RawRun> = fc.record({
         lines: fc.nat(2),
         startColumn: fc.option(fc.integer({ min: 1, max: 80 }), { nil: undefined }),
         width: fc.option(fc.nat(20), { nil: undefined }),
-        replies: fc.array(rawReply, { maxLength: 3 })
+        replies: fc.array(rawReply, { maxLength: 3 }),
+        fix: rawFix
       },
       { requiredKeys: ["criterion", "file", "level", "message", "startLine", "lines", "startColumn", "width"] }
     ),
@@ -107,7 +130,10 @@ const region = (finding: RawRun["findings"][number]): Region => {
   }
 }
 
-export const contentsOf = (path: string): string => `// ${path}\n`
+const SNAPSHOT_LINES = 210
+
+export const contentsOf = (path: string): string =>
+  [`// ${path}`, ...Array.from({ length: SNAPSHOT_LINES - 1 }, (_, at) => `line ${at + 2}`), ""].join("\n")
 
 interface Layout {
   readonly artifacts: ReadonlyArray<Artifact>
@@ -199,15 +225,20 @@ export const toRun = (raw: RawRun): ReviewRun<DocumentedCriterion> => {
       document: documentOf(id)
     })),
     artifacts,
-    findings: (findable.length === 0 ? [] : raw.findings).map((finding, at) => ({
-      guid: findingGuid(at),
-      criterionId: raw.criteria[finding.criterion % raw.criteria.length] ?? "",
-      level: finding.level,
-      message: finding.message,
-      artifactIndex: findable[finding.file % findable.length] ?? 0,
-      region: region(finding),
-      replies: (finding.replies ?? []).map((reply, index) => replyOf(reply, index))
-    }))
+    findings: (findable.length === 0 ? [] : raw.findings).map((finding, at) =>
+      Object.assign(
+        {
+          guid: findingGuid(at),
+          criterionId: raw.criteria[finding.criterion % raw.criteria.length] ?? "",
+          level: finding.level,
+          message: finding.message,
+          artifactIndex: findable[finding.file % findable.length] ?? 0,
+          region: region(finding),
+          replies: (finding.replies ?? []).map((reply, index) => replyOf(reply, index))
+        },
+        finding.fix === undefined ? {} : { fix: fixOf(finding.fix) }
+      )
+    )
   }
 
   return raw.kind === "diff"
@@ -236,7 +267,7 @@ export const sampleRun: ReviewRun<DocumentedCriterion> = toRun({
       file: 0,
       level: "warning",
       message: "変数名tmp2は役割が読み取れない。",
-      startLine: 42,
+      startLine: 420,
       lines: 0,
       startColumn: 5,
       width: 4

@@ -352,3 +352,17 @@ describe("findingViews", () => {
     expect(findingViews(read(renderSarif(threeLevels))).map((view) => view.requiresAction)).toStrictEqual([true, true, false])
   })
 })
+
+describe("findingViews の修正案", () => {
+  it("修正案のある指摘は修正案も示す", () => {
+    const fixed = toRun({
+      kind: "paths",
+      successful: true,
+      criteria: ["naming"],
+      files: ["src/app/main.c"],
+      findings: [{ ...finding("error"), fix: { description: "消す", lines: 0 } }]
+    })
+
+    expect(findingViews(read(renderSarif(fixed)))[0]?.fix).toStrictEqual({ description: "消す", lines: [] })
+  })
+})
