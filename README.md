@@ -171,7 +171,7 @@ REVIEWBOARD_API_TOKEN=<トークン> node <スキルのフォルダ>/scripts/swa
 
 ## ブラウザーで結果を見る
 
-VS Codeが無い人にも結果を見せられるよう、結果ファイルをブラウザーで見るための、1つのHTMLファイル(`swarm-review-viewer.html`)を用意しています。[GitHubのReleases](https://github.com/kkun84/swarm-review/releases)からダウンロードできます(手元では`pnpm build`で`dist/swarm-review-viewer.html`に作られます)。このファイル1つを、静的なホスティングに置くか、配ってください。
+VS Codeを使わずに結果を見られるよう、結果ファイルをブラウザーで見るための、1つのHTMLファイル(`swarm-review-viewer.html`)を用意しています。[GitHubのReleases](https://github.com/kkun84/swarm-review/releases)からダウンロードできます(手元では`pnpm build`で`dist/swarm-review-viewer.html`に作られます)。このファイル1つを、静的なホスティングに置くか、配ってください。
 
 1. HTMLを開き、結果のファイル(`.review-history/<実行ID>.sarif`)の中身を貼り付けて「表示する」を押します
 2. 実行の概要と、指摘の付いたファイルが並びます。ファイルを選ぶと、レビュー時点のコードと、各行の指摘が出ます。差分のレビューでは、変更前と変更後の行を並べます
