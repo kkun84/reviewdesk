@@ -104,11 +104,12 @@ test.describe("フォルダのレビュー", () => {
     await expectReviewedCode(workbench, /^main\.c/u, "int tmp2 = 0;", "tmp2は役割が読み取れない。")
   })
 
-  test("指摘の無いファイルは、ツリーに出ない", async ({ workbench }) => {
+  test("指摘の無いファイルは、ツリーに出ず、フォルダだけの階層は1行にまとまる", async ({ workbench }) => {
     const view = await workbench.openHistory()
     await workbench.expand(workbench.treeItem(view, /Files · /u))
     await expect(workbench.treeItem(view, /^main\.c/u)).toBeVisible()
     await expect(workbench.treeItem(view, /^clean\.c/u)).toHaveCount(0)
+    await expect(workbench.treeItem(view, /^src\/app/u)).toBeVisible()
   })
 })
 
