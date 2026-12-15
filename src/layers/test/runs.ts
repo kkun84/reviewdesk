@@ -14,8 +14,7 @@ import type {
   Region,
   Reply,
   ReviewKind,
-  ReviewRun,
-  DocumentedCriterion
+  ReviewRun
 } from "../../core/review-run.ts"
 
 export type RawStatus = DiffStatus | "unchanged"
@@ -236,11 +235,6 @@ const documentOf = (id: string): CriterionDocument => ({
   body: id === "naming" ? `# 観点 naming\n\n${FENCE}c\nif (a) { b }\n${FENCE}\n` : `# 観点 ${id}\n\n本文\n`
 })
 
-export const withoutDocuments = (run: ReviewRun<DocumentedCriterion>): ReviewRun => ({
-  ...run,
-  criteria: run.criteria.map(({ id, shortDescription, completed }) => ({ id, shortDescription, completed }))
-})
-
 const pathsRun = <R extends object>(record: R, raw: RawRun) => {
   const targets = [
     { path: "src", directory: true },
@@ -257,7 +251,7 @@ const pathsRun = <R extends object>(record: R, raw: RawRun) => {
   return { ...record, kind: "paths" as const, targets, files: files.toSorted() }
 }
 
-export const toRun = (raw: RawRun): ReviewRun<DocumentedCriterion> => {
+export const toRun = (raw: RawRun): ReviewRun => {
   const { artifacts, pairs, changes } = layout(raw)
   const findable = artifacts.flatMap((artifact, at) => (artifact.side === "before" ? [] : [at]))
 
@@ -294,7 +288,7 @@ export const toRun = (raw: RawRun): ReviewRun<DocumentedCriterion> => {
     : pathsRun(record, raw)
 }
 
-export const sampleRun: ReviewRun<DocumentedCriterion> = toRun({
+export const sampleRun: ReviewRun = toRun({
   kind: "paths",
   successful: true,
   criteria: ["naming"],

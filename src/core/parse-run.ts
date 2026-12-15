@@ -19,6 +19,7 @@ import {
 } from "./json-reader.ts"
 import { readRevision as readRevisionFields } from "./diff-spec.ts"
 import { linesOfReplacement, type Fix } from "./fix.ts"
+import { fencedText } from "./markdown.ts"
 import { isSafeRelativePath, isWithin, isWorkspacePath } from "./paths.ts"
 import {
   AUTHOR_KINDS,
@@ -91,10 +92,10 @@ export const readRegion = (value: unknown, path: string): Read<Region> =>
 
 const PLACEHOLDER = /\{\{|\}\}|\{(\d+)\}/gu
 
-const readMessage = (value: unknown, path: string): Read<string> =>
+const readMessage = (value: unknown, path: string, format: "text" | "markdown" = "text"): Read<string> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
-    const text = yield* string(json["text"], `${path}.text`)
+    const text = yield* string(json[format], `${path}.${format}`)
     const values = (yield* optional(json["arguments"], (v) => arrayOf(v, `${path}.arguments`, string))) ?? []
     const missing = [...text.matchAll(PLACEHOLDER)].find(([, at]) => at !== undefined && Number(at) >= values.length)
 
@@ -107,13 +108,30 @@ const readMessage = (value: unknown, path: string): Read<string> =>
     )
   })
 
+const readBody = (value: unknown, path: string): Read<string> =>
+  Result.flatMap(readMessage(value, path, "markdown"), (markdown) => {
+    const body = fencedText(markdown, "markdown")
+
+    return body === undefined
+      ? fail(`${path}.markdown`, "観点ファイルの本文を、言語名markdownのコードブロックに入れていません")
+      : Result.succeed(body)
+  })
+
 const readRule = (value: unknown, path: string): Read<Omit<Criterion, "completed">> =>
-  Result.flatMap(object(value, path), (json) =>
-    Result.all({
-      id: nonEmptyString(json["id"], `${path}.id`),
-      shortDescription: readMessage(json["shortDescription"], `${path}.shortDescription`)
-    })
-  )
+  Result.gen(function* () {
+    const json = yield* object(value, path)
+    const helpUri = yield* optional(json["helpUri"], (uri) => string(uri, `${path}.helpUri`))
+
+    return {
+      id: yield* nonEmptyString(json["id"], `${path}.id`),
+      shortDescription: yield* readMessage(json["shortDescription"], `${path}.shortDescription`),
+      document: {
+        fullDescription: yield* readMessage(json["fullDescription"], `${path}.fullDescription`),
+        ...(helpUri === undefined ? {} : { helpUri }),
+        body: yield* readBody(json["help"], `${path}.help`)
+      }
+    }
+  })
 
 const unfinishedRule = (value: unknown, path: string): Read<string> =>
   Result.gen(function* () {
@@ -128,7 +146,7 @@ const readCriteria = (driver: JsonObject, invocation: JsonObject): Read<Readonly
     const notifications = `${RUN}.invocations[0].toolExecutionNotifications`
     const unfinished = yield* arrayOf(invocation["toolExecutionNotifications"], notifications, unfinishedRule)
 
-    return rules.map(({ id, shortDescription }) => ({ id, shortDescription, completed: !unfinished.includes(id) }))
+    return rules.map(({ id, shortDescription, document }) => ({ id, shortDescription, completed: !unfinished.includes(id), document }))
   })
 
 interface Previous {

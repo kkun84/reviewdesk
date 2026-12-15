@@ -43,19 +43,16 @@ export interface Target {
   readonly directory: boolean
 }
 
-export interface Criterion {
-  readonly id: string
-  readonly shortDescription: string
-  readonly completed: boolean
-}
-
 export interface CriterionDocument {
   readonly fullDescription: string
   readonly helpUri?: string
   readonly body: string
 }
 
-export interface DocumentedCriterion extends Criterion {
+export interface Criterion {
+  readonly id: string
+  readonly shortDescription: string
+  readonly completed: boolean
   readonly document: CriterionDocument
 }
 
@@ -172,26 +169,26 @@ const baseIdOf = (side: DiffSide | undefined): string => (side === undefined ? S
 
 const UNFINISHED_MESSAGE = "この観点のレビューを終えていません"
 
-interface RunRecord<C extends Criterion> {
+interface RunRecord {
   readonly tool: { readonly name: string; readonly version: string }
   readonly startTime: string
   readonly endTime: string
   readonly successful: boolean
-  readonly criteria: ReadonlyArray<C>
+  readonly criteria: ReadonlyArray<Criterion>
   readonly artifacts: ReadonlyArray<Artifact>
   readonly findings: ReadonlyArray<Finding>
 }
 
-export type ReviewRun<C extends Criterion = Criterion> =
-  | (RunRecord<C> & { readonly kind: "paths"; readonly targets: ReadonlyArray<Target>; readonly files: ReadonlyArray<string> })
-  | (RunRecord<C> & { readonly kind: "diff"; readonly diff: DiffInfo })
+export type ReviewRun =
+  | (RunRecord & { readonly kind: "paths"; readonly targets: ReadonlyArray<Target>; readonly files: ReadonlyArray<string> })
+  | (RunRecord & { readonly kind: "diff"; readonly diff: DiffInfo })
 
 const SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
 const INFORMATION_URI = "https://github.com/kkun84/swarm-review"
 
 const escapeBraces = (text: string): string => text.replaceAll("{", "{{").replaceAll("}", "}}")
 
-const ruleJson = ({ id, shortDescription, document }: DocumentedCriterion) => ({
+const ruleJson = ({ id, shortDescription, document }: Criterion) => ({
   id,
   shortDescription: { text: escapeBraces(shortDescription) },
   fullDescription: { text: escapeBraces(document.fullDescription) },
@@ -362,7 +359,7 @@ const invocationJson = (run: ReviewRun) => ({
   toolExecutionNotifications: unfinished(run)
 })
 
-export const toSarif = (run: ReviewRun<DocumentedCriterion>) => ({
+export const toSarif = (run: ReviewRun) => ({
   $schema: SCHEMA_URI,
   version: "2.1.0" as const,
   runs: [
@@ -409,4 +406,4 @@ export const toSarif = (run: ReviewRun<DocumentedCriterion>) => ({
   ]
 })
 
-export const renderSarif = (run: ReviewRun<DocumentedCriterion>): string => `${JSON.stringify(toSarif(run), undefined, 2)}\n`
+export const renderSarif = (run: ReviewRun): string => `${JSON.stringify(toSarif(run), undefined, 2)}\n`

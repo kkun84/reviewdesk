@@ -180,8 +180,8 @@ const unreviewedSection = (overview: RunOverview, run: ReviewRun): string => {
 const criteriaSection = (overview: RunOverview): string =>
   `<h2>${escapeHtml(vscode.l10n.t("Criteria"))}</h2>${htmlTable(
     [vscode.l10n.t("Criterion"), "ID", vscode.l10n.t("Findings"), vscode.l10n.t("Status")].map((header) => escapeHtml(header)),
-    overview.criteria.map((criterion) => [
-      escapeHtml(criterion.title),
+    overview.criteria.map((criterion, at) => [
+      `<a href="#" data-criterion="${at}">${escapeHtml(criterion.title)}</a>`,
       escapeHtml(criterion.id),
       String(criterion.findings),
       escapeHtml(criterion.completed ? vscode.l10n.t("Finished") : vscode.l10n.t("Not finished"))
@@ -217,7 +217,7 @@ const STYLE =
   "body{max-width:960px;margin:0 auto;padding:16px 24px 32px;color:var(--vscode-editor-foreground);background:var(--vscode-editor-background);font:var(--vscode-font-size)/1.6 var(--vscode-font-family)}h1,h2{font-weight:600;line-height:1.3;border-bottom:1px solid var(--vscode-panel-border);padding-bottom:4px}h1{font-size:1.6em;margin:0 0 12px}h2{font-size:1.25em;margin:24px 0 8px}ul{margin:8px 0;padding-left:22px}p,table,pre,dl{margin:8px 0}dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 16px}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}.warn{padding:8px 12px;border:1px solid var(--vscode-inputValidation-warningBorder);background:var(--vscode-inputValidation-warningBackground);color:var(--vscode-inputValidation-warningForeground,inherit)}a{color:var(--vscode-textLink-foreground);text-decoration:none}a:hover,a:focus{color:var(--vscode-textLink-activeForeground);text-decoration:underline}a:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:2px}table{border-collapse:collapse}th,td{border:1px solid var(--vscode-panel-border);padding:6px 12px;text-align:left;vertical-align:top;overflow-wrap:anywhere}pre,code{font-family:var(--vscode-editor-font-family)}pre{padding:12px;overflow:auto;background:var(--vscode-textCodeBlock-background)}.clean{color:var(--vscode-testing-iconPassed)}"
 
 const SCRIPT =
-  'const v=acquireVsCodeApi();addEventListener("click",e=>{const a=e.target instanceof Element&&e.target.closest("a[data-file]");if(a){e.preventDefault();v.postMessage({file:+a.dataset.file})}})'
+  'const v=acquireVsCodeApi();addEventListener("click",e=>{const a=e.target instanceof Element&&e.target.closest("a[data-file],a[data-criterion]");if(a){e.preventDefault();v.postMessage(a.dataset.file?{file:+a.dataset.file}:{criterion:+a.dataset.criterion})}})'
 
 export const overviewHtml = (entry: RunEntry, nonce: string): string => {
   const body = entry.status === "complete" ? completeBody(entry.run, entry.file) : invalidBody(entry)

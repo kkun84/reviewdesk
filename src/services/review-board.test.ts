@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Cause, Effect, Exit, Layer, Option } from "effect"
-import { renderSarif, type DocumentedCriterion, type Finding, type ReviewRun } from "../core/review-run.ts"
+import { renderSarif, type Finding, type ReviewRun } from "../core/review-run.ts"
 import { testLayer } from "../layers/test/index.ts"
 import { reviewBoardApiLayer, SentRequests } from "../layers/test/review-board.ts"
 import { findingGuid } from "../layers/test/runs.ts"
@@ -11,7 +11,7 @@ import { postToReviewBoard } from "./review-board.ts"
 const RESULT = ".review-history/20261213-073503-e688.swarm-review.sarif"
 const AFTER = "int a;\nint b;\n"
 
-const run = (findings: ReadonlyArray<Finding>): ReviewRun<DocumentedCriterion> => ({
+const run = (findings: ReadonlyArray<Finding>): ReviewRun => ({
   tool: { name: "swarm-review", version: "0.1.0" },
   startTime: "2026-12-13T07:35:03.000Z",
   endTime: "2026-12-13T07:40:00.000Z",

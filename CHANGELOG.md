@@ -34,6 +34,7 @@
 - mainに変更が入るたびに、`.vsix`を添付したプレリリースをGitHubのReleasesに出す。拡張機能のページの「変更履歴」に、この一覧を出す([#65](https://github.com/kkun84/swarm-review/pull/65))
 - GitHubのReleasesのプレリリースに、ブラウザーで見るHTMLのビューアー(`swarm-review-viewer.html`)も添付する([#76](https://github.com/kkun84/swarm-review/pull/76))
 - レビューの概要に、レビューしたファイルを全て並べ、指摘の無かったファイルには「指摘なし」と出す。差分のレビューでは、指摘の無い変更や削除したファイルも変更の種類とともに出す([#81](https://github.com/kkun84/swarm-review/pull/81))
+- レビューの概要の観点の名前をクリックすると、レビュー時点の観点ファイルを読み取り専用で開く([#82](https://github.com/kkun84/swarm-review/pull/82))
 - 動作を試すための4種類のサンプルと、出るはずの指摘の一覧([#10](https://github.com/kkun84/swarm-review/pull/10))
 - HTMLのビューアーで、「クリップボードから読んで表示する」を押すと、貼り付けなくてもレビュー結果を読み込める([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアーで、ファイルの名前の下に、そのファイルの指摘へ飛ぶリンクを出す。指摘に行(「3〜5行目」)と状態を出し、指摘の範囲の行に帯を付ける。対応が要る指摘の無いファイルに✓を付ける([#87](https://github.com/kkun84/swarm-review/pull/87))
