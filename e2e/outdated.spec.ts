@@ -1,6 +1,8 @@
 import { rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import type { Locator, Page } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
+import type { Workbench } from "./pages/workbench.ts"
 import { reviewedWorkspace } from "./review-runs.ts"
 
 const MESSAGE = "tmp2は役割が読み取れない。"
@@ -36,12 +38,36 @@ test("ファイルを消すと「Outdated (file deleted)」が出て、「Open C
   await expect(thread.getByRole("button", { name: "Open Current File" })).toHaveCount(0)
 })
 
-test("上に行を足しただけなら古い指摘にならず、「Open Current File」でずれた先の行を開く", async ({ editor, workbench, workspace }) => {
-  const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
+const expectShiftedLine = async (window: Page, line: number): Promise<void> => {
+  await expect(window.locator(".editor-group-container.active .monaco-editor .view-lines").first()).toContainText("#include <stdio.h>")
+  await expect(window.locator(".statusbar").getByText(`Ln ${line}, Col 1`, { exact: true })).toBeVisible()
+}
 
+const openWithInsertedHeader = async (workbench: Workbench, workspace: string): Promise<Locator> => {
+  const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
   await writeFile(join(workspace, "src/main.c"), `#include <stdio.h>\n${SOURCE}`)
+
+  return thread
+}
+
+test("上に行を足しただけなら古い指摘にならず、「Open Current File」でずれた先の行を開く", async ({ editor, workbench, workspace }) => {
+  const thread = await openWithInsertedHeader(workbench, workspace)
   await thread.getByRole("button", { name: "Open Current File" }).click()
 
-  await expect(workbench.activeEditorText).toContainText("#include <stdio.h>")
-  await expect(editor.window.locator(".statusbar").getByText(/^Ln 3, Col 1$/u)).toBeVisible()
+  await expectShiftedLine(editor.window, 3)
+})
+
+test("エディタの右上の「Open Current File」で、ワークスペースの今のファイルを、カーソルの行のずれた先で開く", async ({
+  editor,
+  workbench,
+  workspace
+}) => {
+  const thread = await openWithInsertedHeader(workbench, workspace)
+  await thread.getByRole("button", { name: "Collapse" }).click()
+  await workbench.activeEditorText.getByText("return tmp2;").click()
+  await workbench.editorAction("Open Current File").click()
+
+  await expectShiftedLine(editor.window, 4)
+  await workbench.type("EDITED")
+  await expect(workbench.activeEditorText).toContainText("EDITED")
 })

@@ -6,6 +6,7 @@
   "command.open.title": "レビュー結果を開く",
   "command.openRun.title": "レビューの概要を開く",
   "command.openFileOverview.title": "レビューの概要を開く",
+  "command.openWorkspaceFile.title": "今のファイルで開く",
   "command.deleteRun.title": "レビューを削除",
   "command.revealRun.title": "エクスプローラーで表示",
   "command.reply.title": "返信",

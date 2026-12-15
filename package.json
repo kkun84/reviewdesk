@@ -98,6 +98,12 @@
         "icon": "$(preview)"
       },
       {
+        "command": "swarmReview.openWorkspaceFile",
+        "title": "%command.openWorkspaceFile.title%",
+        "category": "%command.category%",
+        "icon": "$(go-to-file)"
+      },
+      {
         "command": "swarmReview.deleteRun",
         "title": "%command.deleteRun.title%",
         "category": "%command.category%",
@@ -222,6 +228,10 @@
           "when": "false"
         },
         {
+          "command": "swarmReview.openWorkspaceFile",
+          "when": "false"
+        },
+        {
           "command": "swarmReview.deleteRun",
           "when": "false"
         },
@@ -268,9 +278,14 @@
       ],
       "editor/title": [
         {
+          "command": "swarmReview.openWorkspaceFile",
+          "when": "resourceScheme == swarm-review && resourcePath =~ /^\\/(files|after)\\//",
+          "group": "navigation@1"
+        },
+        {
           "command": "swarmReview.openFileOverview",
           "when": "resourceScheme == swarm-review",
-          "group": "navigation@1"
+          "group": "navigation@2"
         }
       ],
       "view/title": [

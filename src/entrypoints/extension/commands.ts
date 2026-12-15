@@ -1,13 +1,21 @@
 import * as vscode from "vscode"
 import { Cause, Effect, Option, Schema } from "effect"
 import type { ManagedRuntime } from "effect"
+import { baseName } from "../../core/paths.ts"
 import { LogView } from "../../layers/vscode/logger.ts"
 import { errorMessage, hasLoggedDetail } from "../../layers/vscode/notifier.ts"
 import { confirmAndDeleteRun } from "../../layers/vscode/viewer/delete-run.ts"
-import { openOverview, openTarget, overviewOf } from "../../layers/vscode/viewer/open.ts"
+import { openOverview, openTarget, openWorkspaceFile, overviewOf, runSourceOf, workspaceFileOf } from "../../layers/vscode/viewer/open.ts"
 import { revealRun, runFileUri } from "../../layers/vscode/viewer/run-file.ts"
 import type { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
-import { FileAccessFailed, InvalidCommandArguments, NotARun, UnexpectedFailure, type CommandError } from "../../services/errors.ts"
+import {
+  FileAccessFailed,
+  InvalidCommandArguments,
+  NotARun,
+  NotInWorkspace,
+  UnexpectedFailure,
+  type CommandError
+} from "../../services/errors.ts"
 
 export type AppRuntime = ManagedRuntime.ManagedRuntime<LogView, never>
 
@@ -118,6 +126,25 @@ export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Co
         })
       )
     )
+  ),
+  defineCommand("swarmReview.openWorkspaceFile", UriArg, (uri) =>
+    Effect.gen(function* () {
+      const run = yield* Effect.fromNullishOr(cache.run(runSourceOf(uri) ?? "")).pipe(
+        Effect.mapError(() => new NotARun({ file: uri.toString() }))
+      )
+
+      const file = yield* Effect.fromNullishOr(workspaceFileOf(run, uri)).pipe(
+        Effect.mapError(() => new NotInWorkspace({ file: baseName(uri.path) }))
+      )
+
+      const editor = vscode.window.activeTextEditor
+      const line = editor?.document.uri.toString() === uri.toString() ? editor.selection.active.line : undefined
+
+      return yield* Effect.tryPromise({
+        try: () => openWorkspaceFile(file, line),
+        catch: (error) => new FileAccessFailed({ path: file.uri.toString(), detail: String(error) })
+      })
+    })
   ),
   defineCommand("swarmReview.deleteRun", RunNodeArgs, ({ folder, entry }) => confirmAndDeleteRun(folder.key, entry)),
   defineCommand("swarmReview.revealRun", RunNodeArgs, ({ folder, entry }) => revealRun(folder.key, entry.file))
