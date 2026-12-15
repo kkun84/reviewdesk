@@ -75,6 +75,13 @@ const fileStore = (state: Ref.Ref<TestState>, options: TestOptions): typeof File
   const inspect = <A>(path: string, look: (current: TestState) => A): Effect.Effect<A, FileAccessFailed> =>
     guard(path).pipe(Effect.andThen(Ref.get(state)), Effect.map(look))
 
+  const write = (path: string, data: Uint8Array): Effect.Effect<void, FileAccessFailed> =>
+    update(path, (current) => ({
+      ...current,
+      files: new Map(current.files).set(path, data),
+      directories: new Set([...current.directories, ...parentsOf(path)])
+    }))
+
   return {
     read: (path) =>
       inspect(path, (current) => current.files.get(path)).pipe(
@@ -83,12 +90,7 @@ const fileStore = (state: Ref.Ref<TestState>, options: TestOptions): typeof File
           () => new FileAccessFailed({ path, detail: "not found" })
         )
       ),
-    write: (path, data) =>
-      update(path, (current) => ({
-        ...current,
-        files: new Map(current.files).set(path, data),
-        directories: new Set([...current.directories, ...parentsOf(path)])
-      })),
+    write,
     list: (path) =>
       inspect(path, (current) => current.files.has(path)).pipe(
         Effect.flatMap((file) =>
@@ -104,20 +106,7 @@ const fileStore = (state: Ref.Ref<TestState>, options: TestOptions): typeof File
       ),
     makeDirectory: (path) =>
       update(path, (current) => ({ ...current, directories: new Set([...current.directories, ...parentsOf(`${path}/x`)]) })),
-    rename: (from, to) =>
-      guard(to).pipe(
-        Effect.andThen(inspect(from, (current) => current.files.get(from))),
-        Effect.flatMap((content) =>
-          content === undefined
-            ? Effect.fail(new FileAccessFailed({ path: from, detail: "not found" }))
-            : Ref.update(state, (current) => {
-                const files = new Map(current.files)
-                files.delete(from)
-
-                return { ...current, files: files.set(to, content) }
-              })
-        )
-      ),
+    replace: write,
     remove: (path) => update(path, (current) => without(current, path)),
     trash: (path) =>
       options.trashUnavailable === true

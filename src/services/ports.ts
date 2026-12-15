@@ -18,7 +18,7 @@ export class FileStore extends Context.Service<
     readonly list: (path: string) => Effect.Effect<ReadonlyArray<DirectoryEntry>, FileAccessFailed | NoWorkspaceFolder>
     readonly exists: (path: string) => Effect.Effect<boolean, FileAccessFailed | NoWorkspaceFolder>
     readonly makeDirectory: (path: string) => Effect.Effect<void, FileAccessFailed | NoWorkspaceFolder>
-    readonly rename: (from: string, to: string) => Effect.Effect<void, FileAccessFailed | NoWorkspaceFolder>
+    readonly replace: (path: string, data: Uint8Array) => Effect.Effect<void, FileAccessFailed | NoWorkspaceFolder>
     readonly remove: (path: string) => Effect.Effect<void, FileAccessFailed | NoWorkspaceFolder>
     readonly trash: (path: string) => Effect.Effect<void, FileAccessFailed | NoWorkspaceFolder>
   }

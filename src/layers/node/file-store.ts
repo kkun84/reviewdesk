@@ -5,7 +5,7 @@ import { dirname, join, resolve as resolvePath } from "node:path"
 import { Effect, Layer, Schema } from "effect"
 import { isWithin, isWorkspacePath, normalizePath } from "../../core/paths.ts"
 import { FileAccessFailed } from "../../services/errors.ts"
-import { accessFile, moveFile } from "../../services/file-access.ts"
+import { accessFile } from "../../services/file-access.ts"
 import { Entropy, FileStore, TempFolder, type EntryType } from "../../services/ports.ts"
 
 const isMissing = Schema.is(Schema.Struct({ code: Schema.Literal("ENOENT") }))
@@ -62,7 +62,13 @@ export const nodeFileStoreLayer = (root: string): Layer.Layer<FileStore | Entrop
         attempt(path, async (absolute) => {
           await mkdir(absolute, { recursive: true })
         }),
-      rename: (from, to) => moveFile(from, to, () => rename(resolve(from), resolve(to)), allowed),
+      replace: (path, data) =>
+        attempt(path, async (absolute) => {
+          const temporary = `${absolute}.tmp`
+          await mkdir(dirname(absolute), { recursive: true })
+          await writeFile(temporary, data)
+          await rename(temporary, absolute)
+        }),
       remove: (path) => attempt(path, (absolute) => rm(absolute, { recursive: true, force: true })),
       trash: (path) => Effect.fail(new FileAccessFailed({ path, detail: "ごみ箱には移せません" }))
     }),
