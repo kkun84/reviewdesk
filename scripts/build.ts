@@ -28,8 +28,16 @@ const path = (relative: string): string => fileURLToPath(new URL(`../${relative}
 
 const VIEWER_SCRIPT = '<script type="module" src="./viewer.ts"></script>'
 
+const BROWSER_CONDITIONS = ["production", "import", "browser", "default"]
+
 const bundleCode = async (source: Source): Promise<string> => {
-  const build = await rolldown({ input: path(source.input), platform: source.platform, external: ["vscode"], logLevel: "warn" })
+  const build = await rolldown({
+    input: path(source.input),
+    platform: source.platform,
+    external: ["vscode"],
+    logLevel: "warn",
+    ...(source.platform === "browser" ? { resolve: { conditionNames: BROWSER_CONDITIONS } } : {})
+  })
 
   try {
     const { output } = await build.generate({

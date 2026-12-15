@@ -1,44 +1,16 @@
 import type { Html } from "effect/ui/html"
-import { openCount } from "../../../core/replies.ts"
 import type { ReviewRun } from "../../../core/review-run.ts"
-import { runOverview } from "../../../core/run-overview.ts"
-import { localTimeLabel } from "../../../core/local-time.ts"
 import { subjectLabel } from "../../../core/run-view.ts"
+import { Reason } from "./parts.ts"
 import type { Texts } from "./texts.ts"
-import { copied, CopyTarget, ViewerMessage, type Loaded } from "./viewer-model.ts"
+import { AuthorBox, copied, CopyTarget, KeepButton, OpenAnotherButton, Title, ViewerMessage, type Loaded } from "./viewer-model.ts"
 
-export const Summary = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, run: ReviewRun) => {
-  const overview = runOverview(run)
+type H = Html.H<typeof ViewerMessage.Type>
 
-  return h.section
-    .class("summary")
-    .children(
-      h.p
-        .class("facts")
-        .children(
-          [
-            localTimeLabel(new Date(overview.startTime)),
-            texts.kind[overview.kind],
-            texts.counts(overview.findings, overview.files.length),
-            texts.open(openCount(run)),
-            ...(overview.successful ? [] : [texts.stopped])
-          ].join(" · ")
-        ),
-      h.details.children(
-        h.summary(texts.criteria),
-        h.ul(
-          overview.criteria.map((criterion) =>
-            h.li.key(criterion.id).children(criterion.title, criterion.completed ? "" : ` ${texts.notFinished}`)
-          )
-        )
-      )
-    )
-}
-
-export const CopyFailed = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model: Loaded) =>
+const CopyFailed = (h: H, texts: Texts, model: Loaded) =>
   model.copy?.result === "failed" &&
   h.div
-    .class("copy-failed")
+    .class("notice")
     .children(
       h.p.attr("role", "alert").children(texts.copyFailed),
       h.label(
@@ -47,24 +19,54 @@ export const CopyFailed = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, m
       )
     )
 
-export const Toolbar = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, run: ReviewRun, model: Loaded) =>
-  h.header.class("toolbar").children(
-    h.h1.children(subjectLabel(run)),
-    h.label.class("author").children(
-      texts.author,
-      h.input
-        .attrs({ type: "text", autocomplete: "name" })
-        .value(model.author)
-        .on("input", ({ value }) => ViewerMessage.UpdatedAuthor({ name: value }))
+const Discard = (h: H, texts: Texts) =>
+  h.div
+    .class("notice confirm")
+    .children(
+      h.p.attr("role", "alert").children(texts.discardQuestion),
+      h.div
+        .class("actions")
+        .children(
+          h.button.class("danger").attrs({ type: "button" }).on("click", ViewerMessage.ClickedDiscard()).children(texts.discard),
+          h.button.ref(KeepButton).attrs({ type: "button" }).on("click", ViewerMessage.ClickedKeep()).children(texts.keep)
+        )
+    )
+
+const copyButton = (h: H, target: typeof CopyTarget.Type, label: string, primary: boolean) =>
+  h.button
+    .class(primary && "primary")
+    .attrs({ type: "button" })
+    .on("click", ViewerMessage.ClickedCopy({ target }))
+    .children(label)
+
+export const TopBar = (h: H, texts: Texts, run: ReviewRun, model: Loaded) =>
+  h.header.class("top").children(
+    h.div.class("bar").children(
+      h.h1.ref(Title).attrs({ tabindex: "-1" }).children(subjectLabel(run)),
+      h.label.class("author").children(
+        texts.author,
+        h.input
+          .ref(AuthorBox)
+          .attrs({ type: "text", autocomplete: "name" })
+          .value(model.author)
+          .on("input", ({ value }) => ViewerMessage.UpdatedAuthor({ name: value }))
+      ),
+      h.div.class("actions").children(
+        copyButton(h, CopyTarget.Result(), texts.copy, model.unsaved),
+        copyButton(h, CopyTarget.Table(), texts.copyTable, false),
+        h.button
+          .ref(OpenAnotherButton)
+          .attrs({ type: "button" })
+          .on("click", ViewerMessage.ClickedOpenAnother())
+          .children(texts.openAnother),
+        h.span
+          .class("status")
+          .attr("role", "status")
+          .children(model.copy?.result === "copied" && !CopyTarget.is("Fix")(model.copy.target) ? texts.copied : "")
+      )
     ),
-    h.button
-      .attrs({ type: "button" })
-      .on("click", ViewerMessage.ClickedCopy({ target: CopyTarget.Result() }))
-      .children(texts.copy),
-    h.button
-      .attrs({ type: "button" })
-      .on("click", ViewerMessage.ClickedCopy({ target: CopyTarget.Table() }))
-      .children(texts.copyTable),
-    h.button.attrs({ type: "button" }).on("click", ViewerMessage.ClickedOpenAnother()).children(texts.openAnother),
-    model.copy?.result === "copied" && !CopyTarget.is("Fix")(model.copy.target) && h.span.attr("role", "status").children(texts.copied)
+    model.discarding && Discard(h, texts),
+    model.failure !== null && h.p.class("notice").attr("role", "alert").children(texts.respondFailed, Reason(h, model.failure)),
+    model.unsaved && !model.discarding && h.p.class("notice").attr("role", "status").children(texts.notSaved),
+    CopyFailed(h, texts, model)
   )

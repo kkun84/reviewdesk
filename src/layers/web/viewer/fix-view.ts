@@ -30,11 +30,12 @@ export const FixView = <M>(h: Html.H<M>, texts: Texts, run: ReviewRun, finding: 
         .children(
           fixDiff(artifactContents(run, finding.artifactIndex), lineSpan(finding.region), fix).map((line, at) => DiffLine(h, line, at))
         ),
-      h.div
-        .class("actions")
-        .children(
-          h.button.attrs({ type: "button" }).on("click", events.copy).children(texts.copyFix),
-          events.copied && h.span.attr("role", "status").children(texts.copied)
-        )
+      h.div.class("actions").children(
+        h.button.attrs({ type: "button" }).on("click", events.copy).children(texts.copyFix),
+        h.span
+          .class("status")
+          .attr("role", "status")
+          .children(events.copied ? texts.copied : "")
+      )
     )
 }

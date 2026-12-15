@@ -2,7 +2,7 @@ import * as fc from "fast-check"
 import { guidFromBytes } from "../../core/assemble.ts"
 import type { Fix } from "../../core/fix.ts"
 import { isWithin } from "../../core/paths.ts"
-import { sortChanges } from "../../core/review-run.ts"
+import { renderSarif, sortChanges } from "../../core/review-run.ts"
 import type {
   Artifact,
   CriterionDocument,
@@ -312,3 +312,5 @@ export const sampleRun: ReviewRun<DocumentedCriterion> = toRun({
     }
   ]
 })
+
+export const sampleSarif = renderSarif(sampleRun)
