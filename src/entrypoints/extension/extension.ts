@@ -22,7 +22,7 @@ export const activate = (context: vscode.ExtensionContext): void => {
     historyView(cache),
     watchWorkspaceFiles(comments.reanchor),
     watchHistory(() => void runtime.runPromise(loadRuns(cache).pipe(reportFailures("swarmReview.history")))),
-    ...[...commands(cache, context.extension.id), ...findingCommands(cache, comments), ...currentFileCommands(comments)].map((command) =>
+    ...[...commands(cache, context.extension.id), ...findingCommands(comments), ...currentFileCommands(comments)].map((command) =>
       command.register(runtime)
     )
   )
