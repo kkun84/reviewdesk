@@ -77,7 +77,7 @@ const FIX_LINES: ReadonlyArray<ReadonlyArray<string>> = [
   ["emoji 🙂 と結合文字 é"]
 ]
 
-export interface RawFix {
+interface RawFix {
   readonly description: string
   readonly lines: number
 }
