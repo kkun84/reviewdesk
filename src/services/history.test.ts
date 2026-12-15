@@ -9,22 +9,23 @@ import { FileAccessFailed, NotARun } from "./errors.ts"
 const failureOf = <A, E>(exit: Exit.Exit<A, E>): E | undefined =>
   Exit.isFailure(exit) ? Option.getOrUndefined(Cause.findErrorOption(exit.cause)) : undefined
 
-const RUN = ".review-history/2026-12-10_09-00-00_0001.sarif"
+const RUN = ".review-history/2026-12-10_09-00-00_0001.swarm-review.sarif"
 
 const files = {
   [RUN]: renderSarif(sampleRun),
-  ".review-history/2026-12-11_09-00-00_0002.sarif.tmp": "{",
-  ".review-history/2026-12-09_09-00-00_0003.sarif": "{",
-  ".review-history/2026-12-08_09-00-00_0004.sarif": "unreadable",
-  ".review-history/2026-12-07_09-00-00_0005.sarif": JSON.stringify({ runs: [{}] }),
-  ".review-history/2026-12-06_09-00-00_0006.sarif/x.sarif": renderSarif(sampleRun),
+  ".review-history/2026-12-11_09-00-00_0002.swarm-review.sarif.tmp": "{",
+  ".review-history/2026-12-09_09-00-00_0003.swarm-review.sarif": "{",
+  ".review-history/2026-12-08_09-00-00_0004.swarm-review.sarif": "unreadable",
+  ".review-history/2026-12-07_09-00-00_0005.swarm-review.sarif": JSON.stringify({ runs: [{}] }),
+  ".review-history/2026-12-06_09-00-00_0006.swarm-review.sarif/x.swarm-review.sarif": renderSarif(sampleRun),
+  ".review-history/2026-12-05_09-00-00_0007.sarif": renderSarif(sampleRun),
   ".review-history/stray.txt": "not a run",
-  "other/2026-12-01_00-00-00_0009.sarif": renderSarif(sampleRun),
+  "other/2026-12-01_00-00-00_0009.swarm-review.sarif": renderSarif(sampleRun),
   "secret.txt": "outside"
 }
 
 describe("listRuns", () => {
-  it.effect("履歴フォルダの直下の.sarifを新しい順に読み、読めない実行も挙げる", () =>
+  it.effect("履歴フォルダの直下の.swarm-review.sarifを新しい順に読み、読めない実行も挙げる", () =>
     Effect.gen(function* () {
       const runs = yield* listRuns()
       expect(runs.map((run) => [run.id, run.status])).toStrictEqual([
@@ -36,7 +37,7 @@ describe("listRuns", () => {
       expect(runs[0]).toMatchObject({ file: RUN, run: { kind: "paths" } })
       expect(runs[2]).toMatchObject({ reason: "test" })
       expect(runs[3]).toMatchObject({ reason: "runs[0].tool: オブジェクトではありません" })
-    }).pipe(Effect.provide(testLayer({ files, failingPaths: [".review-history/2026-12-08_09-00-00_0004.sarif"] })))
+    }).pipe(Effect.provide(testLayer({ files, failingPaths: [".review-history/2026-12-08_09-00-00_0004.swarm-review.sarif"] })))
   )
 
   it.effect("履歴フォルダの並びによらず、新しい順に並べる", () =>
@@ -51,10 +52,10 @@ describe("listRuns", () => {
       Effect.provide(
         testLayer({
           files: {
-            ".review-history/2026-12-10_09-00-00_0003.sarif": "{}",
-            ".review-history/2026-12-08_09-00-00_0001.sarif": "{}",
-            ".review-history/2026-12-11_09-00-00_0004.sarif": "{}",
-            ".review-history/2026-12-09_09-00-00_0002.sarif": "{}"
+            ".review-history/2026-12-10_09-00-00_0003.swarm-review.sarif": "{}",
+            ".review-history/2026-12-08_09-00-00_0001.swarm-review.sarif": "{}",
+            ".review-history/2026-12-11_09-00-00_0004.swarm-review.sarif": "{}",
+            ".review-history/2026-12-09_09-00-00_0002.swarm-review.sarif": "{}"
           }
         })
       )
@@ -74,11 +75,11 @@ describe("listRuns", () => {
       Effect.provide(
         testLayer({
           files: {
-            ".review-history/old-a.sarif": "{}",
-            ".review-history/old-b.sarif": "{}",
-            ".review-history/2026-12-11_17-12-00_0001.sarif": "{}",
-            ".review-history/renamed.sarif": renderSarif(sampleRun),
-            ".review-history/2026-12-11_17-14-00_0002.sarif": "{}"
+            ".review-history/old-a.swarm-review.sarif": "{}",
+            ".review-history/old-b.swarm-review.sarif": "{}",
+            ".review-history/2026-12-11_17-12-00_0001.swarm-review.sarif": "{}",
+            ".review-history/renamed.swarm-review.sarif": renderSarif(sampleRun),
+            ".review-history/2026-12-11_17-14-00_0002.swarm-review.sarif": "{}"
           }
         })
       )
@@ -87,7 +88,9 @@ describe("listRuns", () => {
 
   it.effect("設定の履歴フォルダを読む", () =>
     Effect.gen(function* () {
-      expect((yield* listRuns()).map((run) => [run.file, run.status])).toStrictEqual([["other/2026-12-01_00-00-00_0009.sarif", "complete"]])
+      expect((yield* listRuns()).map((run) => [run.file, run.status])).toStrictEqual([
+        ["other/2026-12-01_00-00-00_0009.swarm-review.sarif", "complete"]
+      ])
     }).pipe(Effect.provide(testLayer({ files, settings: { historyFolder: "other" } })))
   )
 
@@ -121,7 +124,14 @@ describe("deleteRun", () => {
 
   it.effect("履歴フォルダの直下の結果でなければ、何も消さない", () =>
     Effect.gen(function* () {
-      for (const file of ["", "src", ".review-history", ".review-history/stray.txt", "other/2026-12-01_00-00-00_0009.sarif"]) {
+      for (const file of [
+        "",
+        "src",
+        ".review-history",
+        ".review-history/stray.txt",
+        ".review-history/2026-12-05_09-00-00_0007.sarif",
+        "other/2026-12-01_00-00-00_0009.swarm-review.sarif"
+      ]) {
         expect(failureOf(yield* Effect.exit(deleteRun(file, { trash: false })))).toBeInstanceOf(NotARun)
       }
 
@@ -143,11 +153,12 @@ describe("checkRun", () => {
     "secret.txt",
     ".review-history",
     ".review-history/stray.txt",
-    ".review-history/../other/2026-12-01_00-00-00_0009.sarif",
-    "other/2026-12-01_00-00-00_0009.sarif",
-    ".review-history/2026-12-11_09-00-00_0002.sarif.tmp",
-    ".review-history/.sarif",
-    ".review-history/2026-12-06_09-00-00_0006.sarif/x.sarif"
+    ".review-history/2026-12-05_09-00-00_0007.sarif",
+    ".review-history/../other/2026-12-01_00-00-00_0009.swarm-review.sarif",
+    "other/2026-12-01_00-00-00_0009.swarm-review.sarif",
+    ".review-history/2026-12-11_09-00-00_0002.swarm-review.sarif.tmp",
+    ".review-history/.swarm-review.sarif",
+    ".review-history/2026-12-06_09-00-00_0006.swarm-review.sarif/x.swarm-review.sarif"
   ])("履歴フォルダの直下の結果でないもの(%s)は通さない", (file) =>
     Effect.gen(function* () {
       expect(failureOf(yield* Effect.exit(checkRun(file)))).toStrictEqual(new NotARun({ file }))

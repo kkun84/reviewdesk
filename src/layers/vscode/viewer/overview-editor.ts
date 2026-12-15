@@ -1,0 +1,79 @@
+import { randomBytes } from "node:crypto"
+import * as vscode from "vscode"
+import { Effect, Schema } from "effect"
+import { filesWithFindings } from "../../../core/run-view.ts"
+import { openTarget, OVERVIEW_VIEW_TYPE } from "./open.ts"
+import { loadResultUri } from "./result-uri.ts"
+import type { RunCache } from "./run-cache.ts"
+import { firstLine, overviewHtml } from "./run-overview.ts"
+import { watchResultFile } from "./watch.ts"
+
+const isOpenFileMessage = Schema.is(Schema.Struct({ file: Schema.Finite }))
+
+export const overviewEditor = (cache: RunCache): vscode.Disposable => {
+  const load = async (uri: vscode.Uri): Promise<void> => {
+    cache.put(uri.toString(), await Effect.runPromise(loadResultUri(uri)))
+  }
+
+  const provider: vscode.CustomReadonlyEditorProvider = {
+    openCustomDocument: async (uri) => {
+      await load(uri)
+
+      const watcher = watchResultFile(uri, () => {
+        void load(uri)
+      })
+
+      return {
+        uri,
+        dispose: () => {
+          watcher.dispose()
+        }
+      }
+    },
+    resolveCustomEditor: async (document, webviewPanel) => {
+      const source = document.uri.toString()
+      const nonce = randomBytes(16).toString("hex")
+      let rendered = ""
+      webviewPanel.webview.options = { enableScripts: true, localResourceRoots: [] }
+
+      const render = async (): Promise<void> => {
+        const entry = cache.entry(source) ?? (await Effect.runPromise(loadResultUri(document.uri)))
+        const html = overviewHtml(entry, nonce)
+
+        if (html !== rendered) {
+          rendered = html
+          webviewPanel.webview.html = html
+        }
+      }
+
+      await render()
+
+      const subscription = cache.onDidChange(() => {
+        void render()
+      })
+
+      const messages = webviewPanel.webview.onDidReceiveMessage((raw) => {
+        const received: unknown = raw
+
+        if (!isOpenFileMessage(received)) return
+
+        const run = cache.run(source)
+        const file = run === undefined ? undefined : filesWithFindings(run)[received.file]
+
+        if (run !== undefined && file !== undefined) {
+          void openTarget(run, { source, artifact: file.artifact, pair: file.pair, line: firstLine(file) })
+        }
+      })
+
+      webviewPanel.onDidDispose(() => {
+        subscription.dispose()
+        messages.dispose()
+      })
+    }
+  }
+
+  return vscode.window.registerCustomEditorProvider(OVERVIEW_VIEW_TYPE, provider, {
+    webviewOptions: { enableFindWidget: true },
+    supportsMultipleEditorsPerDocument: true
+  })
+}

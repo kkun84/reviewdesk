@@ -15,6 +15,7 @@
   "command.openCurrent.title": "今のファイルで開く",
   "command.copyRun.title": "結果をコピー",
   "command.importRun.title": "クリップボードから返信を取り込む",
+  "customEditor.overview.displayName": "レビューの概要",
   "viewContainer.title": "Swarm Review",
   "view.history.name": "レビュー履歴",
   "view.history.welcome": "まだレビューがありません。\nチャットで/swarm-reviewを送ると、全ての観点で並列にレビューします。結果は履歴フォルダに保存され、ここに表示されます。",

@@ -1,13 +1,23 @@
 import * as vscode from "vscode"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import { localTimeLabel } from "../../../core/local-time.ts"
-import type { RunEntry } from "../../../services/history.ts"
-import { artifactLocation, fileUri, overviewUri, pairLocations, type RunRef } from "./document-uri.ts"
-import { overviewTitle } from "./run-overview.ts"
+import { artifactLocation, fileUri, pairLocations } from "./document-uri.ts"
 
-interface OpenTarget extends RunRef {
+export const OVERVIEW_VIEW_TYPE = "swarmReview.overview"
+
+interface OpenTarget {
+  readonly source: string
   readonly artifact?: number | undefined
   readonly pair?: number | undefined
+  readonly line?: number | undefined
+}
+
+const showOptions = (line: number | undefined): vscode.TextDocumentShowOptions => {
+  if (line === undefined) return { preview: true }
+
+  const at = Math.max(0, line - 1)
+
+  return { preview: true, selection: new vscode.Range(at, 0, at, 0) }
 }
 
 const openArtifact = async (run: ReviewRun, target: OpenTarget, at: number): Promise<boolean> => {
@@ -17,7 +27,7 @@ const openArtifact = async (run: ReviewRun, target: OpenTarget, at: number): Pro
     return false
   }
 
-  await vscode.window.showTextDocument(fileUri(target, location), { preview: true })
+  await vscode.window.showTextDocument(fileUri(target.source, location), showOptions(target.line))
 
   return true
 }
@@ -32,10 +42,10 @@ const openPair = async (run: ReviewRun, target: OpenTarget, at: number): Promise
   const { before, after } = pairLocations(run, pair)
   await vscode.commands.executeCommand(
     "vscode.diff",
-    fileUri(target, before),
-    fileUri(target, after),
+    fileUri(target.source, before),
+    fileUri(target.source, after),
     vscode.l10n.t("{0} (review {1})", after.path, localTimeLabel(new Date(run.startTime))),
-    { preview: true }
+    showOptions(target.line)
   )
 
   return true
@@ -49,6 +59,6 @@ export const openTarget = (run: ReviewRun, target: OpenTarget): Promise<boolean>
   return openPair(run, target, target.pair)
 }
 
-export const openOverview = async (run: RunRef, entry: RunEntry): Promise<void> => {
-  await vscode.commands.executeCommand("markdown.showPreview", overviewUri(run, overviewTitle(entry)), undefined, { locked: true })
+export const openOverview = async (uri: vscode.Uri): Promise<void> => {
+  await vscode.commands.executeCommand("vscode.openWith", uri, OVERVIEW_VIEW_TYPE, { preview: true })
 }

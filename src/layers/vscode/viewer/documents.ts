@@ -1,11 +1,12 @@
 import * as vscode from "vscode"
+import { Effect } from "effect"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents } from "../../../core/run-view.ts"
-import type { RunEntry } from "../../../services/history.ts"
 import { parseDocumentUri, resolveLocation, runLocations, SCHEME, type DocumentRef } from "./document-uri.ts"
 import { findingComments, type FindingComments } from "./finding-comments.ts"
+import { overviewEditor } from "./overview-editor.ts"
+import { loadResultUri } from "./result-uri.ts"
 import type { RunCache } from "./run-cache.ts"
-import { overviewMarkdown, overviewTitle } from "./run-overview.ts"
 
 type Node =
   | { readonly type: vscode.FileType.File; readonly contents: string }
@@ -14,8 +15,6 @@ type Node =
 const file = (contents: string): Node => ({ type: vscode.FileType.File, contents })
 
 const directory = (entries: ReadonlyArray<[string, vscode.FileType]>): Node => ({ type: vscode.FileType.Directory, entries })
-
-const overviewName = (entry: RunEntry): string => `${overviewTitle(entry)}.md`
 
 const childrenUnder = (paths: ReadonlyArray<string>, prefix: string): ReadonlyArray<[string, vscode.FileType]> => {
   const start = prefix === "" ? "" : `${prefix}/`
@@ -33,9 +32,6 @@ const childrenUnder = (paths: ReadonlyArray<string>, prefix: string): ReadonlyAr
 
 const runPaths = (run: ReviewRun): ReadonlyArray<string> => runLocations(run).map((location) => `${location.segment}/${location.path}`)
 
-const runNode = (entry: RunEntry): Node =>
-  directory([[overviewName(entry), vscode.FileType.File], ...(entry.status === "complete" ? childrenUnder(runPaths(entry.run), "") : [])])
-
 const fileNode = (run: ReviewRun, ref: Extract<DocumentRef, { kind: "file" }>): Node | undefined => {
   const at = resolveLocation(run, ref)
 
@@ -46,25 +42,20 @@ const fileNode = (run: ReviewRun, ref: Extract<DocumentRef, { kind: "file" }>): 
   return entries.length === 0 ? undefined : directory(entries)
 }
 
-const nodeOf = (cache: RunCache, ref: DocumentRef): Node | undefined => {
-  switch (ref.kind) {
-    case "folder":
-      return directory(cache.runs(ref.folder).map((entry): [string, vscode.FileType] => [entry.id, vscode.FileType.Directory]))
-    case "run": {
-      const entry = cache.entry(ref.folder, ref.id)
-
-      return entry === undefined ? undefined : runNode(entry)
-    }
-
-    case "overview":
-      return file(overviewMarkdown(ref, cache.entry(ref.folder, ref.id)))
-    case "file":
-      break
+const ensureRun = async (cache: RunCache, source: string): Promise<ReviewRun | undefined> => {
+  if (cache.entry(source) === undefined) {
+    cache.put(source, await Effect.runPromise(loadResultUri(vscode.Uri.parse(source))))
   }
 
-  const run = cache.run(ref.folder, ref.id)
+  return cache.run(source)
+}
 
-  return run === undefined ? undefined : fileNode(run, ref)
+const nodeOf = async (cache: RunCache, ref: DocumentRef): Promise<Node | undefined> => {
+  const run = await ensureRun(cache, ref.source)
+
+  if (run === undefined) return undefined
+
+  return ref.kind === "root" ? directory(childrenUnder(runPaths(run), "")) : fileNode(run, ref)
 }
 
 const encoder = new TextEncoder()
@@ -92,9 +83,9 @@ export const reviewDocuments = (cache: RunCache): ReviewDocuments => {
     )
   })
 
-  const lookup = (uri: vscode.Uri): Node => {
+  const lookup = async (uri: vscode.Uri): Promise<Node> => {
     const ref = parseDocumentUri(uri)
-    const node = ref === undefined ? undefined : nodeOf(cache, ref)
+    const node = ref === undefined ? undefined : await nodeOf(cache, ref)
 
     if (node === undefined) throw vscode.FileSystemError.FileNotFound(uri)
 
@@ -104,8 +95,8 @@ export const reviewDocuments = (cache: RunCache): ReviewDocuments => {
   const provider: vscode.FileSystemProvider = {
     onDidChangeFile: changed.event,
     watch: () => vscode.Disposable.from(),
-    stat: (uri) => {
-      const node = lookup(uri)
+    stat: async (uri) => {
+      const node = await lookup(uri)
 
       return {
         type: node.type,
@@ -115,15 +106,15 @@ export const reviewDocuments = (cache: RunCache): ReviewDocuments => {
         permissions: vscode.FilePermission.Readonly
       }
     },
-    readDirectory: (uri) => {
-      const node = lookup(uri)
+    readDirectory: async (uri) => {
+      const node = await lookup(uri)
 
       if (node.type !== vscode.FileType.Directory) throw vscode.FileSystemError.FileNotADirectory(uri)
 
       return [...node.entries]
     },
     readFile: async (uri) => {
-      const node = lookup(uri)
+      const node = await lookup(uri)
 
       if (node.type !== vscode.FileType.File) throw vscode.FileSystemError.FileIsADirectory(uri)
 
@@ -140,6 +131,7 @@ export const reviewDocuments = (cache: RunCache): ReviewDocuments => {
   return {
     disposable: vscode.Disposable.from(
       vscode.workspace.registerFileSystemProvider(SCHEME, provider, { isCaseSensitive: true, isReadonly: true }),
+      overviewEditor(cache),
       subscription,
       changed,
       comments.disposable

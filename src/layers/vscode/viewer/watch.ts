@@ -1,4 +1,5 @@
 import * as vscode from "vscode"
+import { baseName } from "../../../core/paths.ts"
 import { RESULT_EXTENSION } from "../../../core/review-run.ts"
 import { historyFolderOf } from "../settings.ts"
 import { workspaceFolders } from "../workspace.ts"
@@ -54,9 +55,9 @@ export const watchHistory = (reload: () => void): vscode.Disposable => {
   })
 }
 
-export const watchWorkspaceFiles = (changed: () => void): vscode.Disposable => {
+const watchPattern = (pattern: vscode.GlobPattern, changed: () => void): vscode.Disposable => {
   let timer: ReturnType<typeof setTimeout> | undefined
-  const watcher = vscode.workspace.createFileSystemWatcher("**/*")
+  const watcher = vscode.workspace.createFileSystemWatcher(pattern)
 
   const schedule = (): void => {
     clearTimeout(timer)
@@ -69,3 +70,8 @@ export const watchWorkspaceFiles = (changed: () => void): vscode.Disposable => {
     }
   })
 }
+
+export const watchWorkspaceFiles = (changed: () => void): vscode.Disposable => watchPattern("**/*", changed)
+
+export const watchResultFile = (uri: vscode.Uri, changed: () => void): vscode.Disposable =>
+  watchPattern(new vscode.RelativePattern(vscode.Uri.joinPath(uri, ".."), baseName(uri.path)), changed)

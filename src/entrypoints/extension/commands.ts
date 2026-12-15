@@ -58,13 +58,13 @@ export const defineCommand = <A>(id: string, args: Schema.Codec<A>, run: (args: 
 })
 
 const OpenArgs = Schema.Struct({
-  folder: Schema.String,
-  id: Schema.String,
+  source: Schema.String,
   artifact: Schema.optional(Schema.Finite),
-  pair: Schema.optional(Schema.Finite)
+  pair: Schema.optional(Schema.Finite),
+  line: Schema.optional(Schema.Finite)
 })
 
-const RunArgs = Schema.Struct({ folder: Schema.String, id: Schema.String })
+const RunArgs = Schema.Struct({ folder: Schema.String, file: Schema.String })
 
 export const RunNodeArgs = Schema.Struct({
   kind: Schema.Literal("run"),
@@ -77,12 +77,12 @@ export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Co
     Effect.promise(() => Promise.resolve(vscode.commands.executeCommand("workbench.action.openSettings", `@ext:${extensionId}`)))
   ),
   defineCommand("swarmReview.open", OpenArgs, (target) =>
-    Effect.fromNullishOr(cache.run(target.folder, target.id)).pipe(
-      Effect.mapError(() => new NotARun({ file: target.id })),
+    Effect.fromNullishOr(cache.run(target.source)).pipe(
+      Effect.mapError(() => new NotARun({ file: target.source })),
       Effect.flatMap((run) =>
         Effect.tryPromise({
           try: () => openTarget(run, target),
-          catch: (error) => new FileAccessFailed({ path: target.id, detail: String(error) })
+          catch: (error) => new FileAccessFailed({ path: target.source, detail: String(error) })
         })
       ),
       Effect.filterOrFail(
@@ -91,11 +91,15 @@ export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Co
       )
     )
   ),
-  defineCommand("swarmReview.openRun", RunArgs, (run) =>
-    Effect.fromNullishOr(cache.entry(run.folder, run.id)).pipe(
-      Effect.mapError(() => new NotARun({ file: run.id })),
-      Effect.flatMap((entry) => Effect.promise(() => openOverview(run, entry)))
-    )
+  defineCommand("swarmReview.openRun", RunArgs, ({ folder, file }) =>
+    Effect.gen(function* () {
+      const checked = yield* inFolder(folder)(checkRun(file))
+      const root = yield* findFolder(folder)
+      yield* Effect.tryPromise({
+        try: () => openOverview(resolveIn(root.uri, checked)),
+        catch: (error) => new FileAccessFailed({ path: checked, detail: String(error) })
+      })
+    })
   ),
   defineCommand("swarmReview.deleteRun", RunNodeArgs, ({ folder, entry }) => confirmAndDeleteRun(folder.key, entry)),
   defineCommand("swarmReview.revealRun", RunNodeArgs, ({ folder, entry }) =>

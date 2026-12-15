@@ -109,7 +109,7 @@ describe("beginRun の実行ID", () => {
       yield* TestClock.setTime(START)
       const result = yield* beginRun(options({}))
       expect(result.manifest.runId).toBe("2026-12-11_17-13-00_0203")
-    }).pipe(Effect.provide(testLayer({ files: { ...workspace, [`.review-history/${RUN_ID}.sarif`]: "{}" } })))
+    }).pipe(Effect.provide(testLayer({ files: { ...workspace, [`.review-history/${RUN_ID}.swarm-review.sarif`]: "{}" } })))
   )
 
   it.effect("実行IDを何度作り直しても空きが無ければ、あきらめて失敗する", () =>
@@ -118,7 +118,7 @@ describe("beginRun の実行ID", () => {
       const failed = yield* Effect.exit(beginRun(options({})))
       expect(failureOf(failed)).toBeInstanceOf(FileAccessFailed)
       expect(failureOf(failed)).toMatchObject({ path: ".review-history" })
-    }).pipe(Effect.provide(testLayer({ files: { ...workspace, [`.review-history/${RUN_ID}.sarif`]: "{}" }, entropy: [0, 1] })))
+    }).pipe(Effect.provide(testLayer({ files: { ...workspace, [`.review-history/${RUN_ID}.swarm-review.sarif`]: "{}" }, entropy: [0, 1] })))
   )
 })
 
@@ -180,7 +180,7 @@ describe("beginRun の観点とパスの検証", () => {
 const runOf = (attempt: number): string => `2026-12-11_17-13-00_${(2 * attempt * 256 + 2 * attempt + 1).toString(16).padStart(4, "0")}`
 
 const occupied = (count: number): TestOptions["files"] =>
-  Object.fromEntries(Array.from({ length: count }, (_, attempt) => [`.review-history/${runOf(attempt)}.sarif`, "{}"]))
+  Object.fromEntries(Array.from({ length: count }, (_, attempt) => [`.review-history/${runOf(attempt)}.swarm-review.sarif`, "{}"]))
 
 describe("beginRun の実行IDの作り直し", () => {
   it.effect("実行IDは16回まで作り直し、16回とも埋まっていればあきらめる", () =>

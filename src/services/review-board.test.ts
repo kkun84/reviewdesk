@@ -8,7 +8,7 @@ import { DraftReviewExists, InvalidResultFile, NotPostable, ReviewBoardRequestFa
 import type { ApiReply } from "./ports.ts"
 import { postToReviewBoard } from "./review-board.ts"
 
-const RESULT = ".review-history/2026-12-13_07-35-03_e688.sarif"
+const RESULT = ".review-history/2026-12-13_07-35-03_e688.swarm-review.sarif"
 const AFTER = "int a;\nint b;\n"
 
 const run = (findings: ReadonlyArray<Finding>): ReviewRun<DocumentedCriterion> => ({

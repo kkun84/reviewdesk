@@ -247,10 +247,6 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/result-file.ts:67:38 \"exportTable\" -> \"\""
   },
-  "2bletsuvnvc": {
-    "reason": "ASCIIの文字のクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
-    "where": "src/core/markdown.ts:3:27 /[!-/:-@[-`{-~]/gu -> /[!-/:-@[-`{-~]/g"
-  },
   "2c202ib1r4u": {
     "reason": "添字が長さと等しい時は空の文字列として読み、ファイルの見出しにもハンクの見出しにも当たらずに抜けるので、結果は変わらない",
     "where": "src/core/patch.ts:163:10 at < lines.length -> at <= lines.length"
@@ -286,10 +282,6 @@
   "47i8h1iqj9": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/history.ts:68:35 \"checkRun\" -> \"\""
-  },
-  "665rs0jiru": {
-    "reason": "ASCIIの文字だけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
-    "where": "src/core/markdown.ts:1:20 /\\r\\n|\\r|\\n/gu -> /\\r\\n|\\r|\\n/g"
   },
   "6e0g09bdpy": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",

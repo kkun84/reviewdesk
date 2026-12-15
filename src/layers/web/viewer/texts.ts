@@ -48,7 +48,7 @@ export interface Texts {
 export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
   ja: {
     title: "swarm-reviewの結果",
-    intro: "結果ファイル(.review-history/<実行ID>.sarif)の中身を貼り付けてください。",
+    intro: "結果ファイル(.review-history/<実行ID>.swarm-review.sarif)の中身を貼り付けてください。",
     pasteLabel: "レビュー結果を貼り付ける",
     showPasted: "表示する",
     invalid: (reason) => `swarm-reviewの結果として読めません: ${reason}`,
@@ -88,7 +88,7 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
   },
   en: {
     title: "swarm-review results",
-    intro: "Paste the contents of a result file (.review-history/<run ID>.sarif).",
+    intro: "Paste the contents of a result file (.review-history/<run ID>.swarm-review.sarif).",
     pasteLabel: "Paste Review Result",
     showPasted: "Show",
     invalid: (reason) => `This is not a swarm-review result: ${reason}`,
