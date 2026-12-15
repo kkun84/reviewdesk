@@ -48,6 +48,10 @@ const diffRun = (findings: ReadonlyArray<Finding>): ReviewRun => ({
   diff: {
     before: { revision: { repositoryUri: "svn://example/repo", revisionId: "10" } },
     after: { workingTree: "" },
+    changes: [
+      { status: "modified", before: "src/a.c", after: "src/a.c" },
+      { status: "added", before: null, after: "src/b.c" }
+    ],
     pairs: [
       { status: "modified", before: 0, after: 1 },
       { status: "added", before: null, after: 2 }
@@ -175,7 +179,7 @@ describe("commentTargets", () => {
   })
 
   it("パスのレビューの結果は投稿しない", () => {
-    expect(commentTargets({ ...record, findings: [], kind: "paths", targets: [] }, SVN, FILES)).toStrictEqual({
+    expect(commentTargets({ ...record, findings: [], kind: "paths", targets: [], files: [] }, SVN, FILES)).toStrictEqual({
       ok: false,
       errors: ["差分のレビューの結果ではありません。Review Boardには、差分のレビューの結果だけを投稿できます"]
     })

@@ -206,6 +206,8 @@ const PREVIOUS: ReadonlyArray<Key> = ["runs", 0, "artifacts", 1, "properties", "
 
 const REPOSITORY = "https://github.com/example/app.git"
 
+const RAW_DIFF: RawRun = { kind: "diff", successful: true, criteria: ["naming"], files: ["a.c"], statuses: ["modified"], findings: [] }
+
 const diffRun = (statuses: ReadonlyArray<RawStatus>, findings: RawRun["findings"] = []) =>
   toRun({
     kind: "diff",
@@ -245,25 +247,32 @@ describe("toSarif", () => {
     expect(result).not.toHaveProperty("properties")
   })
 
-  it("パスのレビューでは、対象のフォルダにだけdirectoryの役割を付け、実行のpropertiesは書かない", () => {
+  it("パスのレビューでは、レビューしたファイルと対象にanalysisTargetを、対象のフォルダにだけdirectoryを付け、実行のpropertiesは書かない", () => {
     const written = toRun({
       kind: "paths",
       successful: true,
       criteria: ["naming"],
       files: ["README.md", "src/app/main.c", "b.c"],
+      listed: [{ path: "src/clean.c", status: "modified" }],
       findings: [finding(2)]
     })
 
     assert(written.kind === "paths")
-    const run: ReviewRun<DocumentedCriterion> = { ...written, targets: [...written.targets, { path: "docs/guide.md", directory: false }] }
+
+    const run: ReviewRun<DocumentedCriterion> = {
+      ...written,
+      targets: [...written.targets, { path: "docs/guide.md", directory: false }],
+      files: [...written.files, "docs/guide.md"]
+    }
 
     const [sarifRun] = toSarif(run).runs
-    expect(sarifRun?.artifacts.map((artifact) => [artifact.location.uri, artifact.roles])).toStrictEqual([
-      ["README.md", ["analysisTarget"]],
-      ["src/app/main.c", ["analysisTarget"]],
-      ["b.c", ["resultFile"]],
-      ["src", ["analysisTarget", "directory"]],
-      ["docs/guide.md", ["analysisTarget"]]
+    expect(sarifRun?.artifacts.map((artifact) => [artifact.location.uri, artifact.roles, "contents" in artifact])).toStrictEqual([
+      ["README.md", ["analysisTarget"], true],
+      ["src/app/main.c", ["analysisTarget"], true],
+      ["b.c", ["resultFile"], true],
+      ["docs/guide.md", ["analysisTarget"], false],
+      ["src", ["analysisTarget", "directory"], false],
+      ["src/clean.c", ["analysisTarget"], false]
     ])
     expect(sarifRun).not.toHaveProperty("properties")
   })
@@ -475,6 +484,83 @@ describe("parseSarif", () => {
     assert(parsed.ok)
     assert(parsed.run.kind === "diff")
     expect(parsed.run.diff.before).not.toHaveProperty("label")
+  })
+})
+
+describe("レビューしたファイル", () => {
+  it("スナップショットの無い変更も、中身を持たないanalysisTargetの要素に書き、削除したファイルは変更前の側に書く", () => {
+    const run = toRun({
+      kind: "diff",
+      successful: true,
+      criteria: ["naming"],
+      files: ["a.c"],
+      statuses: ["modified"],
+      listed: [
+        { path: "add.c", status: "added" },
+        { path: "copy.c", status: "copied" },
+        { path: "gone.c", status: "deleted" },
+        { path: "mod.c", status: "modified" },
+        { path: "move.c", status: "renamed" }
+      ],
+      findings: []
+    })
+
+    expect(toSarif(run).runs[0]?.artifacts.slice(2)).toStrictEqual([
+      { location: { uri: "add.c", uriBaseId: "AFTER" }, roles: ["analysisTarget", "added"] },
+      {
+        location: { uri: "copy.c", uriBaseId: "AFTER" },
+        roles: ["analysisTarget", "added"],
+        properties: { reviewRun: { previous: { uri: "old/copy.c", uriBaseId: "BEFORE" } } }
+      },
+      { location: { uri: "gone.c", uriBaseId: "BEFORE" }, roles: ["analysisTarget", "deleted"] },
+      {
+        location: { uri: "mod.c", uriBaseId: "AFTER" },
+        roles: ["analysisTarget", "modified"],
+        properties: { reviewRun: { previous: { uri: "mod.c", uriBaseId: "BEFORE" } } }
+      },
+      {
+        location: { uri: "move.c", uriBaseId: "AFTER" },
+        roles: ["analysisTarget", "renamed"],
+        properties: { reviewRun: { previous: { uri: "old/move.c", uriBaseId: "BEFORE" } } }
+      }
+    ])
+  })
+
+  it("パスのレビューでレビューしたファイルを、directoryの無いanalysisTargetの要素から、中身の有無によらず読む", () => {
+    const run = toRun({
+      kind: "paths",
+      successful: true,
+      criteria: ["naming"],
+      files: ["README.md", "src/app/main.c", "b.c"],
+      listed: [{ path: "src/clean.c", status: "modified" }],
+      findings: []
+    })
+
+    expect(parseSarif(renderSarif(run))).toMatchObject({ ok: true, run: { files: ["README.md", "src/app/main.c", "src/clean.c"] } })
+  })
+
+  it("差分の変更の一覧を、スナップショットのある変更と無い変更の両方から、パスの順に読む", () => {
+    const run = toRun({
+      kind: "diff",
+      successful: true,
+      criteria: ["naming"],
+      files: ["b.c", "d.c"],
+      statuses: ["renamed", "unchanged"],
+      listed: [
+        { path: "c.c", status: "deleted" },
+        { path: "a.c", status: "copied" }
+      ],
+      findings: []
+    })
+
+    const parsed = parseSarif(renderSarif(run))
+    assert(parsed.ok)
+    assert(parsed.run.kind === "diff")
+    expect(parsed.run.diff.changes).toStrictEqual([
+      { status: "copied", before: "old/a.c", after: "a.c" },
+      { status: "renamed", before: "old/b.c", after: "b.c" },
+      { status: "deleted", before: "c.c", after: null }
+    ])
   })
 })
 
@@ -695,6 +781,31 @@ describe("parseSarif の拒む形", () => {
     expect([edited(diff, PREVIOUS, DELETE), edited(diff, [...PREVIOUS, "index"], 7)]).toStrictEqual([
       { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous: modifiedなのにありません" },
       { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.index: artifactsの範囲の外です" }
+    ])
+  })
+
+  it("差分で、スナップショットの組でindexの無いprevious、BEFORE以外を指すprevious、変更の種類の無いレビューしたファイルを拒む", () => {
+    const diff = diffRun(["modified"])
+    const deleted = toRun({ ...RAW_DIFF, listed: [{ path: "gone.c", status: "deleted" }] })
+
+    expect([
+      edited(diff, [...PREVIOUS, "index"], DELETE),
+      edited(diff, [...PREVIOUS, "uriBaseId"], "AFTER"),
+      edited(diff, [...PREVIOUS, "uri"], "../a.c"),
+      edited(diff, [...PREVIOUS, "uriBaseId"], 1),
+      edited(diff, [...PREVIOUS, "uri"], ""),
+      edited(diff, [...PREVIOUS, "uri"], "%E0"),
+      edited(diff, ["runs", 0, "artifacts", 1, "roles"], ["analysisTarget"]),
+      edited(deleted, ["runs", 0, "artifacts", 2, "roles"], ["analysisTarget"])
+    ]).toStrictEqual([
+      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.index: 0以上の整数ではありません" },
+      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.uriBaseId: BEFOREではありません(AFTER)" },
+      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.uri: BEFOREの中を指す相対パスではありません(../a.c)" },
+      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.uriBaseId: 文字列ではありません" },
+      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.uri: 空の文字列です" },
+      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.uri: パーセントエンコードを戻せません(%E0)" },
+      { ok: false, reason: "runs[0].artifacts[1].roles: 変更の種類がありません" },
+      { ok: false, reason: "runs[0].artifacts[2].roles: 変更前のファイルなのにdeletedがありません" }
     ])
   })
 })

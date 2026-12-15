@@ -114,25 +114,59 @@ const canOpen = (run: ReviewRun, file: FileFindings): boolean => {
 export const firstLine = (file: FileFindings): number | undefined =>
   file.findings.length === 0 ? undefined : Math.min(...file.findings.map((finding) => finding.region.startLine))
 
-const fileCell = (run: ReviewRun, file: FileFindings, at: number): string => {
-  const label = escapeHtml(file.from === undefined ? file.path : `${file.path} ← ${file.from}`)
+const fileLabel = (file: { readonly path: string; readonly from?: string }): string =>
+  escapeHtml(file.from === undefined ? file.path : `${file.path} ← ${file.from}`)
 
-  return canOpen(run, file) ? `<a href="#" data-file="${at}">${label}</a>` : label
+const fileLink = (overview: RunOverview, run: ReviewRun, at: number | undefined, label: string): string => {
+  const file = at === undefined ? undefined : overview.files[at]
+
+  return file !== undefined && canOpen(run, file) ? `<a href="#" data-file="${at}">${label}</a>` : label
 }
 
-const filesSection = (overview: RunOverview, run: ReviewRun): string => {
-  if (overview.files.length === 0) return ""
+const changeHeader = (overview: RunOverview): ReadonlyArray<string> => (overview.kind === "diff" ? [vscode.l10n.t("Change")] : [])
 
-  const withChange = overview.kind === "diff"
-  const header = [vscode.l10n.t("File"), ...(withChange ? [vscode.l10n.t("Change")] : []), vscode.l10n.t("Findings")]
+const changeCell = (overview: RunOverview, status: DiffStatus | undefined): ReadonlyArray<string> =>
+  overview.kind === "diff" ? [status === undefined ? "" : escapeHtml(statusLabel(status))] : []
 
-  return `<h2>${escapeHtml(vscode.l10n.t("Files with findings"))}</h2>${htmlTable(
+const findingsCell = (count: number): string =>
+  count === 0 ? `<span class="clean">✓ ${escapeHtml(vscode.l10n.t("No findings"))}</span>` : String(count)
+
+const reviewedSection = (overview: RunOverview, run: ReviewRun): string => {
+  const clean = overview.reviewed.filter((file) => file.findings === 0).length
+  const header = [vscode.l10n.t("File"), ...changeHeader(overview), vscode.l10n.t("Findings")]
+
+  const summaryLine = `<p>${escapeHtml(
+    vscode.l10n.t("{0} files ({1} with findings, {2} without findings)", overview.reviewed.length, overview.reviewed.length - clean, clean)
+  )}</p>`
+
+  return `<h2>${escapeHtml(vscode.l10n.t("Reviewed files"))}</h2>${summaryLine}${
+    overview.reviewed.length === 0
+      ? ""
+      : htmlTable(
+          header.map((cell) => escapeHtml(cell)),
+          overview.reviewed.map((file) => [
+            fileLink(overview, run, file.file, fileLabel(file)),
+            ...changeCell(overview, file.status),
+            findingsCell(file.findings)
+          ])
+        )
+  }`
+}
+
+const unreviewedSection = (overview: RunOverview, run: ReviewRun): string => {
+  if (overview.unreviewed.length === 0) return ""
+
+  const header = [vscode.l10n.t("File"), ...changeHeader(overview), vscode.l10n.t("Findings")]
+
+  return `<h2>${escapeHtml(vscode.l10n.t("Other files with findings"))}</h2>${htmlTable(
     header.map((cell) => escapeHtml(cell)),
-    overview.files.map((file, at) => [
-      fileCell(run, file, at),
-      ...(withChange ? [file.status === undefined ? "" : escapeHtml(statusLabel(file.status))] : []),
-      String(file.findings.length)
-    ])
+    overview.unreviewed.flatMap((at) => {
+      const file = overview.files[at]
+
+      return file === undefined
+        ? []
+        : [[fileLink(overview, run, at, fileLabel(file)), ...changeCell(overview, file.status), String(file.findings.length)]]
+    })
   )}`
 }
 
@@ -155,7 +189,8 @@ const completeBody = (run: ReviewRun, file: string): string => {
     facts(overview, file),
     scopeSection(overview.scope),
     findingsSection(overview),
-    filesSection(overview, run),
+    reviewedSection(overview, run),
+    unreviewedSection(overview, run),
     criteriaSection(overview)
   ].join("")
 }
@@ -169,7 +204,7 @@ const invalidBody = (entry: Extract<RunEntry, { status: "invalid" }>): string =>
   ].join("")
 
 const STYLE =
-  "body{max-width:960px;margin:0 auto;padding:16px 24px 32px;color:var(--vscode-editor-foreground);background:var(--vscode-editor-background);font:var(--vscode-font-size)/1.6 var(--vscode-font-family)}h1,h2{font-weight:600;line-height:1.3;border-bottom:1px solid var(--vscode-panel-border);padding-bottom:4px}h1{font-size:1.6em;margin:0 0 12px}h2{font-size:1.25em;margin:24px 0 8px}ul{margin:8px 0;padding-left:22px}p,table,pre{margin:8px 0}a{color:var(--vscode-textLink-foreground);text-decoration:none}a:hover,a:focus{color:var(--vscode-textLink-activeForeground);text-decoration:underline}table{border-collapse:collapse}th,td{border:1px solid var(--vscode-panel-border);padding:6px 12px;text-align:left;vertical-align:top}pre,code{font-family:var(--vscode-editor-font-family)}pre{padding:12px;overflow:auto;background:var(--vscode-textCodeBlock-background)}"
+  "body{max-width:960px;margin:0 auto;padding:16px 24px 32px;color:var(--vscode-editor-foreground);background:var(--vscode-editor-background);font:var(--vscode-font-size)/1.6 var(--vscode-font-family)}h1,h2{font-weight:600;line-height:1.3;border-bottom:1px solid var(--vscode-panel-border);padding-bottom:4px}h1{font-size:1.6em;margin:0 0 12px}h2{font-size:1.25em;margin:24px 0 8px}ul{margin:8px 0;padding-left:22px}p,table,pre{margin:8px 0}a{color:var(--vscode-textLink-foreground);text-decoration:none}a:hover,a:focus{color:var(--vscode-textLink-activeForeground);text-decoration:underline}table{border-collapse:collapse}th,td{border:1px solid var(--vscode-panel-border);padding:6px 12px;text-align:left;vertical-align:top}pre,code{font-family:var(--vscode-editor-font-family)}pre{padding:12px;overflow:auto;background:var(--vscode-textCodeBlock-background)}.clean{color:var(--vscode-testing-iconPassed)}"
 
 const SCRIPT =
   'const v=acquireVsCodeApi();addEventListener("click",e=>{const a=e.target instanceof Element&&e.target.closest("a[data-file]");if(a){e.preventDefault();v.postMessage({file:+a.dataset.file})}})'

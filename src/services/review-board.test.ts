@@ -30,6 +30,7 @@ const run = (findings: ReadonlyArray<Finding>): ReviewRun<DocumentedCriterion> =
   diff: {
     before: { revision: { repositoryUri: "svn://example/repo", revisionId: "10" } },
     after: { workingTree: "" },
+    changes: [{ status: "added", before: null, after: "src/a.c" }],
     pairs: [{ status: "added", before: null, after: 0 }]
   }
 })

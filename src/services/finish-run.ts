@@ -1,13 +1,12 @@
-import { DateTime, Effect, Result } from "effect"
+import { DateTime, Effect } from "effect"
 import { assemble, GUID_BYTES } from "../core/assemble.ts"
-import { joinPath } from "../core/paths.ts"
 import { renderSarif, resultFile } from "../core/review-run.ts"
-import { decodeText } from "../core/text.ts"
-import { InvalidFindings, InvalidManifest, MissingFindings, UnknownFindingsFile, type CheckError, type FinishError } from "./errors.ts"
+import { InvalidFindings, MissingFindings, UnknownFindingsFile, type CheckError, type FinishError } from "./errors.ts"
 import { Entropy, FileStore } from "./ports.ts"
-import { parseCriterionFile } from "./read-criteria.ts"
+import { readCriterionDocuments } from "./read-criteria.ts"
 import { inspectRun } from "./inspect-run.ts"
 import { readManifest } from "./run-state.ts"
+import { reviewedFiles } from "./walk.ts"
 
 interface CheckOptions {
   readonly workDirectory: string
@@ -66,20 +65,12 @@ export const finishRun = Effect.fn("finishRun")(function* (options: FinishOption
     return yield* new MissingFindings({ criteria: missing })
   }
 
-  const criteria = yield* Effect.forEach(manifest.criteria, (criterion) =>
-    store.read(joinPath(workDirectory, criterion.snapshot)).pipe(
-      Effect.flatMap((bytes) =>
-        Result.match(parseCriterionFile(decodeText(bytes), criterion.snapshot), {
-          onSuccess: ({ document }) => Effect.succeed({ id: criterion.id, shortDescription: criterion.shortDescription, document }),
-          onFailure: (reasons) => Effect.fail(new InvalidManifest({ workDirectory, detail: reasons.join("\n") }))
-        })
-      )
-    )
-  )
+  const criteria = yield* readCriterionDocuments(workDirectory, manifest.criteria)
 
   const endTime = DateTime.formatIso(yield* DateTime.now)
   const guidBytes = yield* (yield* Entropy).bytes(GUID_BYTES * findings.length)
-  const run = assemble({ manifest, criteria, subject, plan, loaded, findings, guidBytes, endTime, missing })
+  const files = subject.kind === "paths" ? yield* reviewedFiles(subject.targets, manifest.historyFolder) : []
+  const run = assemble({ manifest, criteria, subject, plan, loaded, findings, guidBytes, endTime, missing, files })
 
   const file = resultFile(manifest.historyFolder, manifest.runId)
   const temporary = `${file}.tmp`

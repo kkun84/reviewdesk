@@ -26,6 +26,7 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 - 正確な開始時刻は、結果ファイルの中の`invocations[0].startTimeUtc`(UTC)にある。履歴の一覧はこの時刻で並べる。読めない結果ファイルは、名前の時刻で並べる
 - 書き手は`<実行ID>.swarm-review.sarif.tmp`に書いてから`<実行ID>.swarm-review.sarif`に名前を変える。読み手は、履歴ルートの直下の`.swarm-review.sarif`で終わるファイルだけを実行として扱う
 - スナップショットは、指摘の付いたテキストファイルだけを`artifacts`に入れる。差分のレビューで、変更したファイルに指摘があれば、その変更の変更前と変更後の両方を入れる
+- レビューしたファイルは、指摘が無くても全て`artifacts`に挙げる。スナップショットの無いファイルは、中身(`contents`)の無い要素にする。ビューアーは、これを使って指摘の無かったファイルを見せる
 - 履歴ルートはバージョン管理に入れない(SVNは`svn:ignore`、gitは`.gitignore`)。人に渡す時は、結果ファイルを渡す
 
 ## ファイルの場所
@@ -43,7 +44,7 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 
 ## 結果ファイルの例
 
-`src/app`フォルダと`README.md`をレビューし、`security/input`の観点を終えずに保存した実行の例。
+`src/app`フォルダと`README.md`をレビューし、`security/input`の観点を終えずに保存した実行の例。`src/app`の中の`main.c`には指摘があり、`util.c`には指摘が無い。
 
 ````json
 {
@@ -114,6 +115,10 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
         {
           "location": { "uri": "src/app", "uriBaseId": "%SRCROOT%" },
           "roles": ["analysisTarget", "directory"]
+        },
+        {
+          "location": { "uri": "src/app/util.c", "uriBaseId": "%SRCROOT%" },
+          "roles": ["analysisTarget"]
         }
       ],
       "results": [
@@ -153,9 +158,9 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 | `invocations[0]`                            | 開始(`startTimeUtc`)と終了(`endTimeUtc`)の時刻。SARIFの日時の形(§3.9、UTCのISO 8601で末尾が`Z`)で書く。終了の時刻は、ビューアーが指摘のコメントの日時に使う。全ての観点を終えていなければ`executionSuccessful: false`                                                                                                                                                                                             |
 | `invocations[0].toolExecutionNotifications` | 終えていない観点1件につき1要素。全て終えていれば空の配列。`level`は`error`、`associatedRule`はその観点の`id`と`index`                                                                                                                                                                                                                                                                                             |
 | `columnKind`                                | `utf16CodeUnits`。VS Codeの`Position.character`と同じ単位                                                                                                                                                                                                                                                                                                                                                         |
-| `artifacts[]`                               | 指摘の付いたファイルのスナップショットと、パスのレビューの対象                                                                                                                                                                                                                                                                                                                                                    |
-| `artifacts[].roles`                         | `analysisTarget`はレビューを頼まれたもの。パスのレビューでは頼まれた対象とその中のファイル、差分のレビューでは変更したファイル(変更後)。`resultFile`は、それ以外で指摘の付いたファイル。パスのレビューで対象に頼まれたフォルダには`directory`も付ける(§3.24.6)                                                                                                                                                    |
-| `artifacts[].contents.text`                 | 元のファイルの中身。書き手はUTF-8として読んで入れる。中身の無い要素はパスのレビューの対象で、スナップショットではない                                                                                                                                                                                                                                                                                             |
+| `artifacts[]`                               | 指摘の付いたファイルのスナップショットと、レビューしたファイルと、パスのレビューの対象                                                                                                                                                                                                                                                                                                                            |
+| `artifacts[].roles`                         | `analysisTarget`はレビューを頼まれたもの。パスのレビューでは頼まれた対象とレビューしたファイル、差分のレビューでは変更したファイル(削除したファイルは変更前、それ以外は変更後)。`resultFile`は、それ以外で指摘の付いたファイル。パスのレビューで対象に頼まれたフォルダには`directory`も付ける(§3.24.6)                                                                                                            |
+| `artifacts[].contents.text`                 | 元のファイルの中身。書き手はUTF-8として読んで入れる。中身の無い要素は、指摘の無いレビューしたファイルか、パスのレビューの対象で、スナップショットではない                                                                                                                                                                                                                                                         |
 | `results[].guid`                            | 指摘を特定するUUID(小文字の16進数、8-4-4-4-12の形)。返信と状態の宛先になる。1つの実行の中で重ならない                                                                                                                                                                                                                                                                                                             |
 | `results[].ruleId`                          | 指摘の観点の`id`。`ruleIndex`はその`rules`の添字                                                                                                                                                                                                                                                                                                                                                                  |
 | `results[].level`                           | `error`、`warning`、`note`のどれか。意味は「指摘の重さ」                                                                                                                                                                                                                                                                                                                                                          |
@@ -167,6 +172,8 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 | `region`                                    | 行と列は1始まり。`endColumn`は範囲の最後の文字の次の列。`startColumn`が無ければ行頭から、`endColumn`が無ければ終了行の末尾まで。`endLine`が無ければ`startLine`と同じ                                                                                                                                                                                                                                              |
 
 パスのレビューの対象は、`analysisTarget`の要素のうち、他の`analysisTarget`の要素の中に無いものである。対象のファイルに指摘があれば、そのスナップショットの要素が対象も兼ねる。
+
+パスのレビューでレビューしたファイルは、`analysisTarget`の要素のうち`directory`の無いものである。書き手は、対象のファイルと、対象のフォルダの中の全てのファイルを挙げる。ただし、履歴フォルダの中と、`.git`、`.svn`、`.hg`、`node_modules`のフォルダの中は挙げない。挙げたファイルに指摘があれば、そのスナップショットの要素がレビューしたファイルも兼ねる。
 
 SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1を引くだけである(`src/core/position.ts`)。
 
@@ -401,6 +408,14 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
         {
           "location": { "uri": "src/util.c", "uriBaseId": "BEFORE" },
           "contents": { "text": "int a;\n" }
+        },
+        {
+          "location": { "uri": "src/added.c", "uriBaseId": "AFTER" },
+          "roles": ["analysisTarget", "added"]
+        },
+        {
+          "location": { "uri": "src/gone.c", "uriBaseId": "BEFORE" },
+          "roles": ["analysisTarget", "deleted"]
         }
       ],
       "results": [
@@ -445,9 +460,10 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 - 変更後(`AFTER`)はコミットかリビジョンか作業ツリー。コミットかリビジョンなら、`versionControlProvenance`にそのリビジョンを1要素だけ書き、`AFTER`に`uri`を書かない。作業ツリーなら、`versionControlProvenance`を書かず、`AFTER`の`uri`にそのフォルダを書く
 - `versionControlProvenance`は、SARIFではレビューしたファイルのリビジョンを表す(§3.14.13)。変更前は変更の種類を決める基準でレビューの対象ではないので、ここには書かない。`mappedTo.uriBaseId`は`AFTER`で、変更後の状態のフォルダがリポジトリの根に当たる。`repositoryUri`はリポジトリの絶対URI、`revisionId`はコミットのIDやSVNのリビジョン番号、`branch`はブランチ名
 - 全ての`artifacts`の`uriBaseId`は`BEFORE`か`AFTER`である
-- 変更後のファイル(`AFTER`)の`roles`に、変更の種類を1つだけ書く。`added`は追加、`modified`は変更、`renamed`は名前の変更、`unmodified`は変更していないファイル。コピーしたファイルは、SARIFに`copied`が無いので`added`と`previous`で表す。変更前のファイル(`BEFORE`)には`roles`を書かない
-- `properties.reviewRun.previous`は、変更前のファイルのある変更(`modified`、`renamed`、コピー)の全てで、変更前のファイルを`uri`、`uriBaseId`、`index`で指す。`index`は`artifacts`の添字である。変更前の同じファイルは、コピーの元として複数の`previous`に現れてよい
+- 変更後のファイル(`AFTER`)の`roles`に、変更の種類を1つだけ書く。`added`は追加、`modified`は変更、`renamed`は名前の変更、`unmodified`は変更していないファイル。コピーしたファイルは、SARIFに`copied`が無いので`added`と`previous`で表す。変更前のファイル(`BEFORE`)には、削除したファイルの`analysisTarget`と`deleted`のほかは`roles`を書かない
+- `properties.reviewRun.previous`は、変更前のファイルのある変更(`modified`、`renamed`、コピー)の全てで、変更前のファイルを`uri`と`uriBaseId`で指す。変更前のファイルのスナップショットがある時は、`index`でその`artifacts`の添字も指す。変更前の同じファイルは、コピーの元として複数の`previous`に現れてよい
 - 書き手は、変更後のファイルに指摘が付いた変更だけをスナップショットに入れる。削除したファイルは入れない
+- 変更の一覧(`changes.json`の`changes[]`)の全てを、レビューしたファイルとして`analysisTarget`の要素に書く。スナップショットのある変更はその変更後の要素が兼ね、スナップショットの無い変更は中身の無い要素にする。削除したファイルは、変更前(`BEFORE`)の中身の無い要素に`analysisTarget`と`deleted`を付けて書く
 - 指摘は、変更後のファイル(`AFTER`)だけを指す。変更していないファイル(`unmodified`)を指すこともある。変更前のファイルは、差分として並べて見せるためだけに置く。読み手は、変更の種類のあるファイルは差分として、無いファイルは1つの文書として開く
 
 ## 開けない実行

@@ -185,6 +185,7 @@ describe("finishRun", () => {
       expect(parsed.ok && parsed.run).toMatchObject({
         kind: "paths",
         targets: [{ path: "src", directory: true }],
+        files: ["src/app/clean.c", "src/app/logo.png", "src/app/main.c"],
         successful: true,
         startTime: "2026-12-11T08:13:00.000Z",
         endTime: "2026-12-11T08:21:00.000Z",
@@ -205,6 +206,51 @@ describe("finishRun", () => {
           { criterionId: "naming", artifactIndex: 0 }
         ]
       })
+    }).pipe(Effect.provide(testLayer({ files: workspace })))
+  )
+})
+
+describe("finishRun のレビューしたファイル", () => {
+  it.effect("対象のフォルダの中のファイルを、履歴フォルダとバージョン管理のフォルダを除いて、レビューしたファイルに挙げる", () =>
+    Effect.gen(function* () {
+      const { finished, files } = yield* review(
+        { kind: "paths", targets: [".", "lib/util.c"] },
+        { "findings/naming.jsonl": NO_INPUT, "findings/security__input.jsonl": NO_INPUT }
+      )
+
+      expect(Exit.isSuccess(finished)).toBe(true)
+      const parsed = parseSarif(text(files, RESULT) ?? "")
+      assert(parsed.ok && parsed.run.kind === "paths")
+      expect(parsed.run.targets).toStrictEqual([{ path: "", directory: true }])
+      expect(parsed.run.files).toStrictEqual(["README.md", "lib/util.c", "review-criteria/naming.md", "review-criteria/security/input.md"])
+    }).pipe(
+      Effect.provide(
+        testLayer({
+          files: {
+            ...Object.fromEntries(Object.entries(workspace).filter(([path]) => path.startsWith("review-criteria/"))),
+            "README.md": "# app\n",
+            "lib/util.c": "int util;\n",
+            ".git/config": "[core]\n",
+            "node_modules/x/index.js": "x\n",
+            ".review-history/2026-12-10_09-00-00_0001.swarm-review.sarif": "{}\n"
+          },
+          others: ["review.sock"]
+        })
+      )
+    )
+  )
+
+  it.effect("対象のファイルは、フォルダの外にあってもレビューしたファイルに挙げる", () =>
+    Effect.gen(function* () {
+      const { finished, files } = yield* review(
+        { kind: "paths", targets: ["src/app", "lib/util.c"] },
+        { "findings/naming.jsonl": NO_INPUT, "findings/security__input.jsonl": NO_INPUT }
+      )
+
+      expect(Exit.isSuccess(finished)).toBe(true)
+      const parsed = parseSarif(text(files, RESULT) ?? "")
+      assert(parsed.ok && parsed.run.kind === "paths")
+      expect(parsed.run.files).toStrictEqual(["lib/util.c", "src/app/clean.c", "src/app/logo.png", "src/app/main.c"])
     }).pipe(Effect.provide(testLayer({ files: workspace })))
   )
 })
@@ -348,7 +394,14 @@ describe("finishRun の差分", () => {
         kind: "diff",
         diff: {
           before: { label: "main (a1b2c3d)", revision: BEFORE_REVISION },
-          after: { workingTree: "v2" }
+          after: { workingTree: "v2" },
+          changes: [
+            { status: "added", before: null, after: "add.c" },
+            { status: "deleted", before: "del.c", after: null },
+            { status: "modified", before: "long.c", after: "long.c" },
+            { status: "modified", before: "mod.c", after: "mod.c" },
+            { status: "renamed", before: "old-name.c", after: "new-name.c" }
+          ]
         },
         artifacts: [
           { side: "after", path: "add.c", contents: "added\n" },
