@@ -1,5 +1,6 @@
 import { assert, describe, expect, it } from "vitest"
 import { findingGuid, sampleRun, toRun } from "../layers/test/runs.ts"
+import { resultId } from "./review-run.ts"
 import { criterionLabel, fileDescription, filesWithFindings, pairView, placeFindings, subjectLabel } from "./run-view.ts"
 
 const finding = (file: number, startLine: number) => ({
@@ -205,5 +206,16 @@ describe("placeFindings", () => {
 
   it("ほかのファイルの指摘は含めない", () => {
     expect(placeFindings(sampleRun, 1)).toStrictEqual([])
+  })
+})
+
+describe("resultId", () => {
+  it.each([
+    [".review-history/20261211-171300-0001.swarm-review.sarif", "20261211-171300-0001"],
+    ["pr-42.swarm-review.sarif", "pr-42"],
+    ["other/tool.sarif", "tool.sarif"],
+    [".review-history/.swarm-review.sarif", ".swarm-review.sarif"]
+  ])("%sから実行の識別子%sを取り出す", (path, expected) => {
+    expect(resultId(path)).toBe(expected)
   })
 })

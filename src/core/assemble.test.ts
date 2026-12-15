@@ -138,7 +138,7 @@ oracleProperty(
 )
 
 const manifest: Manifest = {
-  runId: "2026-12-11_08-13-00_0001",
+  runId: "20261211-081300-0001",
   kind: "paths",
   startTime: "2026-12-11T08:13:00.000Z",
   historyFolder: ".review-history",

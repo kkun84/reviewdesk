@@ -3,6 +3,7 @@ import { Effect } from "effect"
 import type { Anchor } from "../../../core/anchor.ts"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import { placeFindings, type PlacedFinding } from "../../../core/run-view.ts"
+import { folderKeyOf } from "../workspace.ts"
 import { anchorsOf, type Anchors } from "./anchors.ts"
 import { parseDocumentUri, resolveLocation, SCHEME } from "./document-uri.ts"
 import { createThread, toRange, updateThread, type FindingTarget } from "./finding-thread.ts"
@@ -30,8 +31,8 @@ interface ShownThread {
 
 interface Located {
   readonly artifact: number | null
-  readonly folder: string
-  readonly file: string
+  readonly source: string
+  readonly folder: string | undefined
   readonly run: ReviewRun
 }
 
@@ -70,7 +71,7 @@ const syncThreads = (
     if (kept === undefined) created = true
     else updateThread(thread, found.run, placed, anchor)
 
-    targets.set(thread, { folder: found.folder, file: found.file, guid: placed.finding.guid, run: found.run })
+    targets.set(thread, { source: found.source, folder: found.folder, guid: placed.finding.guid, run: found.run })
     next.set(placed.finding.guid, shownThread(thread, placed, anchor))
   }
 
@@ -89,13 +90,13 @@ const missingThreads = (found: Located, shown: ReadonlyMap<string, ShownThread> 
 
 const locate = (cache: RunCache, uri: vscode.Uri): Located | undefined => {
   const ref = parseDocumentUri(uri)
-  const entry = ref?.kind === "file" ? cache.entry(ref.folder, ref.id) : undefined
+  const run = ref?.kind === "file" ? cache.run(ref.source) : undefined
 
-  if (ref?.kind !== "file" || entry?.status !== "complete") return undefined
+  if (ref?.kind !== "file" || run === undefined) return undefined
 
-  const artifact = resolveLocation(entry.run, ref)
+  const artifact = resolveLocation(run, ref)
 
-  return artifact === undefined ? undefined : { artifact, folder: ref.folder, file: entry.file, run: entry.run }
+  return artifact === undefined ? undefined : { artifact, source: ref.source, folder: folderKeyOf(ref.source), run }
 }
 
 export const findingComments = (cache: RunCache): FindingComments => {

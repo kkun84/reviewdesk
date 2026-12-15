@@ -5,8 +5,8 @@ import { lineSpan, stateOf, type Finding, type FindingState, type Reply, type Re
 import { artifactContents, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
 
 export interface FindingTarget {
-  readonly folder: string
-  readonly file: string
+  readonly source: string
+  readonly folder: string | undefined
   readonly guid: string
   readonly run: ReviewRun
 }

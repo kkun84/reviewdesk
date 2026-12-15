@@ -1,12 +1,12 @@
 import { localFields } from "./local-time.ts"
 
 export const runId = (time: Date, random: number): string => {
-  const { date, hours, minutes, seconds } = localFields(time)
+  const { year, month, day, hours, minutes, seconds } = localFields(time)
 
-  return `${date}_${hours}-${minutes}-${seconds}_${random.toString(16).padStart(4, "0")}`
+  return `${year}${month}${day}-${hours}${minutes}${seconds}-${random.toString(16).padStart(4, "0")}`
 }
 
-const RUN_ID_TIME = /(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})_/u
+const RUN_ID_TIME = /(\d{4})(\d{2})(\d{2})-(\d{2})(\d{2})(\d{2})-/u
 
 export const runIdTime = (id: string): Date | undefined => {
   const match = RUN_ID_TIME.exec(id)

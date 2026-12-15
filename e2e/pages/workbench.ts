@@ -61,9 +61,9 @@ export class Workbench {
 
   async openRunOverview(view: Locator, run: RegExp): Promise<FrameLocator> {
     await this.treeItem(view, run).click()
-    await expect(this.editorTab(/^\[Preview\] Review .+\.md/u)).toBeVisible()
+    await expect(this.editorTab(/\.swarm-review\.sarif/u)).toBeVisible()
 
-    return this.markdownPreview
+    return this.overviewFrame
   }
 
   async openOverviewLink(run: RegExp, link: string): Promise<void> {
@@ -72,7 +72,17 @@ export class Workbench {
     await preview.getByRole("link", { name: link }).click()
   }
 
-  get markdownPreview(): FrameLocator {
+  async openWorkspaceFile(path: string): Promise<void> {
+    const modifier = process.platform === "darwin" ? "Meta" : "Control"
+    await this.window.keyboard.press(`${modifier}+P`)
+    const input = this.window.locator(".quick-input-widget input.input")
+    await expect(input).toBeVisible()
+    await input.fill(path)
+    await expect(this.window.locator(".quick-input-list .monaco-list-row").first()).toBeVisible()
+    await this.window.keyboard.press("Enter")
+  }
+
+  get overviewFrame(): FrameLocator {
     return this.window.frameLocator("iframe.webview.ready").frameLocator("#active-frame")
   }
 

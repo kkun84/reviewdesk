@@ -1,7 +1,7 @@
 import { Array as Arr, Effect, Order } from "effect"
 import { parseSarif } from "../core/parse-run.ts"
 import { baseName, isDirectChild, joinPath } from "../core/paths.ts"
-import { isResultFile, RESULT_EXTENSION, type ReviewRun } from "../core/review-run.ts"
+import { isResultFile, resultId, type ReviewRun } from "../core/review-run.ts"
 import { runIdTime } from "../core/run-id.ts"
 import { decodeText } from "../core/text.ts"
 import { NotARun } from "./errors.ts"
@@ -21,11 +21,9 @@ const newestFirst: Order.Order<RunEntry> = Order.flip(
   )
 )
 
-const runIdOf = (file: string): string => baseName(file).slice(0, -RESULT_EXTENSION.length)
-
 const loadEntry = Effect.fn("loadEntry")(function* (file: string) {
   const store = yield* FileStore
-  const id = runIdOf(file)
+  const id = resultId(file)
   const parsed = parseSarif(decodeText(yield* store.read(file)))
 
   return parsed.ok
@@ -49,7 +47,7 @@ export const listRuns = Effect.fn("listRuns")(function* () {
 
       return loadEntry(file).pipe(
         Effect.catchTag("FileAccessFailed", (error) =>
-          Effect.succeed<RunEntry>({ status: "invalid", id: runIdOf(file), file, reason: error.detail })
+          Effect.succeed<RunEntry>({ status: "invalid", id: resultId(file), file, reason: error.detail })
         )
       )
     }

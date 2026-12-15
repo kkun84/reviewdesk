@@ -1,14 +1,8 @@
 import * as vscode from "vscode"
-import { relativeLink } from "../../../core/markdown.ts"
 import type { DiffPair, DiffSide, ReviewRun } from "../../../core/review-run.ts"
 import { pairView } from "../../../core/run-view.ts"
 
 export const SCHEME = "swarm-review"
-
-export interface RunRef {
-  readonly folder: string
-  readonly id: string
-}
 
 type Segment = DiffSide | "files"
 
@@ -16,50 +10,37 @@ const SEGMENTS: ReadonlyArray<string> = ["files", "before", "after"] satisfies R
 
 const isSegment = (name: string): name is Segment => SEGMENTS.includes(name)
 
-export interface FileLocation {
+interface FileLocation {
   readonly segment: Segment
   readonly path: string
 }
 
 export type DocumentRef =
-  | { readonly kind: "folder"; readonly folder: string }
-  | (RunRef & { readonly kind: "run" })
-  | (RunRef & { readonly kind: "overview" })
-  | (RunRef & { readonly kind: "file" } & FileLocation)
+  | { readonly kind: "root"; readonly source: string }
+  | ({ readonly kind: "file"; readonly source: string } & FileLocation)
 
 const HEX_BYTES = /^(?:[0-9a-f]{2})+$/u
 
-const encodeFolder = (folder: string): string =>
-  Array.from(new TextEncoder().encode(folder), (byte) => byte.toString(16).padStart(2, "0")).join("")
+const encodeSource = (source: string): string =>
+  Array.from(new TextEncoder().encode(source), (byte) => byte.toString(16).padStart(2, "0")).join("")
 
-const decodeFolder = (authority: string): string | undefined =>
+const decodeSource = (authority: string): string | undefined =>
   HEX_BYTES.test(authority)
     ? new TextDecoder().decode(Uint8Array.from(authority.match(/../gu) ?? [], (pair) => Number.parseInt(pair, 16)))
     : undefined
 
-const documentUri = (run: RunRef, segments: ReadonlyArray<string>): vscode.Uri =>
-  vscode.Uri.from({ scheme: SCHEME, authority: encodeFolder(run.folder), path: `/${[run.id, ...segments].join("/")}` })
-
-export const overviewUri = (run: RunRef, title: string): vscode.Uri => documentUri(run, [`${title}.md`])
-
-export const fileUri = (run: RunRef, location: FileLocation): vscode.Uri => documentUri(run, [location.segment, location.path])
-
-export const overviewLink = (location: FileLocation, line: number | undefined): string =>
-  relativeLink([location.segment, ...location.path.split("/")], line === undefined ? undefined : `L${line}`)
+export const fileUri = (source: string, location: FileLocation): vscode.Uri =>
+  vscode.Uri.from({ scheme: SCHEME, authority: encodeSource(source), path: `/${location.segment}/${location.path}` })
 
 export const parseDocumentUri = (uri: vscode.Uri): DocumentRef | undefined => {
-  const folder = uri.scheme === SCHEME ? decodeFolder(uri.authority) : undefined
-  const [id, second, ...rest] = uri.path.split("/").slice(1)
+  const source = uri.scheme === SCHEME ? decodeSource(uri.authority) : undefined
+  const [first, ...rest] = uri.path.split("/").slice(1)
 
-  if (folder === undefined) return undefined
+  if (source === undefined) return undefined
 
-  if (id === undefined || id === "") return { kind: "folder", folder }
+  if (first === undefined || first === "") return { kind: "root", source }
 
-  if (second === undefined || second === "") return { kind: "run", folder, id }
-
-  if (rest.length === 0 && !isSegment(second)) return { kind: "overview", folder, id }
-
-  return isSegment(second) ? { kind: "file", folder, id, segment: second, path: rest.join("/") } : undefined
+  return isSegment(first) ? { kind: "file", source, segment: first, path: rest.join("/") } : undefined
 }
 
 export const artifactLocation = (run: ReviewRun, at: number): FileLocation | undefined => {

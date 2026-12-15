@@ -4,13 +4,12 @@ import { openCount } from "../../../core/replies.ts"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import { fileDescription, filesWithFindings, type FileFindings } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
-import type { FolderRef } from "../workspace.ts"
+import { sourceOf, type FolderRef } from "../workspace.ts"
 import type { FolderRuns, RunCache } from "./run-cache.ts"
 import { kindLabel, startLabel } from "./run-overview.ts"
 
 interface FileTarget {
-  readonly folder: string
-  readonly id: string
+  readonly source: string
   readonly artifact?: number
   readonly pair?: number
 }
@@ -29,19 +28,25 @@ interface FileValue {
 const OPEN_COMMAND = "swarmReview.open"
 const OPEN_RUN_COMMAND = "swarmReview.openRun"
 
-const fileValues = (folder: FolderRef, id: string, run: ReviewRun): ReadonlyArray<{ readonly path: string; readonly value: FileValue }> =>
-  filesWithFindings(run).map((reviewed) => ({
+const fileValues = (
+  folder: FolderRef,
+  file: string,
+  run: ReviewRun
+): ReadonlyArray<{ readonly path: string; readonly value: FileValue }> => {
+  const source = sourceOf(folder.key, file)
+
+  return filesWithFindings(run).map((reviewed) => ({
     path: reviewed.path,
     value: {
       target: {
-        folder: folder.key,
-        id,
+        source,
         ...(reviewed.artifact === undefined ? {} : { artifact: reviewed.artifact }),
         ...(reviewed.pair === undefined ? {} : { pair: reviewed.pair })
       },
       file: reviewed
     }
   }))
+}
 
 const children = (nodes: ReadonlyArray<TreeNode<FileValue>>): ReadonlyArray<HistoryNode> =>
   nodes.map((node) =>
@@ -57,7 +62,7 @@ const runItem = (folder: FolderRef, entry: RunEntry): vscode.TreeItem => {
   item.command = {
     command: OPEN_RUN_COMMAND,
     title: vscode.l10n.t("Open Review Overview"),
-    arguments: [{ folder: folder.key, id: entry.id }]
+    arguments: [{ folder: folder.key, file: entry.file }]
   }
 
   if (entry.status === "invalid") {
@@ -93,7 +98,7 @@ const childrenOf = (cache: RunCache, node: HistoryNode | undefined): ReadonlyArr
     case "workspace":
       return runNodes(node.group)
     case "run":
-      return node.entry.status === "complete" ? children(buildTree(fileValues(node.folder, node.entry.id, node.entry.run))) : []
+      return node.entry.status === "complete" ? children(buildTree(fileValues(node.folder, node.entry.file, node.entry.run))) : []
     case "folder":
       return children(node.children)
     case "file":

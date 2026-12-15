@@ -14,7 +14,7 @@ disable-model-invocation: true
 - 観点ファイル: レビューの観点を書いたMarkdownファイル。観点フォルダの下に置く。1ファイルが1観点
 - 書き出しスクリプト: このSKILL.mdと同じフォルダの`scripts/swarm-review.mjs`。Node.jsで動き、依存パッケージは要らない
 - 作業フォルダ: 1回のレビューの間だけ使うフォルダ。書き出しスクリプトがOSの一時フォルダの下に作り、`finish`が成功すると消す
-- 結果ファイル: 1回のレビューの結果。履歴フォルダ(既定は`.review-history`)の直下の`<実行ID>.sarif`
+- 結果ファイル: 1回のレビューの結果。履歴フォルダ(既定は`.review-history`)の直下の`<実行ID>.swarm-review.sarif`
 - 状態: 差分レビューで比べる、変更前と変更後のファイルの集まり。変更前はGitのコミットかSVNのリビジョン、変更後はコミットかリビジョンか作業ツリー
 
 ## 手順
@@ -202,7 +202,7 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs finish <workDirec
 利用者が差分のレビューの結果をReview Boardのレビュー依頼に投稿するよう頼んだ時だけ、書き出しスクリプトの`review-board`を実行する。Review BoardのURLとレビュー依頼の番号が依頼から決まらない時は、利用者に尋ねる。
 
 ```sh
-node <このスキルのフォルダ>/scripts/swarm-review.mjs review-board --server https://rb.example.com --review-request 42 .review-history/<実行ID>.sarif
+node <このスキルのフォルダ>/scripts/swarm-review.mjs review-board --server https://rb.example.com --review-request 42 .review-history/<実行ID>.swarm-review.sarif
 ```
 
 - ワークスペースの最上位のフォルダを作業ディレクトリにして、`finish`が出力した`resultFile`を渡す

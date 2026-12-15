@@ -17,13 +17,14 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 ## 結果ファイル
 
 ```text
-<履歴ルート>/                       既定は .review-history(設定 swarmReview.historyFolder)
-  2026-12-11_17-13-00_3fa9.sarif    実行ID + .sarif。実行IDは現地の開始時刻(年-月-日_時-分-秒) + 16進4桁の乱数
+<履歴ルート>/                               既定は .review-history(設定 swarmReview.historyFolder)
+  20261211-171300-3fa9.swarm-review.sarif  実行ID + .swarm-review.sarif。実行IDは現地の開始時刻(YYYYMMDD-HHMMSS) + 16進4桁の乱数
 ```
 
+- 拡張子は複合拡張子`.swarm-review.sarif`にする。末尾を`.sarif`に保って標準のSARIF 2.1.0の道具でそのまま読めるようにしつつ、どのフォルダに置かれた結果ファイルでも他の道具の`.sarif`と区別してSwarm Reviewのカスタムエディタで開けるようにするためである
 - 実行IDは人がファイルを見分けるための名前で、レビューを始めた計算機の現地の時刻で書く。同じ秒に2つ始めても、乱数で区別する
 - 正確な開始時刻は、結果ファイルの中の`invocations[0].startTimeUtc`(UTC)にある。履歴の一覧はこの時刻で並べる。読めない結果ファイルは、名前の時刻で並べる
-- 書き手は`<実行ID>.sarif.tmp`に書いてから`<実行ID>.sarif`に名前を変える。読み手は、履歴ルートの直下の`.sarif`で終わるファイルだけを実行として扱う
+- 書き手は`<実行ID>.swarm-review.sarif.tmp`に書いてから`<実行ID>.swarm-review.sarif`に名前を変える。読み手は、履歴ルートの直下の`.swarm-review.sarif`で終わるファイルだけを実行として扱う
 - スナップショットは、指摘の付いたテキストファイルだけを`artifacts`に入れる。差分のレビューで、変更したファイルに指摘があれば、その変更の変更前と変更後の両方を入れる
 - 履歴ルートはバージョン管理に入れない(SVNは`svn:ignore`、gitは`.gitignore`)。人に渡す時は、結果ファイルを渡す
 

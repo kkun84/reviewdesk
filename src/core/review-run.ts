@@ -1,12 +1,18 @@
 import { replaceLines, type Fix } from "./fix.ts"
 import { fencedBlock } from "./markdown.ts"
-import { folderUri, isWithin, pathToUri } from "./paths.ts"
+import { baseName, folderUri, isWithin, pathToUri } from "./paths.ts"
 
-export const RESULT_EXTENSION = ".sarif"
+export const RESULT_EXTENSION = ".swarm-review.sarif"
 
 export const resultFile = (historyFolder: string, runId: string): string => `${historyFolder}/${runId}${RESULT_EXTENSION}`
 
 export const isResultFile = (name: string): boolean => name.length > RESULT_EXTENSION.length && name.endsWith(RESULT_EXTENSION)
+
+export const resultId = (path: string): string => {
+  const name = baseName(path)
+
+  return isResultFile(name) ? name.slice(0, -RESULT_EXTENSION.length) : name
+}
 
 export type ReviewKind = "paths" | "diff"
 

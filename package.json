@@ -147,6 +147,18 @@
         "category": "%command.category%"
       }
     ],
+    "customEditors": [
+      {
+        "viewType": "swarmReview.overview",
+        "displayName": "%customEditor.overview.displayName%",
+        "selector": [
+          {
+            "filenamePattern": "*.swarm-review.sarif"
+          }
+        ],
+        "priority": "default"
+      }
+    ],
     "viewsContainers": {
       "activitybar": [
         {

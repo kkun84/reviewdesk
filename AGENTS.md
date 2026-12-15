@@ -62,7 +62,7 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 - 作りを変えたら、古い作りのためだけにあったコード、テスト、文書、設定を同じ変更で消します
 - コードは、今ある機能と今起きている問題のためだけに書きます
 - 拡張機能の利用者に関わる変更(機能、設定、結果ファイルの形、表示、直した不具合)をしたら、同じ変更で`CHANGELOG.md`の`## [Unreleased]`の節に1行の項目を足します。種類はAdded、Changed、Deprecated、Removed、Fixed、Securityのどれかにし、項目は日本語で、何ができるようになったか、何が変わったかを利用者の言葉で書き、末尾にプルリクエストへのリンクを付けます。依存関係の更新、テスト、CI、lint、文書だけの変更は書きません。コミットの一覧を貼りません。互換の無い変更は項目の先頭に`**Breaking:**`を付けます
-- 結果ファイル(`<実行ID>.sarif`)の形を変えたら、`docs/review-run-format.md`も同じ変更で直します
+- 結果ファイル(`<実行ID>.swarm-review.sarif`)の形を変えたら、`docs/review-run-format.md`も同じ変更で直します
 - スキルの指摘ファイル(`findings/<観点>.jsonl`)、変更の一覧(`changes.json`)、差分(`diff.patch`)の形と読み方を変えたら、`skills/swarm-review/SKILL.md`も直します
 - 書き出しスクリプトの`findings`と`reply`の入出力を変えたら、`skills/swarm-review-respond/SKILL.md`も直します
 - `src/entrypoints`には、`activate`とコマンドの登録だけを書きます

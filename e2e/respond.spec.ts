@@ -42,7 +42,7 @@ interface ElectronClipboard {
 
 const resultFile = async (workspace: string): Promise<string> => {
   const history = join(workspace, ".review-history")
-  const name = (await readdir(history)).find((file) => file.endsWith(".sarif")) ?? ""
+  const name = (await readdir(history)).find((file) => file.endsWith(".swarm-review.sarif")) ?? ""
 
   return join(history, name)
 }

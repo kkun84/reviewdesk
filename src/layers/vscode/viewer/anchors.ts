@@ -13,16 +13,18 @@ export type Anchors = ReadonlyMap<string, Anchor>
 
 const unknown = (): Effect.Effect<Anchors> => Effect.succeed(new Map())
 
-export const anchorsOf = (folder: string, run: ReviewRun): Promise<Anchors> =>
-  Effect.runPromise(
-    inFolder(folder)(currentFiles(run)).pipe(
-      Effect.map(
-        (currents): Anchors =>
-          new Map(findingViews(run, currents).flatMap((view) => (view.anchor === undefined ? [] : [[view.guid, view.anchor] as const])))
-      ),
-      Effect.catchTags({ NoWorkspaceFolder: unknown, FileAccessFailed: unknown })
-    )
-  )
+export const anchorsOf = (folder: string | undefined, run: ReviewRun): Promise<Anchors> =>
+  folder === undefined
+    ? Promise.resolve(new Map())
+    : Effect.runPromise(
+        inFolder(folder)(currentFiles(run)).pipe(
+          Effect.map(
+            (currents): Anchors =>
+              new Map(findingViews(run, currents).flatMap((view) => (view.anchor === undefined ? [] : [[view.guid, view.anchor] as const])))
+          ),
+          Effect.catchTags({ NoWorkspaceFolder: unknown, FileAccessFailed: unknown })
+        )
+      )
 
 export interface CurrentPlace {
   readonly uri: vscode.Uri
@@ -34,7 +36,9 @@ export const currentPlace = (target: FindingTarget) =>
     Effect.map((currents): CurrentPlace | undefined => {
       const view = findingViews(target.run, currents).find((candidate) => candidate.guid === target.guid)
 
-      if (view?.workspaceFile === undefined || view.anchor === undefined || view.anchor.kind === "deleted") return undefined
+      if (target.folder === undefined || view?.workspaceFile === undefined || view.anchor === undefined || view.anchor.kind === "deleted") {
+        return undefined
+      }
 
       return {
         uri: vscode.Uri.joinPath(vscode.Uri.parse(target.folder), view.workspaceFile),
@@ -52,13 +56,17 @@ export interface FixPlace {
 }
 
 export const fixPlace = (target: FindingTarget): FixPlace | undefined => {
+  const { folder } = target
+
+  if (folder === undefined) return undefined
+
   const finding = target.run.findings.find((candidate) => candidate.guid === target.guid)
   const file = findingViews(target.run).find((view) => view.guid === target.guid)?.workspaceFile
 
   return finding?.fix === undefined || file === undefined
     ? undefined
     : {
-        uri: vscode.Uri.joinPath(vscode.Uri.parse(target.folder), file),
+        uri: vscode.Uri.joinPath(vscode.Uri.parse(folder), file),
         file,
         snapshot: artifactContents(target.run, finding.artifactIndex),
         span: lineSpan(finding.region),

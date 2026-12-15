@@ -3,8 +3,8 @@
 レビュー観点のMarkdownファイルを全部使って、エージェントのスキルでソースコードを並列にレビューし、結果を保存して後から見るためのVS Code拡張機能です。
 
 - チャットで`/swarm-review`を送ると、観点ファイル1件につきサブエージェントを1体起動し、同時に最大10体でレビューします
-- 結果は実行1回を1つのファイル(`.review-history/<実行ID>.sarif`)にして、ワークスペースに保存します。レビュー中の作業ファイルはOSの一時フォルダに置き、終わったら消します。形式はSARIF 2.1.0で、[docs/review-run-format.md](docs/review-run-format.md)にあります
-- 「レビュー履歴」ビューで、レビュー時点のコードを読み取り専用で開き、指摘をコメントで見られます。元のファイルを編集しても、指摘の位置はずれません
+- 結果は実行1回を1つのファイル(`.review-history/<実行ID>.swarm-review.sarif`)にして、ワークスペースに保存します。レビュー中の作業ファイルはOSの一時フォルダに置き、終わったら消します。形式はSARIF 2.1.0で、[docs/review-run-format.md](docs/review-run-format.md)にあります
+- 「レビュー履歴」ビューやエクスプローラーから結果ファイルを開くと、JSONではなくレビューの概要が開き、そこからレビュー時点のコードを読み取り専用で開いて指摘をコメントで見られます。元のファイルを編集しても、指摘の位置はずれません
 - 指摘のコメントに返信し、GitHubのissueと同じように、完了としてクローズ、予定なしとしてクローズ(理由を書く)、再オープンができます。返信と状態は結果ファイルに書き足します
 - エージェントが指摘に付けた修正案を、コメントで差分として見て、今のファイルにそのまま当てられます
 - チャットで`/swarm-review-respond`を送ると、エージェントが対応を求める指摘を直し、指摘ごとに何をしたかを返信します
@@ -16,7 +16,7 @@
 
 1. レビュー観点のMarkdownファイル(観点ファイル)を、ワークスペースの`review-criteria`フォルダに置きます。1ファイルが1観点です。サブフォルダに分けても構いません。書き方は「観点ファイルの書き方」にあります
 2. チャットで`/swarm-review`を送り、続けて対象を書きます。例: `/swarm-review src/app`、`/swarm-review mainとの差分`、`/swarm-review release/v1ブランチとrelease/v2ブランチの差分`
-3. 終わると、アクティビティバーの「Swarm Review」の「レビュー履歴」に実行が増えます。実行を開くと指摘の付いたファイルが並び、ファイルを選ぶとレビュー時点のコードが開きます。そのファイルの指摘は、エディタのコメントと、パネルの「コメント」に出ます
+3. 終わると、アクティビティバーの「Swarm Review」の「レビュー履歴」に実行が増えます。実行の行を選ぶか、`*.swarm-review.sarif`のファイルを直接開くと、実行の概要が開きます。ツリーか概要からファイルを選ぶとレビュー時点のコード(差分のレビューでは差分ビュー)が開き、そのファイルの指摘がエディタのコメントとパネルの「コメント」に出ます
 
 - 観点フォルダを変える時は、依頼に書きます(例: `観点はdocs/review`)
 - マルチルートのワークスペースでは、フォルダごとに履歴を表示します。スキルは、エージェントが作業するフォルダに保存します
@@ -131,9 +131,9 @@ VS Codeでは、指摘のコメントで次のとおりです。返信を書い�
 書き出しスクリプトでは次のとおりです。
 
 ```sh
-node <スキルのフォルダ>/scripts/swarm-review.mjs findings .review-history/<実行ID>.sarif
-node <スキルのフォルダ>/scripts/swarm-review.mjs reply --finding <指摘のguid> --author <名前> --state not_planned --message <予定なしとしてクローズする理由> .review-history/<実行ID>.sarif
-node <スキルのフォルダ>/scripts/swarm-review.mjs table --output review.csv .review-history/<実行ID>.sarif
+node <スキルのフォルダ>/scripts/swarm-review.mjs findings .review-history/<実行ID>.swarm-review.sarif
+node <スキルのフォルダ>/scripts/swarm-review.mjs reply --finding <指摘のguid> --author <名前> --state not_planned --message <予定なしとしてクローズする理由> .review-history/<実行ID>.swarm-review.sarif
+node <スキルのフォルダ>/scripts/swarm-review.mjs table --output review.csv .review-history/<実行ID>.swarm-review.sarif
 ```
 
 - `findings`は、指摘ごとのguid、ファイル、ワークスペースで直すファイル、行、観点、重さ、状態、理由、返信と、対応を求める指摘の数をJSONで出します。変更後をコミットかリビジョンにした差分のレビューでは、ワークスペースで直すファイルは出ません。ワークスペースで直すファイルがある指摘には、今のファイルでの位置(`anchor`)も出ます。指摘の行が変わっていなければ今の行、変わったか消えていれば`outdated`、ファイルが無ければ`deleted`です
@@ -163,7 +163,7 @@ node <スキルのフォルダ>/scripts/swarm-review.mjs table --output review.c
 エージェントは、書き出しスクリプトの`review-board`を実行します。手で実行する時は次のとおりです。
 
 ```sh
-REVIEWBOARD_API_TOKEN=<トークン> node <スキルのフォルダ>/scripts/swarm-review.mjs review-board --server https://rb.example.com --review-request 42 .review-history/<実行ID>.sarif
+REVIEWBOARD_API_TOKEN=<トークン> node <スキルのフォルダ>/scripts/swarm-review.mjs review-board --server https://rb.example.com --review-request 42 .review-history/<実行ID>.swarm-review.sarif
 ```
 
 - 投稿先は、レビュー依頼の最新の差分のリビジョンです。指摘を付ける行の内容が結果ファイルと1行でも違うと、別の差分とみなして何も投稿しません
@@ -175,7 +175,7 @@ REVIEWBOARD_API_TOKEN=<トークン> node <スキルのフォルダ>/scripts/swa
 
 VS Codeを使わずに結果を見られるよう、結果ファイルをブラウザーで見るための、1つのHTMLファイル(`swarm-review-viewer.html`)を用意しています。[GitHubのReleases](https://github.com/kkun84/swarm-review/releases)からダウンロードできます(手元では`pnpm build`で`dist/swarm-review-viewer.html`に作られます)。このファイル1つを、静的なホスティングに置くか、配ってください。
 
-1. HTMLを開き、結果のファイル(`.review-history/<実行ID>.sarif`)の中身を貼り付けて「表示する」を押します
+1. HTMLを開き、結果のファイル(`.review-history/<実行ID>.swarm-review.sarif`)の中身を貼り付けて「表示する」を押します
 2. 実行の概要と、指摘の付いたファイルが並びます。ファイルを選ぶと、レビュー時点のコードと、各行の指摘が出ます。差分のレビューでは、変更前と変更後の行を並べます。修正案のある指摘には、修正案の説明と、指摘の行をどう置き換えるかの差分が出ます。「修正案の行をコピー」で置き換え後の行をクリップボードに写し、自分のエディターで指摘の行に貼り付けて直せます
 3. 上の欄に名前を入れると、指摘ごとに返信を書き、「完了としてクローズ」「予定なしとしてクローズ」「再オープン」で状態を変えられます。「予定なしとしてクローズ」には理由が要ります。返信はページの中のレビュー結果に足すだけなので、終わったら「レビュー結果をコピー」で持ち帰り、VS Codeの履歴ツリーの実行の「クリップボードから返信を取り込む」で結果ファイルに取り込みます
 4. 「レビュー結果をコピー」で、表示しているレビュー結果をクリップボードに写せます。結果は、ファイルではなく中身の貼り付けとコピーで受け渡します
