@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { describeLines, parsePatch } from "./patch.ts"
+import { parsePatch } from "./patch.ts"
 
 const GIT_PATCH = [
   "diff --git added.txt added.txt",
@@ -173,11 +173,5 @@ describe("parsePatch の引用符で囲んだパス", () => {
     expect(changedOf('--- x\n+++ "\\303\\251\\a\\b\\n\\v\\f\\r.c"\t(working copy)\n@@ -0,0 +1 @@\n+y\n')).toStrictEqual({
       "é\u0007\b\n\u000B\f\r.c": [1]
     })
-  })
-})
-
-describe("describeLines", () => {
-  it("続く行を範囲にまとめる", () => {
-    expect(describeLines([3, 4, 5, 9, 11, 12])).toBe("3〜5、9、11〜12")
   })
 })

@@ -200,6 +200,7 @@ const RESULT: ReadonlyArray<Key> = ["runs", 0, "results", 0]
 const LOCATION: ReadonlyArray<Key> = [...RESULT, "locations", 0, "physicalLocation"]
 const RULE: ReadonlyArray<Key> = ["runs", 0, "tool", "driver", "rules", 0]
 const ARTIFACT: ReadonlyArray<Key> = ["runs", 0, "artifacts", 0]
+const TARGET: ReadonlyArray<Key> = ["runs", 0, "artifacts", 2]
 const NOTIFICATION: ReadonlyArray<Key> = ["runs", 0, "invocations", 0, "toolExecutionNotifications", 0]
 const PREVIOUS: ReadonlyArray<Key> = ["runs", 0, "artifacts", 1, "properties", "reviewRun", "previous"]
 
@@ -477,6 +478,15 @@ describe("parseSarif", () => {
   })
 })
 
+describe("parseSarif の対象", () => {
+  it("中身の無い対象のuriの./を、ワークスペースそのものとして読む", () => {
+    const parsed = parseEdited([...TARGET, "location", "uri"], "./")
+    assert(parsed.ok)
+    assert(parsed.run.kind === "paths")
+    expect(parsed.run.targets).toStrictEqual([{ path: "", directory: true }])
+  })
+})
+
 const REPLIED = toRun({
   kind: "paths",
   successful: true,
@@ -598,6 +608,36 @@ const REJECTED: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown, str
     [...ARTIFACT, "location", "uri"],
     "src/a%E3.c",
     "runs[0].artifacts[0].location.uri: パーセントエンコードを戻せません(src/a%E3.c)"
+  ],
+  [
+    "ワークスペースの外を指すスナップショットのパス",
+    [...ARTIFACT, "location", "uri"],
+    "../a.c",
+    "runs[0].artifacts[0].location.uri: %SRCROOT%の中を指す相対パスではありません(../a.c)"
+  ],
+  [
+    "パーセントエンコードを戻すと外を指すスナップショットのパス",
+    [...ARTIFACT, "location", "uri"],
+    "src/..%2F..%2Fa.c",
+    "runs[0].artifacts[0].location.uri: %SRCROOT%の中を指す相対パスではありません(src/../../a.c)"
+  ],
+  [
+    "絶対パスのスナップショット",
+    [...ARTIFACT, "location", "uri"],
+    "/etc/passwd",
+    "runs[0].artifacts[0].location.uri: %SRCROOT%の中を指す相対パスではありません(/etc/passwd)"
+  ],
+  [
+    "フォルダそのものを指すスナップショット",
+    [...ARTIFACT, "location", "uri"],
+    "./",
+    "runs[0].artifacts[0].location.uri: %SRCROOT%の中を指す相対パスではありません()"
+  ],
+  [
+    "ワークスペースの外を指す対象",
+    [...TARGET, "location", "uri"],
+    "../src",
+    "runs[0].artifacts[2].location.uri: %SRCROOT%の中を指す相対パスではありません(../src)"
   ]
 ]
 
@@ -636,6 +676,17 @@ describe("parseSarif の拒む形", () => {
     ]).toStrictEqual([
       { ok: false, reason: "runs[0].artifacts[0].location.uriBaseId: BEFOREかAFTERではありません(%SRCROOT%)" },
       { ok: false, reason: "runs[0].properties.reviewRun.baseRevision: オブジェクトではありません" }
+    ])
+  })
+
+  it("差分で、ワークスペースの外を指す作業ツリーと、状態のフォルダの外を指すスナップショットを拒む", () => {
+    const diff = diffRun(["modified"])
+    expect([
+      edited(diff, ["runs", 0, "originalUriBaseIds", "AFTER", "uri"], "../other/"),
+      edited(diff, [...ARTIFACT, "location", "uri"], "..%5Ca.c")
+    ]).toStrictEqual([
+      { ok: false, reason: "runs[0].originalUriBaseIds.AFTER.uri: ワークスペースの中のフォルダを指す相対パスではありません(../other)" },
+      { ok: false, reason: "runs[0].artifacts[0].location.uri: BEFOREの中を指す相対パスではありません(..\\a.c)" }
     ])
   })
 

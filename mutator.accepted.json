@@ -51,6 +51,10 @@
     "reason": "パターンにサロゲートペアの文字もUnicodeの属性も無く、uフラグの有無で一致する文字列が変わらない",
     "where": "src/core/json-reader.ts:29:23 /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/u -> /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/"
   },
+  "1a8asu1hcfc": {
+    "reason": "ASCIIの文字だけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/parse-run.ts:320:75 /\\/$/u -> /\\/$/"
+  },
   "1bcyaa5bjhd": {
     "reason": "readFailureは読めなかった理由を捨て、読めたmsgの文だけを返すので、読む項目の名前は呼び出す側から見えない",
     "where": "src/core/review-board.ts:114:60 \"応答\" -> \"\""
@@ -107,9 +111,9 @@
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/patch.ts:44:19 /^[0-7]{3}/u -> /^[0-7]{3}/"
   },
-  "1o9pjzmh2dd": {
+  "1o377flai9t": {
     "reason": "rolesが無い時の既定値は、変更の種類もanalysisTargetもdirectoryも含まないことだけが意味を持つので、その名前の無い要素を足しても読む結果は変わらない",
-    "where": "src/core/parse-run.ts:163:94 [] -> [\"Stryker was here!\"]"
+    "where": "src/core/parse-run.ts:176:94 [] -> [\"Stryker was here!\"]"
   },
   "1p8rwc2728t": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
@@ -350,10 +354,6 @@
   "ks6rw02yfb": {
     "reason": "ワークスペースのファイルが無い指摘は今のファイルを引かないので、読む対象に余分な項目が増えても判定は変わらない",
     "where": "src/services/result-file.ts:63:97 [] -> [\"Stryker was here!\"]"
-  },
-  "ljshwzz9ov": {
-    "reason": "ASCIIの文字だけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
-    "where": "src/core/parse-run.ts:237:84 /\\/$/u -> /\\/$/"
   },
   "lzc1vmd9a5": {
     "reason": "Effect.fnのspan名で、動作には効かない",

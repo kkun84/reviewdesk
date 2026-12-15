@@ -15,7 +15,9 @@ const findingsByArtifact = (run: ReviewRun): ReadonlyMap<number, ReadonlyArray<F
   const grouped = new Map<number, Array<Finding>>()
 
   for (const finding of run.findings) {
-    grouped.set(finding.artifactIndex, [...(grouped.get(finding.artifactIndex) ?? []), finding])
+    const group = grouped.get(finding.artifactIndex) ?? []
+    grouped.set(finding.artifactIndex, group)
+    group.push(finding)
   }
 
   return grouped

@@ -19,7 +19,7 @@ import {
 } from "./json-reader.ts"
 import { readRevision as readRevisionFields } from "./diff-spec.ts"
 import { linesOfReplacement, type Fix } from "./fix.ts"
-import { isWithin } from "./paths.ts"
+import { isSafeRelativePath, isWithin, isWorkspacePath } from "./paths.ts"
 import {
   AUTHOR_KINDS,
   diffPair,
@@ -166,9 +166,14 @@ const readEntry = (value: unknown, path: string, diff: boolean): Read<Entry> =>
 
     const uriPath = `${path}.location.uri`
     const contents = yield* optional(json["contents"], (v) => object(v, `${path}.contents`))
+    const file = yield* uriToPath(yield* nonEmptyString(location["uri"], uriPath), uriPath)
+
+    if (contents === undefined ? !isWorkspacePath(file) : !isSafeRelativePath(file)) {
+      return yield* fail(uriPath, `${base}の中を指す相対パスではありません(${file})`)
+    }
 
     return {
-      path: yield* uriToPath(yield* nonEmptyString(location["uri"], uriPath), uriPath),
+      path: file,
       side,
       roles: (yield* optional(json["roles"], (v) => arrayOf(v, `${path}.roles`, string))) ?? [],
       contents: contents === undefined ? undefined : yield* string(contents["text"], `${path}.contents.text`),
@@ -191,13 +196,13 @@ const readArtifacts = (value: unknown, diff: boolean): Read<Artifacts> =>
   Result.map(
     arrayOf(value, `${RUN}.artifacts`, (entry, path) => readEntry(entry, path, diff)),
     (entries) => {
-      const kept = entries.flatMap((entry, at) => (entry.contents === undefined ? [] : [at]))
+      const artifacts: Array<Artifact> = []
 
-      return {
-        entries,
-        artifacts: entries.flatMap(({ side, path, contents }) => (contents === undefined ? [] : [{ side, path, contents }])),
-        internal: entries.map(({ contents }, at) => (contents === undefined ? undefined : { index: kept.indexOf(at), contents }))
-      }
+      const internal = entries.map(({ side, path, contents }): Snapshot | undefined =>
+        contents === undefined ? undefined : { index: artifacts.push({ side, path, contents }) - 1, contents }
+      )
+
+      return { entries, artifacts, internal }
     }
   )
 
@@ -374,9 +379,15 @@ const readState = (bases: JsonObject, name: string): Read<{ readonly label?: str
     const label = yield* readLabel(json, path)
     const uri = yield* optional(json["uri"], (v) => nonEmptyString(v, `${path}.uri`))
 
-    return uri === undefined
-      ? label
-      : { ...label, workingTree: yield* uriToPath(uri === "./" ? uri : uri.replace(/\/$/u, ""), `${path}.uri`) }
+    if (uri === undefined) {
+      return label
+    }
+
+    const workingTree = yield* uriToPath(uri === "./" ? uri : uri.replace(/\/$/u, ""), `${path}.uri`)
+
+    return isWorkspacePath(workingTree)
+      ? { ...label, workingTree }
+      : yield* fail(`${path}.uri`, `ワークスペースの中のフォルダを指す相対パスではありません(${workingTree})`)
   })
 
 const statusOf = (role: ChangeRole, before: number | null) => (role === "added" ? (before === null ? "added" : "copied") : role)
@@ -459,7 +470,14 @@ const readRun = (log: JsonObject): Read<ReviewRun> =>
       findings: yield* arrayOf(run["results"], `${RUN}.results`, (result, path) => readFinding(result, path, artifacts, criteria))
     }
 
-    const repeated = record.findings.findIndex((finding, at) => record.findings.findIndex((other) => other.guid === finding.guid) !== at)
+    const seen = new Set<string>()
+
+    const repeated = record.findings.findIndex(({ guid }) => {
+      const known = seen.has(guid)
+      seen.add(guid)
+
+      return known
+    })
 
     if (repeated !== -1) {
       return yield* fail(`${RUN}.results[${repeated}].guid`, "前の指摘と同じです")
