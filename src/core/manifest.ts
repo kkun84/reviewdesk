@@ -22,6 +22,7 @@ interface ManifestRecord {
   readonly runId: string
   readonly startTime: string
   readonly historyFolder: string
+  readonly criteriaFolder: string
   readonly tool: { readonly name: string; readonly version: string }
   readonly criteria: ReadonlyArray<ManifestCriterion>
 }
@@ -74,6 +75,7 @@ const readManifest = (json: JsonObject): Read<Manifest> =>
       runId: yield* nonEmptyString(json["runId"], "runId"),
       startTime: yield* nonEmptyString(json["startTime"], "startTime"),
       historyFolder: yield* workspaceFolder(json["historyFolder"], "historyFolder"),
+      criteriaFolder: yield* workspaceFolder(json["criteriaFolder"], "criteriaFolder"),
       tool: { name: yield* nonEmptyString(tool["name"], "tool.name"), version: yield* string(tool["version"], "tool.version") },
       criteria: yield* arrayOf(json["criteria"], "criteria", readCriterion)
     }

@@ -1,5 +1,6 @@
 import * as vscode from "vscode"
 import type { Criterion, DiffPair, DiffSide, ReviewRun } from "../../../core/review-run.ts"
+import { joinPath } from "../../../core/paths.ts"
 import { workspaceFileOf } from "../../../core/replies.ts"
 import { pairView } from "../../../core/run-view.ts"
 
@@ -79,8 +80,13 @@ export const resolveLocation = (run: ReviewRun, location: FileLocation): number 
   return isEmptySide(run, location) ? null : undefined
 }
 
-export const workspacePathOf = (run: ReviewRun, location: FileLocation): string | undefined =>
-  location.segment === "files" || location.segment === "after" ? workspaceFileOf(run, location.path) : undefined
+export const workspacePathOf = (run: ReviewRun, location: FileLocation): string | undefined => {
+  if (location.segment === "criteria") {
+    return resolveCriterion(run, location) === undefined ? undefined : joinPath(run.criteriaFolder, location.path)
+  }
+
+  return location.segment === "files" || location.segment === "after" ? workspaceFileOf(run, location.path) : undefined
+}
 
 export const criterionLocation = (criterion: Pick<Criterion, "id">): FileLocation => ({ segment: "criteria", path: `${criterion.id}.md` })
 

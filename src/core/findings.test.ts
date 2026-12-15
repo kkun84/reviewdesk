@@ -9,6 +9,7 @@ const paths: Manifest = {
   kind: "paths",
   startTime: "2026-12-11T08:13:00.000Z",
   historyFolder: ".review-history",
+  criteriaFolder: "review-criteria",
   targets: [{ path: "src", directory: true }],
   tool: { name: "swarm-review", version: "0.1.0" },
   criteria: [criterion]
@@ -19,6 +20,7 @@ const diff: Manifest = {
   kind: "diff",
   startTime: paths.startTime,
   historyFolder: paths.historyFolder,
+  criteriaFolder: paths.criteriaFolder,
   tool: paths.tool,
   criteria: paths.criteria
 }

@@ -155,6 +155,17 @@ test.describe("フォルダのレビューの観点ファイル", () => {
     await expect(workbench.editorTab(/^main\.c/u)).toBeVisible()
     await expect(workbench.commentThread("tmp2は役割が読み取れない。")).toBeVisible()
   })
+
+  test("観点ファイルのエディタの右上の「Open Current File」で、ワークスペースの今の観点ファイルを開く", async ({ workbench }) => {
+    await workbench.openOverviewLink(/1 needs action · src · 1 finding in 1 file/u, "命名規則")
+    await expect(workbench.activeEditorText).toContainText('shortDescription: "命名規則"')
+    await workbench.editorAction("Open Current File").click()
+
+    await expect(workbench.activeEditorText).toContainText("shortDescription: 命名規則")
+    await expect(workbench.activeEditorText).not.toContainText('"命名規則"')
+    await workbench.type("EDITED")
+    await expect(workbench.activeEditorText).toContainText("EDITED")
+  })
 })
 
 test.describe("エディタからレビューの概要を開く", () => {

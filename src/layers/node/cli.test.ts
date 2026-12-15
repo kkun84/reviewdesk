@@ -198,6 +198,7 @@ const SERVER = "https://rb.example.com"
 
 const resultFile = renderSarif({
   tool: { name: "swarm-review", version: "0.1.0" },
+  criteriaFolder: "review-criteria",
   startTime: "2026-12-13T07:35:03.000Z",
   endTime: "2026-12-13T07:40:00.000Z",
   successful: true,

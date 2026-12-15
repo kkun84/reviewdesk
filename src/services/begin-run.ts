@@ -100,6 +100,7 @@ export const beginRun = Effect.fn("beginRun")(function* (options: BeginOptions) 
     runId: id,
     startTime: DateTime.formatIso(now),
     historyFolder,
+    criteriaFolder,
     tool: options.tool,
     criteria: criteria.map(({ criterion }) => criterion),
     ...subject

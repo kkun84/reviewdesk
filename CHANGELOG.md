@@ -63,6 +63,7 @@
 - HTMLのビューアーの「コピーしました。」を、4秒で消す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアーのページの題を、レビューの対象にする([#87](https://github.com/kkun84/swarm-review/pull/87))
 - **Breaking:** 対応するVS Codeのバージョンを1.150.0以上にする([#95](https://github.com/kkun84/swarm-review/pull/95))
+- **Breaking:** 結果ファイルに観点フォルダの場所(`originalUriBaseIds.CRITERIA`)を書き、観点ファイルを開いたエディタの右上の「今のファイルで開く」で、ワークスペースの今の観点ファイルを開く。観点フォルダの場所の無い、これより前の結果ファイルは開けない([#92](https://github.com/kkun84/swarm-review/pull/92))
 
 ### Fixed
 

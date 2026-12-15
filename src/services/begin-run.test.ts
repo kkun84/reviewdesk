@@ -48,6 +48,7 @@ describe("beginRun", () => {
         runId: RUN_ID,
         startTime: "2026-12-11T08:13:00.000Z",
         historyFolder: ".review-history",
+        criteriaFolder: "review-criteria",
         tool: { name: "swarm-review", version: "0.1.0" },
         criteria: [
           { id: "naming", shortDescription: "命名規則", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" },

@@ -55,10 +55,6 @@
     "reason": "パターンにサロゲートペアの文字もUnicodeの属性も無く、uフラグの有無で一致する文字列が変わらない",
     "where": "src/core/json-reader.ts:29:23 /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/u -> /^\\d{4}-\\d{2}-\\d{2}T\\d{2}:\\d{2}:\\d{2}(?:\\.\\d+)?Z$/"
   },
-  "1a8asu1hcfc": {
-    "reason": "ASCIIの文字だけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
-    "where": "src/core/parse-run.ts:320:75 /\\/$/u -> /\\/$/"
-  },
   "1bcyaa5bjhd": {
     "reason": "readFailureは読めなかった理由を捨て、読めたmsgの文だけを返すので、読む項目の名前は呼び出す側から見えない",
     "where": "src/core/review-board.ts:114:60 \"応答\" -> \"\""

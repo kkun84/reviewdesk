@@ -23,6 +23,7 @@ import { fencedText } from "./markdown.ts"
 import { isSafeRelativePath, isWithin, isWorkspacePath } from "./paths.ts"
 import {
   AUTHOR_KINDS,
+  CRITERIA_BASE,
   diffPair,
   lineSpan,
   notPlannedReason,
@@ -120,10 +121,16 @@ const readBody = (value: unknown, path: string): Read<string> =>
 const readRule = (value: unknown, path: string): Read<Omit<Criterion, "completed">> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
+    const id = yield* nonEmptyString(json["id"], `${path}.id`)
+
+    if (!isSafeRelativePath(id)) {
+      return yield* fail(`${path}.id`, `観点フォルダの中を指す相対パスではありません(${id})`)
+    }
+
     const helpUri = yield* optional(json["helpUri"], (uri) => string(uri, `${path}.helpUri`))
 
     return {
-      id: yield* nonEmptyString(json["id"], `${path}.id`),
+      id,
       shortDescription: yield* readMessage(json["shortDescription"], `${path}.shortDescription`),
       document: {
         fullDescription: yield* readMessage(json["fullDescription"], `${path}.fullDescription`),
@@ -414,6 +421,11 @@ const readLabel = (json: JsonObject, path: string): Read<{ readonly label?: stri
     return description === undefined ? {} : { label: yield* string(description["text"], `${path}.description.text`) }
   })
 
+const readFolder = (uri: string, path: string): Read<string> =>
+  Result.flatMap(uriToPath(uri === "./" ? uri : uri.replace(/\/$/u, ""), path), (folder) =>
+    isWorkspacePath(folder) ? Result.succeed(folder) : fail(path, `ワークスペースの中のフォルダを指す相対パスではありません(${folder})`)
+  )
+
 const readState = (bases: JsonObject, name: string): Read<{ readonly label?: string; readonly workingTree?: string }> =>
   Result.gen(function* () {
     const path = `${RUN}.originalUriBaseIds.${name}`
@@ -421,15 +433,15 @@ const readState = (bases: JsonObject, name: string): Read<{ readonly label?: str
     const label = yield* readLabel(json, path)
     const uri = yield* optional(json["uri"], (v) => nonEmptyString(v, `${path}.uri`))
 
-    if (uri === undefined) {
-      return label
-    }
+    return uri === undefined ? label : { ...label, workingTree: yield* readFolder(uri, `${path}.uri`) }
+  })
 
-    const workingTree = yield* uriToPath(uri === "./" ? uri : uri.replace(/\/$/u, ""), `${path}.uri`)
+const readCriteriaFolder = (bases: JsonObject): Read<string> =>
+  Result.gen(function* () {
+    const path = `${RUN}.originalUriBaseIds.${CRITERIA_BASE}`
+    const json = yield* object(bases[CRITERIA_BASE], path)
 
-    return isWorkspacePath(workingTree)
-      ? { ...label, workingTree }
-      : yield* fail(`${path}.uri`, `ワークスペースの中のフォルダを指す相対パスではありません(${workingTree})`)
+    return yield* readFolder(yield* nonEmptyString(json["uri"], `${path}.uri`), `${path}.uri`)
   })
 
 const statusOf = (role: ChangeRole, previous: Previous | undefined) =>
@@ -489,9 +501,8 @@ const readAfter = (bases: JsonObject, run: JsonObject): Read<DiffState> =>
     return { ...label, revision: yield* readRevision(provenance[0], `${RUN}.versionControlProvenance[0]`) }
   })
 
-const readDiff = (run: JsonObject, artifacts: Artifacts): Read<DiffInfo> =>
+const readDiff = (run: JsonObject, bases: JsonObject, artifacts: Artifacts): Read<DiffInfo> =>
   Result.gen(function* () {
-    const bases = yield* object(run["originalUriBaseIds"], `${RUN}.originalUriBaseIds`)
     const pairs = yield* Result.all(artifacts.entries.map((entry, at) => readPair(artifacts, entry, at)))
     const changes = yield* Result.all(artifacts.entries.map((entry, at) => readChange(entry, at)))
     const reviewRun = yield* object((yield* object(run["properties"], `${RUN}.properties`))["reviewRun"], `${RUN}.properties.reviewRun`)
@@ -527,9 +538,10 @@ const readFiles = (artifacts: Artifacts): ReadonlyArray<string> =>
 const readRun = (log: JsonObject): Read<ReviewRun> =>
   Result.gen(function* () {
     const run = yield* object((yield* array(log["runs"], "runs"))[0], RUN)
-    const diff = run["originalUriBaseIds"] !== undefined
     const driver = yield* object((yield* object(run["tool"], `${RUN}.tool`))["driver"], `${RUN}.tool.driver`)
     const invocation = yield* object((yield* array(run["invocations"], `${RUN}.invocations`))[0], `${RUN}.invocations[0]`)
+    const bases = yield* object(run["originalUriBaseIds"], `${RUN}.originalUriBaseIds`)
+    const diff = bases[STATE_BASES.before] !== undefined
     const artifacts = yield* readArtifacts(run["artifacts"], diff)
     const criteria = yield* readCriteria(driver, invocation)
 
@@ -538,6 +550,7 @@ const readRun = (log: JsonObject): Read<ReviewRun> =>
         name: yield* nonEmptyString(driver["name"], `${RUN}.tool.driver.name`),
         version: yield* string(driver["version"], `${RUN}.tool.driver.version`)
       },
+      criteriaFolder: yield* readCriteriaFolder(bases),
       startTime: yield* utcDateTime(invocation["startTimeUtc"], `${RUN}.invocations[0].startTimeUtc`),
       endTime: yield* utcDateTime(invocation["endTimeUtc"], `${RUN}.invocations[0].endTimeUtc`),
       successful: yield* boolean(invocation["executionSuccessful"], `${RUN}.invocations[0].executionSuccessful`),
@@ -560,7 +573,7 @@ const readRun = (log: JsonObject): Read<ReviewRun> =>
     }
 
     return diff
-      ? { ...record, kind: "diff" as const, diff: yield* readDiff(run, artifacts) }
+      ? { ...record, kind: "diff" as const, diff: yield* readDiff(run, bases, artifacts) }
       : { ...record, kind: "paths" as const, targets: readTargets(artifacts), files: readFiles(artifacts) }
   })
 
