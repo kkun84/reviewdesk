@@ -10,7 +10,7 @@ const DiffLine = <M>(h: Html.H<M>, line: string, at: number) =>
     .class(line.startsWith("+") ? "added" : "removed")
     .children(`${line}\n`)
 
-export interface FixEvents<M> {
+interface FixEvents<M> {
   readonly copied: boolean
   readonly copy: M
 }

@@ -8,7 +8,7 @@ import { parseOnce } from "./parse-once.ts"
 
 export const CopyTarget = UiSchema.TaggedEnum({ Result: {}, Table: {}, Fix: { guid: Schema.String } })
 
-export type CopyTarget = typeof CopyTarget.Type
+type CopyTarget = typeof CopyTarget.Type
 
 export const ViewerMessage = UiSchema.TaggedEnum({
   UpdatedPaste: { text: Schema.String },
