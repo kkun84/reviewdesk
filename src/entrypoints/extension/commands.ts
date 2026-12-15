@@ -4,7 +4,7 @@ import type { ManagedRuntime } from "effect"
 import { LogView } from "../../layers/vscode/logger.ts"
 import { errorMessage, hasLoggedDetail } from "../../layers/vscode/notifier.ts"
 import { confirmAndDeleteRun } from "../../layers/vscode/viewer/delete-run.ts"
-import { openOverview, openTarget } from "../../layers/vscode/viewer/open.ts"
+import { openOverview, openTarget, overviewOf } from "../../layers/vscode/viewer/open.ts"
 import { revealRun, runFileUri } from "../../layers/vscode/viewer/run-file.ts"
 import type { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
 import { FileAccessFailed, InvalidCommandArguments, NotARun, UnexpectedFailure, type CommandError } from "../../services/errors.ts"
@@ -69,6 +69,8 @@ const OpenArgs = Schema.Struct({
   line: Schema.optional(Schema.Finite)
 })
 
+const UriArg = Schema.declare((input): input is vscode.Uri => input instanceof vscode.Uri)
+
 const RunArgs = Schema.Struct({ folder: Schema.String, file: Schema.String })
 
 export const RunNodeArgs = Schema.Struct({
@@ -102,6 +104,19 @@ export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Co
         try: () => openOverview(uri),
         catch: (error) => new FileAccessFailed({ path: file, detail: String(error) })
       })
+    )
+  ),
+  defineCommand("swarmReview.openFileOverview", UriArg, (uri) =>
+    Effect.fromNullishOr(overviewOf(uri)).pipe(
+      Effect.mapError(
+        () => new InvalidCommandArguments({ command: "swarmReview.openFileOverview", detail: "not a file of a review result" })
+      ),
+      Effect.flatMap((result) =>
+        Effect.tryPromise({
+          try: () => openOverview(result),
+          catch: (error) => new FileAccessFailed({ path: result.toString(), detail: String(error) })
+        })
+      )
     )
   ),
   defineCommand("swarmReview.deleteRun", RunNodeArgs, ({ folder, entry }) => confirmAndDeleteRun(folder.key, entry)),
