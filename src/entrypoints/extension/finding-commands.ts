@@ -1,13 +1,11 @@
-import * as vscode from "vscode"
 import { Effect, Schema } from "effect"
 import type { FindingState } from "../../core/review-run.ts"
 import type { FindingComments } from "../../layers/vscode/viewer/finding-comments.ts"
 import { replyAtSource } from "../../layers/vscode/viewer/result-uri.ts"
 import type { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
-import { inFolder } from "../../layers/vscode/workspace.ts"
 import { InvalidCommandArguments, MissingReplyText } from "../../services/errors.ts"
-import { importReplies, readResultText } from "../../services/result-file.ts"
-import { defineCommand, RunNodeArgs, type Command } from "./commands.ts"
+import { defineCommand, type Command } from "./commands.ts"
+import { currentFileCommands } from "./current-file.ts"
 
 const CommentReplyArgs = Schema.Struct({ thread: Schema.Unknown, text: Schema.String })
 
@@ -32,27 +30,10 @@ const answer = (cache: RunCache, comments: FindingComments, id: string, state?: 
 const resolve = (cache: RunCache, comments: FindingComments, id: string, state: FindingState): Command =>
   defineCommand(id, Schema.Unknown, (thread) => respond(cache, comments, id, { thread, text: "" }, state))
 
-const notify = (message: string): Effect.Effect<void> =>
-  Effect.sync(() => {
-    void vscode.window.showInformationMessage(message)
-  })
-
 export const findingCommands = (cache: RunCache, comments: FindingComments): ReadonlyArray<Command> => [
   answer(cache, comments, "swarmReview.reply"),
   answer(cache, comments, "swarmReview.closeAsCompleted", "completed"),
   answer(cache, comments, "swarmReview.closeAsNotPlanned", "not_planned"),
   resolve(cache, comments, "swarmReview.reopen", "open"),
-  defineCommand("swarmReview.copyRun", RunNodeArgs, ({ folder, entry }) =>
-    inFolder(folder.key)(readResultText(entry.file)).pipe(
-      Effect.flatMap((text) => Effect.promise(() => Promise.resolve(vscode.env.clipboard.writeText(text)))),
-      Effect.flatMap(() => notify(vscode.l10n.t("Copied the review result. Paste it into the review viewer.")))
-    )
-  ),
-  defineCommand("swarmReview.importRun", RunNodeArgs, ({ folder, entry }) =>
-    Effect.gen(function* () {
-      const incoming = yield* Effect.promise(() => Promise.resolve(vscode.env.clipboard.readText()))
-      const imported = yield* inFolder(folder.key)(importReplies(entry.file, incoming))
-      yield* notify(vscode.l10n.t("Imported {0} replies. {1} findings still need action.", imported.added, imported.open))
-    })
-  )
+  ...currentFileCommands(comments)
 ]

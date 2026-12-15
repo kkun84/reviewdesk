@@ -180,7 +180,13 @@
     "viewsWelcome": [
       {
         "view": "swarmReview.history",
-        "contents": "%view.history.welcome%"
+        "contents": "%view.history.welcome.noFolder%",
+        "when": "workbenchState == empty"
+      },
+      {
+        "view": "swarmReview.history",
+        "contents": "%view.history.welcome%",
+        "when": "workbenchState != empty"
       }
     ],
     "menus": {
@@ -257,6 +263,11 @@
           "group": "inline@2"
         },
         {
+          "command": "swarmReview.revealRun",
+          "when": "view == swarmReview.history && viewItem == run",
+          "group": "navigation@1"
+        },
+        {
           "command": "swarmReview.copyRun",
           "when": "view == swarmReview.history && viewItem == run",
           "group": "1_clipboard@1"
@@ -265,6 +276,11 @@
           "command": "swarmReview.importRun",
           "when": "view == swarmReview.history && viewItem == run",
           "group": "1_clipboard@2"
+        },
+        {
+          "command": "swarmReview.deleteRun",
+          "when": "view == swarmReview.history && viewItem == run",
+          "group": "7_modification@1"
         }
       ],
       "comments/commentThread/context": [
@@ -309,7 +325,7 @@
           "type": "string",
           "default": ".review-history",
           "scope": "resource",
-          "description": "%config.historyFolder.description%"
+          "markdownDescription": "%config.historyFolder.description%"
         }
       }
     },

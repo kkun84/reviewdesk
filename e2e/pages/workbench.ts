@@ -52,7 +52,7 @@ export class Workbench {
 
   async openSingleFinding(file: RegExp, message: string): Promise<{ readonly view: Locator; readonly thread: Locator }> {
     const view = await this.openHistory()
-    await this.openRunFile(view, /Files · 1 findings \/ 1 files · 1 open/u, file)
+    await this.openRunFile(view, /1 needs action · src · 1 finding in 1 file/u, file)
     const thread = this.commentThread(message)
     await expect(thread).toBeVisible()
 
@@ -114,9 +114,15 @@ export class Workbench {
     return this.window.locator(".notifications-toasts").getByText(text)
   }
 
-  async contextMenu(item: Locator, label: string): Promise<void> {
+  async openContextMenu(item: Locator): Promise<Locator> {
     await item.click({ button: "right" })
-    await this.window.getByRole("menuitem", { name: label }).click({ delay: MENU_CLICK_DELAY_MS })
+
+    return this.window.getByRole("menu")
+  }
+
+  async contextMenu(item: Locator, label: string): Promise<void> {
+    const menu = await this.openContextMenu(item)
+    await menu.getByRole("menuitem", { name: label }).click({ delay: MENU_CLICK_DELAY_MS })
   }
 
   async commentsPanelItem(text: string | RegExp): Promise<Locator> {

@@ -46,6 +46,7 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 | Effectの診断を含めて型検査する                                                              | `pnpm typecheck`(`@effect/tsgo`)                                                                  |
 | `pnpm check`の検査を、CIでも1つずつのステップで動かす                                       | `scripts/ci-steps.test.ts`                                                                        |
 | `docs/review-run-format.md`と`SKILL.md`のJSONの例が、実装で読める                           | `scripts/docs-examples.test.ts`                                                                   |
+| 拡張機能の文言(`vscode.l10n.t`と`package.json`の`%キー%`)に、過不足なく翻訳がある           | `scripts/l10n.test.ts`                                                                            |
 | TanStack Oraclesの法則に`calibrations`を付ける                                              | `src/layers/test/oracles.ts`の`oracleProperty`の型と、oxlintの`no-restricted-imports`             |
 | `src/core`と`src/services`で`throw`と`try`を使わず、失敗を値で返す                          | `scripts/lint/errors-as-values`                                                                   |
 | `catch`でエラーを受け取り、使う                                                             | `scripts/lint/require-catch-binding`、oxlintの`no-unused-vars`                                    |

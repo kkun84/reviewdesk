@@ -1,12 +1,13 @@
 import * as vscode from "vscode"
 import { buildTree, type TreeNode } from "../../../core/file-tree.ts"
-import { openCount } from "../../../core/replies.ts"
-import type { ReviewRun } from "../../../core/review-run.ts"
-import { fileDescription, filesWithFindings, type FileFindings } from "../../../core/run-view.ts"
+import { requiresAction, type ReviewRun } from "../../../core/review-run.ts"
+import { fileDescription, filesWithFindings, subjectLabel, type FileFindings } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
+import { historyFolderWarning } from "../settings.ts"
 import { sourceOf, type FolderRef } from "../workspace.ts"
+import { findingsInFilesLabel, needActionLabel } from "./counts.ts"
 import type { FolderRuns, RunCache } from "./run-cache.ts"
-import { kindLabel, startLabel } from "./run-overview.ts"
+import { startLabel } from "./run-overview.ts"
 
 interface FileTarget {
   readonly source: string
@@ -55,6 +56,22 @@ const children = (nodes: ReadonlyArray<TreeNode<FileValue>>): ReadonlyArray<Hist
       : { kind: "file", name: node.name, value: node.value }
   )
 
+const runDescription = (run: ReviewRun): string =>
+  [
+    ...(run.successful ? [] : [vscode.l10n.t("Stopped")]),
+    ...(run.findings.length === 0
+      ? [vscode.l10n.t("No findings"), subjectLabel(run)]
+      : [needActionLabel(run), subjectLabel(run), findingsInFilesLabel(run.findings.length, filesWithFindings(run).length)])
+  ].join(" · ")
+
+const runIcon = (run: ReviewRun): vscode.ThemeIcon => {
+  if (!run.successful) return new vscode.ThemeIcon("warning", new vscode.ThemeColor("list.warningForeground"))
+
+  return run.findings.some(requiresAction)
+    ? new vscode.ThemeIcon("checklist")
+    : new vscode.ThemeIcon("pass", new vscode.ThemeColor("testing.iconPassed"))
+}
+
 const runItem = (folder: FolderRef, entry: RunEntry): vscode.TreeItem => {
   const item = new vscode.TreeItem(startLabel(entry), vscode.TreeItemCollapsibleState.None)
   item.contextValue = "run"
@@ -67,18 +84,14 @@ const runItem = (folder: FolderRef, entry: RunEntry): vscode.TreeItem => {
 
   if (entry.status === "invalid") {
     item.description = vscode.l10n.t("Could not load")
-    item.iconPath = new vscode.ThemeIcon("error")
+    item.iconPath = new vscode.ThemeIcon("error", new vscode.ThemeColor("list.errorForeground"))
 
     return item
   }
 
   const { run } = entry
-  const files = filesWithFindings(run).length
-  item.description = `${kindLabel(run.kind)} · ${vscode.l10n.t("{0} findings / {1} files", run.findings.length, files)} · ${vscode.l10n.t(
-    "{0} open",
-    openCount(run)
-  )}${run.successful ? "" : ` · ${vscode.l10n.t("Stopped")}`}`
-  item.iconPath = new vscode.ThemeIcon(run.successful ? "checklist" : "warning")
+  item.description = runDescription(run)
+  item.iconPath = runIcon(run)
   item.collapsibleState = run.findings.length > 0 ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None
 
   return item
@@ -157,9 +170,11 @@ export const historyView = (cache: RunCache): vscode.Disposable => {
     getTreeItem: treeItem
   }
 
-  return vscode.Disposable.from(
-    vscode.window.createTreeView("swarmReview.history", { treeDataProvider, showCollapseAll: true }),
-    subscription,
-    changed
-  )
+  const view = vscode.window.createTreeView("swarmReview.history", { treeDataProvider, showCollapseAll: true })
+
+  const warned = cache.onDidChange(() => {
+    view.message = historyFolderWarning()
+  })
+
+  return vscode.Disposable.from(view, subscription, warned, changed)
 }

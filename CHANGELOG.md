@@ -38,13 +38,19 @@
 - HTMLのビューアーで、「クリップボードから読んで表示する」を押すと、貼り付けなくてもレビュー結果を読み込める([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアーで、ファイルの名前の下に、そのファイルの指摘へ飛ぶリンクを出す。指摘に行(「3〜5行目」)と状態を出し、指摘の範囲の行に帯を付ける。対応が要る指摘の無いファイルに✓を付ける([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアーで、コピーしていない返信か書きかけの返信がある間は、ページを離れる時と、別のレビュー結果を貼り付ける時に確かめる([#87](https://github.com/kkun84/swarm-review/pull/87))
+- VS Codeでフォルダを開いていない時は、「レビュー履歴」ビューに「フォルダを開く」ボタンを出す。設定`swarmReview.historyFolder`がワークスペースフォルダの中の相対パスでない時は、既定のフォルダを使うことをビューに出す([#88](https://github.com/kkun84/swarm-review/pull/88))
+- 「レビュー履歴」の実行の行を右クリックしたメニューからも、「エクスプローラーで表示」と「レビューを削除」を選べる([#88](https://github.com/kkun84/swarm-review/pull/88))
 
 ### Changed
 
 - 「レビュー履歴」ビューの一覧は、読み直しのボタンを押さなくても、履歴フォルダの結果ファイルが増えた、変わった、消えた時と、履歴フォルダができた、消えた時に自動で読み直す。読み直しのボタンは無くした。設定`files.watcherExclude`で履歴フォルダを除外していると、一覧は自動で変わらない([#63](https://github.com/kkun84/swarm-review/pull/63))
 - スナップショットのパスか作業ツリーのフォルダがワークスペースの外を指すレビュー結果(`../`を含むパスや絶対パス)を開かず、読み込めなかった実行として理由を出す([#79](https://github.com/kkun84/swarm-review/pull/79))
 - **Breaking:** 結果ファイルの名前を`YYYYMMDD-HHMMSS-<hex4>.swarm-review.sarif`に変え、履歴ビューでもファイルを直接開いた時でもレビューの概要がカスタムエディタで開くようにする。差分のレビューの概要からファイルを開いた時も差分ビューで開く([#80](https://github.com/kkun84/swarm-review/pull/80))
+- 「レビュー履歴」の実行の行の説明を、「要対応2件 · src · 5件 / 4ファイル」のように、対応が要る指摘の数、対象、件数の順にする。対応が要る指摘の無い実行は、アイコンを合格の印にする([#88](https://github.com/kkun84/swarm-review/pull/88))
+- 実行の概要に、対応が要る指摘の数を出す。途中で止まった実行は、指摘が欠けていることを先頭で知らせる([#88](https://github.com/kkun84/swarm-review/pull/88))
 - 「レビュー履歴」とHTMLのビューアーのファイルの一覧で、フォルダを1つだけ持つフォルダを、その先と1行にまとめる(`src/app`)([#86](https://github.com/kkun84/swarm-review/pull/86))
+- レビューを削除する時の確認のボタンを「ごみ箱に移す」にし、結果ファイルがごみ箱に移ることを説明に出す([#88](https://github.com/kkun84/swarm-review/pull/88))
+- 英語の表示で、件数に合わせて単数と複数を書き分ける(「1 finding in 1 file」)。ボタンの名前を「Close as Completed」「Close as Not Planned」にする([#88](https://github.com/kkun84/swarm-review/pull/88))
 - HTMLのビューアーの画面を、上の帯、左の概要とファイルの一覧、右のコードに分け、一覧とコードを別々にスクロールさせる。概要の先頭に対応が要る指摘の数を出し、レベルごとの数と観点ごとの数を足す。途中で止まったレビューは、指摘が欠けていることを知らせる([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアーの「コピーしました。」を、4秒で消す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアーのページの題を、レビューの対象にする([#87](https://github.com/kkun84/swarm-review/pull/87))
