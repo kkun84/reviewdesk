@@ -61,7 +61,7 @@
 - HTMLのビューアーの画面を、上の帯、左の概要とファイルの一覧、右のコードに分け、一覧とコードを別々にスクロールさせる。概要の先頭に対応が要る指摘の数を出し、レベルごとの数と観点ごとの数を足す。途中で止まったレビューは、指摘が欠けていることを知らせる([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアーの「コピーしました。」を、4秒で消す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアーのページの題を、レビューの対象にする([#87](https://github.com/kkun84/swarm-review/pull/87))
-- **Breaking:** 対応するVS Codeのバージョンを1.150.0以上にする
+- **Breaking:** 対応するVS Codeのバージョンを1.150.0以上にする([#95](https://github.com/kkun84/swarm-review/pull/95))
 
 ### Fixed
 
