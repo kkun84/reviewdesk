@@ -1099,3 +1099,27 @@ describe("parseSarif の誤りの場所", () => {
     expect(parsed.reason.slice(0, name.length + 2)).toBe(`${name}: `)
   })
 })
+
+describe("parseSarif の対象の包含判定", () => {
+  it("フォルダ名と同じ文字列で始まる別のパスは、そのフォルダの中とみなさない", () => {
+    const prefixed: ReviewRun = {
+      ...sampleRun,
+      kind: "paths",
+      targets: [
+        { path: "src", directory: true },
+        { path: "src-extra/a.c", directory: false }
+      ],
+      files: ["src/app/main.c", "src-extra/a.c"]
+    }
+
+    expect(parseSarif(renderSarif(prefixed))).toMatchObject({
+      ok: true,
+      run: {
+        targets: [
+          { path: "src", directory: true },
+          { path: "src-extra/a.c", directory: false }
+        ]
+      }
+    })
+  })
+})

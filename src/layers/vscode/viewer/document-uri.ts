@@ -21,14 +21,17 @@ export type DocumentRef =
   | { readonly kind: "root"; readonly source: string }
   | ({ readonly kind: "file"; readonly source: string } & FileLocation)
 
+const encoder = new TextEncoder()
+
+const decoder = new TextDecoder()
+
 const HEX_BYTES = /^(?:[0-9a-f]{2})+$/u
 
-const encodeSource = (source: string): string =>
-  Array.from(new TextEncoder().encode(source), (byte) => byte.toString(16).padStart(2, "0")).join("")
+const encodeSource = (source: string): string => Array.from(encoder.encode(source), (byte) => byte.toString(16).padStart(2, "0")).join("")
 
 const decodeSource = (authority: string): string | undefined =>
   HEX_BYTES.test(authority)
-    ? new TextDecoder().decode(Uint8Array.from(authority.match(/../gu) ?? [], (pair) => Number.parseInt(pair, 16)))
+    ? decoder.decode(Uint8Array.from(authority.match(/../gu) ?? [], (pair) => Number.parseInt(pair, 16)))
     : undefined
 
 export const fileUri = (source: string, location: FileLocation): vscode.Uri =>
@@ -72,10 +75,30 @@ const isEmptySide = (run: ReviewRun, location: FileLocation): boolean => {
   )
 }
 
-export const resolveLocation = (run: ReviewRun, location: FileLocation): number | null | undefined => {
-  const at = run.artifacts.findIndex((artifact) => (artifact.side ?? "files") === location.segment && artifact.path === location.path)
+const locationIndexCache = new WeakMap<ReviewRun, ReadonlyMap<string, number>>()
 
-  if (at !== -1) return at
+const locationIndexOf = (run: ReviewRun): ReadonlyMap<string, number> => {
+  const cached = locationIndexCache.get(run)
+
+  if (cached !== undefined) return cached
+
+  const index = new Map<string, number>()
+
+  for (const [at, artifact] of run.artifacts.entries()) {
+    const key = `${artifact.side ?? "files"}\u0000${artifact.path}`
+
+    if (!index.has(key)) index.set(key, at)
+  }
+
+  locationIndexCache.set(run, index)
+
+  return index
+}
+
+export const resolveLocation = (run: ReviewRun, location: FileLocation): number | null | undefined => {
+  const at = locationIndexOf(run).get(`${location.segment}\u0000${location.path}`)
+
+  if (at !== undefined) return at
 
   return isEmptySide(run, location) ? null : undefined
 }

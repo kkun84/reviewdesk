@@ -21,7 +21,9 @@ const newestFirst: Order.Order<RunEntry> = Order.flip(
   )
 )
 
-const loadEntry = Effect.fn("loadEntry")(function* (file: string) {
+export const sortRunEntries = (runs: ReadonlyArray<RunEntry>): ReadonlyArray<RunEntry> => Arr.sort(runs, newestFirst)
+
+export const loadRunEntry = Effect.fn("loadEntry")(function* (file: string) {
   const store = yield* FileStore
   const id = resultId(file)
   const parsed = parseSarif(decodeText(yield* store.read(file)))
@@ -35,25 +37,29 @@ const historyRoot = Effect.gen(function* () {
   return (yield* (yield* Settings).read).historyFolder
 })
 
-export const listRuns = Effect.fn("listRuns")(function* () {
+export const listRunFiles = Effect.fn("listRunFiles")(function* () {
   const store = yield* FileStore
   const root = yield* historyRoot
   const entries = yield* store.list(root)
 
-  const runs = yield* Effect.forEach(
-    entries.filter((entry) => entry.type === "file" && isResultFile(entry.name)),
-    (entry) => {
-      const file = joinPath(root, entry.name)
+  return entries.flatMap((entry) => (entry.type === "file" && isResultFile(entry.name) ? [joinPath(root, entry.name)] : []))
+})
 
-      return loadEntry(file).pipe(
+export const listRuns = Effect.fn("listRuns")(function* () {
+  const files = yield* listRunFiles()
+
+  const runs = yield* Effect.forEach(
+    files,
+    (file) =>
+      loadRunEntry(file).pipe(
         Effect.catchTag("FileAccessFailed", (error) =>
           Effect.succeed<RunEntry>({ status: "invalid", id: resultId(file), file, reason: error.detail })
         )
-      )
-    }
+      ),
+    { concurrency: 16 }
   )
 
-  return Arr.sort(runs, newestFirst)
+  return sortRunEntries(runs)
 })
 
 const runFile = Effect.fn("runFile")(function* (file: string) {

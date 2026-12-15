@@ -1,8 +1,8 @@
 import { Order, Result } from "effect"
-import type { Anchor } from "./anchor.ts"
-import { fixAnchor, type Fix } from "./fix.ts"
+import { createAnchor, type Anchor, type LineAnchor } from "./anchor.ts"
+import { fixAnchorWith, type Fix } from "./fix.ts"
 import { array, fail, isObject, object, parseJson, type JsonObject, type Read } from "./json-reader.ts"
-import { parseSarif } from "./parse-run.ts"
+import { readReply, readRun } from "./parse-run.ts"
 import { joinPath, normalizePath } from "./paths.ts"
 import { artifactContents } from "./run-view.ts"
 import {
@@ -22,11 +22,20 @@ import {
 
 const RUN = "runs[0]"
 
-const parsed = (text: string, name: string): Read<ReviewRun> => {
-  const result = parseSarif(text)
-
-  return result.ok ? Result.succeed(result.run) : Result.fail(`${name}: ${result.reason}`)
+interface ParsedLog {
+  readonly log: JsonObject
+  readonly run: ReviewRun
 }
+
+export const parseRunLog = (text: string): Read<ParsedLog> =>
+  Result.gen(function* () {
+    const log = yield* object(yield* parseJson(text, "結果ファイル"), "結果ファイル")
+    const run = yield* readRun(log)
+
+    return { log, run }
+  })
+
+const parsedLog = (text: string, name: string): Read<ParsedLog> => Result.mapError(parseRunLog(text), (reason) => `${name}: ${reason}`)
 
 const withReplies = (result: JsonObject, replies: ReadonlyArray<Reply>): JsonObject => {
   const suppressions = suppressionsJson({ replies })
@@ -48,33 +57,39 @@ interface Rewritten {
   readonly run: ReviewRun
 }
 
-const rewrite = (text: string, repliesAt: (at: number) => ReadonlyArray<Reply>): Read<Rewritten> =>
+const rewrite = (log: JsonObject, base: ReviewRun, repliesAt: (at: number) => ReadonlyArray<Reply>): Read<Rewritten> =>
   Result.gen(function* () {
-    const log = yield* object(yield* parseJson(text, "結果ファイル"), "結果ファイル")
     const runs = yield* array(log["runs"], "runs")
     const run = yield* object(runs[0], RUN)
     const results = yield* array(run["results"], `${RUN}.results`)
+    const updatedFindings = base.findings.map((finding, at) => ({ ...finding, replies: repliesAt(at) }))
 
     const rewritten = yield* Result.all(
-      results.map((value, at) => Result.map(object(value, `${RUN}.results[${at}]`), (result) => withReplies(result, repliesAt(at))))
+      results.map((value, at) =>
+        Result.map(object(value, `${RUN}.results[${at}]`), (result) => withReplies(result, updatedFindings[at]?.replies ?? []))
+      )
     )
 
     const output = `${JSON.stringify({ ...log, runs: [{ ...run, results: rewritten }, ...runs.slice(1)] }, undefined, 2)}\n`
 
-    return { text: output, run: yield* parsed(output, "書き換えた結果ファイル") }
+    return { text: output, run: { ...base, findings: updatedFindings } }
   })
 
 export const addReply = (text: string, guid: string, reply: Reply): Read<Rewritten> =>
   Result.gen(function* () {
-    const { findings } = yield* parsed(text, "結果ファイル")
-    const target = findings.findIndex((finding) => finding.guid === guid)
+    const { log, run } = yield* parsedLog(text, "結果ファイル")
+    const target = run.findings.findIndex((finding) => finding.guid === guid)
 
     if (target === -1) return yield* fail("guid", `結果ファイルにこの指摘がありません(${guid})`)
 
-    return yield* rewrite(text, (at) => {
-      const replies = findings[at]?.replies ?? []
+    const targetReplies = run.findings[target]?.replies ?? []
+    const replyPath = `${RUN}.results[${target}].properties.reviewRun.replies[${targetReplies.length}]`
+    const validated = yield* Result.mapError(readReply(replyJson(reply), replyPath), (reason) => `書き換えた結果ファイル: ${reason}`)
 
-      return at === target ? [...replies, reply] : replies
+    return yield* rewrite(log, run, (at) => {
+      const replies = run.findings[at]?.replies ?? []
+
+      return at === target ? [...replies, validated] : replies
     })
   })
 
@@ -90,17 +105,21 @@ const mergedReplies = (local: ReadonlyArray<Reply>, incoming: ReadonlyArray<Repl
 
 const guidsOf = (run: ReviewRun): string => run.findings.map((finding) => finding.guid).join(",")
 
-export const mergeReplies = (local: string, incoming: string): Read<Rewritten> =>
+export const mergeParsedReplies = (base: ParsedLog, incoming: string): Read<Rewritten> =>
   Result.gen(function* () {
-    const base = yield* parsed(local, "手元の結果ファイル")
-    const other = yield* parsed(incoming, "取り込む結果ファイル")
+    const other = yield* parsedLog(incoming, "取り込む結果ファイル")
 
-    if (guidsOf(base) !== guidsOf(other)) {
+    if (guidsOf(base.run) !== guidsOf(other.run)) {
       return yield* fail("results", "指摘のguidの並びが違うので、別の実行の結果ファイルです")
     }
 
-    return yield* rewrite(local, (at) => mergedReplies(base.findings[at]?.replies ?? [], other.findings[at]?.replies ?? []))
+    return yield* rewrite(base.log, base.run, (at) =>
+      mergedReplies(base.run.findings[at]?.replies ?? [], other.run.findings[at]?.replies ?? [])
+    )
   })
+
+export const mergeReplies = (local: string, incoming: string): Read<Rewritten> =>
+  Result.flatMap(parsedLog(local, "手元の結果ファイル"), (base) => mergeParsedReplies(base, incoming))
 
 export const openCount = (run: ReviewRun): number => run.findings.filter((finding) => requiresAction(finding)).length
 
@@ -136,20 +155,31 @@ const fileOf = (run: ReviewRun, artifact: Artifact | undefined) => {
   return { file: path, ...(workspaceFile === undefined ? {} : { workspaceFile }) }
 }
 
-const anchorOf = (run: ReviewRun, finding: Finding, workspaceFile: string | undefined, currents: CurrentFiles) => {
+const anchorOf = (
+  run: ReviewRun,
+  finding: Finding,
+  workspaceFile: string | undefined,
+  currents: CurrentFiles,
+  matchers: Map<number, LineAnchor>
+) => {
   if (workspaceFile === undefined || !currents.has(workspaceFile)) return {}
 
-  const { startLine, endLine } = lineSpan(finding.region)
+  const existing = matchers.get(finding.artifactIndex)
+  const matcher = existing ?? createAnchor(artifactContents(run, finding.artifactIndex), currents.get(workspaceFile))
+
+  if (existing === undefined) matchers.set(finding.artifactIndex, matcher)
 
   return {
-    anchor: fixAnchor(artifactContents(run, finding.artifactIndex), currents.get(workspaceFile), { startLine, endLine }, finding.fix)
+    anchor: fixAnchorWith(matcher, lineSpan(finding.region), finding.fix)
   }
 }
 
 export type CurrentFiles = ReadonlyMap<string, string | undefined>
 
-export const findingViews = (run: ReviewRun, currents: CurrentFiles = new Map()): ReadonlyArray<FindingView> =>
-  run.findings.map((finding) => {
+export const findingViews = (run: ReviewRun, currents: CurrentFiles = new Map()): ReadonlyArray<FindingView> => {
+  const matchers = new Map<number, LineAnchor>()
+
+  return run.findings.map((finding) => {
     const reason = notPlannedReason(finding)
     const file = fileOf(run, run.artifacts[finding.artifactIndex])
 
@@ -165,6 +195,7 @@ export const findingViews = (run: ReviewRun, currents: CurrentFiles = new Map())
       requiresAction: requiresAction(finding),
       ...(finding.fix === undefined ? {} : { fix: finding.fix }),
       replies: finding.replies,
-      ...anchorOf(run, finding, file.workspaceFile, currents)
+      ...anchorOf(run, finding, file.workspaceFile, currents, matchers)
     }
   })
+}

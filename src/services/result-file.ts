@@ -1,7 +1,7 @@
 import { DateTime, Effect, Result } from "effect"
 import { findingTable, toCsv } from "../core/finding-table.ts"
 import { parseSarif } from "../core/parse-run.ts"
-import { addReply, findingViews, mergeReplies, openCount, type CurrentFiles, type FindingView } from "../core/replies.ts"
+import { addReply, findingViews, mergeParsedReplies, openCount, parseRunLog, type CurrentFiles, type FindingView } from "../core/replies.ts"
 import type { Author, FindingState, Reply, ReviewRun } from "../core/review-run.ts"
 import { decodeText } from "../core/text.ts"
 import { ImportRejected, InvalidResultFile, ReplyRejected, type ImportError, type ReplyError, type ResultFileError } from "./errors.ts"
@@ -55,15 +55,20 @@ export const loadRun = Effect.fn("loadRun")(function* (file: string) {
   return yield* parsedRun(file, yield* readResultText(file))
 })
 
-export const currentFiles = Effect.fn("currentFiles")(function* (run: ReviewRun) {
+export const readCurrentFile = Effect.fn("readCurrentFile")(function* (path: string) {
   const store = yield* FileStore
+
+  return (yield* store.exists(path)) ? decodeText(yield* store.read(path)) : undefined
+})
+
+const currentFiles = Effect.fn("currentFiles")(function* (run: ReviewRun) {
   const files = new Set(findingViews(run).flatMap((view) => (view.workspaceFile === undefined ? [] : [view.workspaceFile])))
 
   const read = Effect.fn("readCurrent")(function* (path: string) {
-    return [path, (yield* store.exists(path)) ? decodeText(yield* store.read(path)) : undefined] as const
+    return [path, yield* readCurrentFile(path)] as const
   })
 
-  return new Map(yield* Effect.forEach(files, read)) satisfies CurrentFiles
+  return new Map(yield* Effect.forEach(files, read, { concurrency: 16 })) satisfies CurrentFiles
 })
 
 export const listFindings = Effect.fn("listFindings")(function* (file: string) {
@@ -80,7 +85,11 @@ export const exportTable = Effect.fn("exportTable")(function* (file: string, out
   return { rows: table.length - 1 } satisfies Exported
 })
 
-export const replyToFinding = Effect.fn("replyToFinding")(function* (request: ReplyRequest) {
+interface RepliedRun extends Replied {
+  readonly run: ReviewRun
+}
+
+export const writeReply = Effect.fn("writeReply")(function* (request: ReplyRequest) {
   const file = request.resultFile
   const text = yield* readResultText(file)
   const time = DateTime.formatIso(yield* DateTime.now)
@@ -95,13 +104,24 @@ export const replyToFinding = Effect.fn("replyToFinding")(function* (request: Re
 
   yield* replace(file, updated.success.text)
 
-  return { open: openCount(updated.success.run), guid: request.guid, reply } satisfies Replied
+  return { open: openCount(updated.success.run), guid: request.guid, reply, run: updated.success.run } satisfies RepliedRun
+}) satisfies (request: ReplyRequest) => Effect.Effect<RepliedRun, ReplyError, FileStore>
+
+export const replyToFinding = Effect.fn("replyToFinding")(function* (request: ReplyRequest) {
+  const { open, guid, reply } = yield* writeReply(request)
+
+  return { open, guid, reply } satisfies Replied
 }) satisfies (request: ReplyRequest) => Effect.Effect<Replied, ReplyError, FileStore>
 
 export const importReplies = Effect.fn("importReplies")(function* (file: string, incoming: string) {
   const text = yield* readResultText(file)
-  const before = yield* parsedRun(file, text)
-  const merged = mergeReplies(text, incoming)
+  const before = parseRunLog(text)
+
+  if (Result.isFailure(before)) {
+    return yield* new InvalidResultFile({ file, detail: before.failure })
+  }
+
+  const merged = mergeParsedReplies(before.success, incoming)
 
   if (Result.isFailure(merged)) {
     return yield* new ImportRejected({ file, detail: merged.failure })
@@ -109,5 +129,5 @@ export const importReplies = Effect.fn("importReplies")(function* (file: string,
 
   yield* replace(file, merged.success.text)
 
-  return { added: replyCount(merged.success.run) - replyCount(before), open: openCount(merged.success.run) } satisfies Imported
+  return { added: replyCount(merged.success.run) - replyCount(before.success.run), open: openCount(merged.success.run) } satisfies Imported
 }) satisfies (file: string, incoming: string) => Effect.Effect<Imported, ImportError, FileStore>

@@ -73,17 +73,36 @@ const durationOf = (startTime: string, endTime: string): Duration | undefined =>
   }
 }
 
-const levelCounts = (run: ReviewRun): Readonly<Record<Level, number>> => ({
-  error: run.findings.filter((finding) => finding.level === "error").length,
-  warning: run.findings.filter((finding) => finding.level === "warning").length,
-  note: run.findings.filter((finding) => finding.level === "note").length
-})
+const findingStats = (run: ReviewRun) => {
+  const levels = { error: 0, warning: 0, note: 0 }
+  const byCriterion = new Map<string, number>()
+
+  for (const finding of run.findings) {
+    levels[finding.level] += 1
+    byCriterion.set(finding.criterionId, (byCriterion.get(finding.criterionId) ?? 0) + 1)
+  }
+
+  return { levels, byCriterion }
+}
 
 const scopeOf = (run: ReviewRun): ScopeOverview =>
   run.kind === "paths" ? { kind: "paths", targets: run.targets } : { kind: "diff", before: run.diff.before, after: run.diff.after }
 
-const withFindings = (path: string, files: ReadonlyArray<FileFindings>, matches: (file: FileFindings) => boolean) => {
-  const at = files.findIndex((file) => file.path === path && matches(file))
+const indexByPath = (files: ReadonlyArray<FileFindings>, matches: (file: FileFindings) => boolean): ReadonlyMap<string, number> => {
+  const index = new Map<string, number>()
+
+  for (const [at, file] of files.entries()) {
+    if (matches(file)) index.set(file.path, at)
+  }
+
+  return index
+}
+
+const lookupFindings = (path: string, files: ReadonlyArray<FileFindings>, index: ReadonlyMap<string, number>) => {
+  const at = index.get(path)
+
+  if (at === undefined) return { findings: 0 }
+
   const found = files[at]
 
   return found === undefined ? { findings: 0 } : { findings: found.findings.length, file: at }
@@ -91,36 +110,44 @@ const withFindings = (path: string, files: ReadonlyArray<FileFindings>, matches:
 
 const reviewedFiles = (run: ReviewRun, files: ReadonlyArray<FileFindings>): ReadonlyArray<ReviewedFile> => {
   if (run.kind === "paths") {
-    return run.files.map((path) => ({ path, ...withFindings(path, files, (file) => file.artifact !== undefined) }))
+    const index = indexByPath(files, (file) => file.artifact !== undefined)
+
+    return run.files.map((path) => ({ path, ...lookupFindings(path, files, index) }))
   }
+
+  const index = indexByPath(files, (file) => file.pair !== undefined)
 
   return run.diff.changes.map((change) => {
     const path = change.after ?? change.before
     const from = change.status === "renamed" || change.status === "copied" ? { from: change.before } : {}
-    const found = change.after === null ? { findings: 0 } : withFindings(change.after, files, (file) => file.pair !== undefined)
+    const found = change.after === null ? { findings: 0 } : lookupFindings(change.after, files, index)
 
     return { path, status: change.status, ...from, ...found }
   })
 }
 
-const summary = (run: ReviewRun) => ({
-  kind: run.kind,
-  subject: subjectLabel(run),
-  successful: run.successful,
-  tool: run.tool,
-  startTime: run.startTime,
-  endTime: run.endTime,
-  duration: durationOf(run.startTime, run.endTime),
-  findings: run.findings.length,
-  levels: levelCounts(run),
-  criteria: run.criteria.map((criterion) => ({
-    id: criterion.id,
-    title: criterion.shortDescription,
-    findings: run.findings.filter((finding) => finding.criterionId === criterion.id).length,
-    completed: criterion.completed
-  })),
-  scope: scopeOf(run)
-})
+const summary = (run: ReviewRun) => {
+  const { levels, byCriterion } = findingStats(run)
+
+  return {
+    kind: run.kind,
+    subject: subjectLabel(run),
+    successful: run.successful,
+    tool: run.tool,
+    startTime: run.startTime,
+    endTime: run.endTime,
+    duration: durationOf(run.startTime, run.endTime),
+    findings: run.findings.length,
+    levels,
+    criteria: run.criteria.map((criterion) => ({
+      id: criterion.id,
+      title: criterion.shortDescription,
+      findings: byCriterion.get(criterion.id) ?? 0,
+      completed: criterion.completed
+    })),
+    scope: scopeOf(run)
+  }
+}
 
 export const runOverview = (run: ReviewRun): RunOverview => {
   const files = filesWithFindings(run)

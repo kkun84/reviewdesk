@@ -59,8 +59,19 @@ export const oneOf = <const A extends string>(value: unknown, choices: ReadonlyA
   return isChoice(value) ? Result.succeed(value) : fail(path, `${choices.join("、")}のどれでもありません`)
 }
 
-const each = <A>(values: ReadonlyArray<unknown>, read: (value: unknown, at: number) => Read<A>): Read<ReadonlyArray<A>> =>
-  Result.all(values.map((value, at) => read(value, at)))
+const each = <A>(values: ReadonlyArray<unknown>, read: (value: unknown, at: number) => Read<A>): Read<ReadonlyArray<A>> => {
+  const out: Array<A> = []
+
+  for (let at = 0; at < values.length; at += 1) {
+    const item = read(values[at], at)
+
+    if (Result.isFailure(item)) return Result.fail(item.failure)
+
+    out.push(item.success)
+  }
+
+  return Result.succeed(out)
+}
 
 export const arrayOf = <A>(value: unknown, path: string, read: (value: unknown, path: string) => Read<A>): Read<ReadonlyArray<A>> =>
   Result.flatMap(array(value, path), (items) => each(items, (item, at) => read(item, `${path}[${at}]`)))
