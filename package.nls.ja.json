@@ -13,6 +13,7 @@
   "command.reopen.title": "再オープン",
   "command.applyFix.title": "修正案を当てる",
   "command.openCurrent.title": "今のファイルで開く",
+  "command.openCriterion.title": "観点を開く",
   "command.copyRun.title": "結果をコピー",
   "command.importRun.title": "クリップボードから返信を取り込む",
   "customEditor.overview.displayName": "レビューの概要",

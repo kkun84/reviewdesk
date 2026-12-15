@@ -142,6 +142,19 @@ test.describe("フォルダのレビューの観点ファイル", () => {
 
     await expectReadOnly(workbench)
   })
+
+  test("指摘のコメントの見出しの「Open Criterion」で、指摘した観点のレビュー時点の観点ファイルをコードの横に開く", async ({
+    workbench
+  }) => {
+    const view = await workbench.openHistory()
+    await workbench.openRunFile(view, /1 needs action · src · 1 finding in 1 file/u, /^main\.c/u)
+    await workbench.commentThread("tmp2は役割が読み取れない。").getByRole("button", { name: "Open Criterion" }).click()
+
+    await expect(workbench.editorTab(/^naming\.md/u)).toBeVisible()
+    await expect(workbench.activeEditorText).toContainText("変数名は役割を表す。")
+    await expect(workbench.editorTab(/^main\.c/u)).toBeVisible()
+    await expect(workbench.commentThread("tmp2は役割が読み取れない。")).toBeVisible()
+  })
 })
 
 test.describe("クローズした指摘", () => {
