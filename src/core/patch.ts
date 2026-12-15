@@ -196,19 +196,3 @@ export const parsePatch = (text: string): PatchResult => {
     ? { ok: false, errors }
     : { ok: true, changed: new Map([...changed].map(([path, lineSet]) => [path, [...lineSet].toSorted((a, b) => a - b)])) }
 }
-
-export const describeLines = (lines: ReadonlyArray<number>): string => {
-  const ranges: Array<[number, number]> = []
-
-  for (const line of lines) {
-    const last = ranges.at(-1)
-
-    if (last !== undefined && last[1] + 1 === line) {
-      last[1] = line
-    } else {
-      ranges.push([line, line])
-    }
-  }
-
-  return ranges.map(([first, last]) => (first === last ? `${first}` : `${first}〜${last}`)).join("、")
-}

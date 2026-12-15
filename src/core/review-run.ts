@@ -32,12 +32,6 @@ export const lineSpan = (region: Region): LineSpan => {
   return { startLine: region.startLine, endLine: end > region.startLine && region.endColumn === 1 ? end - 1 : end }
 }
 
-export const coveredLines = (region: Region): ReadonlyArray<number> => {
-  const { startLine, endLine } = lineSpan(region)
-
-  return Array.from({ length: endLine - startLine + 1 }, (_, at) => startLine + at)
-}
-
 export interface Target {
   readonly path: string
   readonly directory: boolean

@@ -105,6 +105,12 @@ describe("fixOutsideSnapshot", () => {
       "findings/naming.jsonl: 1行目: a.cに3〜4行目がないので、修正案で置き換えられません"
     ])
   })
+
+  it("終わりの行がとても大きい範囲の修正案も、行を並べずに拒む", () => {
+    expect(fixed({ startLine: 2, endLine: 4_294_967_297 }, ["x"])).toStrictEqual([
+      "findings/naming.jsonl: 1行目: a.cに2〜4294967297行目がないので、修正案で置き換えられません"
+    ])
+  })
 })
 
 describe("parseFindings の誤り", () => {
@@ -168,6 +174,18 @@ describe("outsideChangedLines", () => {
 
   it("範囲の行が全て変更された行なら通し、次の行の1列目で終わる範囲は前の行までとみなす", () => {
     expect([outside({ startLine: 3, endLine: 5 }), outside({ startLine: 4, endLine: 6, endColumn: 1 })]).toStrictEqual([[], []])
+  })
+
+  it("範囲の一部だけが変更された行なら、外の行を続く行ごとにまとめて挙げる", () => {
+    expect(outside({ startLine: 1, endLine: 7 })).toStrictEqual([
+      "findings/naming.jsonl: 1行目: a.cの1〜2、6〜7行目は変更された行ではありません。a.cで変更された行は3〜5行目です"
+    ])
+  })
+
+  it("終わりの行がとても大きい範囲も、外の行を範囲で挙げる", () => {
+    expect(outside({ startLine: 4, endLine: 4_294_967_297 })).toStrictEqual([
+      "findings/naming.jsonl: 1行目: a.cの6〜4294967297行目は変更された行ではありません。a.cで変更された行は3〜5行目です"
+    ])
   })
 
   it("1行の範囲は、終わりの列が1でもその行を見る", () => {

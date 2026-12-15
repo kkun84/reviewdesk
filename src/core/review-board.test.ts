@@ -244,8 +244,21 @@ describe("commentsFor", () => {
   it("範囲の一部の行だけが差分に無くても止める", () => {
     expect(commentsFor(target([finding({ region: { startLine: 4, endLine: 6 } })]), rows(), record.criteria)).toStrictEqual({
       ok: false,
-      errors: ["src/a.c: 5, 6行目が、Review Boardの差分にありません"]
+      errors: ["src/a.c: 5〜6行目が、Review Boardの差分にありません"]
     })
+  })
+
+  it("終わりの行がとても大きい範囲も、差分に無い行を範囲で挙げて止める", () => {
+    expect(commentsFor(target([finding({ region: { startLine: 3, endLine: 4_294_967_297 } })]), rows(), record.criteria)).toStrictEqual({
+      ok: false,
+      errors: ["src/a.c: 5〜4294967297行目が、Review Boardの差分にありません"]
+    })
+  })
+
+  it("差分の表示の行の並びが前後していても、変更後の行の順で範囲を決める", () => {
+    const result = commentsFor(target([finding({ region: { startLine: 3, endLine: 4 } })]), rows().toReversed(), record.criteria)
+    assert(result.ok)
+    expect(result.value.map(({ firstLine, numLines }) => [firstLine, numLines])).toStrictEqual([[3, 3]])
   })
 
   it("改行がCRLFのファイルも、行の内容を比べられる", () => {

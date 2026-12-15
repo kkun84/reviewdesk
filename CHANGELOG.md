@@ -38,5 +38,10 @@
 ### Changed
 
 - 「レビュー履歴」ビューの一覧は、読み直しのボタンを押さなくても、履歴フォルダの結果ファイルが増えた、変わった、消えた時と、履歴フォルダができた、消えた時に自動で読み直す。読み直しのボタンは無くした。設定`files.watcherExclude`で履歴フォルダを除外していると、一覧は自動で変わらない([#63](https://github.com/kkun84/swarm-review/pull/63))
+- スナップショットのパスか作業ツリーのフォルダがワークスペースの外を指すレビュー結果(`../`を含むパスや絶対パス)を開かず、読み込めなかった実行として理由を出す([#79](https://github.com/kkun84/swarm-review/pull/79))
+
+### Fixed
+
+- 指摘の終わりの行(`endLine`)がとても大きい時に、書き出しスクリプトの`check`、`finish`、`review-board`が長く止まるか、誤りの場所を示さずに失敗するのを直す。Review Boardの差分に無い行は、`5〜6行目`のように範囲で挙げる([#79](https://github.com/kkun84/swarm-review/pull/79))
 
 [Unreleased]: https://github.com/kkun84/swarm-review/commits/main/

@@ -1,6 +1,7 @@
 import { Array as Arr, Result } from "effect"
 import { arrayOf, fail, index, object, optional, parseJson, positiveInteger, string, type JsonObject, type Read } from "./json-reader.ts"
-import { coveredLines, type Criterion, type Finding, type ReviewRun } from "./review-run.ts"
+import { describeRanges, linesOutside } from "./line-range.ts"
+import { lineSpan, type Criterion, type Finding, type ReviewRun } from "./review-run.ts"
 
 interface ReviewBoardDiff {
   readonly revision: number
@@ -200,22 +201,20 @@ const commentText = (finding: Finding, criteria: ReadonlyArray<Criterion>): stri
 
 const commentFor = (
   target: CommentTarget,
-  rows: ReadonlyMap<number, PatchedRow>,
+  rows: ReadonlyArray<PatchedRow>,
   finding: Finding,
   criteria: ReadonlyArray<Criterion>
 ): Read<DiffComment> => {
-  const lines = coveredLines(finding.region)
+  const range = lineSpan(finding.region)
+  const found = rows.filter((row) => row.line >= range.startLine && row.line <= range.endLine)
 
-  const found = lines.flatMap((line) => {
-    const row = rows.get(line)
+  const missing = linesOutside(
+    range,
+    found.map((row) => row.line)
+  )
 
-    return row === undefined ? [] : [row]
-  })
-
-  if (!Arr.isReadonlyArrayNonEmpty(found) || found.length < lines.length) {
-    const missing = lines.filter((line) => !rows.has(line))
-
-    return fail(target.path, `${missing.join(", ")}行目が、Review Boardの差分にありません`)
+  if (!Arr.isReadonlyArrayNonEmpty(found) || missing.length > 0) {
+    return fail(target.path, `${describeRanges(missing)}行目が、Review Boardの差分にありません`)
   }
 
   const snapshot = snapshotLines(target.contents)
@@ -244,7 +243,7 @@ export const commentsFor = (
   rows: ReadonlyArray<PatchedRow>,
   criteria: ReadonlyArray<Criterion>
 ): Planned<ReadonlyArray<DiffComment>> => {
-  const byLine = new Map(rows.map((row) => [row.line, row] as const))
+  const byLine = [...new Map(rows.map((row) => [row.line, row] as const)).values()].toSorted((left, right) => left.line - right.line)
   const [comments, errors] = Arr.separate(target.findings.map((finding) => commentFor(target, byLine, finding, criteria)))
 
   return errors.length > 0 ? { ok: false, errors: Arr.dedupe(errors) } : { ok: true, value: comments }
