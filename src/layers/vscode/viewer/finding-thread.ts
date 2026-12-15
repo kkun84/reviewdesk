@@ -1,7 +1,8 @@
 import * as vscode from "vscode"
 import type { Anchor } from "../../../core/anchor.ts"
-import { stateOf, type Finding, type FindingState, type Reply, type ReviewRun } from "../../../core/review-run.ts"
-import type { PlacedFinding, TextRange } from "../../../core/run-view.ts"
+import { fixDiff } from "../../../core/fix.ts"
+import { lineSpan, stateOf, type Finding, type FindingState, type Reply, type ReviewRun } from "../../../core/review-run.ts"
+import { artifactContents, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
 
 export interface FindingTarget {
   readonly folder: string
@@ -30,15 +31,26 @@ const changeLabel = (state: FindingState): string =>
     not_planned: vscode.l10n.t({ message: "Closed as not planned", comment: "state change" })
   })[state]
 
+const withFix = (body: vscode.MarkdownString, run: ReviewRun, finding: Finding): vscode.MarkdownString =>
+  finding.fix === undefined
+    ? body
+    : body
+        .appendText(`\n\n${vscode.l10n.t("Suggested change: {0}", finding.fix.description)}\n`)
+        .appendCodeblock(fixDiff(artifactContents(run, finding.artifactIndex), lineSpan(finding.region), finding.fix).join("\n"), "diff")
+
 const findingComment = (run: ReviewRun, placed: PlacedFinding): vscode.Comment => {
   const { finding, outOfRange } = placed
 
   return {
     author: { name: run.tool.name },
-    body: new vscode.MarkdownString().appendText(
-      outOfRange
-        ? `${vscode.l10n.t("(The recorded position is outside this file: line {0})", finding.region.startLine)}\n\n${finding.message}`
-        : finding.message
+    body: withFix(
+      new vscode.MarkdownString().appendText(
+        outOfRange
+          ? `${vscode.l10n.t("(The recorded position is outside this file: line {0})", finding.region.startLine)}\n\n${finding.message}`
+          : finding.message
+      ),
+      run,
+      finding
     ),
     mode: vscode.CommentMode.Preview,
     label: `${levelLabel(finding)} · ${stateLabel(stateOf(finding))}`,
@@ -66,7 +78,10 @@ const anchorLabel = (anchor?: Anchor): ReadonlyArray<string> =>
         deleted: [vscode.l10n.t("Outdated (file deleted)")]
       }[anchor.kind]
 
-const anchorContext = (anchor?: Anchor): ReadonlyArray<string> => (anchor === undefined || anchor.kind === "deleted" ? [] : ["inWorkspace"])
+const anchorContext = (finding: Finding, anchor?: Anchor): ReadonlyArray<string> => [
+  ...(anchor === undefined || anchor.kind === "deleted" ? [] : ["inWorkspace"]),
+  ...(finding.fix !== undefined && anchor?.kind === "current" ? ["fixable"] : [])
+]
 
 const sentComments = new WeakMap<vscode.CommentThread, string>()
 
@@ -77,6 +92,7 @@ const commentsKey = (run: ReviewRun, placed: PlacedFinding): string =>
     placed.outOfRange,
     placed.finding.message,
     placed.finding.region,
+    placed.finding.fix,
     stateOf(placed.finding),
     placed.finding.replies
   ])
@@ -89,7 +105,7 @@ const commentsOf = (run: ReviewRun, placed: PlacedFinding): Array<vscode.Comment
 const describeThread = (thread: vscode.CommentThread, placed: PlacedFinding, anchor?: Anchor): void => {
   const state = stateOf(placed.finding)
   const label = [placed.criterion, ...anchorLabel(anchor)].join(" · ")
-  const contextValue = [state, ...anchorContext(anchor)].join(" ")
+  const contextValue = [state, ...anchorContext(placed.finding, anchor)].join(" ")
   const resolved = state === "open" ? vscode.CommentThreadState.Unresolved : vscode.CommentThreadState.Resolved
 
   if (thread.label !== label) thread.label = label

@@ -259,6 +259,10 @@
     "reason": "最後の行の次の行は無いが、空の文字列もこの文字列も「+++ 」で始まらないので、ファイルの見出しかどうかは変わらない",
     "where": "src/core/patch.ts:134:38 \"\" -> \"Stryker was here!\""
   },
+  "2deaag322fr": {
+    "reason": "パターンに文字クラスも量指定子もなく、uフラグの有無で一致は変わらない",
+    "where": "src/core/text.ts:5:79 /\\r\\n|\\r|\\n/u -> /\\r\\n|\\r|\\n/"
+  },
   "2epxuhskq83": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/inspect-run.ts:17:28 \"loadNeed\" -> \"\""

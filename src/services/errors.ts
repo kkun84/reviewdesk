@@ -99,6 +99,10 @@ export class MissingReplyText extends Schema.TaggedError<MissingReplyText, { rea
   notPlanned: Schema.Boolean
 }) {}
 
+export class FixOutdated extends Schema.TaggedError<FixOutdated, { readonly brand: unique symbol }>()("FixOutdated", {
+  file: Schema.String
+}) {}
+
 export type BeginError = NoWorkspaceFolder | FileAccessFailed | NoCriteria | InvalidCriteria | InvalidTarget
 
 export type FinishError = NoWorkspaceFolder | FileAccessFailed | InvalidManifest | InvalidFindings | MissingFindings
@@ -115,6 +119,7 @@ export type CommandError =
   | ReplyRejected
   | ImportRejected
   | MissingReplyText
+  | FixOutdated
 
 export type ReviewBoardError = ResultFileError | ReviewBoardRequestFailed | DraftReviewExists | NotPostable
 

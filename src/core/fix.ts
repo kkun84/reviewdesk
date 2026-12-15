@@ -1,4 +1,6 @@
+import { anchorIn, type Anchor } from "./anchor.ts"
 import type { LineSpan, Region } from "./review-run.ts"
+import { splitLines } from "./text.ts"
 
 export interface Fix {
   readonly description: string
@@ -101,4 +103,41 @@ export const linesOfReplacement = (text: string, span: LineSpan, replacement: Re
   const written = replaceLines(text, span, read)
 
   return !read.some((line) => hasLineBreak(line)) && sameRegion(written.deletedRegion, replacement.deletedRegion) ? read : undefined
+}
+
+export const fixDiff = (snapshot: string, span: LineSpan, fix: Fix): ReadonlyArray<string> => [
+  ...splitLines(snapshot)
+    .slice(span.startLine - 1, span.endLine)
+    .map((line) => `-${line}`),
+  ...fix.lines.map((line) => `+${line}`)
+]
+
+const sameLines = (left: ReadonlyArray<string>, right: ReadonlyArray<string>): boolean =>
+  left.length === right.length && left.every((line, index) => line === right[index])
+
+const holdsFixAroundSpan = (current: ReadonlyArray<string>, span: LineSpan, lines: ReadonlyArray<string>): boolean => {
+  for (let first = Math.max(1, span.endLine - lines.length + 1); first <= span.startLine; first += 1) {
+    if (sameLines(current.slice(first - 1, first - 1 + lines.length), lines)) return true
+  }
+
+  return false
+}
+
+export const fixAnchor = (snapshot: string, current: string | undefined, span: LineSpan, fix?: Fix): Anchor => {
+  const anchor = anchorIn(snapshot, current, span.startLine, span.endLine)
+  const original = splitLines(snapshot).slice(span.startLine - 1, span.endLine)
+
+  return fix === undefined ||
+    current === undefined ||
+    anchor.kind !== "current" ||
+    sameLines(fix.lines, original) ||
+    !holdsFixAroundSpan(splitLines(current), anchor, fix.lines)
+    ? anchor
+    : { kind: "outdated" }
+}
+
+export const currentReplacement = (snapshot: string, span: LineSpan, fix: Fix, current: string): Replacement | undefined => {
+  const anchor = fixAnchor(snapshot, current, span, fix)
+
+  return anchor.kind === "current" ? replaceLines(current, anchor, fix.lines) : undefined
 }

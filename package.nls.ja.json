@@ -11,6 +11,7 @@
   "command.closeAsCompleted.title": "完了としてクローズ",
   "command.closeAsNotPlanned.title": "予定なしとしてクローズ",
   "command.reopen.title": "再オープン",
+  "command.applyFix.title": "修正案を当てる",
   "command.openCurrent.title": "今のファイルで開く",
   "command.copyRun.title": "結果をコピー",
   "command.importRun.title": "クリップボードから返信を取り込む",

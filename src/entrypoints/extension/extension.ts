@@ -7,7 +7,7 @@ import { reviewDocuments } from "../../layers/vscode/viewer/documents.ts"
 import { watchHistory, watchWorkspaceFiles } from "../../layers/vscode/viewer/watch.ts"
 import { commands, reportFailures, type AppRuntime } from "./commands.ts"
 import { findingCommands } from "./finding-commands.ts"
-import { openCurrent } from "./open-current.ts"
+import { currentFileCommands } from "./current-file.ts"
 
 let current: AppRuntime | undefined
 
@@ -22,7 +22,7 @@ export const activate = (context: vscode.ExtensionContext): void => {
     historyView(cache),
     watchWorkspaceFiles(comments.reanchor),
     watchHistory(() => void runtime.runPromise(loadRuns(cache).pipe(reportFailures("swarmReview.history")))),
-    ...[...commands(cache, context.extension.id), ...findingCommands(comments), openCurrent(comments)].map((command) =>
+    ...[...commands(cache, context.extension.id), ...findingCommands(comments), ...currentFileCommands(comments)].map((command) =>
       command.register(runtime)
     )
   )
