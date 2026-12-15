@@ -3,17 +3,14 @@ import { fencedBlock, inlineText, table } from "../../../core/markdown.ts"
 import type { DiffBaseline, DiffState, DiffStatus, ReviewKind, ReviewRun, Target } from "../../../core/review-run.ts"
 import { runIdTime } from "../../../core/run-id.ts"
 import { runOverview, type Duration, type RunOverview, type ScopeOverview } from "../../../core/run-overview.ts"
-import { localTimeLabel, type FileFindings } from "../../../core/run-view.ts"
+import { localTimeLabel } from "../../../core/local-time.ts"
+import type { FileFindings } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
 import { artifactLocation, overviewLink, pairLocations, type FileLocation, type RunRef } from "./document-uri.ts"
 
 export const kindLabel = (kind: ReviewKind): string => ({ paths: vscode.l10n.t("Files"), diff: vscode.l10n.t("Diff") })[kind]
 
-const timeLabel = (time: string): string => {
-  const parsed = new Date(time)
-
-  return Number.isNaN(parsed.getTime()) ? time : localTimeLabel(parsed)
-}
+const timeLabel = (time: string): string => localTimeLabel(new Date(time))
 
 export const startLabel = (entry: RunEntry): string => {
   if (entry.status === "complete") return timeLabel(entry.run.startTime)

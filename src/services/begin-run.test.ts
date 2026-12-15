@@ -6,7 +6,7 @@ import { beginRun, type BeginOptions } from "./begin-run.ts"
 import { FileAccessFailed, InvalidCriteria, InvalidTarget, NoCriteria } from "./errors.ts"
 
 const START = Date.UTC(2026, 11, 11, 8, 13, 0)
-const RUN_ID = "20261211T081300Z-0001"
+const RUN_ID = "2026-12-11_17-13-00_0001"
 const WORK = "/tmp/swarm-review-1"
 
 const workspace: TestOptions["files"] = {
@@ -108,7 +108,7 @@ describe("beginRun の実行ID", () => {
     Effect.gen(function* () {
       yield* TestClock.setTime(START)
       const result = yield* beginRun(options({}))
-      expect(result.manifest.runId).toBe("20261211T081300Z-0203")
+      expect(result.manifest.runId).toBe("2026-12-11_17-13-00_0203")
     }).pipe(Effect.provide(testLayer({ files: { ...workspace, [`.review-history/${RUN_ID}.sarif`]: "{}" } })))
   )
 
@@ -177,7 +177,7 @@ describe("beginRun の観点とパスの検証", () => {
   )
 })
 
-const runOf = (attempt: number): string => `20261211T081300Z-${(2 * attempt * 256 + 2 * attempt + 1).toString(16).padStart(4, "0")}`
+const runOf = (attempt: number): string => `2026-12-11_17-13-00_${(2 * attempt * 256 + 2 * attempt + 1).toString(16).padStart(4, "0")}`
 
 const occupied = (count: number): TestOptions["files"] =>
   Object.fromEntries(Array.from({ length: count }, (_, attempt) => [`.review-history/${runOf(attempt)}.sarif`, "{}"]))

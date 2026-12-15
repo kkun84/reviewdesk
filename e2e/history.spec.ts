@@ -127,7 +127,7 @@ test.describe("差分のレビュー", () => {
 })
 
 test.describe("読み込めなかった実行", () => {
-  test.use({ files: { ".review-history/20261211T081300Z-0a1b.sarif": "{ broken" } })
+  test.use({ files: { ".review-history/2026-12-11_08-13-00_0a1b.sarif": "{ broken" } })
 
   test("行をクリックすると、読み込めなかった理由が概要に出る", async ({ workbench }) => {
     const view = await workbench.openHistory()
@@ -137,7 +137,7 @@ test.describe("読み込めなかった実行", () => {
     await expect(preview.getByRole("heading", { level: 1, name: /could not be loaded/u })).toBeVisible()
     await expect(preview.getByRole("heading", { level: 2, name: "Reason" })).toBeVisible()
     await expect(preview.locator("pre code")).not.toBeEmpty()
-    await expect(preview.getByText(/20261211T081300Z-0a1b\.sarif/u)).toBeVisible()
+    await expect(preview.getByText(/2026-12-11_08-13-00_0a1b\.sarif/u)).toBeVisible()
   })
 })
 

@@ -2,7 +2,7 @@ import { Schema } from "effect"
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import { stateOf, type Finding, type FindingState, type Reply } from "../../../core/review-run.ts"
-import { localTimeLabel } from "../../../core/run-view.ts"
+import { localTimeLabel } from "../../../core/local-time.ts"
 import type { Texts } from "./texts.ts"
 
 export const ResponseAction = Schema.Literals(["reply", "completed", "not_planned", "open"])

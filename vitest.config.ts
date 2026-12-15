@@ -4,6 +4,7 @@ export default defineConfig({
   test: {
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
     environment: "node",
+    env: { TZ: "Asia/Tokyo" },
     passWithNoTests: false,
     coverage: {
       provider: "v8",

@@ -1,18 +1,20 @@
-const pad = (value: number, width: number): string => String(value).padStart(width, "0")
+import { localFields } from "./local-time.ts"
 
-export const runId = (time: Date, random: number): string =>
-  `${pad(time.getUTCFullYear(), 4)}${pad(time.getUTCMonth() + 1, 2)}${pad(time.getUTCDate(), 2)}T` +
-  `${pad(time.getUTCHours(), 2)}${pad(time.getUTCMinutes(), 2)}${pad(time.getUTCSeconds(), 2)}Z-` +
-  random.toString(16).padStart(4, "0")
+export const runId = (time: Date, random: number): string => {
+  const { date, hours, minutes, seconds } = localFields(time)
 
-const RUN_ID = /^(\d{4})(\d{2})(\d{2})T(\d{2})(\d{2})(\d{2})Z-[0-9a-f]{4}$/u
+  return `${date}_${hours}-${minutes}-${seconds}_${random.toString(16).padStart(4, "0")}`
+}
+
+const RUN_ID_TIME = /(\d{4})-(\d{2})-(\d{2})_(\d{2})-(\d{2})-(\d{2})_/u
 
 export const runIdTime = (id: string): Date | undefined => {
-  if (!RUN_ID.test(id)) {
-    return undefined
-  }
+  const match = RUN_ID_TIME.exec(id)
 
-  const time = new Date(id.replace(RUN_ID, "$1-$2-$3T$4:$5:$6Z"))
+  if (match === null) return undefined
 
-  return Number.isNaN(time.getTime()) || runId(time, 0).slice(0, 16) !== id.slice(0, 16) ? undefined : time
+  const [year = 0, month = 0, day = 0, hours = 0, minutes = 0, seconds = 0] = match.slice(1).map(Number)
+  const time = new Date(year, month - 1, day, hours, minutes, seconds)
+
+  return runId(time, Number.parseInt(id.slice(-4), 16)) === id ? time : undefined
 }

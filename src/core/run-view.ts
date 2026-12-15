@@ -147,8 +147,3 @@ export const placeFindings = (run: ReviewRun, artifact: number): ReadonlyArray<P
     ]
   })
 }
-
-const pad = (value: number): string => String(value).padStart(2, "0")
-
-export const localTimeLabel = (time: Date): string =>
-  `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())} ${pad(time.getHours())}:${pad(time.getMinutes())}`
