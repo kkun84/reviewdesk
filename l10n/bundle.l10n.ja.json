@@ -65,6 +65,7 @@
   "{0} h {1} min {2} s": "{0}時間{1}分{2}秒",
   "{0} is not a review in the history folder.": "{0}は履歴フォルダのレビューではありません。",
   "{0} is not a valid review result: {1}": "{0}はレビューの結果として読めません: {1}",
+  "{0} is not in the workspace.": "{0}はワークスペースにありません。",
   "{0} min {1} s": "{0}分{1}秒",
   "{0} s": "{0}秒",
   "Outdated": "古い指摘",

@@ -225,7 +225,7 @@ test.describe("差分のレビュー", () => {
     await expect(workbench.commentThread("renamedの意味が広い。")).toBeVisible()
   })
 
-  test("ファイルを開くと差分ビューになり、変更後の側に指摘が出る。右上の「Open Review Overview」で、そのレビューの概要を開く", async ({
+  test("ファイルを開くと差分ビューになり、変更後の側に指摘が出る。右上のボタンで、そのレビューの概要と作業ツリーの今のファイルを開く", async ({
     workbench
   }) => {
     const view = await workbench.openHistory()
@@ -234,6 +234,14 @@ test.describe("差分のレビュー", () => {
     await expect(workbench.diffEditor).toBeVisible()
     await expect(workbench.commentThread("renamedの意味が広い。")).toBeVisible()
 
+    await workbench.editorAction("Open Current File").click()
+    await expect(workbench.diffEditor).toBeHidden()
+    await expect(workbench.activeEditorText).toContainText("int renamed;")
+    await workbench.type("EDITED")
+    await expect(workbench.activeEditorText).toContainText("EDITED")
+
+    await workbench.treeItem(view, /^mod\.c/u).click()
+    await expect(workbench.diffEditor).toBeVisible()
     await workbench.editorAction("Open Review Overview").click()
     await expect(workbench.overviewFrame.getByRole("heading", { level: 2, name: "Compared states" })).toBeVisible()
   })

@@ -121,7 +121,7 @@ export interface FindingView {
   readonly anchor?: Anchor
 }
 
-const workspaceFileOf = (run: ReviewRun, path: string): string | undefined => {
+export const workspaceFileOf = (run: ReviewRun, path: string): string | undefined => {
   if (run.kind === "paths") return path
 
   const tree = run.diff.after.workingTree

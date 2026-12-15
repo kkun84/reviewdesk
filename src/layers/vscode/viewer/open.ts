@@ -1,8 +1,20 @@
 import * as vscode from "vscode"
+import { anchorIn } from "../../../core/anchor.ts"
 import { localTimeLabel } from "../../../core/local-time.ts"
 import { baseName } from "../../../core/paths.ts"
 import type { Criterion, ReviewRun } from "../../../core/review-run.ts"
-import { artifactLocation, criterionLocation, fileUri, pairLocations, parseDocumentUri } from "./document-uri.ts"
+import { artifactContents } from "../../../core/run-view.ts"
+import { resolveIn } from "../file-store.ts"
+import { folderKeyOf } from "../workspace.ts"
+import {
+  artifactLocation,
+  criterionLocation,
+  fileUri,
+  pairLocations,
+  parseDocumentUri,
+  resolveLocation,
+  workspacePathOf
+} from "./document-uri.ts"
 
 export const OVERVIEW_VIEW_TYPE = "swarmReview.overview"
 
@@ -80,8 +92,36 @@ export const openOverview = async (uri: vscode.Uri): Promise<void> => {
   await vscode.commands.executeCommand("vscode.openWith", uri, OVERVIEW_VIEW_TYPE, { preview: true })
 }
 
+export const runSourceOf = (uri: vscode.Uri): string | undefined => parseDocumentUri(uri)?.source
+
 export const overviewOf = (uri: vscode.Uri): vscode.Uri | undefined => {
+  const source = runSourceOf(uri)
+
+  return source === undefined ? undefined : vscode.Uri.parse(source)
+}
+
+interface WorkspaceFile {
+  readonly uri: vscode.Uri
+  readonly snapshot: string
+}
+
+export const workspaceFileOf = (run: ReviewRun, uri: vscode.Uri): WorkspaceFile | undefined => {
   const ref = parseDocumentUri(uri)
 
-  return ref === undefined ? undefined : vscode.Uri.parse(ref.source)
+  if (ref?.kind !== "file") return undefined
+
+  const folder = folderKeyOf(ref.source)
+  const path = workspacePathOf(run, ref)
+
+  return folder === undefined || path === undefined
+    ? undefined
+    : { uri: resolveIn(vscode.Uri.parse(folder), path), snapshot: artifactContents(run, resolveLocation(run, ref) ?? null) }
+}
+
+export const openWorkspaceFile = async (file: WorkspaceFile, line: number | undefined): Promise<void> => {
+  const document = await vscode.workspace.openTextDocument(file.uri)
+  const anchor = line === undefined ? undefined : anchorIn(file.snapshot, document.getText(), line + 1, line + 1)
+  const at = anchor?.kind === "current" ? anchor.startLine - 1 : undefined
+
+  await vscode.window.showTextDocument(document, at === undefined ? {} : { selection: new vscode.Range(at, 0, at, 0) })
 }

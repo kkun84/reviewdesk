@@ -56,6 +56,10 @@ export class NotARun extends Schema.TaggedError<NotARun, { readonly brand: uniqu
   file: Schema.String
 }) {}
 
+export class NotInWorkspace extends Schema.TaggedError<NotInWorkspace, { readonly brand: unique symbol }>()("NotInWorkspace", {
+  file: Schema.String
+}) {}
+
 export class UnexpectedFailure extends Schema.TaggedError<UnexpectedFailure, { readonly brand: unique symbol }>()("UnexpectedFailure", {
   command: Schema.String
 }) {}
@@ -113,6 +117,7 @@ export type CommandError =
   | NoWorkspaceFolder
   | FileAccessFailed
   | NotARun
+  | NotInWorkspace
   | InvalidCommandArguments
   | UnexpectedFailure
   | InvalidResultFile
