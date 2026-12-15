@@ -20,7 +20,7 @@ import {
 import { readRevision as readRevisionFields } from "./diff-spec.ts"
 import { linesOfReplacement, type Fix } from "./fix.ts"
 import { fencedText } from "./markdown.ts"
-import { isSafeRelativePath, isWithin, isWorkspacePath } from "./paths.ts"
+import { isSafeRelativePath, isWorkspacePath } from "./paths.ts"
 import {
   AUTHOR_KINDS,
   CRITERIA_BASE,
@@ -58,6 +58,8 @@ const decodeSegment = (segment: string): string | undefined =>
 
 const uriToPath = (uri: string, path: string): Read<string> => {
   if (uri === "./") return Result.succeed("")
+
+  if (!uri.includes("%")) return Result.succeed(uri)
 
   const segments = uri.split("/").map((segment) => decodeSegment(segment))
 
@@ -98,6 +100,9 @@ const readMessage = (value: unknown, path: string, format: "text" | "markdown" =
     const json = yield* object(value, path)
     const text = yield* string(json[format], `${path}.${format}`)
     const values = (yield* optional(json["arguments"], (v) => arrayOf(v, `${path}.arguments`, string))) ?? []
+
+    if (!text.includes("{") && !text.includes("}")) return text
+
     const missing = [...text.matchAll(PLACEHOLDER)].find(([, at]) => at !== undefined && Number(at) >= values.length)
 
     if (missing !== undefined) {
@@ -151,9 +156,9 @@ const readCriteria = (driver: JsonObject, invocation: JsonObject): Read<Readonly
   Result.gen(function* () {
     const rules = yield* arrayOf(driver["rules"], `${RUN}.tool.driver.rules`, readRule)
     const notifications = `${RUN}.invocations[0].toolExecutionNotifications`
-    const unfinished = yield* arrayOf(invocation["toolExecutionNotifications"], notifications, unfinishedRule)
+    const unfinished = new Set(yield* arrayOf(invocation["toolExecutionNotifications"], notifications, unfinishedRule))
 
-    return rules.map(({ id, shortDescription, document }) => ({ id, shortDescription, completed: !unfinished.includes(id), document }))
+    return rules.map(({ id, shortDescription, document }) => ({ id, shortDescription, completed: !unfinished.has(id), document }))
   })
 
 interface Previous {
@@ -200,35 +205,83 @@ const readPrevious = (json: JsonObject, path: string): Read<Previous | undefined
   return optional(previous, (value) => readPreviousLocation(value, `${path}.properties.reviewRun.previous`))
 }
 
-const readEntry = (value: unknown, path: string, diff: boolean): Read<Entry> =>
-  Result.gen(function* () {
-    const json = yield* object(value, path)
-    const location = yield* object(json["location"], `${path}.location`)
-    const base = yield* string(location["uriBaseId"], `${path}.location.uriBaseId`)
-    const side = sideOf(base, diff)
+const readRoles = (value: unknown, path: string): Read<ReadonlyArray<string>> =>
+  value === undefined ? Result.succeed([]) : arrayOf(value, path, string)
 
-    if (side === null) {
-      const expected = diff ? `${STATE_BASES.before}か${STATE_BASES.after}` : SOURCE_ROOT
+const readEntryLocation = (
+  json: JsonObject,
+  path: string,
+  diff: boolean
+): Read<{ readonly file: string; readonly base: string; readonly side: DiffSide | undefined }> => {
+  const location = object(json["location"], `${path}.location`)
 
-      return yield* fail(`${path}.location.uriBaseId`, `${expected}ではありません(${base})`)
-    }
+  if (Result.isFailure(location)) return Result.fail(location.failure)
 
-    const uriPath = `${path}.location.uri`
-    const contents = yield* optional(json["contents"], (v) => object(v, `${path}.contents`))
-    const file = yield* uriToPath(yield* nonEmptyString(location["uri"], uriPath), uriPath)
+  const base = string(location.success["uriBaseId"], `${path}.location.uriBaseId`)
 
-    if (contents === undefined ? !isWorkspacePath(file) : !isSafeRelativePath(file)) {
-      return yield* fail(uriPath, `${base}の中を指す相対パスではありません(${file})`)
-    }
+  if (Result.isFailure(base)) return Result.fail(base.failure)
 
-    return {
-      path: file,
-      side,
-      roles: (yield* optional(json["roles"], (v) => arrayOf(v, `${path}.roles`, string))) ?? [],
-      contents: contents === undefined ? undefined : yield* string(contents["text"], `${path}.contents.text`),
-      previous: yield* readPrevious(json, path)
-    }
+  const side = sideOf(base.success, diff)
+
+  if (side === null) {
+    const expected = diff ? `${STATE_BASES.before}か${STATE_BASES.after}` : SOURCE_ROOT
+
+    return fail(`${path}.location.uriBaseId`, `${expected}ではありません(${base.success})`)
+  }
+
+  const uriPath = `${path}.location.uri`
+  const rawUri = nonEmptyString(location.success["uri"], uriPath)
+
+  if (Result.isFailure(rawUri)) return Result.fail(rawUri.failure)
+
+  const file = uriToPath(rawUri.success, uriPath)
+
+  return Result.isFailure(file) ? Result.fail(file.failure) : Result.succeed({ file: file.success, base: base.success, side })
+}
+
+const readEntryContents = (raw: unknown, path: string): Read<string | null> => {
+  if (raw === undefined) return Result.succeed(null)
+
+  const contents = object(raw, `${path}.contents`)
+
+  return Result.isFailure(contents) ? Result.fail(contents.failure) : string(contents.success["text"], `${path}.contents.text`)
+}
+
+const readEntry = (value: unknown, path: string, diff: boolean): Read<Entry> => {
+  const json = object(value, path)
+
+  if (Result.isFailure(json)) return Result.fail(json.failure)
+
+  const located = readEntryLocation(json.success, path, diff)
+
+  if (Result.isFailure(located)) return Result.fail(located.failure)
+
+  const text = readEntryContents(json.success["contents"], path)
+
+  if (Result.isFailure(text)) return Result.fail(text.failure)
+
+  const { file, base, side } = located.success
+
+  if (text.success === null ? !isWorkspacePath(file) : !isSafeRelativePath(file)) {
+    return fail(`${path}.location.uri`, `${base}の中を指す相対パスではありません(${file})`)
+  }
+
+  const roles = readRoles(json.success["roles"], `${path}.roles`)
+
+  if (Result.isFailure(roles)) return Result.fail(roles.failure)
+
+  const previous = readPrevious(json.success, path)
+
+  if (Result.isFailure(previous)) return Result.fail(previous.failure)
+
+  return Result.succeed({
+    path: file,
+    side,
+    roles: roles.success,
+    contents: text.success ?? undefined,
+    previous: previous.success
   })
+}
 
 interface Snapshot {
   readonly index: number
@@ -271,7 +324,7 @@ const readGuid = (value: unknown, path: string): Read<string> =>
     GUID.test(text) ? Result.succeed(text) : fail(path, "小文字の16進数のUUID(8-4-4-4-12の形)ではありません")
   )
 
-const readReply = (value: unknown, path: string): Read<Reply> =>
+export const readReply = (value: unknown, path: string): Read<Reply> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
     const author = yield* object(json["author"], `${path}.author`)
@@ -376,12 +429,12 @@ const readFixes = (json: JsonObject, path: string, artifacts: Artifacts, target:
     return { fix: yield* readFix(fixes[0], `${path}.fixes[0]`, artifacts, target) }
   })
 
-const readFinding = (value: unknown, path: string, artifacts: Artifacts, criteria: ReadonlyArray<Criterion>): Read<Finding> =>
+const readFinding = (value: unknown, path: string, artifacts: Artifacts, criterionIds: ReadonlySet<string>): Read<Finding> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
     const criterionId = yield* nonEmptyString(json["ruleId"], `${path}.ruleId`)
 
-    if (!criteria.some((criterion) => criterion.id === criterionId)) {
+    if (!criterionIds.has(criterionId)) {
       return yield* fail(`${path}.ruleId`, `tool.driver.rulesにありません(${criterionId})`)
     }
 
@@ -517,11 +570,24 @@ const readDiff = (run: JsonObject, bases: JsonObject, artifacts: Artifacts): Rea
     }
   })
 
+const hasAncestor = (path: string, paths: ReadonlySet<string>): boolean => {
+  if (path === "") return false
+
+  if (paths.has("")) return true
+
+  for (let slash = path.indexOf("/"); slash !== -1; slash = path.indexOf("/", slash + 1)) {
+    if (paths.has(path.slice(0, slash))) return true
+  }
+
+  return false
+}
+
 const readTargets = (artifacts: Artifacts): ReadonlyArray<Target> => {
   const scanned = artifacts.entries.filter((entry) => entry.roles.includes("analysisTarget"))
+  const paths = new Set(scanned.map((entry) => entry.path))
 
   return scanned
-    .filter((entry) => !scanned.some((other) => other.path !== entry.path && isWithin(entry.path, other.path)))
+    .filter((entry) => !hasAncestor(entry.path, paths))
     .map((entry) => ({ path: entry.path, directory: entry.roles.includes("directory") }))
     .toSorted((left, right) => (left.path < right.path ? -1 : 1))
 }
@@ -535,7 +601,7 @@ const readFiles = (artifacts: Artifacts): ReadonlyArray<string> =>
     )
   ].toSorted()
 
-const readRun = (log: JsonObject): Read<ReviewRun> =>
+export const readRun = (log: JsonObject): Read<ReviewRun> =>
   Result.gen(function* () {
     const run = yield* object((yield* array(log["runs"], "runs"))[0], RUN)
     const driver = yield* object((yield* object(run["tool"], `${RUN}.tool`))["driver"], `${RUN}.tool.driver`)
@@ -544,6 +610,7 @@ const readRun = (log: JsonObject): Read<ReviewRun> =>
     const diff = bases[STATE_BASES.before] !== undefined
     const artifacts = yield* readArtifacts(run["artifacts"], diff)
     const criteria = yield* readCriteria(driver, invocation)
+    const criterionIds = new Set(criteria.map((criterion) => criterion.id))
 
     const record = {
       tool: {
@@ -556,7 +623,7 @@ const readRun = (log: JsonObject): Read<ReviewRun> =>
       successful: yield* boolean(invocation["executionSuccessful"], `${RUN}.invocations[0].executionSuccessful`),
       criteria,
       artifacts: artifacts.artifacts,
-      findings: yield* arrayOf(run["results"], `${RUN}.results`, (result, path) => readFinding(result, path, artifacts, criteria))
+      findings: yield* arrayOf(run["results"], `${RUN}.results`, (result, path) => readFinding(result, path, artifacts, criterionIds))
     }
 
     const seen = new Set<string>()

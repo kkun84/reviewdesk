@@ -4,26 +4,49 @@ import { RESULT_EXTENSION } from "../../../core/review-run.ts"
 import { historyFolderOf } from "../settings.ts"
 import { workspaceFolders } from "../workspace.ts"
 
-const RELOAD_DELAY_MS = 300
+const RELOAD_DELAY_MS = 3
 
-const watchFolder = (folder: vscode.WorkspaceFolder, onChange: () => void): vscode.Disposable => {
-  const history = historyFolderOf(folder)
-
-  const watcher = vscode.workspace.createFileSystemWatcher(
-    new vscode.RelativePattern(folder, `{${history},${history}/*${RESULT_EXTENSION}}`)
-  )
+const watchEvents = (pattern: vscode.GlobPattern, onChange: (uri: vscode.Uri) => void): vscode.Disposable => {
+  const watcher = vscode.workspace.createFileSystemWatcher(pattern)
 
   return vscode.Disposable.from(watcher, watcher.onDidCreate(onChange), watcher.onDidChange(onChange), watcher.onDidDelete(onChange))
 }
 
-export const watchHistory = (reload: () => void): vscode.Disposable => {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  let watchers: ReadonlyArray<vscode.Disposable> = []
+const watchFolder = (folder: vscode.WorkspaceFolder, onChange: (uri: vscode.Uri) => void): vscode.Disposable => {
+  const history = historyFolderOf(folder)
 
-  const schedule = (): void => {
-    clearTimeout(timer)
-    timer = setTimeout(reload, RELOAD_DELAY_MS)
+  return watchEvents(new vscode.RelativePattern(folder, `{${history},${history}/*${RESULT_EXTENSION}}`), onChange)
+}
+
+interface DebouncedUris {
+  readonly push: (uri: vscode.Uri) => void
+  readonly clear: () => void
+}
+
+const debouncedUris = (flush: (uris: ReadonlySet<string>) => void): DebouncedUris => {
+  let timer: ReturnType<typeof setTimeout> | undefined
+  let pending = new Set<string>()
+
+  return {
+    push: (uri) => {
+      pending.add(uri.toString())
+      clearTimeout(timer)
+      timer = setTimeout(() => {
+        const batch = pending
+        pending = new Set<string>()
+        flush(batch)
+      }, RELOAD_DELAY_MS)
+    },
+    clear: () => {
+      clearTimeout(timer)
+      pending.clear()
+    }
   }
+}
+
+export const watchHistory = (reload: (changedUris: ReadonlySet<string>) => void): vscode.Disposable => {
+  const batch = debouncedUris(reload)
+  let watchers: ReadonlyArray<vscode.Disposable> = []
 
   const unwatch = (): void => {
     for (const watcher of watchers) watcher.dispose()
@@ -31,9 +54,10 @@ export const watchHistory = (reload: () => void): vscode.Disposable => {
   }
 
   const watch = (): void => {
+    batch.clear()
     unwatch()
-    watchers = workspaceFolders().map((folder) => watchFolder(folder, schedule))
-    schedule()
+    watchers = workspaceFolders().map((folder) => watchFolder(folder, batch.push))
+    reload(new Set())
   }
 
   watch()
@@ -48,30 +72,22 @@ export const watchHistory = (reload: () => void): vscode.Disposable => {
   ]
 
   return new vscode.Disposable(() => {
-    clearTimeout(timer)
+    batch.clear()
     unwatch()
 
     for (const subscription of subscriptions) subscription.dispose()
   })
 }
 
-const watchPattern = (pattern: vscode.GlobPattern, changed: () => void): vscode.Disposable => {
-  let timer: ReturnType<typeof setTimeout> | undefined
-  const watcher = vscode.workspace.createFileSystemWatcher(pattern)
+const watchPattern = (pattern: vscode.GlobPattern, changed: (uris: ReadonlySet<string>) => void): vscode.Disposable => {
+  const batch = debouncedUris(changed)
 
-  const schedule = (): void => {
-    clearTimeout(timer)
-    timer = setTimeout(changed, RELOAD_DELAY_MS)
-  }
-
-  return vscode.Disposable.from(watcher.onDidChange(schedule), watcher.onDidCreate(schedule), watcher.onDidDelete(schedule), watcher, {
-    dispose: () => {
-      clearTimeout(timer)
-    }
-  })
+  return vscode.Disposable.from(watchEvents(pattern, batch.push), { dispose: batch.clear })
 }
 
-export const watchWorkspaceFiles = (changed: () => void): vscode.Disposable => watchPattern("**/*", changed)
+export const watchWorkspaceFiles = (changed: (uris: ReadonlySet<string>) => void): vscode.Disposable => watchPattern("**/*", changed)
 
 export const watchResultFile = (uri: vscode.Uri, changed: () => void): vscode.Disposable =>
-  watchPattern(new vscode.RelativePattern(vscode.Uri.joinPath(uri, ".."), baseName(uri.path)), changed)
+  watchPattern(new vscode.RelativePattern(vscode.Uri.joinPath(uri, ".."), baseName(uri.path)), () => {
+    changed()
+  })

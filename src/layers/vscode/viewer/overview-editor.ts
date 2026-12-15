@@ -2,6 +2,7 @@ import { randomBytes } from "node:crypto"
 import * as vscode from "vscode"
 import { Effect, Schema } from "effect"
 import { filesWithFindings } from "../../../core/run-view.ts"
+import type { RunEntry } from "../../../services/history.ts"
 import { openCriterion, openTarget, OVERVIEW_VIEW_TYPE } from "./open.ts"
 import { loadResultUri } from "./result-uri.ts"
 import type { RunCache } from "./run-cache.ts"
@@ -12,7 +13,7 @@ const isOverviewMessage = Schema.is(Schema.Union([Schema.Struct({ file: Schema.F
 
 export const overviewEditor = (cache: RunCache): vscode.Disposable => {
   const load = async (uri: vscode.Uri): Promise<void> => {
-    cache.put(uri.toString(), await Effect.runPromise(loadResultUri(uri)))
+    await Effect.runPromise(loadResultUri(uri, cache, true))
   }
 
   const provider: vscode.CustomReadonlyEditorProvider = {
@@ -20,6 +21,7 @@ export const overviewEditor = (cache: RunCache): vscode.Disposable => {
       await load(uri)
 
       const watcher = watchResultFile(uri, () => {
+        cache.invalidate(uri.toString())
         void load(uri)
       })
 
@@ -34,10 +36,15 @@ export const overviewEditor = (cache: RunCache): vscode.Disposable => {
       const source = document.uri.toString()
       const nonce = randomBytes(16).toString("hex")
       let rendered = ""
+      let lastEntry: RunEntry | undefined
       webviewPanel.webview.options = { enableScripts: true, localResourceRoots: [] }
 
       const render = async (): Promise<void> => {
-        const entry = cache.entry(source) ?? (await Effect.runPromise(loadResultUri(document.uri)))
+        const entry = cache.entry(source) ?? (await Effect.runPromise(loadResultUri(document.uri, cache)))
+
+        if (entry === lastEntry) return
+
+        lastEntry = entry
         const html = overviewHtml(entry, nonce)
 
         if (html !== rendered) {

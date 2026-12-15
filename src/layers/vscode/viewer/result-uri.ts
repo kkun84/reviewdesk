@@ -3,10 +3,10 @@ import { Effect } from "effect"
 import { parseSarif } from "../../../core/parse-run.ts"
 import { resultId, type FindingState } from "../../../core/review-run.ts"
 import type { RunEntry } from "../../../services/history.ts"
-import { readResultText, replyToFinding } from "../../../services/result-file.ts"
+import { readResultText, writeReply } from "../../../services/result-file.ts"
 import { personAuthor } from "../author.ts"
 import { atUri } from "../workspace.ts"
-import type { RunCache } from "./run-cache.ts"
+import { recoverRunEntry, statUri, toRunEntry, type ParsedRun, type RunCache } from "./run-cache.ts"
 
 const displayFile = (uri: vscode.Uri): string => {
   const folder = vscode.workspace.getWorkspaceFolder(uri)
@@ -16,31 +16,67 @@ const displayFile = (uri: vscode.Uri): string => {
   return uri.scheme === "file" ? uri.fsPath : uri.toString()
 }
 
-export const loadResultUri = (uri: vscode.Uri): Effect.Effect<RunEntry> => {
-  const id = resultId(uri.path)
-  const file = displayFile(uri)
-  const target = atUri(uri)
+export const loadResultUri = (uri: vscode.Uri, cache?: RunCache, publish = false): Effect.Effect<RunEntry> =>
+  Effect.suspend(() => {
+    const source = uri.toString()
+    const id = resultId(uri.path)
+    const file = displayFile(uri)
+    const version = cache?.beginLoad(source)
 
-  return target.provide(readResultText(target.file)).pipe(
-    Effect.map((text): RunEntry => {
-      const parsed = parseSarif(text)
+    return Effect.gen(function* () {
+      const stamp = cache === undefined ? null : yield* statUri(uri)
 
-      return parsed.ok ? { status: "complete", id, file, run: parsed.run } : { status: "invalid", id, file, reason: parsed.reason }
-    }),
-    Effect.catchTags({
-      FileAccessFailed: (error) => Effect.succeed<RunEntry>({ status: "invalid", id, file, reason: error.detail }),
-      NoWorkspaceFolder: () =>
-        Effect.succeed<RunEntry>({ status: "invalid", id, file, reason: vscode.l10n.t("Open a folder to see the review history.") })
-    })
-  )
-}
+      if (cache !== undefined && stamp !== null) {
+        const cached = cache.cachedFile(source, stamp)
+
+        if (cached !== undefined) {
+          const entry = toRunEntry(id, file, cached)
+
+          if (publish) cache.put(source, entry, version)
+
+          return entry
+        }
+      }
+
+      const target = atUri(uri)
+
+      return yield* target.provide(readResultText(target.file)).pipe(
+        Effect.map((text): ParsedRun => {
+          const parsed = parseSarif(text)
+
+          return parsed.ok ? { status: "complete", run: parsed.run } : { status: "invalid", reason: parsed.reason }
+        }),
+        Effect.tap((parsed) =>
+          Effect.sync(() => {
+            if (cache !== undefined && version !== undefined && stamp !== null) {
+              cache.rememberFile(source, version, stamp, parsed)
+            }
+          })
+        ),
+        Effect.map((parsed) => toRunEntry(id, file, parsed)),
+        recoverRunEntry(id, file),
+        Effect.tap((entry) =>
+          Effect.sync(() => {
+            if (cache !== undefined && publish) cache.put(source, entry, version)
+          })
+        )
+      )
+    }).pipe(
+      Effect.ensuring(
+        Effect.sync(() => {
+          if (cache !== undefined) cache.endLoad(source)
+        })
+      )
+    )
+  })
 
 export const replyAtSource = (cache: RunCache, source: string, guid: string, text: string, state?: FindingState) =>
   Effect.gen(function* () {
     const uri = vscode.Uri.parse(source)
     const location = atUri(uri)
-    yield* location.provide(
-      replyToFinding({
+
+    const replied = yield* location.provide(
+      writeReply({
         resultFile: location.file,
         guid,
         author: personAuthor(),
@@ -49,8 +85,10 @@ export const replyAtSource = (cache: RunCache, source: string, guid: string, tex
       })
     )
 
-    const entry = yield* loadResultUri(uri)
+    const entry: RunEntry = { status: "complete", id: resultId(uri.path), file: displayFile(uri), run: replied.run }
+
     yield* Effect.sync(() => {
+      cache.invalidate(source)
       cache.put(source, entry)
     })
   })

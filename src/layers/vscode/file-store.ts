@@ -52,13 +52,16 @@ export const fileStoreLayer = (root: vscode.Uri): Layer.Layer<FileStore> => {
     read: (path) => attempt(path, (uri) => vscode.workspace.fs.readFile(uri)),
     write: (path, data) => attempt(path, (uri) => vscode.workspace.fs.writeFile(uri, data)),
     list: (path) =>
-      exists(path).pipe(
-        Effect.flatMap((present) =>
-          present
-            ? attempt(path, (uri) => vscode.workspace.fs.readDirectory(uri)).pipe(
-                Effect.map((entries) => entries.map(([name, type]) => ({ name, type: typeOf(type) })))
-              )
-            : Effect.succeed([])
+      attempt(path, (uri) =>
+        Promise.resolve(vscode.workspace.fs.readDirectory(uri)).then(
+          (entries) => entries.map(([name, type]) => ({ name, type: typeOf(type) })),
+          (cause: unknown) => {
+            if (isNotFound(cause)) {
+              return []
+            }
+
+            throw cause
+          }
         )
       ),
     exists,

@@ -1,5 +1,5 @@
 import { fitRange, regionToRange } from "./position.ts"
-import { pairWithAfter, type DiffPair, type DiffState, type DiffStatus, type Finding, type ReviewRun } from "./review-run.ts"
+import { type DiffPair, type DiffState, type DiffStatus, type Finding, type ReviewRun } from "./review-run.ts"
 import { splitLines } from "./text.ts"
 
 export interface FileFindings {
@@ -27,11 +27,17 @@ const diffFiles = (
   run: Extract<ReviewRun, { kind: "diff" }>,
   grouped: ReadonlyMap<number, ReadonlyArray<Finding>>
 ): ReadonlyArray<FileFindings> => {
-  const byPair = new Map<number, Array<Finding>>()
+  const pairByAfter = new Map<number, number>()
+
+  for (const [at, pair] of run.diff.pairs.entries()) {
+    if (pair.after !== null) pairByAfter.set(pair.after, at)
+  }
+
+  const byPair = new Map<number, ReadonlyArray<Finding>>()
   const unpaired: Array<FileFindings> = []
 
   for (const [at, findings] of grouped) {
-    const owner = pairWithAfter(run.diff.pairs, at)
+    const owner = pairByAfter.get(at)
 
     if (owner === undefined) {
       unpaired.push({
@@ -40,7 +46,7 @@ const diffFiles = (
         findings
       })
     } else {
-      byPair.set(owner, [...(byPair.get(owner) ?? []), ...findings])
+      byPair.set(owner, findings)
     }
   }
 
@@ -128,6 +134,11 @@ export interface PlacedFinding {
 
 export const placeFindings = (run: ReviewRun, artifact: number): ReadonlyArray<PlacedFinding> => {
   const lineLengths = splitLines(artifactContents(run, artifact)).map((line) => line.length)
+  const criteria = new Map<string, string>()
+
+  for (const criterion of run.criteria) {
+    if (!criteria.has(criterion.id)) criteria.set(criterion.id, criterion.shortDescription)
+  }
 
   return run.findings.flatMap((finding) => {
     if (finding.artifactIndex !== artifact) return []
@@ -137,7 +148,7 @@ export const placeFindings = (run: ReviewRun, artifact: number): ReadonlyArray<P
     return [
       {
         finding,
-        criterion: criterionLabel(run, finding.criterionId),
+        criterion: criteria.get(finding.criterionId) ?? finding.criterionId,
         range: {
           ...range,
           endCharacter: range.endCharacter ?? lineLengths[range.endLine] ?? 0

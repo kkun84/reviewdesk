@@ -155,8 +155,11 @@ const describeThread = (thread: vscode.CommentThread, placed: PlacedFinding, anc
 
 export const updateThread = (thread: vscode.CommentThread, run: ReviewRun, placed: PlacedFinding, anchor?: Anchor): void => {
   const key = commentsKey(run, placed)
+  const nextRange = toRange(placed.range)
 
-  thread.range = toRange(placed.range)
+  if (thread.range === undefined || !thread.range.isEqual(nextRange)) {
+    thread.range = nextRange
+  }
 
   if (sentComments.get(thread) !== key) {
     thread.comments = commentsOf(run, placed)
@@ -178,7 +181,7 @@ export const createThread = (
   sentComments.set(thread, commentsKey(run, placed))
   thread.collapsibleState =
     stateOf(placed.finding) === "open" ? vscode.CommentThreadCollapsibleState.Expanded : vscode.CommentThreadCollapsibleState.Collapsed
-  updateThread(thread, run, placed, anchor)
+  describeThread(thread, placed, anchor)
 
   return thread
 }
