@@ -1,6 +1,23 @@
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test"
+import { Schema } from "effect"
 
 const MENU_CLICK_DELAY_MS = 300
+
+const EDITOR_TABS_AND_EXPLORER_ROWS = ".tabs-container [role=tab], .explorer-folders-view [role=treeitem]"
+
+const recordRemovedLabels = (selector: string): string => `(() => {
+  const removed = []
+  const labels = () => new Set([...document.querySelectorAll(${JSON.stringify(selector)})].map((element) => element.getAttribute("aria-label")))
+  let last = labels()
+  new MutationObserver(() => {
+    const now = labels()
+    for (const label of last) if (!now.has(label)) removed.push(label)
+    last = now
+  }).observe(document.body, { subtree: true, childList: true, attributes: true })
+  globalThis.swarmReviewRemovedLabels = removed
+})()`
+
+const isLabels = Schema.is(Schema.Array(Schema.String))
 
 export class Workbench {
   private readonly window: Page
@@ -42,6 +59,10 @@ export class Workbench {
 
   treeItem(container: Locator, name: string | RegExp): Locator {
     return container.getByRole("treeitem", { name })
+  }
+
+  explorerRow(name: RegExp): Locator {
+    return this.window.locator(".explorer-folders-view").getByRole("treeitem", { name })
   }
 
   async expand(item: Locator): Promise<void> {
@@ -114,6 +135,16 @@ export class Workbench {
     await this.window.keyboard.type(text)
   }
 
+  async recordRemovedTabsAndExplorerRows(): Promise<() => Promise<ReadonlyArray<string>>> {
+    await this.window.evaluate(recordRemovedLabels(EDITOR_TABS_AND_EXPLORER_ROWS))
+
+    return async () => {
+      const removed: unknown = await this.window.evaluate("globalThis.swarmReviewRemovedLabels")
+
+      return isLabels(removed) ? removed : [`unexpected: ${JSON.stringify(removed)}`]
+    }
+  }
+
   notification(text: string | RegExp): Locator {
     return this.window.locator(".notifications-toasts").getByText(text)
   }
@@ -127,6 +158,16 @@ export class Workbench {
   async contextMenu(item: Locator, label: string): Promise<void> {
     const menu = await this.openContextMenu(item)
     await menu.getByRole("menuitem", { name: label }).click({ delay: MENU_CLICK_DELAY_MS })
+  }
+
+  async reopenActiveEditorWith(editor: string): Promise<void> {
+    await this.window.keyboard.press("F1")
+    const input = this.window.locator(".quick-input-widget input.input")
+    await expect(input).toBeVisible()
+    await input.fill(">View: Reopen Editor With...")
+    const list = this.window.locator(".quick-input-list")
+    await list.getByText("View: Reopen Editor With...", { exact: true }).click()
+    await list.getByText(editor, { exact: true }).click()
   }
 
   async commentsPanelItem(text: string | RegExp): Promise<Locator> {

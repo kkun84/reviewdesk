@@ -1,7 +1,7 @@
 import * as vscode from "vscode"
 import { Effect, Layer, Schema } from "effect"
 import type { FileAccessFailed } from "../../services/errors.ts"
-import { accessFile, moveFile } from "../../services/file-access.ts"
+import { accessFile } from "../../services/file-access.ts"
 import { FileStore, type EntryType } from "../../services/ports.ts"
 
 export const resolveIn = (root: vscode.Uri, path: string): vscode.Uri =>
@@ -63,8 +63,7 @@ export const fileStoreLayer = (root: vscode.Uri): Layer.Layer<FileStore> => {
       ),
     exists,
     makeDirectory: (path) => attempt(path, (uri) => vscode.workspace.fs.createDirectory(uri)),
-    rename: (from, to) =>
-      moveFile(from, to, () => vscode.workspace.fs.rename(resolveIn(root, from), resolveIn(root, to), { overwrite: true })),
+    replace: (path, data) => attempt(path, (uri) => vscode.workspace.fs.writeFile(uri, data)),
     remove: (path) => remove(path, false),
     trash: (path) => remove(path, true)
   })

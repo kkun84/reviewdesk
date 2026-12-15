@@ -331,6 +331,7 @@ describe("main のfindingsとreply", () => {
       }
     })
     expect(after).toMatchObject({ exitCode: 0, output: { open: 0, findings: [{ state: "completed", requiresAction: false }] } })
+    expect(await exists(join(root, `${HISTORY}.tmp`))).toBe(false)
   })
 
   it("tableで、指摘の一覧をCSVファイルに書き出す", async () => {

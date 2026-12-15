@@ -73,9 +73,7 @@ export const finishRun = Effect.fn("finishRun")(function* (options: FinishOption
   const run = assemble({ manifest, criteria, subject, plan, loaded, findings, guidBytes, endTime, missing, files })
 
   const file = resultFile(manifest.historyFolder, manifest.runId)
-  const temporary = `${file}.tmp`
-  yield* store.write(temporary, new TextEncoder().encode(renderSarif(run)))
-  yield* store.rename(temporary, file)
+  yield* store.replace(file, new TextEncoder().encode(renderSarif(run)))
   yield* store.remove(workDirectory)
 
   return { resultFile: file, successful: run.successful, findings: findings.length, missing } satisfies FinishResult

@@ -1,10 +1,13 @@
 import { readdir, readFile, writeFile } from "node:fs/promises"
 import { join } from "node:path"
+import { setTimeout as delay } from "node:timers/promises"
 import { Schema } from "effect"
 import type { Locator } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
 import type { Workbench } from "./pages/workbench.ts"
 import { reviewedWorkspace } from "./review-runs.ts"
+
+const WATCHER_SETTLE_MS = 1000
 
 const MESSAGE = "tmp2は役割が読み取れない。"
 
@@ -168,4 +171,53 @@ test("実行の右クリックで結果をクリップボードにコピーし�
   await expect(workbench.notification(/Imported 1 reply\. 0 findings still need action\./u)).toBeVisible()
   await expect(workbench.treeItem(view, /0 need action ·/u)).toBeVisible()
   expect(await savedResult(workspace)).toStrictEqual({ reasons: ["対象外。"], replies: [{ state: "not_planned" }] })
+})
+
+const replyAndExpectNothingRemoved = async (workbench: Workbench, thread: Locator, tab: Locator): Promise<void> => {
+  const removed = await workbench.recordRemovedTabsAndExplorerRows()
+
+  await workbench.reply(thread, "直した。")
+  await thread.getByRole("button", { name: "Close as Completed" }).click()
+
+  await expect(workbench.commentThread(MESSAGE).getByText("Closed as completed", { exact: true })).toBeVisible()
+  await expect(tab).toBeVisible()
+  await delay(WATCHER_SETTLE_MS)
+  expect(await removed()).toStrictEqual([])
+}
+
+test.describe("結果ファイルを開いたまま返信する", () => {
+  test.use({ settings: { "comments.collapseOnResolve": false, "workbench.editor.enablePreview": false } })
+
+  test("返信しても、結果ファイルの概要のタブとエクスプローラーの行が一度も消えない", async ({ workbench }) => {
+    const view = await workbench.openHistory()
+    const runItem = workbench.treeItem(view, /1 needs action · src · 1 finding in 1 file/u)
+    await workbench.openRunOverview(view, /1 needs action · src · 1 finding in 1 file/u)
+    await workbench.openRunFile(view, /1 needs action · src · 1 finding in 1 file/u, /^main\.c/u)
+    const thread = workbench.commentThread(MESSAGE)
+    await expect(thread).toBeVisible()
+    await runItem.hover()
+    await runItem.getByRole("button", { name: "Reveal in Explorer" }).click()
+    const explorerRow = workbench.explorerRow(/\.swarm-review\.sarif$/u)
+    await expect(explorerRow).toBeVisible()
+
+    await replyAndExpectNothingRemoved(workbench, thread, workbench.editorTab(/\.swarm-review\.sarif/u))
+    await expect(explorerRow).toBeVisible()
+  })
+
+  test("結果ファイルをテキストエディターで開いたまま返信しても、タブが一度も消えない", async ({ workbench }) => {
+    const view = await workbench.openHistory()
+    const overview = await workbench.openRunOverview(view, /1 needs action · src · 1 finding in 1 file/u)
+    await expect(overview.getByText("src/main.c")).toBeVisible()
+    const tab = workbench.editorTab(/\.swarm-review\.sarif/u)
+    await workbench.reopenActiveEditorWith("Text Editor")
+    await expect(workbench.activeEditorText).toContainText('"version": "2.1.0"')
+
+    await workbench.openRunFile(view, /1 needs action · src · 1 finding in 1 file/u, /^main\.c/u)
+    const thread = workbench.commentThread(MESSAGE)
+    await expect(thread).toBeVisible()
+
+    await replyAndExpectNothingRemoved(workbench, thread, tab)
+    await tab.click()
+    await expect(workbench.activeEditorText).toContainText('"version": "2.1.0"')
+  })
 })

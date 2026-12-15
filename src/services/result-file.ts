@@ -40,10 +40,7 @@ export const readResultText = Effect.fn("readResultText")(function* (file: strin
 })
 
 const replace = Effect.fn("replace")(function* (file: string, text: string) {
-  const store = yield* FileStore
-  const temporary = `${file}.tmp`
-  yield* store.write(temporary, new TextEncoder().encode(text))
-  yield* store.rename(temporary, file)
+  yield* (yield* FileStore).replace(file, new TextEncoder().encode(text))
 })
 
 const replyCount = (run: ReviewRun): number => run.findings.reduce((sum, finding) => sum + finding.replies.length, 0)
