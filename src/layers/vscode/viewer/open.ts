@@ -1,6 +1,7 @@
 import * as vscode from "vscode"
-import type { ReviewRun } from "../../../core/review-run.ts"
 import { localTimeLabel } from "../../../core/local-time.ts"
+import { baseName } from "../../../core/paths.ts"
+import type { ReviewRun } from "../../../core/review-run.ts"
 import { artifactLocation, fileUri, pairLocations } from "./document-uri.ts"
 
 export const OVERVIEW_VIEW_TYPE = "swarmReview.overview"
@@ -20,6 +21,9 @@ const showOptions = (line: number | undefined): vscode.TextDocumentShowOptions =
   return { preview: true, selection: new vscode.Range(at, 0, at, 0) }
 }
 
+const reviewLabel = (run: ReviewRun, path: string): string =>
+  vscode.l10n.t("{0} (review {1})", baseName(path), localTimeLabel(new Date(run.startTime)))
+
 const openArtifact = async (run: ReviewRun, target: OpenTarget, at: number): Promise<boolean> => {
   const location = artifactLocation(run, at)
 
@@ -27,7 +31,12 @@ const openArtifact = async (run: ReviewRun, target: OpenTarget, at: number): Pro
     return false
   }
 
-  await vscode.window.showTextDocument(fileUri(target.source, location), showOptions(target.line))
+  await vscode.commands.executeCommand(
+    "vscode.open",
+    fileUri(target.source, location),
+    showOptions(target.line),
+    reviewLabel(run, location.path)
+  )
 
   return true
 }
@@ -44,7 +53,7 @@ const openPair = async (run: ReviewRun, target: OpenTarget, at: number): Promise
     "vscode.diff",
     fileUri(target.source, before),
     fileUri(target.source, after),
-    vscode.l10n.t("{0} (review {1})", after.path, localTimeLabel(new Date(run.startTime))),
+    reviewLabel(run, after.path),
     showOptions(target.line)
   )
 

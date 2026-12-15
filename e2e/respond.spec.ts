@@ -78,12 +78,21 @@ test("返信欄に理由を書いて「Close as Not Planned」を押すと、結
   expect(await savedResult(workspace)).toStrictEqual({ reasons: ["テスト用のコードなので対象外。"], replies: [{ state: "not_planned" }] })
 })
 
-test("理由を書かずに「Close as Not Planned」を押すと、理由を求め、結果ファイルを変えない", async ({ workbench, workspace }) => {
+test("返信欄が空の間は「Reply」と「Close as Not Planned」を押せず、空白だけの理由では理由を求め、結果ファイルを変えない", async ({
+  workbench,
+  workspace
+}) => {
   const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
   const before = await readFile(await resultFile(workspace), "utf8")
+  const close = thread.getByRole("button", { name: "Close as Not Planned" })
 
   await workbench.reply(thread, "")
-  await thread.getByRole("button", { name: "Close as Not Planned" }).click()
+  await expect(close).toBeDisabled()
+  await expect(thread.getByRole("button", { name: /^Reply \(/u })).toBeDisabled()
+  await expect(thread.getByRole("button", { name: "Close as Completed" })).toBeEnabled()
+
+  await workbench.type(" ")
+  await close.click()
 
   await expect(workbench.notification(/Write the reason for closing as not planned in the reply box/u)).toBeVisible()
   expect(await readFile(await resultFile(workspace), "utf8")).toBe(before)

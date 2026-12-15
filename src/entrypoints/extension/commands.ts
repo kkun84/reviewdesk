@@ -1,25 +1,36 @@
 import * as vscode from "vscode"
 import { Cause, Effect, Option, Schema } from "effect"
 import type { ManagedRuntime } from "effect"
-import { errorMessage } from "../../layers/vscode/notifier.ts"
+import { LogView } from "../../layers/vscode/logger.ts"
+import { errorMessage, hasLoggedDetail } from "../../layers/vscode/notifier.ts"
 import { confirmAndDeleteRun } from "../../layers/vscode/viewer/delete-run.ts"
 import { openOverview, openTarget } from "../../layers/vscode/viewer/open.ts"
+import { revealRun, runFileUri } from "../../layers/vscode/viewer/run-file.ts"
 import type { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
-import { resolveIn } from "../../layers/vscode/file-store.ts"
-import { findFolder, inFolder } from "../../layers/vscode/workspace.ts"
 import { FileAccessFailed, InvalidCommandArguments, NotARun, UnexpectedFailure, type CommandError } from "../../services/errors.ts"
-import { checkRun } from "../../services/history.ts"
 
-export type AppRuntime = ManagedRuntime.ManagedRuntime<never, never>
+export type AppRuntime = ManagedRuntime.ManagedRuntime<LogView, never>
 
 export interface Command {
   readonly id: string
   readonly register: (runtime: AppRuntime) => vscode.Disposable
 }
 
+const notifyFailure = Effect.fn("notifyFailure")(function* (failure: CommandError) {
+  const log = yield* LogView
+  const showLog = vscode.l10n.t("Show Log")
+
+  yield* Effect.promise(() =>
+    Promise.resolve(vscode.window.showErrorMessage(errorMessage(failure), ...(hasLoggedDetail(failure) ? [showLog] : [])))
+  ).pipe(
+    Effect.flatMap((picked) => (picked === showLog ? log.show : Effect.void)),
+    Effect.forkDetach
+  )
+})
+
 export const reportFailures =
   (id: string) =>
-  <A, R>(effect: Effect.Effect<A, CommandError, R>): Effect.Effect<void, never, R> =>
+  <A, R>(effect: Effect.Effect<A, CommandError, R>): Effect.Effect<void, never, R | LogView> =>
     effect.pipe(
       Effect.catchCause((cause) => {
         if (Cause.hasInterruptsOnly(cause)) {
@@ -32,13 +43,7 @@ export const reportFailures =
           ? Effect.logWarning(`${id} failed`, failure.value).pipe(Effect.as(failure.value))
           : Effect.logError(`${id} failed unexpectedly`, Cause.pretty(cause)).pipe(Effect.as(new UnexpectedFailure({ command: id })))
 
-        return logged.pipe(
-          Effect.flatMap((error) =>
-            Effect.sync(() => {
-              void vscode.window.showErrorMessage(errorMessage(error))
-            })
-          )
-        )
+        return Effect.flatMap(logged, notifyFailure)
       }),
       Effect.asVoid
     )
@@ -92,21 +97,13 @@ export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Co
     )
   ),
   defineCommand("swarmReview.openRun", RunArgs, ({ folder, file }) =>
-    Effect.gen(function* () {
-      const checked = yield* inFolder(folder)(checkRun(file))
-      const root = yield* findFolder(folder)
-      yield* Effect.tryPromise({
-        try: () => openOverview(resolveIn(root.uri, checked)),
-        catch: (error) => new FileAccessFailed({ path: checked, detail: String(error) })
+    Effect.flatMap(runFileUri(folder, file), (uri) =>
+      Effect.tryPromise({
+        try: () => openOverview(uri),
+        catch: (error) => new FileAccessFailed({ path: file, detail: String(error) })
       })
-    })
+    )
   ),
   defineCommand("swarmReview.deleteRun", RunNodeArgs, ({ folder, entry }) => confirmAndDeleteRun(folder.key, entry)),
-  defineCommand("swarmReview.revealRun", RunNodeArgs, ({ folder, entry }) =>
-    Effect.gen(function* () {
-      const file = yield* inFolder(folder.key)(checkRun(entry.file))
-      const root = yield* findFolder(folder.key)
-      yield* Effect.promise(() => Promise.resolve(vscode.commands.executeCommand("revealInExplorer", resolveIn(root.uri, file))))
-    })
-  )
+  defineCommand("swarmReview.revealRun", RunNodeArgs, ({ folder, entry }) => revealRun(folder.key, entry.file))
 ]

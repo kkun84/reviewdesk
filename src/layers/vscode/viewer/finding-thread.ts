@@ -1,7 +1,7 @@
 import * as vscode from "vscode"
 import type { Anchor } from "../../../core/anchor.ts"
 import { fixDiff } from "../../../core/fix.ts"
-import { lineSpan, stateOf, type Finding, type FindingState, type Reply, type ReviewRun } from "../../../core/review-run.ts"
+import { lineSpan, stateOf, type Finding, type FindingState, type Level, type Reply, type ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
 
 export interface FindingTarget {
@@ -11,8 +11,46 @@ export interface FindingTarget {
   readonly run: ReviewRun
 }
 
-export const toRange = (range: TextRange): vscode.Range =>
+const toRange = (range: TextRange): vscode.Range =>
   new vscode.Range(range.startLine, range.startCharacter, range.endLine, range.endCharacter)
+
+const LEVEL_COLORS: ReadonlyArray<readonly [level: Level, color: string]> = [
+  ["error", "editorError.foreground"],
+  ["warning", "editorWarning.foreground"],
+  ["note", "editorInfo.foreground"]
+]
+
+interface RangeDecorations {
+  readonly disposable: vscode.Disposable
+  readonly show: (editor: vscode.TextEditor, placed: ReadonlyArray<PlacedFinding>) => void
+}
+
+export const rangeDecorations = (): RangeDecorations => {
+  const types = LEVEL_COLORS.map(
+    ([level, color]) =>
+      [
+        level,
+        vscode.window.createTextEditorDecorationType({
+          backgroundColor: new vscode.ThemeColor("editor.rangeHighlightBackground"),
+          borderColor: new vscode.ThemeColor(color),
+          borderStyle: "none none dotted none",
+          borderWidth: "1px"
+        })
+      ] as const
+  )
+
+  return {
+    disposable: vscode.Disposable.from(...types.map(([, type]) => type)),
+    show: (editor, placed) => {
+      for (const [level, type] of types) {
+        editor.setDecorations(
+          type,
+          placed.filter((item) => item.finding.level === level).map((item) => toRange(item.range))
+        )
+      }
+    }
+  }
+}
 
 const levelLabel = (finding: Finding): string =>
   ({ error: vscode.l10n.t("Error"), warning: vscode.l10n.t("Warning"), note: vscode.l10n.t("Note") })[finding.level]
@@ -138,7 +176,8 @@ export const createThread = (
   const thread = controller.createCommentThread(uri, toRange(placed.range), commentsOf(run, placed))
 
   sentComments.set(thread, commentsKey(run, placed))
-  thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded
+  thread.collapsibleState =
+    stateOf(placed.finding) === "open" ? vscode.CommentThreadCollapsibleState.Expanded : vscode.CommentThreadCollapsibleState.Collapsed
   updateThread(thread, run, placed, anchor)
 
   return thread

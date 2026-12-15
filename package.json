@@ -106,7 +106,8 @@
       {
         "command": "swarmReview.reply",
         "title": "%command.reply.title%",
-        "category": "%command.category%"
+        "category": "%command.category%",
+        "enablement": "!commentIsEmpty"
       },
       {
         "command": "swarmReview.closeAsCompleted",
@@ -116,7 +117,8 @@
       {
         "command": "swarmReview.closeAsNotPlanned",
         "title": "%command.closeAsNotPlanned.title%",
-        "category": "%command.category%"
+        "category": "%command.category%",
+        "enablement": "!commentIsEmpty"
       },
       {
         "command": "swarmReview.reopen",
