@@ -18,10 +18,16 @@ interface MutableFolder<A> {
   readonly files: Array<FileNode<A>>
 }
 
+const folderNode = <A>(name: string, folder: MutableFolder<A>): FolderNode<A> => {
+  const [only, ...others] = folder.folders
+
+  return only !== undefined && others.length === 0 && folder.files.length === 0
+    ? folderNode(`${name}/${only[0]}`, only[1])
+    : { kind: "folder", name, children: freeze(folder) }
+}
+
 const freeze = <A>(folder: MutableFolder<A>): ReadonlyArray<TreeNode<A>> => [
-  ...[...folder.folders.entries()]
-    .toSorted(([left], [right]) => left.localeCompare(right))
-    .map(([name, child]): FolderNode<A> => ({ kind: "folder", name, children: freeze(child) })),
+  ...[...folder.folders.entries()].toSorted(([left], [right]) => left.localeCompare(right)).map(([name, child]) => folderNode(name, child)),
   ...folder.files.toSorted((left, right) => left.name.localeCompare(right.name))
 ]
 

@@ -14,9 +14,16 @@ const flatten = <A>(nodes: ReadonlyArray<TreeNode<A>>): ReadonlyArray<readonly [
 const sorted = (names: ReadonlyArray<string>): boolean =>
   names.every((name, at) => at === 0 || (names[at - 1] ?? "").localeCompare(name) <= 0)
 
+const firstSegment = (name: string): string => name.split("/")[0] ?? ""
+
+const compacted = <A>(nodes: ReadonlyArray<TreeNode<A>>): boolean =>
+  nodes.every(
+    (node) => node.kind === "file" || ((node.children.length !== 1 || node.children[0]?.kind === "file") && compacted(node.children))
+  )
+
 const ordered = <A>(nodes: ReadonlyArray<TreeNode<A>>): boolean => {
   const kinds = nodes.map((node) => node.kind)
-  const folders = nodes.flatMap((node) => (node.kind === "folder" ? [node.name] : []))
+  const folders = nodes.flatMap((node) => (node.kind === "folder" ? [firstSegment(node.name)] : []))
   const files = nodes.flatMap((node) => (node.kind === "file" ? [node.name] : []))
 
   return (
@@ -31,7 +38,8 @@ oracleProperty(
   {
     id: "file-tree/entries",
     law: {
-      statement: "階層にしても全てのファイルがちょうど1回ずつ現れ、同じ階層ではフォルダが先、それぞれ名前の順に並ぶ",
+      statement:
+        "階層にしても全てのファイルがちょうど1回ずつ現れ、同じ階層ではフォルダが先、それぞれ名前の順に並ぶ。フォルダを1つだけ持つフォルダは、その先と1つの節にまとまる",
       authority: "履歴ツリーの表示の決まり(src/core/file-tree.tsのbuildTreeの説明)",
       limits: "同じパスが2回ある時の並びは確かめない。実行の中でファイルのパスは重ならないため"
     },
@@ -40,7 +48,7 @@ oracleProperty(
       arbitrary: paths,
       runs: 150,
       fixedSeeds: [31],
-      states: ["shared-folder", "file-beside-folder"],
+      states: ["shared-folder", "file-beside-folder", "folder-chain"],
       constructed: [
         {
           name: "同じフォルダの2ファイル",
@@ -50,7 +58,8 @@ oracleProperty(
             ["src", "a.c"]
           ]
         },
-        { name: "フォルダと同じ階層のファイル", enters: ["file-beside-folder"], build: () => [["Z.md"], ["src", "a.c"]] }
+        { name: "フォルダと同じ階層のファイル", enters: ["file-beside-folder"], build: () => [["Z.md"], ["src", "a.c"]] },
+        { name: "フォルダだけが続く階層", enters: ["folder-chain"], build: () => [["src", "app", "a.c"]] }
       ]
     },
     resolve: (segments) => segments.map((parts, at) => ({ path: parts.join("/"), value: at })),
@@ -61,12 +70,16 @@ oracleProperty(
       if (folders.some((folder, at) => folder !== "" && folders.indexOf(folder) !== at)) observe("reach", "shared-folder")
 
       if (folders.includes("") && folders.some((folder) => folder !== "")) observe("reach", "file-beside-folder")
+
+      if (folders.some((folder) => folder.includes("/"))) observe("reach", "folder-chain")
       observeOutcome(observe, "entries", () => flatten(buildTree(entries)).toSorted(([, left], [, right]) => left - right))
       observeOutcome(observe, "ordered", () => ordered(buildTree(entries)))
+      observeOutcome(observe, "compacted", () => compacted(buildTree(entries)))
     },
     check: (_entries, observations, expected) =>
       differs("entries", "every file once", observations.find((entry) => entry.checkpoint === "entries")?.value, expected) ??
       differs("ordered", "folders first by name", observations.find((entry) => entry.checkpoint === "ordered")?.value, true) ??
+      differs("compacted", "folder chains merged", observations.find((entry) => entry.checkpoint === "compacted")?.value, true) ??
       pass
   },
   [
@@ -84,6 +97,12 @@ oracleProperty(
       law: "folders first by name",
       history: { constructed: "フォルダと同じ階層のファイル" },
       corrupt: (trace) => trace.map((entry) => (entry.checkpoint === "ordered" ? { ...entry, value: false } : entry))
+    },
+    {
+      name: "フォルダだけの階層を残した答え",
+      law: "folder chains merged",
+      history: { constructed: "フォルダだけが続く階層" },
+      corrupt: (trace) => trace.map((entry) => (entry.checkpoint === "compacted" ? { ...entry, value: false } : entry))
     }
   ]
 )
@@ -108,6 +127,34 @@ describe("buildTree", () => {
         ]
       },
       { kind: "file", name: "z.md", path: "z.md", value: 0 }
+    ])
+  })
+
+  it("フォルダを1つだけ持つフォルダは、ファイルか分かれ目のあるフォルダまでを1つの節にまとめる", () => {
+    const tree = buildTree([
+      { path: "deep/x/y/z.py", value: 0 },
+      { path: "src/app/main.c", value: 1 },
+      { path: "src/app/lib/util.c", value: 2 },
+      { path: "src/web/index.ts", value: 3 }
+    ])
+
+    expect(tree).toStrictEqual([
+      { kind: "folder", name: "deep/x/y", children: [{ kind: "file", name: "z.py", path: "deep/x/y/z.py", value: 0 }] },
+      {
+        kind: "folder",
+        name: "src",
+        children: [
+          {
+            kind: "folder",
+            name: "app",
+            children: [
+              { kind: "folder", name: "lib", children: [{ kind: "file", name: "util.c", path: "src/app/lib/util.c", value: 2 }] },
+              { kind: "file", name: "main.c", path: "src/app/main.c", value: 1 }
+            ]
+          },
+          { kind: "folder", name: "web", children: [{ kind: "file", name: "index.ts", path: "src/web/index.ts", value: 3 }] }
+        ]
+      }
     ])
   })
 })
