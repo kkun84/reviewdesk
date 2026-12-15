@@ -38,7 +38,7 @@ export interface RawRun {
   }>
 }
 
-export interface RawReply {
+interface RawReply {
   readonly agent: boolean
   readonly text: string
   readonly state: FindingState | undefined

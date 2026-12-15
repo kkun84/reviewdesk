@@ -58,7 +58,7 @@ export type FindingState = "open" | "completed" | "not_planned"
 
 export const FINDING_STATES: ReadonlyArray<FindingState> = ["open", "completed", "not_planned"]
 
-export type AuthorKind = "person" | "agent"
+type AuthorKind = "person" | "agent"
 
 export const AUTHOR_KINDS: ReadonlyArray<AuthorKind> = ["person", "agent"]
 
@@ -84,7 +84,7 @@ export interface Finding {
   readonly replies: ReadonlyArray<Reply>
 }
 
-export type Answered = Pick<Finding, "replies">
+type Answered = Pick<Finding, "replies">
 
 const lastStateChange = (finding: Answered): Reply | undefined => finding.replies.findLast((reply) => reply.state !== undefined)
 

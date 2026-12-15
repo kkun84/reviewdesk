@@ -30,7 +30,7 @@ const ACTIONS: Readonly<Record<FindingState, ReadonlyArray<ResponseAction>>> = {
   not_planned: ["reply", "open"]
 }
 
-export interface DiscussionEvents<M> {
+interface DiscussionEvents<M> {
   readonly typed: (guid: string, text: string) => M
   readonly responded: (guid: string, action: ResponseAction) => M
 }

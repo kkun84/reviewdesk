@@ -7,12 +7,12 @@ import { decodeText } from "../core/text.ts"
 import { ImportRejected, InvalidResultFile, ReplyRejected, type ImportError, type ReplyError, type ResultFileError } from "./errors.ts"
 import { FileStore } from "./ports.ts"
 
-export interface FindingList {
+interface FindingList {
   readonly open: number
   readonly findings: ReadonlyArray<FindingView>
 }
 
-export interface ReplyRequest {
+interface ReplyRequest {
   readonly resultFile: string
   readonly guid: string
   readonly author: Author
@@ -30,7 +30,7 @@ export interface Exported {
   readonly rows: number
 }
 
-export interface Imported {
+interface Imported {
   readonly added: number
   readonly open: number
 }
