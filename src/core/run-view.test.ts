@@ -211,7 +211,7 @@ describe("placeFindings", () => {
 
 describe("resultId", () => {
   it.each([
-    [".review-history/2026-12-11_17-13-00_0001.swarm-review.sarif", "2026-12-11_17-13-00_0001"],
+    [".review-history/20261211-171300-0001.swarm-review.sarif", "20261211-171300-0001"],
     ["pr-42.swarm-review.sarif", "pr-42"],
     ["other/tool.sarif", "tool.sarif"],
     [".review-history/.swarm-review.sarif", ".swarm-review.sarif"]

@@ -17,8 +17,8 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 ## 結果ファイル
 
 ```text
-<履歴ルート>/                                   既定は .review-history(設定 swarmReview.historyFolder)
-  2026-12-11_17-13-00_3fa9.swarm-review.sarif  実行ID + .swarm-review.sarif。実行IDは現地の開始時刻(年-月-日_時-分-秒) + 16進4桁の乱数
+<履歴ルート>/                               既定は .review-history(設定 swarmReview.historyFolder)
+  20261211-171300-3fa9.swarm-review.sarif  実行ID + .swarm-review.sarif。実行IDは現地の開始時刻(YYYYMMDD-HHMMSS) + 16進4桁の乱数
 ```
 
 - 拡張子は複合拡張子`.swarm-review.sarif`にする。末尾を`.sarif`に保って標準のSARIF 2.1.0の道具でそのまま読めるようにしつつ、どのフォルダに置かれた結果ファイルでも他の道具の`.sarif`と区別してSwarm Reviewのカスタムエディタで開けるようにするためである

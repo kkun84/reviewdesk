@@ -9,7 +9,7 @@ import { FileStore } from "./ports.ts"
 import { InvalidFindings, InvalidManifest, MissingFindings, UnknownFindingsFile } from "./errors.ts"
 
 const START = Date.UTC(2026, 11, 11, 8, 13, 0)
-const RESULT = ".review-history/2026-12-11_17-13-00_0001.swarm-review.sarif"
+const RESULT = ".review-history/20261211-171300-0001.swarm-review.sarif"
 const WORK = "/tmp/swarm-review-1"
 
 const workspace: TestOptions["files"] = {

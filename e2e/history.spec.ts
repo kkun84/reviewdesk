@@ -169,7 +169,7 @@ test.describe("結果ファイルを直接開く", () => {
 })
 
 test.describe("読み込めなかった実行", () => {
-  test.use({ files: { ".review-history/2026-12-11_08-13-00_0a1b.swarm-review.sarif": "{ broken" } })
+  test.use({ files: { ".review-history/20261211-081300-0a1b.swarm-review.sarif": "{ broken" } })
 
   test("行をクリックすると、読み込めなかった理由が概要に出る", async ({ workbench }) => {
     const view = await workbench.openHistory()
@@ -179,7 +179,7 @@ test.describe("読み込めなかった実行", () => {
     await expect(preview.getByRole("heading", { level: 1, name: /could not be loaded/u })).toBeVisible()
     await expect(preview.getByRole("heading", { level: 2, name: "Reason" })).toBeVisible()
     await expect(preview.locator("pre code")).not.toBeEmpty()
-    await expect(preview.getByText(/2026-12-11_08-13-00_0a1b\.swarm-review\.sarif/u)).toBeVisible()
+    await expect(preview.getByText(/20261211-081300-0a1b\.swarm-review\.sarif/u)).toBeVisible()
   })
 })
 
@@ -223,13 +223,13 @@ test.describe("結果ファイルの変化", () => {
     await expect(view.getByText(welcome)).toBeVisible()
     await expect(view.getByRole("button", { name: /Refresh/u })).toHaveCount(0)
 
-    await putResult(workspace, "2026-12-14_01-00-00_0001", resultOf(folderRun))
+    await putResult(workspace, "20261214-010000-0001", resultOf(folderRun))
     await expect(workbench.treeItem(view, run)).toHaveCount(1)
 
-    await putResult(workspace, "2026-12-14_02-00-00_0002", resultOf(folderRun))
+    await putResult(workspace, "20261214-020000-0002", resultOf(folderRun))
     await expect(workbench.treeItem(view, run)).toHaveCount(2)
 
-    await rm(join(workspace, ".review-history/2026-12-14_01-00-00_0001.swarm-review.sarif"))
+    await rm(join(workspace, ".review-history/20261214-010000-0001.swarm-review.sarif"))
     await expect(workbench.treeItem(view, run)).toHaveCount(1)
 
     await rm(join(workspace, ".review-history"), { recursive: true })
