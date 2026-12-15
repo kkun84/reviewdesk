@@ -279,7 +279,7 @@
       "editor/title": [
         {
           "command": "swarmReview.openWorkspaceFile",
-          "when": "resourceScheme == swarm-review && resourcePath =~ /^\\/(files|after)\\//",
+          "when": "resourceScheme == swarm-review && resourcePath =~ /^\\/(files|after|criteria)\\//",
           "group": "navigation@1"
         },
         {

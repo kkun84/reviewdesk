@@ -345,6 +345,7 @@ describe("toSarif の差分", () => {
   it("状態をoriginalUriBaseIdsに、変更の種類をrolesに、変更前のファイルをpreviousに書く", () => {
     const [sarifRun] = toSarif(diffRun(["renamed", "modified", "unchanged"])).runs
     expect(sarifRun?.originalUriBaseIds).toStrictEqual({
+      CRITERIA: { uri: "review-criteria/", uriBaseId: "%SRCROOT%" },
       BEFORE: { description: { text: "v1.0" } },
       AFTER: { uri: "./", uriBaseId: "%SRCROOT%", description: { text: "作業ツリー" } }
     })
@@ -391,6 +392,7 @@ describe("toSarif の差分", () => {
       }
     ])
     expect(toSarif(run).runs[0]?.originalUriBaseIds).toStrictEqual({
+      CRITERIA: { uri: "review-criteria/", uriBaseId: "%SRCROOT%" },
       BEFORE: { description: { text: "v1.0" } },
       AFTER: { description: { text: "main" } }
     })
@@ -615,6 +617,24 @@ const REJECTED: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown, str
     "runs[0].results[0].locations[0].physicalLocation.artifactLocation.index: artifacts[2]にcontents.textがありません"
   ],
   ["rulesに無い観点", [...RESULT, "ruleId"], "other", "runs[0].results[0].ruleId: tool.driver.rulesにありません(other)"],
+  [
+    "観点フォルダの外を指す観点ID",
+    [...RULE, "id"],
+    "../../outside",
+    "runs[0].tool.driver.rules[0].id: 観点フォルダの中を指す相対パスではありません(../../outside)"
+  ],
+  [
+    "絶対パスの観点ID",
+    [...RULE, "id"],
+    "/outside",
+    "runs[0].tool.driver.rules[0].id: 観点フォルダの中を指す相対パスではありません(/outside)"
+  ],
+  [
+    "バックスラッシュを含む観点ID",
+    [...RULE, "id"],
+    "dir\\naming",
+    "runs[0].tool.driver.rules[0].id: 観点フォルダの中を指す相対パスではありません(dir\\naming)"
+  ],
   [
     "終了行が開始行より前の範囲",
     [...LOCATION, "region"],
@@ -913,6 +933,37 @@ describe("parseSarif の修正案", () => {
     ]
   ] as const)("%sを拒む", (_name, path, replacement, reason) => {
     expect(edited(FIXED, path, replacement)).toStrictEqual({ ok: false, reason })
+  })
+})
+
+describe("parseSarif の観点フォルダ", () => {
+  const paths = toRun({ kind: "paths", successful: true, criteria: ["naming"], files: ["a.c"], findings: [] })
+  const CRITERIA: ReadonlyArray<Key> = ["runs", 0, "originalUriBaseIds", "CRITERIA"]
+
+  it("観点フォルダをoriginalUriBaseIdsのCRITERIAに書き、BEFOREの無い実行をパスのレビューとして読む", () => {
+    expect(toSarif(paths).runs[0]?.originalUriBaseIds).toStrictEqual({ CRITERIA: { uri: "review-criteria/", uriBaseId: "%SRCROOT%" } })
+
+    const parsed = parseSarif(renderSarif(paths))
+    assert(parsed.ok)
+    expect([parsed.run.kind, parsed.run.criteriaFolder]).toStrictEqual(["paths", "review-criteria"])
+  })
+
+  it("観点フォルダのuriのパーセントエンコードを戻し、末尾の/を除いて読む", () => {
+    const parsed = edited(paths, [...CRITERIA, "uri"], "docs/review%20criteria/")
+    assert(parsed.ok)
+    expect(parsed.run.criteriaFolder).toBe("docs/review criteria")
+  })
+
+  it.each([
+    [CRITERIA, DELETE, "runs[0].originalUriBaseIds.CRITERIA: オブジェクトではありません"],
+    [[...CRITERIA, "uri"], DELETE, "runs[0].originalUriBaseIds.CRITERIA.uri: 文字列ではありません"],
+    [
+      [...CRITERIA, "uri"],
+      "../criteria/",
+      "runs[0].originalUriBaseIds.CRITERIA.uri: ワークスペースの中のフォルダを指す相対パスではありません(../criteria)"
+    ]
+  ] as const)("観点フォルダが無いか、ワークスペースの外を指す実行を拒む(%j)", (path, replacement, reason) => {
+    expect(edited(paths, path, replacement)).toStrictEqual({ ok: false, reason })
   })
 })
 

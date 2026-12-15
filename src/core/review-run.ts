@@ -165,12 +165,15 @@ export const SOURCE_ROOT = "%SRCROOT%"
 
 export const STATE_BASES = { before: "BEFORE", after: "AFTER" } as const
 
+export const CRITERIA_BASE = "CRITERIA"
+
 const baseIdOf = (side: DiffSide | undefined): string => (side === undefined ? SOURCE_ROOT : STATE_BASES[side])
 
 const UNFINISHED_MESSAGE = "この観点のレビューを終えていません"
 
 interface RunRecord {
   readonly tool: { readonly name: string; readonly version: string }
+  readonly criteriaFolder: string
   readonly startTime: string
   readonly endTime: string
   readonly successful: boolean
@@ -207,18 +210,15 @@ interface ProvenanceJson extends Revision {
   readonly mappedTo: { readonly uriBaseId: string }
 }
 
-const diffJson = (
-  diff: DiffInfo
-): {
-  readonly originalUriBaseIds: Record<string, ReturnType<typeof stateJson>>
-  readonly versionControlProvenance?: Array<ProvenanceJson>
-} => {
-  const originalUriBaseIds = { [STATE_BASES.before]: stateJson(diff.before), [STATE_BASES.after]: stateJson(diff.after) }
+const basesJson = (run: ReviewRun) => ({
+  [CRITERIA_BASE]: { uri: folderUri(run.criteriaFolder), uriBaseId: SOURCE_ROOT },
+  ...(run.kind === "diff" ? { [STATE_BASES.before]: stateJson(run.diff.before), [STATE_BASES.after]: stateJson(run.diff.after) } : {})
+})
 
-  return diff.after.revision === undefined
-    ? { originalUriBaseIds }
-    : { originalUriBaseIds, versionControlProvenance: [{ ...diff.after.revision, mappedTo: { uriBaseId: STATE_BASES.after } }] }
-}
+const provenanceJson = (run: ReviewRun): { readonly versionControlProvenance?: Array<ProvenanceJson> } =>
+  run.kind === "diff" && run.diff.after.revision !== undefined
+    ? { versionControlProvenance: [{ ...run.diff.after.revision, mappedTo: { uriBaseId: STATE_BASES.after } }] }
+    : {}
 
 const CHANGE_ROLES = { added: "added", copied: "added", modified: "modified", renamed: "renamed", deleted: "deleted" } as const
 
@@ -374,7 +374,8 @@ export const toSarif = (run: ReviewRun) => ({
         }
       },
       invocations: [invocationJson(run)],
-      ...(run.kind === "diff" ? diffJson(run.diff) : {}),
+      originalUriBaseIds: basesJson(run),
+      ...provenanceJson(run),
       columnKind: "utf16CodeUnits" as const,
       artifacts: [...run.artifacts.map((artifact, at) => artifactJson(run, artifact, at)), ...listedArtifacts(run)],
       results: run.findings.map((finding) => {

@@ -39,6 +39,7 @@ const manifest = parseManifest(
     kind: "diff",
     startTime: "2026-12-11T08:13:00.000Z",
     historyFolder: ".review-history",
+    criteriaFolder: "review-criteria",
     tool: { name: "swarm-review", version: "0.1.0" },
     criteria: [CRITERION]
   })

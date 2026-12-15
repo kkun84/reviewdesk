@@ -1,5 +1,6 @@
 import * as vscode from "vscode"
 import { anchorIn } from "../../../core/anchor.ts"
+import { criterionFileText } from "../../../core/front-matter.ts"
 import { localTimeLabel } from "../../../core/local-time.ts"
 import { baseName } from "../../../core/paths.ts"
 import type { Criterion, ReviewRun } from "../../../core/review-run.ts"
@@ -12,6 +13,7 @@ import {
   fileUri,
   pairLocations,
   parseDocumentUri,
+  resolveCriterion,
   resolveLocation,
   workspacePathOf
 } from "./document-uri.ts"
@@ -112,10 +114,14 @@ export const workspaceFileOf = (run: ReviewRun, uri: vscode.Uri): WorkspaceFile 
 
   const folder = folderKeyOf(ref.source)
   const path = workspacePathOf(run, ref)
+  const criterion = resolveCriterion(run, ref)
 
-  return folder === undefined || path === undefined
-    ? undefined
-    : { uri: resolveIn(vscode.Uri.parse(folder), path), snapshot: artifactContents(run, resolveLocation(run, ref) ?? null) }
+  if (folder === undefined || path === undefined) return undefined
+
+  return {
+    uri: resolveIn(vscode.Uri.parse(folder), path),
+    snapshot: criterion === undefined ? artifactContents(run, resolveLocation(run, ref) ?? null) : criterionFileText(criterion)
+  }
 }
 
 export const openWorkspaceFile = async (file: WorkspaceFile, line: number | undefined): Promise<void> => {

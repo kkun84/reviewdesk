@@ -142,6 +142,7 @@ const manifest: Manifest = {
   kind: "paths",
   startTime: "2026-12-11T08:13:00.000Z",
   historyFolder: ".review-history",
+  criteriaFolder: "review-criteria",
   targets: [{ path: "src", directory: true }],
   tool: { name: "swarm-review", version: "0.1.0" },
   criteria: [{ id: "naming", shortDescription: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }]
@@ -269,6 +270,7 @@ describe("assemble", () => {
       targets: [{ path: "src", directory: true }],
       files: ["src/a.c", "src/b.c"],
       tool: manifest.tool,
+      criteriaFolder: "review-criteria",
       startTime: manifest.startTime,
       endTime: "2026-12-11T08:20:00.000Z",
       successful: false,

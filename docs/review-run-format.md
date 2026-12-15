@@ -41,6 +41,7 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 - `uri`は相対参照で、区切りは`/`。区切りの間の各部分をパーセントエンコードする(`a b.c`は`a%20b.c`、`日本語`は`%E6%97%A5%E6%9C%AC%E8%AA%9E`)
 - ワークスペースそのものは`./`と書く
 - `%SRCROOT%`は`originalUriBaseIds`に宣言しない。読み手がワークスペースのフォルダとして解決する
+- 観点フォルダは、`originalUriBaseIds`の`CRITERIA`に、`uri`をワークスペースからの観点フォルダの相対パスに`/`を付けたもの、`uriBaseId`を`%SRCROOT%`として書く。どのレビューでも書く。観点ファイルは、`CRITERIA`を基準に`<観点のid>.md`の場所にある。ビューアーは、これを使ってワークスペースの今の観点ファイルを開く
 
 ## 結果ファイルの例
 
@@ -99,6 +100,9 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
           ]
         }
       ],
+      "originalUriBaseIds": {
+        "CRITERIA": { "uri": "review-criteria/", "uriBaseId": "%SRCROOT%" }
+      },
       "columnKind": "utf16CodeUnits",
       "artifacts": [
         {
@@ -157,6 +161,7 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 | `tool.driver.rules[]`                       | レビュー観点1件につき1要素。`id`は、観点フォルダからの相対パスから`.md`を除いたもの。`shortDescription.text`は、観点ファイルのフロントマターの`shortDescription`。`fullDescription.text`と`help.text`は、フロントマターの`fullDescription`。`helpUri`は、フロントマターに`helpUri`がある時だけ書く。`help.markdown`は、観点ファイルからフロントマターを除いた本文を、言語名`markdown`のコードブロックに入れたもの |
 | `invocations[0]`                            | 開始(`startTimeUtc`)と終了(`endTimeUtc`)の時刻。SARIFの日時の形(§3.9、UTCのISO 8601で末尾が`Z`)で書く。終了の時刻は、ビューアーが指摘のコメントの日時に使う。全ての観点を終えていなければ`executionSuccessful: false`                                                                                                                                                                                             |
 | `invocations[0].toolExecutionNotifications` | 終えていない観点1件につき1要素。全て終えていれば空の配列。`level`は`error`、`associatedRule`はその観点の`id`と`index`                                                                                                                                                                                                                                                                                             |
+| `originalUriBaseIds`                        | どのレビューでも`CRITERIA`(観点フォルダ)を書く。差分のレビューでは`BEFORE`と`AFTER`(比べた2つの状態)も書く。「ファイルの場所」と「差分のレビュー」                                                                                                                                                                                                                                                                |
 | `columnKind`                                | `utf16CodeUnits`。VS Codeの`Position.character`と同じ単位                                                                                                                                                                                                                                                                                                                                                         |
 | `artifacts[]`                               | 指摘の付いたファイルのスナップショットと、レビューしたファイルと、パスのレビューの対象                                                                                                                                                                                                                                                                                                                            |
 | `artifacts[].roles`                         | `analysisTarget`はレビューを頼まれたもの。パスのレビューでは頼まれた対象とレビューしたファイル、差分のレビューでは変更したファイル(削除したファイルは変更前、それ以外は変更後)。`resultFile`は、それ以外で指摘の付いたファイル。パスのレビューで対象に頼まれたフォルダには`directory`も付ける(§3.24.6)                                                                                                            |
@@ -356,6 +361,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
         }
       ],
       "originalUriBaseIds": {
+        "CRITERIA": { "uri": "review-criteria/", "uriBaseId": "%SRCROOT%" },
         "BEFORE": {
           "description": { "text": "main (a1b2c3d)" }
         },
@@ -454,7 +460,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 }
 ````
 
-- `originalUriBaseIds`の`BEFORE`と`AFTER`は、比べた2つの状態。`description.text`は人が読むための名前で(`main (a1b2c3d)`、`r1234`など)、省略できる
+- `originalUriBaseIds`の`BEFORE`と`AFTER`は、比べた2つの状態。`CRITERIA`はパスのレビューと同じく観点フォルダ。`description.text`は人が読むための名前で(`main (a1b2c3d)`、`r1234`など)、省略できる
 - コミットかリビジョンの状態は、レビューの間だけ一時フォルダに取り出すので、`uri`と`uriBaseId`を書かない(§3.4.3は、`originalUriBaseIds`の要素の`uri`を省くことを認める)。作業ツリーの状態だけ、`uri`にそのフォルダのワークスペースからの相対パスに`/`を付けたものを、`uriBaseId`に`%SRCROOT%`を書く。ワークスペースそのものは`./`
 - 変更前(`BEFORE`)はGitのコミットかSVNのリビジョンで、そのリビジョンを`properties.reviewRun.baseRevision`に`repositoryUri`、`revisionId`、`branch`で書く。各項目の意味は`versionControlProvenance`と同じ。変更後のファイルの`roles`の`added`などは、このリビジョンの時点からの変化を表す(§3.24.6の基準の時点、baseline time)
 - 変更後(`AFTER`)はコミットかリビジョンか作業ツリー。コミットかリビジョンなら、`versionControlProvenance`にそのリビジョンを1要素だけ書き、`AFTER`に`uri`を書かない。作業ツリーなら、`versionControlProvenance`を書かず、`AFTER`の`uri`にそのフォルダを書く
@@ -468,6 +474,6 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 
 ## 開けない実行
 
-読み手は、書き手が書く項目が欠けているか型が違う実行と、指摘の`guid`が重なる実行と、書き手の規則で書き直せない修正案のある実行と、`help.markdown`が書き手の規則で観点ファイルの本文を入れたコードブロックでない実行と、`suppressions`が返信の状態と合わない実行と、`index`が`artifacts`の範囲の外か中身の無い要素を指す実行と、`artifacts[].location.uri`か作業ツリーの状態の`uri`が基準のフォルダの外を指す実行(`../`を含むパス、絶対パス、`\`を含むパス)を開かず、履歴ビューに理由を表示する。理由は`runs[0].results[0].ruleId: tool.driver.rulesにありません(other)`のように、誤りの場所をJSONのパスで示す。
+読み手は、書き手が書く項目が欠けているか型が違う実行と、指摘の`guid`が重なる実行と、書き手の規則で書き直せない修正案のある実行と、`help.markdown`が書き手の規則で観点ファイルの本文を入れたコードブロックでない実行と、`suppressions`が返信の状態と合わない実行と、`index`が`artifacts`の範囲の外か中身の無い要素を指す実行と、`artifacts[].location.uri`か作業ツリーの状態か観点フォルダの`uri`か観点ID(`rules[].id`)が基準のフォルダの外を指す実行(`../`を含むパス、絶対パス、`\`を含むパス)を開かず、履歴ビューに理由を表示する。理由は`runs[0].results[0].ruleId: tool.driver.rulesにありません(other)`のように、誤りの場所をJSONのパスで示す。
 
 スナップショットの行数を超える位置は、その指摘だけを「位置がファイルの外」と添えて先頭行に表示する。LLMが書いた位置は外れることがあるので、実行全体は拒まない。

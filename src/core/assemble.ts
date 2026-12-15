@@ -183,6 +183,7 @@ export const assemble = ({
 
   const record = {
     tool: manifest.tool,
+    criteriaFolder: manifest.criteriaFolder,
     startTime: manifest.startTime,
     endTime,
     successful: missing.length === 0,
