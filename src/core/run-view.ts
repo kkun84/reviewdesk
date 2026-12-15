@@ -15,7 +15,9 @@ const findingsByArtifact = (run: ReviewRun): ReadonlyMap<number, ReadonlyArray<F
   const grouped = new Map<number, Array<Finding>>()
 
   for (const finding of run.findings) {
-    grouped.set(finding.artifactIndex, [...(grouped.get(finding.artifactIndex) ?? []), finding])
+    const group = grouped.get(finding.artifactIndex) ?? []
+    grouped.set(finding.artifactIndex, group)
+    group.push(finding)
   }
 
   return grouped
@@ -145,8 +147,3 @@ export const placeFindings = (run: ReviewRun, artifact: number): ReadonlyArray<P
     ]
   })
 }
-
-const pad = (value: number): string => String(value).padStart(2, "0")
-
-export const localTimeLabel = (time: Date): string =>
-  `${time.getFullYear()}-${pad(time.getMonth() + 1)}-${pad(time.getDate())} ${pad(time.getHours())}:${pad(time.getMinutes())}`

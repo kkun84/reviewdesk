@@ -74,5 +74,7 @@
   "{0} open": "オープン{0}",
   "{0} s": "{0}秒",
   "Outdated": "古い指摘",
-  "Outdated (file deleted)": "古い指摘(ファイルが無い)"
+  "Outdated (file deleted)": "古い指摘(ファイルが無い)",
+  "Suggested change: {0}": "修正案: {0}",
+  "The lines of this finding in {0} changed after the review, so the suggested change cannot be applied.": "{0}の指摘の行がレビューの後に変わったので、修正案を当てられません。"
 }

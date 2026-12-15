@@ -20,7 +20,7 @@ oracleProperty(
       arbitrary: rawRun,
       runs: 150,
       fixedSeeds: [11, 12],
-      states: ["diff", "no-findings", "partial-region"],
+      states: ["diff", "no-findings", "partial-region", "fix", "deleting-fix"],
       constructed: [
         { name: "差分", enters: ["diff"], build: (raw) => ({ ...raw, kind: "diff" as const }) },
         { name: "指摘なし", enters: ["no-findings"], build: (raw) => ({ ...raw, findings: [] }) },
@@ -43,6 +43,27 @@ oracleProperty(
               }
             ]
           })
+        },
+        {
+          name: "行を消す修正案",
+          enters: ["fix", "deleting-fix"],
+          build: (raw) => ({
+            ...raw,
+            kind: "paths" as const,
+            findings: [
+              {
+                criterion: 0,
+                file: 0,
+                level: "warning" as const,
+                message: "変数名が役割を表していない。",
+                startLine: 2,
+                lines: 1,
+                startColumn: undefined,
+                width: undefined,
+                fix: { description: "変数名が役割を表していない。", lines: 0 }
+              }
+            ]
+          })
         }
       ]
     },
@@ -54,6 +75,10 @@ oracleProperty(
       if (run.findings.length === 0) observe("reach", "no-findings")
 
       if (run.findings.some((finding) => finding.region.startColumn === undefined)) observe("reach", "partial-region")
+
+      if (run.findings.some((finding) => finding.fix !== undefined)) observe("reach", "fix")
+
+      if (run.findings.some((finding) => finding.fix?.lines.length === 0)) observe("reach", "deleting-fix")
       observeOutcome(observe, "parsed", () => parseSarif(renderSarif(run)))
     },
     check: (_run, observations, expected) => {
@@ -79,6 +104,29 @@ oracleProperty(
                 value: {
                   ok: true,
                   run: { ...withoutDocuments(run), findings: run.findings.map((finding) => ({ ...finding, criterionId: "other" })) }
+                }
+              }
+            : entry
+        )
+    },
+    {
+      name: "修正案の行を落とした答え",
+      law: "round trip",
+      history: { constructed: "行を消す修正案" },
+      corrupt: (trace, run) =>
+        trace.map((entry) =>
+          entry.checkpoint === "parsed"
+            ? {
+                ...entry,
+                value: {
+                  ok: true,
+                  run: {
+                    ...withoutDocuments(run),
+                    findings: run.findings.map((finding) => ({
+                      ...finding,
+                      fix: { description: "変数名が役割を表していない。", lines: [""] }
+                    }))
+                  }
                 }
               }
             : entry
@@ -152,6 +200,7 @@ const RESULT: ReadonlyArray<Key> = ["runs", 0, "results", 0]
 const LOCATION: ReadonlyArray<Key> = [...RESULT, "locations", 0, "physicalLocation"]
 const RULE: ReadonlyArray<Key> = ["runs", 0, "tool", "driver", "rules", 0]
 const ARTIFACT: ReadonlyArray<Key> = ["runs", 0, "artifacts", 0]
+const TARGET: ReadonlyArray<Key> = ["runs", 0, "artifacts", 2]
 const NOTIFICATION: ReadonlyArray<Key> = ["runs", 0, "invocations", 0, "toolExecutionNotifications", 0]
 const PREVIOUS: ReadonlyArray<Key> = ["runs", 0, "artifacts", 1, "properties", "reviewRun", "previous"]
 
@@ -429,6 +478,15 @@ describe("parseSarif", () => {
   })
 })
 
+describe("parseSarif の対象", () => {
+  it("中身の無い対象のuriの./を、ワークスペースそのものとして読む", () => {
+    const parsed = parseEdited([...TARGET, "location", "uri"], "./")
+    assert(parsed.ok)
+    assert(parsed.run.kind === "paths")
+    expect(parsed.run.targets).toStrictEqual([{ path: "", directory: true }])
+  })
+})
+
 const REPLIED = toRun({
   kind: "paths",
   successful: true,
@@ -550,6 +608,36 @@ const REJECTED: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown, str
     [...ARTIFACT, "location", "uri"],
     "src/a%E3.c",
     "runs[0].artifacts[0].location.uri: パーセントエンコードを戻せません(src/a%E3.c)"
+  ],
+  [
+    "ワークスペースの外を指すスナップショットのパス",
+    [...ARTIFACT, "location", "uri"],
+    "../a.c",
+    "runs[0].artifacts[0].location.uri: %SRCROOT%の中を指す相対パスではありません(../a.c)"
+  ],
+  [
+    "パーセントエンコードを戻すと外を指すスナップショットのパス",
+    [...ARTIFACT, "location", "uri"],
+    "src/..%2F..%2Fa.c",
+    "runs[0].artifacts[0].location.uri: %SRCROOT%の中を指す相対パスではありません(src/../../a.c)"
+  ],
+  [
+    "絶対パスのスナップショット",
+    [...ARTIFACT, "location", "uri"],
+    "/etc/passwd",
+    "runs[0].artifacts[0].location.uri: %SRCROOT%の中を指す相対パスではありません(/etc/passwd)"
+  ],
+  [
+    "フォルダそのものを指すスナップショット",
+    [...ARTIFACT, "location", "uri"],
+    "./",
+    "runs[0].artifacts[0].location.uri: %SRCROOT%の中を指す相対パスではありません()"
+  ],
+  [
+    "ワークスペースの外を指す対象",
+    [...TARGET, "location", "uri"],
+    "../src",
+    "runs[0].artifacts[2].location.uri: %SRCROOT%の中を指す相対パスではありません(../src)"
   ]
 ]
 
@@ -591,12 +679,111 @@ describe("parseSarif の拒む形", () => {
     ])
   })
 
+  it("差分で、ワークスペースの外を指す作業ツリーと、状態のフォルダの外を指すスナップショットを拒む", () => {
+    const diff = diffRun(["modified"])
+    expect([
+      edited(diff, ["runs", 0, "originalUriBaseIds", "AFTER", "uri"], "../other/"),
+      edited(diff, [...ARTIFACT, "location", "uri"], "..%5Ca.c")
+    ]).toStrictEqual([
+      { ok: false, reason: "runs[0].originalUriBaseIds.AFTER.uri: ワークスペースの中のフォルダを指す相対パスではありません(../other)" },
+      { ok: false, reason: "runs[0].artifacts[0].location.uri: BEFOREの中を指す相対パスではありません(..\\a.c)" }
+    ])
+  })
+
   it("差分で、previousの無いmodifiedと、中身の無いartifactを指すpreviousを拒む", () => {
     const diff = diffRun(["modified"])
     expect([edited(diff, PREVIOUS, DELETE), edited(diff, [...PREVIOUS, "index"], 7)]).toStrictEqual([
       { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous: modifiedなのにありません" },
       { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.index: artifactsの範囲の外です" }
     ])
+  })
+})
+
+const FIXED = toRun({
+  kind: "paths",
+  successful: true,
+  criteria: ["naming"],
+  files: ["a.c", "b.c"],
+  findings: [{ ...finding(0), startLine: 2, fix: { description: "変数名が役割を表していない。", lines: 2 } }]
+})
+
+const FIX: ReadonlyArray<Key> = [...RESULT, "fixes", 0]
+const CHANGE: ReadonlyArray<Key> = [...FIX, "artifactChanges", 0]
+const REPLACEMENT: ReadonlyArray<Key> = [...CHANGE, "replacements", 0]
+
+describe("parseSarif の修正案", () => {
+  it("修正案をSARIFの標準の項目に書く", () => {
+    expect(JSON.stringify(sarifOf(FIXED))).toContain(
+      JSON.stringify({
+        description: { text: "変数名が役割を表していない。" },
+        artifactChanges: [
+          {
+            artifactLocation: { uri: "a.c", uriBaseId: "%SRCROOT%", index: 0 },
+            replacements: [{ deletedRegion: { startLine: 2 }, insertedContent: { text: "  return count {0};" } }]
+          }
+        ]
+      })
+    )
+  })
+
+  it("修正案の無い指摘はfixesを書かず、空のfixesは修正案の無い指摘として読む", () => {
+    expect(JSON.stringify(sarifOf(sampleRun))).not.toContain('"fixes"')
+    const parsed = edited(FIXED, [...RESULT, "fixes"], [])
+    assert(parsed.ok)
+    expect(parsed.run.findings[0]?.fix).toBeUndefined()
+  })
+
+  it.each([
+    [
+      "2つ以上の修正案",
+      [...RESULT, "fixes", 1],
+      { description: { text: "x" }, artifactChanges: [] },
+      "runs[0].results[0].fixes: 修正案が2つ以上あります"
+    ],
+    [
+      "別のファイルへの変更",
+      [...CHANGE, "artifactLocation", "index"],
+      1,
+      `${jsonPath(CHANGE)}.artifactLocation.index: 指摘のファイルではありません`
+    ],
+    ["2つ目のファイルの変更", [...FIX, "artifactChanges", 1], {}, `${jsonPath(FIX)}.artifactChanges: 要素が1つではありません`],
+    [
+      "指摘の行と違う行の置き換え",
+      [...REPLACEMENT, "deletedRegion", "startLine"],
+      1,
+      `${jsonPath(REPLACEMENT)}: 指摘の行を置き換える形ではありません`
+    ],
+    [
+      "列の付いた置き換え",
+      [...REPLACEMENT, "deletedRegion", "startColumn"],
+      3,
+      `${jsonPath(REPLACEMENT)}: 指摘の行を置き換える形ではありません`
+    ],
+    [
+      "置き換える文の無い置き換え",
+      [...REPLACEMENT, "insertedContent"],
+      DELETE,
+      `${jsonPath(REPLACEMENT)}.insertedContent: オブジェクトではありません`
+    ],
+    ["説明の無い修正案", [...FIX, "description"], DELETE, `${jsonPath(FIX)}.description: オブジェクトではありません`],
+    ["配列でないfixes", [...RESULT, "fixes"], "x", `${jsonPath([...RESULT, "fixes"])}: 配列ではありません`],
+    ["場所の無い変更", [...CHANGE, "artifactLocation"], DELETE, `${jsonPath(CHANGE)}.artifactLocation: オブジェクトではありません`],
+    [
+      "範囲の外のファイルの変更",
+      [...CHANGE, "artifactLocation", "index"],
+      9,
+      `${jsonPath(CHANGE)}.artifactLocation.index: artifactsの範囲の外です`
+    ],
+    ["置き換えの無い変更", [...CHANGE, "replacements"], DELETE, `${jsonPath(CHANGE)}.replacements: 配列ではありません`],
+    ["範囲の無い置き換え", [...REPLACEMENT, "deletedRegion"], DELETE, `${jsonPath(REPLACEMENT)}.deletedRegion: オブジェクトではありません`],
+    [
+      "文字列でない置き換える文",
+      [...REPLACEMENT, "insertedContent", "text"],
+      1,
+      `${jsonPath(REPLACEMENT)}.insertedContent.text: 文字列ではありません`
+    ]
+  ] as const)("%sを拒む", (_name, path, replacement, reason) => {
+    expect(edited(FIXED, path, replacement)).toStrictEqual({ ok: false, reason })
   })
 })
 

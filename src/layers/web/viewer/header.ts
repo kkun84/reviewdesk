@@ -2,9 +2,10 @@ import type { Html } from "effect/ui/html"
 import { openCount } from "../../../core/replies.ts"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import { runOverview } from "../../../core/run-overview.ts"
-import { localTimeLabel, subjectLabel } from "../../../core/run-view.ts"
+import { localTimeLabel } from "../../../core/local-time.ts"
+import { subjectLabel } from "../../../core/run-view.ts"
 import type { Texts } from "./texts.ts"
-import { copied, ViewerMessage, type Loaded } from "./viewer-model.ts"
+import { copied, CopyTarget, ViewerMessage, type Loaded } from "./viewer-model.ts"
 
 export const Summary = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, run: ReviewRun) => {
   const overview = runOverview(run)
@@ -41,7 +42,7 @@ export const CopyFailed = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, m
     .children(
       h.p.attr("role", "alert").children(texts.copyFailed),
       h.label(
-        model.copy.target === "result" ? texts.resultText : texts.tableText,
+        CopyTarget.match(model.copy.target, { Result: () => texts.resultText, Table: () => texts.tableText, Fix: () => texts.fixText }),
         h.textarea.attrs({ rows: "6", readonly: "" }).value(copied(model.text, model.copy.target))
       )
     )
@@ -58,12 +59,12 @@ export const Toolbar = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, run:
     ),
     h.button
       .attrs({ type: "button" })
-      .on("click", ViewerMessage.ClickedCopy({ target: "result" }))
+      .on("click", ViewerMessage.ClickedCopy({ target: CopyTarget.Result() }))
       .children(texts.copy),
     h.button
       .attrs({ type: "button" })
-      .on("click", ViewerMessage.ClickedCopy({ target: "table" }))
+      .on("click", ViewerMessage.ClickedCopy({ target: CopyTarget.Table() }))
       .children(texts.copyTable),
     h.button.attrs({ type: "button" }).on("click", ViewerMessage.ClickedOpenAnother()).children(texts.openAnother),
-    model.copy?.result === "copied" && h.span.attr("role", "status").children(texts.copied)
+    model.copy?.result === "copied" && !CopyTarget.is("Fix")(model.copy.target) && h.span.attr("role", "status").children(texts.copied)
   )

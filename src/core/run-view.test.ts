@@ -1,6 +1,6 @@
 import { assert, describe, expect, it } from "vitest"
 import { findingGuid, sampleRun, toRun } from "../layers/test/runs.ts"
-import { criterionLabel, fileDescription, filesWithFindings, localTimeLabel, pairView, placeFindings, subjectLabel } from "./run-view.ts"
+import { criterionLabel, fileDescription, filesWithFindings, pairView, placeFindings, subjectLabel } from "./run-view.ts"
 
 const finding = (file: number, startLine: number) => ({
   criterion: 0,
@@ -205,11 +205,5 @@ describe("placeFindings", () => {
 
   it("ほかのファイルの指摘は含めない", () => {
     expect(placeFindings(sampleRun, 1)).toStrictEqual([])
-  })
-})
-
-describe("localTimeLabel", () => {
-  it("現地時刻を分まで書く", () => {
-    expect(localTimeLabel(new Date(2026, 0, 2, 3, 4, 5))).toBe("2026-01-02 03:04")
   })
 })

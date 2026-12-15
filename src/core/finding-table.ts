@@ -1,3 +1,4 @@
+import { localTimeLabel } from "./local-time.ts"
 import type { FindingView } from "./replies.ts"
 import type { FindingState } from "./review-run.ts"
 
@@ -16,7 +17,7 @@ const FORMULA_START = /^[=+\-@\t\r]/u
 const handledBy = (view: FindingView): ReadonlyArray<string> => {
   const change = view.state === "open" ? undefined : view.replies.findLast((reply) => reply.state !== undefined)
 
-  return change === undefined ? ["", ""] : [change.author.name, change.time]
+  return change === undefined ? ["", ""] : [change.author.name, localTimeLabel(new Date(change.time))]
 }
 
 const row = (view: FindingView): ReadonlyArray<string> => [

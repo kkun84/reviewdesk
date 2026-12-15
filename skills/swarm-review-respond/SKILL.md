@@ -35,10 +35,11 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs findings <結果�
 | `guid`           | 指摘のID。返信を書く時に使う                                                     |
 | `file`           | レビューした時のファイルのパス                                                   |
 | `workspaceFile`  | ワークスペースの中で直すファイルのパス。無い時は下の「直すファイル」に従う       |
-| `startLine`など  | レビューした時の行                                                               |
+| `startLine`など  | レビューした時の行。`endLine`は指摘が覆う最後の行                                |
 | `anchor`         | 今のファイルでの指摘の位置。下の「今のファイルとの対応」を参照                   |
 | `level`          | 重さ。`error`、`warning`、`note`                                                 |
 | `message`        | 指摘の文                                                                         |
+| `fix`            | 修正案。無い指摘もある。下の「修正案」を参照                                     |
 | `state`          | 状態                                                                             |
 | `requiresAction` | 対応を求める指摘か。`error`か`warning`で、状態が`open`の時に`true`               |
 | `replies`        | これまでの返信。利用者が書いた方針(直し方の指定、`note`を直してほしいなど)を含む |
@@ -50,6 +51,12 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs findings <結果�
 - `kind`が`current`: 指摘の行はレビューした時から変わっていない。今の行は`anchor`の`startLine`から`endLine`
 - `kind`が`outdated`: 指摘の行が変わったか消えた(古い指摘)
 - `kind`が`deleted`: `workspaceFile`が今は無い(古い指摘)
+
+### 修正案
+
+`fix`は、レビューした時のファイルの`startLine`から`endLine`までの行を、`lines`の行に置き換える案。`description`はその説明。`lines`が空の配列なら、その行を消す案。
+
+修正案は直し方の候補で、そのまま当てはまるとは限らない。`anchor`の`kind`が`current`なら、今のファイルの`anchor`の行を`lines`に置き換えればよい。ただし、置き換えた後のコードが指摘を直しているか、周りのコードと合っているかを読んで確かめる。合わない所は直し方を変える。修正案に従わずに直した時は、その理由も返信に書く。
 
 ### 直す指摘を選ぶ
 

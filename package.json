@@ -131,6 +131,12 @@
         "icon": "$(go-to-file)"
       },
       {
+        "command": "swarmReview.applyFix",
+        "title": "%command.applyFix.title%",
+        "category": "%command.category%",
+        "icon": "$(lightbulb-autofix)"
+      },
+      {
         "command": "swarmReview.copyRun",
         "title": "%command.copyRun.title%",
         "category": "%command.category%"
@@ -208,6 +214,10 @@
           "when": "false"
         },
         {
+          "command": "swarmReview.applyFix",
+          "when": "false"
+        },
+        {
           "command": "swarmReview.copyRun",
           "when": "false"
         },
@@ -272,6 +282,11 @@
           "command": "swarmReview.openCurrent",
           "when": "commentController == swarmReview && commentThread =~ /\\binWorkspace\\b/",
           "group": "inline@2"
+        },
+        {
+          "command": "swarmReview.applyFix",
+          "when": "commentController == swarmReview && commentThread =~ /\\bfixable\\b/",
+          "group": "inline@3"
         }
       ]
     },

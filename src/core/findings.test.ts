@@ -1,11 +1,11 @@
 import { assert, describe, expect, it } from "vitest"
-import { outsideChangedLines, parseFindings } from "./findings.ts"
+import { fixOutsideSnapshot, outsideChangedLines, parseFindings } from "./findings.ts"
 import type { Manifest } from "./manifest.ts"
 
 const criterion = { id: "naming", shortDescription: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }
 
 const paths: Manifest = {
-  runId: "20261211T081300Z-0001",
+  runId: "2026-12-11_08-13-00_0001",
   kind: "paths",
   startTime: "2026-12-11T08:13:00.000Z",
   historyFolder: ".review-history",
@@ -63,6 +63,53 @@ describe("parseFindings", () => {
       level: "error",
       region: { startLine: 3, startColumn: 2, endLine: 4, endColumn: 1 }
     })
+  })
+})
+
+describe("parseFindings の修正案", () => {
+  it("修正案の説明と置き換え後の行を読む", () => {
+    const result = parse(paths, [{ file: "src/a.c", startLine: 3, message: "m", fix: { description: "消す", lines: [] } }])
+    assert(result.ok)
+    expect(result.findings[0]?.fix).toStrictEqual({ description: "消す", lines: [] })
+  })
+
+  it("説明の無い修正案と、改行を含む行は拒む", () => {
+    expect(
+      parse(paths, [
+        { file: "src/a.c", startLine: 1, message: "m", fix: { lines: ["x"] } },
+        { file: "src/a.c", startLine: 1, message: "m", fix: { description: "d", lines: ["x\ny"] } },
+        { file: "src/a.c", startLine: 1, message: "m", fix: { description: "d", lines: "x" } }
+      ])
+    ).toStrictEqual({
+      ok: false,
+      errors: [
+        "1行目.fix.description: 文字列ではありません",
+        "2行目.fix.lines[0]: 1つの要素に改行があります。1行を1つの要素に書いてください",
+        "3行目.fix.lines: 配列ではありません"
+      ]
+    })
+  })
+})
+
+const fixed = (region: Readonly<Record<string, number>>, fixLines: ReadonlyArray<string>) => {
+  const parsed = parse(paths, [{ file: "a.c", message: "m", fix: { description: "d", lines: fixLines }, ...region }])
+  assert(parsed.ok)
+
+  return parsed.findings.flatMap((finding) => fixOutsideSnapshot(finding, "a\nb\n"))
+}
+
+describe("fixOutsideSnapshot", () => {
+  it("スナップショットにある行の修正案は通し、無い行の修正案は拒む", () => {
+    expect(fixed({ startLine: 2 }, [])).toStrictEqual([])
+    expect(fixed({ startLine: 3, endLine: 4 }, ["x"])).toStrictEqual([
+      "findings/naming.jsonl: 1行目: a.cに3〜4行目がないので、修正案で置き換えられません"
+    ])
+  })
+
+  it("終わりの行がとても大きい範囲の修正案も、行を並べずに拒む", () => {
+    expect(fixed({ startLine: 2, endLine: 4_294_967_297 }, ["x"])).toStrictEqual([
+      "findings/naming.jsonl: 1行目: a.cに2〜4294967297行目がないので、修正案で置き換えられません"
+    ])
   })
 })
 
@@ -127,6 +174,18 @@ describe("outsideChangedLines", () => {
 
   it("範囲の行が全て変更された行なら通し、次の行の1列目で終わる範囲は前の行までとみなす", () => {
     expect([outside({ startLine: 3, endLine: 5 }), outside({ startLine: 4, endLine: 6, endColumn: 1 })]).toStrictEqual([[], []])
+  })
+
+  it("範囲の一部だけが変更された行なら、外の行を続く行ごとにまとめて挙げる", () => {
+    expect(outside({ startLine: 1, endLine: 7 })).toStrictEqual([
+      "findings/naming.jsonl: 1行目: a.cの1〜2、6〜7行目は変更された行ではありません。a.cで変更された行は3〜5行目です"
+    ])
+  })
+
+  it("終わりの行がとても大きい範囲も、外の行を範囲で挙げる", () => {
+    expect(outside({ startLine: 4, endLine: 4_294_967_297 })).toStrictEqual([
+      "findings/naming.jsonl: 1行目: a.cの6〜4294967297行目は変更された行ではありません。a.cで変更された行は3〜5行目です"
+    ])
   })
 
   it("1行の範囲は、終わりの列が1でもその行を見る", () => {

@@ -11,7 +11,7 @@ const json = (value: Manifest): Readonly<Record<string, unknown>> => {
 const parse = (value: unknown) => parseManifest(JSON.stringify(value))
 
 const diff: Manifest = {
-  runId: "20261211T081300Z-0001",
+  runId: "2026-12-11_08-13-00_0001",
   kind: "diff",
   startTime: "2026-12-11T08:13:00.000Z",
   historyFolder: ".review-history",

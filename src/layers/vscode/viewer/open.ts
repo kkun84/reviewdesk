@@ -1,6 +1,6 @@
 import * as vscode from "vscode"
 import type { ReviewRun } from "../../../core/review-run.ts"
-import { localTimeLabel } from "../../../core/run-view.ts"
+import { localTimeLabel } from "../../../core/local-time.ts"
 import type { RunEntry } from "../../../services/history.ts"
 import { artifactLocation, fileUri, overviewUri, pairLocations, type RunRef } from "./document-uri.ts"
 import { overviewTitle } from "./run-overview.ts"

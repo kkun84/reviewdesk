@@ -1,10 +1,12 @@
 import { Array as Arr, Result } from "effect"
-import { fail, nonEmptyString, object, oneOf, optional, parseJson, positiveInteger, type Read } from "./json-reader.ts"
+import { hasLineBreak, offsetsOf, replaceLines, type Fix } from "./fix.ts"
+import { arrayOf, fail, nonEmptyString, object, oneOf, optional, parseJson, positiveInteger, string, type Read } from "./json-reader.ts"
 import type { Manifest, ManifestCriterion } from "./manifest.ts"
 import { readRegion } from "./parse-run.ts"
-import { describeLines, type ChangedLines } from "./patch.ts"
+import { describeLines, describeRanges, linesOutside } from "./line-range.ts"
+import type { ChangedLines } from "./patch.ts"
 import { isSafeRelativePath, normalizePath } from "./paths.ts"
-import { coveredLines, type Level, type Region } from "./review-run.ts"
+import { lineSpan, type Level, type Region } from "./review-run.ts"
 
 interface FileLocation {
   readonly side: "after" | undefined
@@ -17,6 +19,7 @@ export interface FindingDraft {
   readonly message: string
   readonly location: FileLocation
   readonly region: Region
+  readonly fix?: Fix
   readonly source: string
 }
 
@@ -36,11 +39,27 @@ const locationOf = (manifest: Manifest, file: unknown, path: string): Read<FileL
     return { side: manifest.kind === "diff" ? "after" : undefined, path: normalized }
   })
 
+const readFixLine = (value: unknown, path: string): Read<string> =>
+  Result.flatMap(string(value, path), (line) =>
+    hasLineBreak(line) ? fail(path, "1つの要素に改行があります。1行を1つの要素に書いてください") : Result.succeed(line)
+  )
+
+const readFix = (value: unknown, path: string): Read<Fix> =>
+  Result.gen(function* () {
+    const json = yield* object(value, path)
+
+    return {
+      description: yield* nonEmptyString(json["description"], `${path}.description`),
+      lines: yield* arrayOf(json["lines"], `${path}.lines`, readFixLine)
+    }
+  })
+
 const readFinding = (manifest: Manifest, criterion: ManifestCriterion, value: unknown, path: string): Read<FindingDraft> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
     const location = yield* locationOf(manifest, json["file"], path)
     yield* positiveInteger(json["startLine"], `${path}.startLine`)
+    const fix = yield* optional(json["fix"], (v) => readFix(v, `${path}.fix`))
 
     return {
       criterionId: criterion.id,
@@ -48,6 +67,7 @@ const readFinding = (manifest: Manifest, criterion: ManifestCriterion, value: un
       message: yield* nonEmptyString(json["message"], `${path}.message`),
       location,
       region: yield* readRegion(json, path),
+      ...(fix === undefined ? {} : { fix }),
       source: `${criterion.findings}: ${path}`
     }
   })
@@ -71,12 +91,22 @@ export const outsideChangedLines = (changed: ChangedLines, finding: FindingDraft
     return [`${finding.source}: ${path}には変更された行がありません。差分のレビューでは、指摘を変更された行に付けます`]
   }
 
-  const covered = coveredLines(finding.region)
-  const outside = covered.filter((line) => !lines.includes(line))
+  const outside = linesOutside(lineSpan(finding.region), lines)
 
   return outside.length === 0
     ? []
     : [
-        `${finding.source}: ${path}の${describeLines(outside)}行目は変更された行ではありません。${path}で変更された行は${describeLines(lines)}行目です`
+        `${finding.source}: ${path}の${describeRanges(outside)}行目は変更された行ではありません。${path}で変更された行は${describeLines(lines)}行目です`
       ]
+}
+
+export const fixOutsideSnapshot = (finding: FindingDraft, contents: string): ReadonlyArray<string> => {
+  if (finding.fix === undefined) return []
+
+  const span = lineSpan(finding.region)
+  const replacement = replaceLines(contents, span, finding.fix.lines)
+
+  return offsetsOf(contents, replacement.deletedRegion) === undefined
+    ? [`${finding.source}: ${finding.location.path}に${describeRanges([span])}行目がないので、修正案で置き換えられません`]
+    : []
 }

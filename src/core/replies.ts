@@ -1,10 +1,12 @@
 import { Order, Result } from "effect"
-import { anchorIn, type Anchor } from "./anchor.ts"
+import type { Anchor } from "./anchor.ts"
+import { fixAnchor, type Fix } from "./fix.ts"
 import { array, fail, isObject, object, parseJson, type JsonObject, type Read } from "./json-reader.ts"
 import { parseSarif } from "./parse-run.ts"
 import { joinPath, normalizePath } from "./paths.ts"
 import { artifactContents } from "./run-view.ts"
 import {
+  lineSpan,
   notPlannedReason,
   replyJson,
   requiresAction,
@@ -114,6 +116,7 @@ export interface FindingView {
   readonly state: FindingState
   readonly reason?: string
   readonly requiresAction: boolean
+  readonly fix?: Fix
   readonly replies: ReadonlyArray<Reply>
   readonly anchor?: Anchor
 }
@@ -136,9 +139,11 @@ const fileOf = (run: ReviewRun, artifact: Artifact | undefined) => {
 const anchorOf = (run: ReviewRun, finding: Finding, workspaceFile: string | undefined, currents: CurrentFiles) => {
   if (workspaceFile === undefined || !currents.has(workspaceFile)) return {}
 
-  const { startLine, endLine = startLine } = finding.region
+  const { startLine, endLine } = lineSpan(finding.region)
 
-  return { anchor: anchorIn(artifactContents(run, finding.artifactIndex), currents.get(workspaceFile), startLine, endLine) }
+  return {
+    anchor: fixAnchor(artifactContents(run, finding.artifactIndex), currents.get(workspaceFile), { startLine, endLine }, finding.fix)
+  }
 }
 
 export type CurrentFiles = ReadonlyMap<string, string | undefined>
@@ -151,14 +156,14 @@ export const findingViews = (run: ReviewRun, currents: CurrentFiles = new Map())
     return {
       guid: finding.guid,
       ...file,
-      startLine: finding.region.startLine,
-      endLine: finding.region.endLine ?? finding.region.startLine,
+      ...lineSpan(finding.region),
       criterion: finding.criterionId,
       level: finding.level,
       message: finding.message,
       state: stateOf(finding),
       ...(reason === undefined ? {} : { reason }),
       requiresAction: requiresAction(finding),
+      ...(finding.fix === undefined ? {} : { fix: finding.fix }),
       replies: finding.replies,
       ...anchorOf(run, finding, file.workspaceFile, currents)
     }

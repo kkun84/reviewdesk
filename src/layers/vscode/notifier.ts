@@ -15,6 +15,8 @@ export const errorMessage = Match.type<CommandError>().pipe(
     MissingReplyText: (error) =>
       error.notPlanned
         ? vscode.l10n.t("Write the reason for closing as not planned in the reply box.")
-        : vscode.l10n.t("Write a reply in the reply box.")
+        : vscode.l10n.t("Write a reply in the reply box."),
+    FixOutdated: (error) =>
+      vscode.l10n.t("The lines of this finding in {0} changed after the review, so the suggested change cannot be applied.", error.file)
   })
 )
