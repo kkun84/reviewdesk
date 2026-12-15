@@ -17,6 +17,10 @@ export class Workbench {
     return this.window.getByRole("tab", { name })
   }
 
+  editorAction(name: string): Locator {
+    return this.window.locator(".editor-group-container.active .editor-actions").getByRole("button", { name })
+  }
+
   async openHistory(): Promise<Locator> {
     const activityBar = this.window.locator(".part.activitybar")
     const icon = activityBar.getByRole("tab", { name: /^Swarm Review/u })

@@ -2,7 +2,7 @@ import * as vscode from "vscode"
 import { localTimeLabel } from "../../../core/local-time.ts"
 import { baseName } from "../../../core/paths.ts"
 import type { Criterion, ReviewRun } from "../../../core/review-run.ts"
-import { artifactLocation, criterionLocation, fileUri, pairLocations } from "./document-uri.ts"
+import { artifactLocation, criterionLocation, fileUri, pairLocations, parseDocumentUri } from "./document-uri.ts"
 
 export const OVERVIEW_VIEW_TYPE = "swarmReview.overview"
 
@@ -78,4 +78,10 @@ export const openCriterion = async (
 
 export const openOverview = async (uri: vscode.Uri): Promise<void> => {
   await vscode.commands.executeCommand("vscode.openWith", uri, OVERVIEW_VIEW_TYPE, { preview: true })
+}
+
+export const overviewOf = (uri: vscode.Uri): vscode.Uri | undefined => {
+  const ref = parseDocumentUri(uri)
+
+  return ref === undefined ? undefined : vscode.Uri.parse(ref.source)
 }

@@ -157,6 +157,31 @@ test.describe("フォルダのレビューの観点ファイル", () => {
   })
 })
 
+test.describe("エディタからレビューの概要を開く", () => {
+  test.use({ files: folderRun })
+
+  test("レビュー時点のコードと観点ファイルのエディタの右上の「Open Review Overview」で、そのレビューの概要を開く", async ({
+    workbench
+  }) => {
+    await workbench.openWorkspaceFile("src/app/main.c")
+    await expect(workbench.editorTab(/^main\.c/u)).toBeVisible()
+    await expect(workbench.editorAction("Open Review Overview")).toHaveCount(0)
+
+    const view = await workbench.openHistory()
+    await workbench.openRunFile(view, /1 needs action · src · 1 finding in 1 file/u, /^main\.c/u)
+    await workbench.editorAction("Open Review Overview").click()
+
+    await expect(workbench.editorTab(/\.swarm-review\.sarif/u)).toBeVisible()
+    await expect(workbench.overviewFrame.getByRole("heading", { level: 1, name: "src" })).toBeVisible()
+
+    await workbench.overviewFrame.getByRole("link", { name: "命名規則" }).click()
+    await expect(workbench.editorTab(/^naming\.md/u)).toBeVisible()
+    await workbench.editorAction("Open Review Overview").click()
+
+    await expect(workbench.overviewFrame.getByRole("heading", { level: 1, name: "src" })).toBeVisible()
+  })
+})
+
 test.describe("クローズした指摘", () => {
   const closed = Object.fromEntries(
     Object.entries(folderRun).map(([path, text]) => [
@@ -200,12 +225,17 @@ test.describe("差分のレビュー", () => {
     await expect(workbench.commentThread("renamedの意味が広い。")).toBeVisible()
   })
 
-  test("ファイルを開くと差分ビューになり、変更後の側に指摘が出る", async ({ workbench }) => {
+  test("ファイルを開くと差分ビューになり、変更後の側に指摘が出る。右上の「Open Review Overview」で、そのレビューの概要を開く", async ({
+    workbench
+  }) => {
     const view = await workbench.openHistory()
     await workbench.openRunFile(view, /1 needs action · main → v2 · 1 finding in 1 file/u, /^mod\.c/u)
 
     await expect(workbench.diffEditor).toBeVisible()
     await expect(workbench.commentThread("renamedの意味が広い。")).toBeVisible()
+
+    await workbench.editorAction("Open Review Overview").click()
+    await expect(workbench.overviewFrame.getByRole("heading", { level: 2, name: "Compared states" })).toBeVisible()
   })
 })
 
