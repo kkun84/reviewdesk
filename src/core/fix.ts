@@ -5,12 +5,12 @@ export interface Fix {
   readonly lines: ReadonlyArray<string>
 }
 
-export interface Replacement {
+interface Replacement {
   readonly deletedRegion: Region
   readonly insertedContent: string
 }
 
-export interface Offsets {
+interface Offsets {
   readonly start: number
   readonly end: number
 }
