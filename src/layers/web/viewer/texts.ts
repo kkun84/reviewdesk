@@ -39,6 +39,10 @@ export interface Texts {
   readonly level: Readonly<Record<Level, string>>
   readonly outOfRange: (line: number) => string
   readonly line: string
+  readonly fix: string
+  readonly fixDescription: (description: string) => string
+  readonly copyFix: string
+  readonly fixText: string
 }
 
 export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
@@ -76,7 +80,11 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     chooseFromList: "ファイルを選ぶと、レビュー時点のコードと指摘が出ます。",
     level: { error: "エラー", warning: "警告", note: "情報" },
     outOfRange: (line) => `(記録された位置がこのファイルの外です: ${line}行目)`,
-    line: "行"
+    line: "行",
+    fix: "修正案",
+    fixDescription: (description) => `修正案: ${description}`,
+    copyFix: "修正案の行をコピー",
+    fixText: "修正案の行"
   },
   en: {
     title: "swarm-review results",
@@ -112,6 +120,10 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     chooseFromList: "Choose a file to see the code at review time and its findings.",
     level: { error: "Error", warning: "Warning", note: "Note" },
     outOfRange: (line) => `(The recorded position is outside this file: line ${line})`,
-    line: "Line"
+    line: "Line",
+    fix: "Suggested change",
+    fixDescription: (description) => `Suggested change: ${description}`,
+    copyFix: "Copy Suggested Lines",
+    fixText: "Suggested lines"
   }
 }

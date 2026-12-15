@@ -7,7 +7,7 @@ import { addReply, findingViews } from "../../../core/replies.ts"
 import { renderSarif } from "../../../core/review-run.ts"
 import { findingGuid, sampleRun } from "../../test/runs.ts"
 import { Viewer } from "./viewer.ts"
-import { CopyText, StampReply, ViewerMessage } from "./viewer-model.ts"
+import { CopyTarget, CopyText, StampReply, ViewerMessage } from "./viewer-model.ts"
 
 const sarif = renderSarif(sampleRun)
 const guid = findingGuid(0)
@@ -70,8 +70,8 @@ describe("Viewerで指摘に対応する", () => {
         .expect(Locator.text("返信はこのページの中だけにあります。レビュー結果をコピーして持ち帰ってください。"))
         .toExist()
         .click(button("レビュー結果をコピー"))
-        .expectExact(CopyText.make({ text: updated, target: "result" }))
-        .resolve(CopyText, ViewerMessage.Copied({ target: "result" }))
+        .expectExact(CopyText.make({ text: updated, target: CopyTarget.Result() }))
+        .resolve(CopyText, ViewerMessage.Copied({ target: CopyTarget.Result() }))
         .expect(Locator.text("返信はこのページの中だけにあります。レビュー結果をコピーして持ち帰ってください。"))
         .toBeAbsent()
     })
@@ -107,8 +107,8 @@ describe("Viewerで表をコピーする", () => {
       s.type(pasteBox, sarif)
         .click(show)
         .click(button("表をコピー"))
-        .expectExact(CopyText.make({ text: table, target: "table" }))
-        .resolve(CopyText, ViewerMessage.FailedCopy({ target: "table" }))
+        .expectExact(CopyText.make({ text: table, target: CopyTarget.Table() }))
+        .resolve(CopyText, ViewerMessage.FailedCopy({ target: CopyTarget.Table() }))
         .expect(HtmlLocator.role("textbox", { name: "表の中身" }))
         .toHaveValue(table)
     })

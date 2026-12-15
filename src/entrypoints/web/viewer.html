@@ -238,6 +238,35 @@
         margin: 4px 0 0;
         white-space: pre-wrap;
       }
+      .fix {
+        margin-top: 8px;
+        padding-top: 6px;
+        border-top: 1px solid var(--line);
+      }
+      .fix-head {
+        margin: 0;
+        white-space: pre-wrap;
+      }
+      .fix-diff {
+        margin: 4px 0 0;
+        padding: 4px 0;
+        overflow-x: auto;
+        border: 1px solid var(--line);
+        border-radius: 4px;
+        font-family: ui-monospace, monospace;
+        font-size: 12px;
+      }
+      .fix-diff span {
+        display: block;
+        padding: 0 8px;
+        white-space: pre;
+      }
+      .fix-diff .added {
+        background: var(--added);
+      }
+      .fix-diff .removed {
+        background: var(--removed);
+      }
       .discussion {
         margin-top: 8px;
         padding-top: 6px;
