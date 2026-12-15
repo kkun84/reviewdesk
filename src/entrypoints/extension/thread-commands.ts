@@ -4,12 +4,15 @@ import { currentReplacement, offsetsOf } from "../../core/fix.ts"
 import { currentPlace, fixPlace, type CurrentPlace, type FixPlace } from "../../layers/vscode/viewer/anchors.ts"
 import type { FindingComments } from "../../layers/vscode/viewer/finding-comments.ts"
 import type { FindingTarget } from "../../layers/vscode/viewer/finding-thread.ts"
-import { FixOutdated, InvalidCommandArguments, type CommandError } from "../../services/errors.ts"
+import { openCriterion } from "../../layers/vscode/viewer/open.ts"
+import { FileAccessFailed, FixOutdated, InvalidCommandArguments, type CommandError } from "../../services/errors.ts"
 import { defineCommand, type Command } from "./commands.ts"
 
 const OPEN_CURRENT = "swarmReview.openCurrent"
 
 const APPLY_FIX = "swarmReview.applyFix"
+
+const OPEN_CRITERION = "swarmReview.openCriterion"
 
 const show = (place: CurrentPlace): Effect.Effect<void> =>
   Effect.promise(async () => {
@@ -75,4 +78,23 @@ const applyFix = (comments: FindingComments): Command =>
     })
   )
 
-export const currentFileCommands = (comments: FindingComments): ReadonlyArray<Command> => [openCurrent(comments), applyFix(comments)]
+const showCriterion = (comments: FindingComments): Command =>
+  threadCommand(OPEN_CRITERION, comments, ({ run, guid, source }) => {
+    const criterionId = run.findings.find((finding) => finding.guid === guid)?.criterionId
+
+    return Effect.fromNullishOr(run.criteria.find((criterion) => criterion.id === criterionId)).pipe(
+      Effect.mapError(() => new InvalidCommandArguments({ command: OPEN_CRITERION, detail: "the finding has no criterion" })),
+      Effect.flatMap((criterion) =>
+        Effect.tryPromise({
+          try: () => openCriterion(source, criterion, vscode.ViewColumn.Beside),
+          catch: (error) => new FileAccessFailed({ path: source, detail: String(error) })
+        })
+      )
+    )
+  })
+
+export const threadCommands = (comments: FindingComments): ReadonlyArray<Command> => [
+  openCurrent(comments),
+  applyFix(comments),
+  showCriterion(comments)
+]

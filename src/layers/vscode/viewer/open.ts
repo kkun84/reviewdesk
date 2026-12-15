@@ -68,8 +68,12 @@ export const openTarget = (run: ReviewRun, target: OpenTarget): Promise<boolean>
   return openPair(run, target, target.pair)
 }
 
-export const openCriterion = async (source: string, criterion: Pick<Criterion, "id">): Promise<void> => {
-  await vscode.window.showTextDocument(fileUri(source, criterionLocation(criterion)), { preview: true })
+export const openCriterion = async (
+  source: string,
+  criterion: Pick<Criterion, "id">,
+  viewColumn: vscode.ViewColumn = vscode.ViewColumn.Active
+): Promise<void> => {
+  await vscode.window.showTextDocument(fileUri(source, criterionLocation(criterion)), { preview: true, viewColumn })
 }
 
 export const openOverview = async (uri: vscode.Uri): Promise<void> => {

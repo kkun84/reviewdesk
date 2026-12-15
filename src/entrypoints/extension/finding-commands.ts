@@ -5,7 +5,7 @@ import { replyAtSource } from "../../layers/vscode/viewer/result-uri.ts"
 import type { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
 import { InvalidCommandArguments, MissingReplyText } from "../../services/errors.ts"
 import { defineCommand, type Command } from "./commands.ts"
-import { currentFileCommands } from "./current-file.ts"
+import { threadCommands } from "./thread-commands.ts"
 
 const CommentReplyArgs = Schema.Struct({ thread: Schema.Unknown, text: Schema.String })
 
@@ -35,5 +35,5 @@ export const findingCommands = (cache: RunCache, comments: FindingComments): Rea
   answer(cache, comments, "swarmReview.closeAsCompleted", "completed"),
   answer(cache, comments, "swarmReview.closeAsNotPlanned", "not_planned"),
   resolve(cache, comments, "swarmReview.reopen", "open"),
-  ...currentFileCommands(comments)
+  ...threadCommands(comments)
 ]

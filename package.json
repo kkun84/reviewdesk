@@ -139,6 +139,12 @@
         "icon": "$(lightbulb-autofix)"
       },
       {
+        "command": "swarmReview.openCriterion",
+        "title": "%command.openCriterion.title%",
+        "category": "%command.category%",
+        "icon": "$(book)"
+      },
+      {
         "command": "swarmReview.copyRun",
         "title": "%command.copyRun.title%",
         "category": "%command.category%"
@@ -238,6 +244,10 @@
           "when": "false"
         },
         {
+          "command": "swarmReview.openCriterion",
+          "when": "false"
+        },
+        {
           "command": "swarmReview.copyRun",
           "when": "false"
         },
@@ -317,6 +327,11 @@
           "command": "swarmReview.applyFix",
           "when": "commentController == swarmReview && commentThread =~ /\\bfixable\\b/",
           "group": "inline@3"
+        },
+        {
+          "command": "swarmReview.openCriterion",
+          "when": "commentController == swarmReview",
+          "group": "inline@4"
         }
       ]
     },

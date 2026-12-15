@@ -13,6 +13,7 @@
   "command.reopen.title": "Reopen",
   "command.applyFix.title": "Apply Suggested Change",
   "command.openCurrent.title": "Open Current File",
+  "command.openCriterion.title": "Open Criterion",
   "command.copyRun.title": "Copy Review Result",
   "command.importRun.title": "Import Replies from Clipboard",
   "customEditor.overview.displayName": "Review Overview",
