@@ -1,4 +1,4 @@
-import { Context, DateTime, Effect, Schedule, Schema, Stream } from "effect"
+import { Context, DateTime, Effect, Schema } from "effect"
 import { Command, Subscription } from "effect/ui"
 import { HtmlSubscription } from "effect/ui/html"
 import { findingTable, toTsv } from "../../../core/finding-table.ts"
@@ -33,16 +33,6 @@ export const StampReply = Command.make(
   "swarm-review/StampReply",
   { args: { guid: Schema.String, action: ResponseAction } },
   ({ guid, action }) => Effect.map(DateTime.now, (now) => ViewerMessage.Stamped({ guid, action, time: DateTime.formatIso(now) }))
-)
-
-const CLOCK = "swarm-review/Clock"
-
-export const Clock: Subscription.Subscription<typeof ViewerMessage.Type> = Subscription.make(
-  CLOCK,
-  Stream.fromEffectSchedule(
-    Effect.map(DateTime.now, (now) => ViewerMessage.Ticked({ time: DateTime.formatIso(now) })),
-    Schedule.spaced("30 seconds")
-  )
 )
 
 export const LEAVE_GUARD = "swarm-review/LeaveGuard"

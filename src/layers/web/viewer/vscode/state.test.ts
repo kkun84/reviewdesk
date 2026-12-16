@@ -34,7 +34,8 @@ const frame = {
   documentHeight: 2000,
   minHeight: 90,
   maxHeight: 400,
-  docked: false
+  docked: false,
+  others: []
 }
 
 describe("VS Codeの表示のエディタのタブ", () => {
@@ -114,9 +115,13 @@ describe("VS Codeの表示のコメント", () => {
     expect(chosenOf(dragTo(grabbed, -1000, -1000), "a")).toMatchObject({ left: 60, offsetTop: 40 - 120 })
     expect(chosenOf(dragTo(grabbed, 1000, 1000), "a")).toMatchObject({ left: 986 - 320, offsetTop: 40 + 600 - 31 - 120 })
   })
+})
+
+describe("VS Codeの表示のコメントの大きさ", () => {
+  const start = vscodeStart(0)
 
   it("枠の右と下をつかむと大きさを、左と上をつかむと反対側の端を保って大きさを変え、位置はその場で決まる", () => {
-    expect(chosenOf(dragTo(grab(start, "a", "e", 0, 0, frame), 40, 0), "a")).toMatchObject({ width: 360, left: 500, offsetTop: -20 })
+    expect(chosenOf(dragTo(grab(start, "a", "e", 0, 0, frame), 40, 0), "a")).toMatchObject({ width: 360, left: 500, offsetTop: null })
     expect(chosenOf(dragTo(grab(start, "a", "w", 0, 0, frame), 20, 0), "a")).toMatchObject({ width: 300, left: 520 })
     expect(chosenOf(dragTo(grab(start, "a", "s", 0, 0, frame), 0, 50), "a")).toMatchObject({ height: 200, offsetTop: -20 })
     expect(chosenOf(dragTo(grab(start, "a", "n", 0, 0, frame), 0, 50), "a")).toMatchObject({ height: 100, offsetTop: 30 })
@@ -134,6 +139,27 @@ describe("VS Codeの表示のコメント", () => {
     })
   })
 
+  it("左右の端で大きさを変えても上下の位置は決めず、自動の位置のまま高さの変化に付いていく", () => {
+    expect(chosenOf(dragTo(grab(start, "a", "w", 0, 0, frame), 20, 0), "a").offsetTop).toBeNull()
+  })
+
+  it("1つをドラッグし始めると、自動で置かれていた他のコメントはその時の位置に留まり、よけない", () => {
+    const others = [{ guid: "b", left: 400, offsetTop: 30 }]
+    const moved = dragTo(grab(start, "a", "move", 0, 0, { ...frame, others }), 10, 0)
+
+    expect(chosenOf(moved, "b")).toMatchObject({ left: 400, offsetTop: 30 })
+    expect(
+      chosenOf(
+        dragTo(
+          grab({ ...start, chosen: { b: { ...chosenOf(start, "b"), left: 9, offsetTop: 9 } } }, "a", "move", 0, 0, { ...frame, others }),
+          10,
+          0
+        ),
+        "b"
+      )
+    ).toMatchObject({ left: 9, offsetTop: 9 })
+  })
+
   it("コードの下に差し込んだコメントは、下の端で高さだけを変える", () => {
     const docked = { ...frame, docked: true }
 
@@ -147,10 +173,11 @@ describe("VS Codeの表示のコメント", () => {
       height: 600,
       contentLeft: 60,
       scrollTop: 0,
+      scrollHeight: 600,
       lineHeight: 19,
       charWidth: 7.7,
       rows: [],
-      boxes: { b: { width: 320, height: 150, head: 31, fixed: 110, comments: 40 } },
+      boxes: { b: { width: 320, natural: 320, height: 150, head: 31, fixed: 110, comments: 40 } },
       ranges: {}
     }
 

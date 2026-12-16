@@ -32,6 +32,8 @@ const menuTarget = (key: string, at: number, count: number): number | undefined 
     ["End", count - 1]
   ]).get(key)
 
+export { vscodeSubscriptions } from "./vscode/subscriptions.ts"
+
 export const VSCODE_UPDATE = {
   ...EDITOR_UPDATE,
   ToggledVscodeSidebar: ViewerDef.update("ToggledVscodeSidebar", ($) =>

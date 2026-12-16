@@ -107,9 +107,10 @@ interface WidgetPlace {
   readonly rect: Rect | undefined
   readonly codeTop: number
   readonly measure: Measure | undefined
+  readonly others?: Frame["others"]
 }
 
-const NO_BOX = { width: 320, height: 150, head: 31, fixed: 110, comments: 40 }
+const NO_BOX = { width: 320, natural: 320, height: 150, head: 31, fixed: 110, comments: 40 }
 
 const frameOf = (guid: string, place: WidgetPlace): Frame | undefined => {
   const { measure } = place
@@ -127,10 +128,11 @@ const frameOf = (guid: string, place: WidgetPlace): Frame | undefined => {
     viewTop: measure.scrollTop,
     viewHeight: measure.height,
     headHeight: box.head,
-    documentHeight: Math.max(measure.height, ...measure.rows.map((row) => row.bottom)),
+    documentHeight: Math.max(measure.height, measure.scrollHeight, ...measure.rows.map((row) => row.bottom)),
     minHeight: range.min,
     maxHeight: range.max,
-    docked: place.rect === undefined
+    docked: place.rect === undefined,
+    others: (place.others ?? []).filter((other) => other.guid !== guid)
   }
 }
 

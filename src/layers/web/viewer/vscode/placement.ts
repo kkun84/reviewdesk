@@ -56,8 +56,11 @@ const overlaps = (first: Rect, second: Rect): boolean =>
 export const isDocked = (editorWidth: number, charWidth: number): boolean =>
   editorWidth < CHARS_BESIDE * charWidth + CODE_GAP + DEFAULT_WIDTH + GAP
 
-export const defaultWidth = (contentWidth: number, available: number, chosen: number | null): number =>
-  Math.min(chosen ?? clamp(Math.round(contentWidth * WIDTH_SHARE), DEFAULT_WIDTH, MAX_WIDTH), available)
+export const defaultWidth = (contentWidth: number, available: number, last: number | null, natural: number): number => {
+  const wanted = Math.min(last ?? clamp(Math.round(contentWidth * WIDTH_SHARE), DEFAULT_WIDTH, MAX_WIDTH), available)
+
+  return clamp(Math.min(wanted, Math.max(natural, DEFAULT_WIDTH)), MIN_WIDTH, available)
+}
 
 export const autoHeight = (viewHeight: number): number => Math.max(MIN_HEIGHT, Math.floor(viewHeight * AUTO_HEIGHT_SHARE))
 
@@ -111,7 +114,7 @@ interface Request {
   readonly key: string
   readonly code: Rect
   readonly size: Size
-  readonly chosen?: { readonly left: number; readonly offsetTop: number } | undefined
+  readonly chosen?: { readonly left: number; readonly offsetTop: number | null } | undefined
 }
 
 const linesRight = (lines: Lines, top: number, bottom: number, start: number, limit: number): number | undefined => {
@@ -153,7 +156,7 @@ const placeOne = (request: Request, bounds: Bounds, lines: Lines, obstacles: Rea
   const { code, size } = request
   const maxTop = Math.max(0, bounds.height - GAP - size.height)
 
-  if (request.chosen !== undefined) {
+  if (request.chosen?.offsetTop !== undefined && request.chosen.offsetTop !== null) {
     return {
       left: clamp(request.chosen.left, bounds.left, Math.max(bounds.left, bounds.right - size.width)),
       top: clamp(code.top + request.chosen.offsetTop, 0, maxTop),
@@ -166,9 +169,14 @@ const placeOne = (request: Request, bounds: Bounds, lines: Lines, obstacles: Rea
   const rightmost = Math.max(bounds.left, bounds.right - GAP - size.width)
   const desired = Math.max(0, (code.top + code.top + code.height - size.height) / 2)
   const codeRight = code.left + code.width
-  const beside = linesRight(lines, desired, desired + size.height, codeRight, rightmost - CODE_GAP)
-  const below = beside === undefined && codeRight + CODE_GAP > rightmost
-  const left = beside === undefined ? rightmost : clamp(beside + CODE_GAP, bounds.left, rightmost)
+
+  const kept =
+    request.chosen === undefined ? undefined : clamp(request.chosen.left, bounds.left, Math.max(bounds.left, bounds.right - size.width))
+
+  const beside = kept === undefined ? linesRight(lines, desired, desired + size.height, codeRight, rightmost - CODE_GAP) : undefined
+
+  const below = kept === undefined && beside === undefined && codeRight + CODE_GAP > rightmost
+  const left = kept ?? (beside === undefined ? rightmost : clamp(beside + CODE_GAP, bounds.left, rightmost))
   const wanted = below ? code.top + code.height + GAP : desired
   const self = { left, width: size.width, height: size.height, codeTop: code.top }
   const codeBox: Placed = { ...code, codeTop: code.top }
@@ -183,13 +191,13 @@ export const placeWidgets = (requests: ReadonlyArray<Request>, bounds: Bounds, l
   const obstacles: Array<Placed> = []
   const ordered = requests.toSorted((first, second) => first.code.top - second.code.top)
 
-  for (const request of ordered.filter((item) => item.chosen !== undefined)) {
+  for (const request of ordered.filter((item) => item.chosen?.offsetTop !== undefined && item.chosen.offsetTop !== null)) {
     const rect = placeOne(request, bounds, lines, [])
     placed.set(request.key, boxOf(rect))
     obstacles.push(rect)
   }
 
-  for (const request of ordered.filter((item) => item.chosen === undefined)) {
+  for (const request of ordered.filter((item) => item.chosen?.offsetTop === undefined || item.chosen.offsetTop === null)) {
     const rect = placeOne(request, bounds, lines, obstacles)
     placed.set(request.key, boxOf(rect))
     obstacles.push(rect)

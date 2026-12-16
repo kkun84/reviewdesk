@@ -68,13 +68,14 @@ const pointer = (x: number, y: number) => ({
   pointerType: "mouse"
 })
 
-const box = { width: 376, height: 150, head: 31, fixed: 110, comments: 300 }
+const box = { width: 376, natural: 376, height: 150, head: 31, fixed: 110, comments: 300 }
 
 const wide: Measure = {
   width: 1000,
   height: 600,
   contentLeft: 60,
   scrollTop: 0,
+  scrollHeight: 600,
   lineHeight: 19,
   charWidth: 7.7,
   rows: [],
@@ -302,6 +303,7 @@ describe("VS Codeの表示でコメントの大きさを変える", () => {
         .toHaveStyle({ height: "410px" })
         .click(glyph(9))
         .resolve(HtmlCommand.Focus, focused)
+        .mounted(MeasureEditor, { ...wide, boxes: { [guid]: box, [findingGuid(1)]: { ...box, natural: 700 } } })
         .expect(thread(9))
         .toHaveStyle({ width: "450px", height: "410px" })
     })
@@ -326,6 +328,30 @@ describe("VS Codeの表示でコメントの大きさを変える", () => {
         .fire(head(3), "dblclick", pointer(0, 0))
         .expect(thread(3))
         .toHaveStyle({ maxHeight: "360px" })
+    })
+  )
+})
+
+describe("VS Codeの表示のショートカット", () => {
+  it.effect("メニューに書いたキーで、サイドバーとパネルを出し入れし、ファイルへ移るクイック入力を開く", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "vscode" })
+      const panel = HtmlLocator.role("tabpanel")
+
+      measured(s)
+        .fireDocument("keydown", { key: "j", ctrl: true })
+        .expect(panel)
+        .toBeAbsent()
+        .fireDocument("keydown", { key: "j", ctrl: true })
+        .expect(panel)
+        .toExist()
+        .fireDocument("keydown", { key: "b", ctrl: true })
+        .expect(HtmlLocator.role("tree", { name: "レビュー履歴" }))
+        .toBeAbsent()
+        .fireDocument("keydown", { key: "p", ctrl: true })
+        .resolve(HtmlCommand.Focus, focused)
+        .expect(HtmlLocator.role("combobox", { name: /^ファイル名を検索/u }))
+        .toExist()
     })
   )
 })

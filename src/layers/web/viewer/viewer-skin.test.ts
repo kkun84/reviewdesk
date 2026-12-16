@@ -48,6 +48,7 @@ describe("Viewerの表示を選ぶ", () => {
           height: 600,
           contentLeft: 60,
           scrollTop: 0,
+          scrollHeight: 600,
           lineHeight: 19,
           charWidth: 7.7,
           rows: [],

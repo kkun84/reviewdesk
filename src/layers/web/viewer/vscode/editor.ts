@@ -22,7 +22,7 @@ import { Widget } from "./widget.ts"
 
 const CORNER = 4
 
-const NO_BOX = { width: 320, height: 150, head: 31 }
+const NO_BOX = { width: 320, natural: 320, height: 150, head: 31 }
 
 const union = (rects: ReadonlyArray<Rect>): Rect | undefined => {
   if (rects.length === 0) return undefined
@@ -38,6 +38,15 @@ const union = (rects: ReadonlyArray<Rect>): Rect | undefined => {
   }
 }
 
+const widthOf = (state: VscodeState, guid: string, measure: Measure, natural: number): number => {
+  const available = measure.width - SCROLLBAR_WIDTH - measure.contentLeft - 2 * GAP
+  const own = state.chosen[guid]?.width
+
+  return own === undefined || own === null
+    ? defaultWidth(measure.width - measure.contentLeft, available, sizeOf(state, guid).width, natural)
+    : Math.min(own, available)
+}
+
 const Floating = (h: H, context: CodeContext, measure: Measure) => {
   const state = context.loaded.vscode
   const shown = context.code.placed.filter((item) => !item.outOfRange && isExpanded(state, item))
@@ -47,7 +56,7 @@ const Floating = (h: H, context: CodeContext, measure: Measure) => {
     const code = union(measure.ranges[item.finding.guid] ?? [])
     const chosen = sizeOf(state, item.finding.guid)
     const box = measure.boxes[item.finding.guid] ?? NO_BOX
-    const width = defaultWidth(measure.width - measure.contentLeft, right - measure.contentLeft - 2 * GAP, chosen.width)
+    const width = widthOf(state, item.finding.guid, measure, box.natural)
 
     return code === undefined
       ? []
@@ -56,13 +65,23 @@ const Floating = (h: H, context: CodeContext, measure: Measure) => {
             key: item.finding.guid,
             code,
             size: { width, height: box.height },
-            chosen: chosen.left === null || chosen.offsetTop === null ? undefined : { left: chosen.left, offsetTop: chosen.offsetTop }
+            chosen: chosen.left === null ? undefined : { left: chosen.left, offsetTop: chosen.offsetTop }
           }
         ]
   })
 
-  const height = Math.max(measure.height, ...measure.rows.map((row) => row.bottom))
+  const height = Math.max(measure.height, measure.scrollHeight, ...measure.rows.map((row) => row.bottom))
   const placed = placeWidgets(requests, { left: measure.contentLeft, right, height }, { rows: measure.rows })
+
+  const codeTops = new Map(shown.map((item) => [item.finding.guid, union(measure.ranges[item.finding.guid] ?? [])?.top ?? 0]))
+
+  const others = shown.flatMap((item) => {
+    const rect = placed.get(item.finding.guid)
+
+    return rect === undefined
+      ? []
+      : [{ guid: item.finding.guid, left: rect.left, offsetTop: rect.top - (codeTops.get(item.finding.guid) ?? 0) }]
+  })
 
   return h.div.class("vs-overlays").children(
     h.svg
@@ -88,12 +107,12 @@ const Floating = (h: H, context: CodeContext, measure: Measure) => {
       ),
     shown.map((item) => {
       const rect = placed.get(item.finding.guid)
-      const code = union(measure.ranges[item.finding.guid] ?? [])
 
       return Widget(h, context.texts, context.run, item, context.loaded, {
         rect: rect ?? { left: measure.contentLeft, top: 0, width: 320, height: 150 },
-        codeTop: code?.top ?? 0,
-        measure
+        codeTop: codeTops.get(item.finding.guid) ?? 0,
+        measure,
+        others
       })
     })
   )

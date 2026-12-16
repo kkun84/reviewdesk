@@ -83,6 +83,18 @@ const charWidthOf = (root: HTMLElement): number => {
 
 const heightOf = (element: Element | null): number => (element instanceof HTMLElement ? element.offsetHeight : 0)
 
+const naturalWidth = (widget: HTMLElement): number => {
+  const kept = widget.style.width
+
+  widget.style.width = "max-content"
+
+  const natural = widget.offsetWidth
+
+  widget.style.width = kept
+
+  return natural
+}
+
 const boxOf = (widget: HTMLElement) => {
   const frame = widget.offsetHeight - widget.clientHeight
   const head = heightOf(widget.querySelector(".head"))
@@ -93,7 +105,14 @@ const boxOf = (widget: HTMLElement) => {
   const rest =
     body === null ? 0 : [...body.children].filter((child) => child !== comments).reduce((total, child) => total + heightOf(child), 0)
 
-  return { width: widget.offsetWidth, height: widget.offsetHeight, head, fixed: frame + head + rest, comments: commentsHeight }
+  return {
+    width: widget.offsetWidth,
+    natural: naturalWidth(widget),
+    height: widget.offsetHeight,
+    head,
+    fixed: frame + head + rest,
+    comments: commentsHeight
+  }
 }
 
 const measure = (root: HTMLElement, ranges: ReadonlyArray<RangeSpec>): Measure => {
@@ -120,6 +139,7 @@ const measure = (root: HTMLElement, ranges: ReadonlyArray<RangeSpec>): Measure =
     height: root.parentElement?.clientHeight ?? root.clientHeight,
     contentLeft,
     scrollTop: root.parentElement?.scrollTop ?? 0,
+    scrollHeight: root.scrollHeight,
     lineHeight,
     charWidth: charWidthOf(root),
     rows,

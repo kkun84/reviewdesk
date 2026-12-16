@@ -103,6 +103,21 @@ describe("connectorPath と outlinePath", () => {
   })
 })
 
+describe("左右だけを選んだコメント", () => {
+  it("左は選んだ位置に置き、上下は自動の位置を使う", () => {
+    const code = { left: 80, top: 95, width: 127, height: 19 }
+    const auto = placeWidgets([{ key: "a", code, size: { width: 320, height: 157 } }], bounds, lines([]))
+
+    const kept = placeWidgets(
+      [{ key: "a", code, size: { width: 320, height: 157 }, chosen: { left: 300, offsetTop: null } }],
+      bounds,
+      lines([])
+    )
+
+    expect(kept.get("a")).toMatchObject({ left: 300, top: auto.get("a")?.top })
+  })
+})
+
 describe("anchorOf", () => {
   const code = [{ left: 100, top: 100, width: 200, height: 19 }]
 
@@ -128,12 +143,18 @@ describe("anchorOf", () => {
 })
 
 describe("既定の大きさ", () => {
-  it("幅はコードの領域の4割を320pxから560pxに収め、選んだ幅があればそれを使い、使える幅を超えない", () => {
-    expect(defaultWidth(900, 2000, null)).toBe(360)
-    expect(defaultWidth(400, 2000, null)).toBe(320)
-    expect(defaultWidth(3000, 2000, null)).toBe(560)
-    expect(defaultWidth(900, 2000, 480)).toBe(480)
-    expect(defaultWidth(900, 300, null)).toBe(300)
+  it("幅はコードの領域の4割を320pxから560pxに収め、中身の幅が320px以下なら320pxに、使える幅を超えない", () => {
+    expect(defaultWidth(900, 2000, null, 700)).toBe(360)
+    expect(defaultWidth(400, 2000, null, 700)).toBe(320)
+    expect(defaultWidth(3000, 2000, null, 900)).toBe(560)
+    expect(defaultWidth(900, 300, null, 700)).toBe(300)
+  })
+
+  it("最後に選んだ幅があればそれを使うが、中身の幅(320px以上)より広くはしない", () => {
+    expect(defaultWidth(900, 2000, 480, 700)).toBe(480)
+    expect(defaultWidth(900, 2000, 480, 400)).toBe(400)
+    expect(defaultWidth(900, 2000, 480, 200)).toBe(320)
+    expect(defaultWidth(900, 2000, 100, 700)).toBe(240)
   })
 
   it("高さは、返信欄などとコメントの最初の40pxを下限に、中身の高さと見えている高さを上限にする", () => {

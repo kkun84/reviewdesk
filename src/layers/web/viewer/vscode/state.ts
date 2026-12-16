@@ -44,7 +44,8 @@ export const Frame = Schema.Struct({
   documentHeight: Schema.Finite,
   minHeight: Schema.Finite,
   maxHeight: Schema.Finite,
-  docked: Schema.Boolean
+  docked: Schema.Boolean,
+  others: Schema.Array(Schema.Struct({ guid: Schema.String, left: Schema.Finite, offsetTop: Schema.Finite }))
 })
 
 export type Frame = typeof Frame.Type
@@ -53,6 +54,7 @@ const Drag = Schema.Struct({ guid: Schema.String, mode: DragMode, x: Schema.Fini
 
 const Box = Schema.Struct({
   width: Schema.Finite,
+  natural: Schema.Finite,
   height: Schema.Finite,
   head: Schema.Finite,
   fixed: Schema.Finite,
@@ -66,6 +68,7 @@ export const Measure = Schema.Struct({
   height: Schema.Finite,
   contentLeft: Schema.Finite,
   scrollTop: Schema.Finite,
+  scrollHeight: Schema.Finite,
   lineHeight: Schema.Finite,
   charWidth: Schema.Finite,
   rows: Schema.Array(Schema.Struct({ top: Schema.Finite, bottom: Schema.Finite, right: Schema.Finite })),
@@ -310,11 +313,12 @@ const heightTo = (from: Frame, height: number, north: boolean): number => {
 const resized = (mode: Exclude<DragMode, "move">, from: Frame, dx: number, dy: number): Partial<Chosen> => {
   if (from.docked) return mode === "s" ? { dockedHeight: heightTo(from, from.height + dy, false) } : {}
 
-  const fixed = { left: from.left, offsetTop: from.top - from.codeTop }
+  const fixed = { left: from.left }
+  const placed = { left: from.left, offsetTop: from.top - from.codeTop }
 
   if (mode === "e") return { ...fixed, width: widthTo(from, from.width + dx, false) }
 
-  if (mode === "s") return { ...fixed, height: heightTo(from, from.height + dy, false) }
+  if (mode === "s") return { ...placed, height: heightTo(from, from.height + dy, false) }
 
   if (mode === "w") {
     const width = widthTo(from, from.width - dx, true)
@@ -324,7 +328,7 @@ const resized = (mode: Exclude<DragMode, "move">, from: Frame, dx: number, dy: n
 
   const height = heightTo(from, from.height - dy, true)
 
-  return { ...fixed, height, offsetTop: Math.max(0, from.top + from.height - height) - from.codeTop }
+  return { ...placed, height, offsetTop: Math.max(0, from.top + from.height - height) - from.codeTop }
 }
 
 export const dragTo = (state: VscodeState, x: number, y: number): VscodeState => {
@@ -336,7 +340,13 @@ export const dragTo = (state: VscodeState, x: number, y: number): VscodeState =>
   const dy = y - drag.y
   const change = drag.mode === "move" ? moved(drag.from, dx, dy) : resized(drag.mode, drag.from, dx, dy)
 
-  return { ...state, chosen: { ...state.chosen, [drag.guid]: { ...chosenOf(state, drag.guid), ...change } } }
+  const settled = Object.fromEntries(
+    drag.from.others
+      .filter((other) => state.chosen[other.guid]?.offsetTop === undefined || state.chosen[other.guid]?.offsetTop === null)
+      .map((other) => [other.guid, { ...chosenOf(state, other.guid), left: other.left, offsetTop: other.offsetTop }])
+  )
+
+  return { ...state, chosen: { ...state.chosen, ...settled, [drag.guid]: { ...chosenOf(state, drag.guid), ...change } } }
 }
 
 const lastSizeAfter = (state: VscodeState, guid: string, mode: DragMode, docked: boolean): VscodeState["lastSize"] => {
