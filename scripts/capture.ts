@@ -67,6 +67,24 @@ const web = async () => {
   }
 }
 
+const preview = async () => {
+  const browser = await chromium.launch({ executablePath: process.argv[3] ?? "chromium" })
+
+  try {
+    const page = await browser.newPage()
+    const html = await readFile(join(directory, "../reports/03-viewer-preview.html"), "utf8")
+    await page.route("**/*", (route) => route.abort())
+    await page.route("https://preview.test/viewer", (route) => route.fulfill({ contentType: "text/html; charset=utf-8", body: html }))
+    await page.setContent('<iframe sandbox="allow-scripts" width="1180" height="680" src="https://preview.test/viewer"></iframe>')
+    const frame = page.frameLocator("iframe")
+    await frame.getByText("Check total").first().waitFor({ timeout: 10000 })
+    await frame.locator('input[value="github"]').check({ force: true, timeout: 10000 })
+    await frame.getByRole("tab").first().waitFor({ timeout: 10000 })
+  } finally {
+    await browser.close()
+  }
+}
+
 const extension = async () => {
   const editor = await launch({
     settings: {
@@ -108,6 +126,7 @@ const extension = async () => {
 
 try {
   if (process.argv[4] === "extension") await extension()
+  else if (process.argv[4] === "preview") await preview()
   else await web()
 } finally {
   await writeFile(join(directory, process.argv[4] + ".json"), JSON.stringify(Object.fromEntries(states), null, 2))

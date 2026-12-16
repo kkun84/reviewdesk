@@ -1,4 +1,5 @@
 import os
+import shutil
 import subprocess
 import sys
 import tempfile
@@ -29,3 +30,14 @@ if __name__ == "__main__":
         check=True,
     )
     render()
+    subprocess.run(
+        [
+            "node",
+            "scripts/capture.ts",
+            folder / "after",
+            shutil.which("chromium"),
+            "preview",
+        ],
+        check=True,
+        timeout=60,
+    )

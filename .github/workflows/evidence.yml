@@ -72,6 +72,9 @@ jobs:
           for name in 01-visual-diff 02-behavior-diff 03-viewer-preview 04-cli-format-diff 05-build-report 08-performance; do
             current || exit 0
             if number=$(gh api -X PUT "$endpoint/artifacts/$name" -f type=embedded_html -F "body=@reports/$name.html" -f commit_oid="$HEAD_SHA" --jq .number); then
+              if [[ "$name" == 03-viewer-preview ]]; then
+                gh api "$endpoint/artifacts/$number" | jq -j .artifact.body | cmp - "reports/$name.html"
+              fi
               printf -- '- [%s](%s/artifacts/%s)\n' "${labels[$name]}" "$url" "$number" >> comment.md
             else
               echo "::warning::$name はActionsから取得してください"

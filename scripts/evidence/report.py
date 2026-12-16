@@ -2,6 +2,7 @@ import base64
 import difflib
 import io
 import os
+import re
 import subprocess
 from html import escape
 from pathlib import Path
@@ -96,9 +97,13 @@ def compare(filename):
 def preview():
     sample = base64.b64encode((b / "sample.sarif").read_bytes()).decode()
     html = Path("dist/swarm-review-viewer.html").read_text()
+    # GitHub rewrites JS Unicode control escapes such as \u0000 to caret notation.
+    html = re.sub(
+        r"(?<!\\)\\u00([01][0-9a-fA-F]|[89][0-9a-fA-F])", lambda m: r"\x" + m[1], html
+    )
     policy = '<meta http-equiv="Content-Security-Policy" content="default-src &apos;none&apos;; script-src &apos;unsafe-inline&apos;; style-src &apos;unsafe-inline&apos;; img-src data:; form-action &apos;none&apos;; base-uri &apos;none&apos;">'
     html = html.replace("<head>", "<head>" + policy, 1)
-    script = """<script>addEventListener("load",()=>{const box=document.querySelector("textarea");box.value=new TextDecoder().decode(Uint8Array.from(atob("SAMPLE"),v=>v.charCodeAt(0)));box.dispatchEvent(new Event("input",{bubbles:true}));requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelector("form button").click()))})</script>"""
+    script = """<script>addEventListener("load",()=>{const box=document.querySelector("textarea");box.value=new TextDecoder().decode(Uint8Array.from(atob("SAMPLE"),v=>v.charCodeAt(0)));box.dispatchEvent(new Event("input",{bubbles:true}));requestAnimationFrame(()=>requestAnimationFrame(()=>document.querySelector("form").dispatchEvent(new SubmitEvent("submit",{bubbles:true,cancelable:true}))))})</script>"""
     (reports / "03-viewer-preview.html").write_text(
         html.replace("</body>", script.replace("SAMPLE", sample) + "</body>")
     )
