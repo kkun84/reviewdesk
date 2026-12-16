@@ -24,7 +24,7 @@ export const replyOf = (draft: Draft, action: ResponseAction, time: string): Rep
   ...(action === "reply" ? {} : { state: action })
 })
 
-const ACTIONS: Readonly<Record<FindingState, ReadonlyArray<ResponseAction>>> = {
+export const ACTIONS: Readonly<Record<FindingState, ReadonlyArray<ResponseAction>>> = {
   open: ["reply", "completed", "not_planned"],
   completed: ["reply", "open"],
   not_planned: ["reply", "open"]
@@ -53,7 +53,7 @@ const ReplyItem = <M>(h: Html.H<M>, texts: Texts, reply: Reply, at: number) =>
       reply.text === "" ? null : h.p.class("reply-text").children(reply.text)
     )
 
-const Hint = <M>(h: Html.H<M>, texts: Texts, id: string, named: boolean, state: FindingState, enterAuthor: M) => {
+export const Hint = <M>(h: Html.H<M>, texts: Texts, id: string, named: boolean, state: FindingState, enterAuthor: M) => {
   if (!named) {
     return h.p
       .class("hint")

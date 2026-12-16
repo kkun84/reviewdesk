@@ -1,0 +1,372 @@
+.skin-swarm .top {
+  border-bottom: 1px solid var(--line);
+}
+
+.skin-swarm .bar {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: center;
+  gap: 0.5rem 1rem;
+  padding: 0.5rem 1rem;
+}
+
+.skin-swarm .bar h1 {
+  flex: 1 1 12rem;
+  min-width: 0;
+  font-size: 1rem;
+  overflow-wrap: anywhere;
+  outline: 0;
+}
+
+.skin-swarm .author {
+  display: flex;
+  align-items: center;
+  gap: 0.5rem;
+}
+
+.skin-swarm .author input {
+  width: 10rem;
+}
+
+.skin-swarm .side {
+  border-bottom: 1px solid var(--line);
+  background: var(--panel);
+}
+
+.skin-swarm .summary {
+  padding: 0.75rem 1rem;
+  border-bottom: 1px solid var(--line);
+}
+
+.skin-swarm .files {
+  padding: 0.5rem;
+}
+
+.skin-swarm .files h2 {
+  margin: 0 0.5rem 0.25rem;
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.skin-swarm .files ul {
+  margin: 0;
+  padding-left: 0.75rem;
+  list-style: none;
+}
+
+.skin-swarm .files > ul {
+  padding-left: 0;
+}
+
+.skin-swarm .files .folder-name {
+  display: block;
+  padding: 0.25rem 0.5rem 0;
+  color: var(--muted);
+  overflow-wrap: anywhere;
+}
+
+.skin-swarm .files button {
+  display: flex;
+  gap: 0.5rem;
+  justify-content: space-between;
+  align-items: center;
+  width: 100%;
+  min-height: 1.75rem;
+  padding: 0.125rem 0.5rem;
+  border: 0;
+  text-align: left;
+  background: none;
+}
+
+.skin-swarm .files button:hover {
+  background: var(--line);
+}
+
+.skin-swarm .files button[aria-current] {
+  color: var(--on-accent);
+  background: var(--accent-bg);
+}
+
+.skin-swarm .files .file-name {
+  overflow-wrap: anywhere;
+}
+
+.skin-swarm .files .count {
+  flex: none;
+}
+
+.skin-swarm [aria-current] .done {
+  color: inherit;
+}
+
+.skin-swarm .code-pane {
+  min-width: 0;
+  overflow-x: auto;
+  container-type: inline-size;
+}
+
+.skin-swarm .file-head {
+  position: sticky;
+  top: 0;
+  left: 0;
+  z-index: 1;
+  padding: 0.5rem 1rem;
+  border-bottom: 1px solid var(--line);
+  background: var(--bg);
+}
+
+.skin-swarm .path {
+  font: 600 0.875rem/1.5 var(--mono);
+  overflow-wrap: anywhere;
+}
+
+.skin-swarm .from {
+  font-weight: 400;
+  color: var(--muted);
+}
+
+.skin-swarm .jump {
+  display: flex;
+  flex-wrap: wrap;
+  gap: 0.375rem;
+  max-height: 3.75rem;
+  margin: 0.375rem 0 0;
+  padding: 0;
+  overflow: auto;
+  list-style: none;
+}
+
+.skin-swarm .jump a {
+  display: block;
+  padding: 0 0.5rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--level, var(--note));
+  border-radius: 4px;
+  font-size: 0.8125rem;
+  text-decoration: none;
+  color: var(--fg);
+  background: var(--panel);
+}
+
+.skin-swarm .jump a:hover {
+  border-color: var(--fg);
+}
+
+.skin-swarm .jump .closed {
+  color: var(--muted);
+}
+
+.skin-swarm .lines {
+  min-width: 100%;
+  border-collapse: collapse;
+  font: 0.8125rem/1.5 var(--mono);
+  tab-size: 4;
+}
+
+.skin-swarm .lines th {
+  height: 0;
+  padding: 0;
+}
+
+.skin-swarm .lines td {
+  padding: 0 0.5rem;
+  vertical-align: top;
+}
+
+.skin-swarm .lines .num {
+  width: 1%;
+  text-align: right;
+  color: var(--muted);
+  user-select: none;
+  white-space: nowrap;
+}
+
+.skin-swarm .lines .sign {
+  width: 1%;
+  padding: 0 0.25rem;
+  user-select: none;
+}
+
+.skin-swarm .lines .code {
+  white-space: pre;
+}
+
+.skin-swarm .lines .added {
+  background: var(--added);
+}
+
+.skin-swarm .lines .removed {
+  background: var(--removed);
+}
+
+.skin-swarm .flagged .num:first-child {
+  box-shadow: inset 4px 0 0 var(--warning);
+  color: var(--fg);
+}
+
+.skin-swarm .lines .finding-row td {
+  padding: 0.25rem 0.5rem 0.75rem;
+}
+
+.skin-swarm .findings {
+  position: sticky;
+  left: 0.5rem;
+  display: grid;
+  gap: 0.5rem;
+  width: min(45rem, 100cqi - 1rem);
+  max-width: 45rem;
+  font: 0.875rem/1.5 var(--sans);
+}
+
+.skin-swarm .out-of-range {
+  margin: 0.5rem;
+}
+
+.skin-swarm .finding {
+  padding: 0.5rem 0.75rem;
+  border: 1px solid var(--line);
+  border-left: 4px solid var(--level, var(--note));
+  border-radius: 6px;
+  background: var(--bg);
+  scroll-margin-top: 10rem;
+}
+
+.skin-swarm .finding:target {
+  outline: 2px solid var(--accent);
+  outline-offset: 2px;
+}
+
+.skin-swarm .finding.closed {
+  border-left-color: var(--line);
+}
+
+.skin-swarm .finding-head {
+  display: flex;
+  flex-wrap: wrap;
+  align-items: baseline;
+  gap: 0.25rem 0.75rem;
+}
+
+.skin-swarm .finding-head h3 {
+  font-size: 0.875rem;
+}
+
+.skin-swarm .level {
+  padding: 0 0.375rem;
+  border: 1px solid currentColor;
+  border-radius: 1rem;
+  font-size: 0.75rem;
+  color: var(--level, var(--note));
+}
+
+.skin-swarm :is(.where, .state-not_planned) {
+  color: var(--muted);
+}
+
+.skin-swarm .state {
+  margin-left: auto;
+  font-size: 0.8125rem;
+  font-weight: 600;
+}
+
+.skin-swarm .state-open {
+  color: var(--warning);
+}
+
+.skin-swarm .state-completed {
+  color: var(--done);
+}
+
+.skin-swarm .message {
+  margin-top: 0.25rem;
+}
+
+.skin-swarm .discussion {
+  margin-top: 0.5rem;
+  padding-top: 0.5rem;
+  border-top: 1px solid var(--line);
+}
+
+.skin-swarm .replies {
+  display: grid;
+  gap: 0.375rem;
+  margin: 0 0 0.5rem;
+  padding: 0;
+  list-style: none;
+}
+
+.skin-swarm .reply-head {
+  font-size: 0.8125rem;
+  color: var(--muted);
+}
+
+.skin-swarm .reply-head strong {
+  color: var(--fg);
+}
+
+.skin-swarm .discussion textarea {
+  margin: 0 0 0.375rem;
+  font: inherit;
+}
+
+.skin-swarm .discussion .hint {
+  margin-top: 0.25rem;
+  font-size: 0.8125rem;
+}
+
+@media (min-width: 45rem) and (min-height: 30rem) {
+  .skin-swarm .shell {
+    display: grid;
+    grid-template-rows: auto minmax(0, 1fr);
+    height: 100vh;
+    height: 100dvh;
+  }
+
+  .skin-swarm .panes {
+    display: grid;
+    grid-template-columns: minmax(12rem, 18rem) minmax(0, 1fr);
+    min-height: 0;
+  }
+
+  .skin-swarm .side {
+    overflow: auto;
+    border-right: 1px solid var(--line);
+    border-bottom: 0;
+  }
+
+  .skin-swarm .code-pane {
+    overflow: auto;
+  }
+}
+
+@media (pointer: coarse) {
+  .skin-swarm .jump a {
+    min-height: 2.75rem;
+    line-height: 2.75rem;
+  }
+}
+
+@media (forced-colors: active) {
+  .skin-swarm .files button[aria-current] {
+    outline: 2px solid Highlight;
+  }
+}
+
+@media print {
+  .skin-swarm :is(.shell, .panes) {
+    display: block;
+    height: auto;
+  }
+
+  .skin-swarm :is(.side, .code-pane) {
+    overflow: visible;
+  }
+
+  .skin-swarm .file-head {
+    position: static;
+  }
+
+  .skin-swarm :is(.author, .actions, .files, .jump, .hint, .discussion textarea, .skins) {
+    display: none;
+  }
+}
