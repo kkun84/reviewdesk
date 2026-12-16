@@ -107,25 +107,37 @@ describe("VS Codeの表示でファイルを開く", () => {
           .expect(HtmlLocator.role("navigation", { name: "階層リンク" }))
           .toHaveText("filessrca.c")
           .click(treeItem("b.c"))
+          .resolve(HtmlCommand.Focus, focused)
           .mounted(MeasureEditor, wide)
           .expect(editorTab("a.c"))
           .toBeAbsent()
           .expect(editorTab("b.c"))
           .toHaveAttribute("aria-selected", "true")
           .fire(treeItem("b.c"), "dblclick", pointer(0, 0))
+          .resolve(HtmlCommand.Focus, focused)
           .expect(editorTab("b.c"))
           .toHaveAttribute("aria-description", "読み取り専用")
           .click(treeItem("a.c"))
+          .resolve(HtmlCommand.Focus, focused)
           .mounted(MeasureEditor, wide)
           .expect(editorTab("b.c"))
           .toExist()
-          .click(button(/^a\.c \(レビュー2026-12-11 17:13\) 閉じる/u))
-          .mounted(MeasureEditor, wide)
-          .expect(editorTab("a.c"))
-          .toBeAbsent()
       })
   )
 
+  it.effect("タブの閉じるボタンでタブを閉じる", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "vscode" })
+
+      measured(s)
+        .click(button(/^a\.c \(レビュー2026-12-11 17:13\) 閉じる/u))
+        .expect(editorTab("a.c"))
+        .toBeAbsent()
+    })
+  )
+})
+
+describe("VS Codeの表示でツリーを操作する", () => {
   it.effect("ツリーでEnterを押すとファイルを固定のタブで開いてエディタに移り、左右の矢印でフォルダを畳んで開く", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "vscode" })
@@ -345,7 +357,7 @@ describe("VS Codeの表示のショートカット", () => {
         .fireDocument("keydown", { key: "j", ctrl: true })
         .expect(panel)
         .toExist()
-        .fireDocument("keydown", { key: "b", ctrl: true })
+        .fireDocument("keydown", { key: "B", ctrl: true })
         .expect(HtmlLocator.role("tree", { name: "レビュー履歴" }))
         .toBeAbsent()
         .fireDocument("keydown", { key: "p", ctrl: true })

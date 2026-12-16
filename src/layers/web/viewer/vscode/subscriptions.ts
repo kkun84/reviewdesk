@@ -16,11 +16,18 @@ const shortcutsOf = (page: Model) => {
   const state = isLoaded(page) ? page.vscode : undefined
   const tab = state === undefined ? null : activeTab(state)
 
+  const letters = [
+    ["b", ViewerMessage.ToggledVscodeSidebar()],
+    ["j", ViewerMessage.ToggledVscodePanel()],
+    ["p", ViewerMessage.OpenedVscodeQuick({ mode: "file" })],
+    ["g", ViewerMessage.OpenedVscodeQuick({ mode: "line" })]
+  ] as const
+
   return HtmlSubscription.shortcuts([
-    { key: "b", mod: true, whileTyping: true, message: ViewerMessage.ToggledVscodeSidebar() },
-    { key: "j", mod: true, whileTyping: true, message: ViewerMessage.ToggledVscodePanel() },
-    { key: "p", mod: true, whileTyping: true, message: ViewerMessage.OpenedVscodeQuick({ mode: "file" }) },
-    { key: "g", mod: true, whileTyping: true, message: ViewerMessage.OpenedVscodeQuick({ mode: "line" }) },
+    ...letters.flatMap(([key, message]) => [
+      { key, mod: true, whileTyping: true, message },
+      { key: key.toUpperCase(), mod: true, whileTyping: true, message }
+    ]),
     { key: ",", mod: true, whileTyping: true, message: ViewerMessage.OpenedVscodeSettings() },
     { key: "ArrowLeft", alt: true, message: ViewerMessage.NavigatedVscode({ direction: "back" }) },
     { key: "ArrowRight", alt: true, message: ViewerMessage.NavigatedVscode({ direction: "forward" }) },

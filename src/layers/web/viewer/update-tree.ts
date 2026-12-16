@@ -26,6 +26,6 @@ export const TREE_UPDATE = {
   ActivatedTreeFile: ViewerDef.update("ActivatedTreeFile", ($, { index, pinned }) =>
     $.model.skin === "github"
       ? $.evolve({ page: activateGithubFile($.model.page, index) }).run(reveal(FileHeading.at(index)), focus(FileHeading.at(index)))
-      : $.evolve({ page: activateVscodeFile($.model.page, index, pinned) })
+      : $.evolve({ page: activateVscodeFile($.model.page, index, pinned) }).run(focus(Editor.at(0)))
   )
 }

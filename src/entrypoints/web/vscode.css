@@ -24,7 +24,7 @@
   --vs-line-number: #6e7681;
   --vs-line-number-active: #171184;
   --vs-line-highlight: #eeeeee;
-  --vs-range-highlight: #fdff0033;
+  --vs-range-highlight: #005fb81a;
   --vs-error: #e51400;
   --vs-warning: #bf8803;
   --vs-info: #0063d3;
@@ -99,7 +99,7 @@
     --vs-line-number: #8b8b8b;
     --vs-line-number-active: #cccccc;
     --vs-line-highlight: #282828;
-    --vs-range-highlight: #ffffff0a;
+    --vs-range-highlight: #0078d41a;
     --vs-error: #f14c4c;
     --vs-warning: #cca700;
     --vs-info: #59a4f9;
@@ -542,6 +542,7 @@
 
 .skin-vscode .vs-main {
   display: grid;
+  grid-template-columns: minmax(0, 1fr);
   grid-template-rows: minmax(0, 1fr) minmax(120px, 34%);
   gap: 4px;
   min-width: 0;
