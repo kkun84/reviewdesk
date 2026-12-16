@@ -13,3 +13,5 @@ playwright-report/
 .oracle-gaps/
 skills/*/scripts/
 .review-history/
+.artifacts/
+__pycache__/

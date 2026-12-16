@@ -60,6 +60,19 @@ jobs:
         run: pnpm typecheck
       - name: Tests with coverage
         run: pnpm test:coverage
+      - name: Prepare 06-coverage
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/evidence/quality.py 06-coverage
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'pull_request'
+        with:
+          name: 06-coverage
+          path: ${{ runner.temp }}/06-coverage.html
+          retention-days: 7
+          overwrite: true
       - name: Build
         run: pnpm build
       - name: Size budget
@@ -127,7 +140,20 @@ jobs:
             grep -E '^(mutants|Killed|score)' "$RUNNER_TEMP/mutation.txt" || true
             echo '```'
             node scripts/mutation-summary/cli.ts --blob-base "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${HEAD_SHA}"
-          } >> "$GITHUB_STEP_SUMMARY"
+          } | tee "$RUNNER_TEMP/mutation.md" >> "$GITHUB_STEP_SUMMARY"
+      - name: Prepare 07-mutation
+        if: github.event_name == 'pull_request'
+        shell: bash
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+        run: python3 scripts/evidence/quality.py 07-mutation "$RUNNER_TEMP/mutation.md"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: github.event_name == 'pull_request'
+        with:
+          name: 07-mutation
+          path: ${{ runner.temp }}/07-mutation.html
+          retention-days: 7
+          overwrite: true
       # 途中で止まっても、終わったミュータントの判定を次の実行に残す。
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         if: always()
@@ -320,3 +346,49 @@ jobs:
           else
             gh release create "$TAG" "$VSIX" swarm-review-viewer.html --prerelease --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md --generate-notes
           fi
+
+  publish-check:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
+    needs: check
+    permissions:
+      actions: read
+      pull-requests: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: 06-coverage
+      - name: Publish 06-coverage
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR: ${{ github.event.number }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/pulls/$PR"
+          [[ "$(gh api "$endpoint" --jq '[.head.sha,.base.sha]|join(" ")')" == "$HEAD_SHA $BASE_SHA" ]] || exit 0
+          gh api --silent -X PUT "$endpoint/artifacts/06-coverage" -f type=embedded_html -F body=@06-coverage.html -f commit_oid="$HEAD_SHA"
+
+  publish-mutation:
+    if: github.event_name == 'pull_request' && github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
+    needs: mutation
+    permissions:
+      actions: read
+      pull-requests: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: 07-mutation
+      - name: Publish 07-mutation
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+          PR: ${{ github.event.number }}
+        run: |
+          endpoint="repos/$GITHUB_REPOSITORY/pulls/$PR"
+          [[ "$(gh api "$endpoint" --jq '[.head.sha,.base.sha]|join(" ")')" == "$HEAD_SHA $BASE_SHA" ]] || exit 0
+          gh api --silent -X PUT "$endpoint/artifacts/07-mutation" -f type=embedded_html -F body=@07-mutation.html -f commit_oid="$HEAD_SHA"
