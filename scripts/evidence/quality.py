@@ -69,12 +69,31 @@ if __name__ == "__main__":
     else:
         report = Path(sys.argv[2]).read_text()
     output = Path(os.environ["RUNNER_TEMP"]) / (mode + ".html")
+    if mode == "06-coverage":
+        rows = report.splitlines()
+
+        def row(text, tag):
+            return (
+                "<tr>"
+                + "".join(
+                    f"<{tag}>{html.escape(cell.strip())}</{tag}>"
+                    for cell in text.strip("|").split("|")
+                )
+                + "</tr>"
+            )
+
+        content = (
+            "<table>"
+            + row(rows[0], "th")
+            + "".join(row(line, "td") for line in rows[2:])
+            + "</table>"
+        )
+    else:
+        content = "<pre>" + html.escape(report) + "</pre>"
     output.write_text(
-        '<!doctype html><meta charset="utf-8"><style>body{font:16px system-ui;margin:3%;color:#173450}pre{background:#f1f5f9;padding:20px;line-height:1.8;white-space:pre-wrap}</style><h1>'
+        '<!doctype html><meta charset="utf-8"><style>table{border-collapse:collapse;width:100%;margin-top:24px;font-size:14px}td,th{text-align:left;padding:9px;border-bottom:1px solid #dee5ee}th{position:sticky;top:0;background:#173450;color:white}tr:nth-child(even){background:#f1f5f9}body{font:16px system-ui;margin:3%;color:#173450}pre{background:#f1f5f9;padding:20px;line-height:1.8;white-space:pre-wrap}</style><h1>'
         + html.escape(mode)
         + "</h1>"
         + html.escape(os.environ["GITHUB_SHA"])
-        + "<pre>"
-        + html.escape(report)
-        + "</pre>"
+        + content
     )

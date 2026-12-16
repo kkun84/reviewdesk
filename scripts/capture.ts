@@ -10,6 +10,8 @@ const states = new Map<string, unknown>()
 
 const capture = async (page: Page, key: string) => {
   await page.evaluate("document.fonts.ready")
+  await page.mouse.move(1, 1)
+  await page.evaluate("new Promise(resolve => setTimeout(resolve, 550))")
   const area = page.viewportSize()
   states.set(key, {
     area,
@@ -67,7 +69,12 @@ const web = async () => {
 
 const extension = async () => {
   const editor = await launch({
-    settings: { "workbench.colorTheme": "Default Dark Modern", "editor.cursorBlinking": "solid" },
+    settings: {
+      "comments.collapseOnResolve": false,
+      "chat.disableAIFeatures": true,
+      "workbench.colorTheme": "Default Dark Modern",
+      "editor.cursorBlinking": "solid"
+    },
     openFolder: true,
     files: { ".review-history/example.swarm-review.sarif": sample, "src/main.c": "int total = 1;\n" }
   })
@@ -89,7 +96,9 @@ const extension = async () => {
     await capture(editor.window, "extension-thread")
     const removed = await work.recordRemovedTabsAndExplorerRows()
     await work.reply(thread, "Checked")
-    await thread.getByText("Checked", { exact: true }).first().waitFor()
+    await thread.getByRole("button", { name: "Close as Completed" }).click()
+    await work.commentThread("Check total").getByText("Closed as completed", { exact: true }).waitFor()
+    await work.commentThread("Check total").getByText("Checked", { exact: true }).first().waitFor()
     await capture(editor.window, "extension-reply")
     states.set("removed", await removed())
   } finally {

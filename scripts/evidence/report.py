@@ -11,7 +11,7 @@ from PIL import Image, ImageChops
 out = Path("out/evidence")
 reports = out / "reports"
 a, b = out / "before", out / "after"
-style = """body{margin:32px auto;max-width:1440px;padding:0 3%;font:15px/1.65 system-ui;color:#202932;background:#f5f7fa}h1{margin:0;font-size:26px}header{padding:24px;background:#142c43;color:white;border-radius:12px}small{color:#70dfcd;letter-spacing:.12em}details{background:white;border:1px solid #d8dfe6;border-radius:9px;margin:12px 0;padding:14px}summary{cursor:pointer;font-weight:600}img{display:block;width:100%}section{display:grid;grid-template-columns:1fr 1fr;gap:8px}section:has(input:checked){display:block}table{width:100%;background:white}td,th{padding:6px;text-align:left;vertical-align:top;border-bottom:1px solid #eee;overflow-wrap:anywhere;white-space:pre-wrap}td{font:13px/1.6 monospace}pre{overflow:auto}tr.change td:first-child{background:#ffe8e6}tr.change td:last-child{background:#dcf7e9}button{padding:8px}"""
+style = """body{margin:32px auto;max-width:1440px;padding:0 3%;font:15px/1.65 system-ui;color:#202932;background:#f5f7fa}h1{margin:0;font-size:26px}header{padding:24px;background:#142c43;color:white;border-radius:12px}small{color:#70dfcd;letter-spacing:.12em}details{background:white;border:1px solid #d8dfe6;border-radius:9px;margin:12px 0;padding:14px}summary{cursor:pointer;font-weight:600}img{display:block;width:100%}section{display:grid;grid-template-columns:1fr 1fr;gap:8px}details:has(>label input:checked)>section{display:block}table{width:100%;background:white}td,th{padding:6px;text-align:left;vertical-align:top;border-bottom:1px solid #eee;overflow-wrap:anywhere;white-space:pre-wrap}td{font:13px/1.6 monospace}pre{overflow:auto}tr.change td:first-child{background:#ffe8e6}tr.change td:last-child{background:#dcf7e9}button{padding:8px}"""
 
 
 def save(name, title, body):
@@ -47,7 +47,10 @@ def visual():
                 label = "変更なし"
                 if diff.getbbox():
                     label = "変更あり"
-                    mask = diff.convert("L").point(lambda x: 255 if x else 0)
+                    mask = ImageChops.lighter(
+                        ImageChops.lighter(diff.getchannel(0), diff.getchannel(1)),
+                        diff.getchannel(2),
+                    ).point(lambda x: 255 if x else 0)
                     diff = right.convert("L").convert("RGB")
                     diff.paste("#f72565", mask=mask)
                     delta = (
@@ -63,7 +66,7 @@ def visual():
         rows.append(
             (
                 label == "変更なし",
-                f"<details><summary>{escape(key[:-4])}　{label}</summary><section>{pair}</section>{delta}</details>",
+                f"<details><summary>{escape(key[:-4])}　{label}</summary><label><input type=checkbox>縦に並べて拡大</label><section>{pair}</section>{delta}</details>",
             )
         )
     save("01-visual-diff", "画面の比較", "".join(x for _, x in sorted(rows)))

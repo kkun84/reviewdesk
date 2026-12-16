@@ -7,6 +7,7 @@ concurrency:
   cancel-in-progress: true
 jobs:
   compare:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
     runs-on: ubuntu-24.04
     timeout-minutes: 30
     steps:
@@ -62,21 +63,27 @@ jobs:
           url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$PR"
           run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
           marker='<!-- swarm-review-evidence -->'
-          printf '%s\n## 変更前後の比較\n\n対象 %s · [全資料と実行記録](%s)\n\n' "$marker" "$HEAD_SHA" "$run" > comment.md
+          printf '%s\n## 変更前後の比較\n\n対象 %s · [比較資料と実行記録](%s)\n\n' "$marker" "$HEAD_SHA" "$run" > comment.md
+          declare -A labels=(
+            [01-visual-diff]=画面の比較 [02-behavior-diff]=操作後の状態 [03-viewer-preview]=HTMLの操作見本
+            [04-cli-format-diff]=CLIと保存形式 [05-build-report]=配布サイズと依存関係 [08-performance]=処理時間
+            [web]=HTMLビューアー [extension]=拡張機能
+          )
           for name in 01-visual-diff 02-behavior-diff 03-viewer-preview 04-cli-format-diff 05-build-report 08-performance; do
             current || exit 0
             if number=$(gh api -X PUT "$endpoint/artifacts/$name" -f type=embedded_html -F "body=@reports/$name.html" -f commit_oid="$HEAD_SHA" --jq .number); then
-              printf '· [%s](%s/artifacts/%s)\n' "$name" "$url" "$number" >> comment.md
+              printf -- '- [%s](%s/artifacts/%s)\n' "${labels[$name]}" "$url" "$number" >> comment.md
             else
               echo "::warning::$name はActionsから取得してください"
             fi
           done
+          gh api "$endpoint/artifacts?per_page=100" | jq -r --arg u "$url" --arg h "$HEAD_SHA" '.[]|select(.commit_oid==$h and .creator.login=="github-actions[bot]" and (.name=="06-coverage" or .name=="07-mutation"))|"- [\(.name)](\($u)/artifacts/\(.number))"' >> comment.md
           curl -fsSL https://github.com/github/gh-pr-artifact/releases/download/v0.5.1/linux-amd64 -o publish
           echo '36d2307fb991d3752eb6c87ccfde1911288eb20faa1062cfdc5dc1a62990e126  publish' | sha256sum -c -
           chmod +x publish
           for mode in web extension; do
             current || exit 0
-            printf '## %s\n\n左が変更前、右が変更後です。\n\n![](./%s.mp4)\n' "$mode" "$mode" > "reports/$mode.md"
+            printf '## %s\n\n左が変更前、右が変更後です。\n\n![](./%s.mp4)\n' "${labels[$mode]}" "$mode" > "reports/$mode.md"
             if ./publish publish "$url" --commit "$HEAD_SHA" --name "$mode-video" --body-file "reports/$mode.md" --attach "reports/$mode.mp4"; then
               printf '\n' >> comment.md
               gh api "$endpoint/artifacts?per_page=100" | jq -r --arg n "$mode-video" --arg h "$HEAD_SHA" '.[]|select(.name==$n and .commit_oid==$h and .creator.login=="github-actions[bot]")|.body' >> comment.md
