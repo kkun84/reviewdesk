@@ -27,7 +27,7 @@ jobs:
         if: ${{ !cancelled() }}
         with:
           name: comparison-${{ github.run_attempt }}
-          path: .artifacts/reports/
+          path: out/evidence/reports/
           if-no-files-found: error
           retention-days: 7
 

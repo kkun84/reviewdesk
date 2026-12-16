@@ -8,7 +8,7 @@ from pathlib import Path
 
 from PIL import Image, ImageChops
 
-out = Path(".artifacts")
+out = Path("out/evidence")
 reports = out / "reports"
 a, b = out / "before", out / "after"
 style = """body{margin:32px auto;max-width:1440px;padding:0 3%;font:15px/1.65 system-ui;color:#202932;background:#f5f7fa}h1{margin:0;font-size:26px}header{padding:24px;background:#142c43;color:white;border-radius:12px}small{color:#70dfcd;letter-spacing:.12em}details{background:white;border:1px solid #d8dfe6;border-radius:9px;margin:12px 0;padding:14px}summary{cursor:pointer;font-weight:600}img{display:block;width:100%}section{display:grid;grid-template-columns:1fr 1fr;gap:8px}section:has(input:checked){display:block}table{width:100%;background:white}td,th{padding:6px;text-align:left;vertical-align:top;border-bottom:1px solid #eee;overflow-wrap:anywhere;white-space:pre-wrap}td{font:13px/1.6 monospace}pre{overflow:auto}tr.change td:first-child{background:#ffe8e6}tr.change td:last-child{background:#dcf7e9}button{padding:8px}"""

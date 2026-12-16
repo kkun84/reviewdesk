@@ -4,7 +4,7 @@ import { chromium, type Page } from "@playwright/test"
 import { launch } from "../e2e/vscode.ts"
 import { Workbench } from "../e2e/pages/workbench.ts"
 
-const directory = resolve(process.argv[2] ?? ".artifacts")
+const directory = resolve(process.argv[2] ?? "out/evidence")
 const sample = await readFile(join(directory, "sample.sarif"), "utf8")
 const states = new Map<string, unknown>()
 

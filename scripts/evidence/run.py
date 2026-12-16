@@ -11,7 +11,7 @@ if __name__ == "__main__":
     sha = subprocess.check_output(
         ["git", "rev-parse", "--verify", base + "^{commit}"], text=True
     ).strip()
-    folder = Path(".artifacts")
+    folder = Path("out/evidence")
     if folder.exists():
         Path("out").mkdir(exist_ok=True)
         folder.rename(Path(tempfile.mkdtemp(prefix="prior-", dir="out")) / folder.name)

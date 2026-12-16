@@ -13,7 +13,7 @@ import zipfile
 from pathlib import Path
 
 ROOT = Path.cwd()
-OUT = ROOT / ".artifacts"
+OUT = ROOT / "out/evidence"
 CLI = "skills/swarm-review/scripts/swarm-review.mjs"
 
 
@@ -153,7 +153,7 @@ def capture(root, dest, mode):
 
 def collect():
     base = sys.argv[1]
-    OUT.mkdir(exist_ok=True)
+    OUT.mkdir(exist_ok=True, parents=True)
     with tempfile.TemporaryDirectory(dir=ROOT.parent) as tmp:
         old = Path(tmp) / "base"
         run("git", "clone", "--quiet", "--no-hardlinks", "--no-checkout", ROOT, old)
