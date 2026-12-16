@@ -1,17 +1,61 @@
-import { Context, DateTime, Effect, Result, Schema } from "effect"
-import { Command, Subscription, UiSchema } from "effect/ui"
-import { Html, HtmlSubscription } from "effect/ui/html"
-import { findingTable, toTsv } from "../../../core/finding-table.ts"
-import { addReply, findingViews } from "../../../core/replies.ts"
-import { subjectLabel } from "../../../core/run-view.ts"
+import { Result, Schema } from "effect"
+import { UiSchema } from "effect/ui"
+import { addReply } from "../../../core/replies.ts"
 import { canRespond, replyOf, ResponseAction, type Draft } from "./discussion.ts"
 import { firstFile } from "./file-list.ts"
+import { ExpandDirectionSchema, GithubState, GithubTab, githubStart } from "./github/state.ts"
 import { parseOnce } from "./parse-once.ts"
-import type { Texts } from "./texts.ts"
+import { Skin } from "./skin.ts"
+import { DragMode, Frame, Measure, VscodeState, vscodeStart } from "./vscode/state.ts"
 
 export const CopyTarget = UiSchema.TaggedEnum({ Result: {}, Table: {}, Fix: { guid: Schema.String } })
 
 type CopyTarget = typeof CopyTarget.Type
+
+const GITHUB_MESSAGES = {
+  SwitchedGithubTab: { tab: GithubTab },
+  PressedGithubTabKey: { key: Schema.String },
+  ToggledGithubTree: {},
+  FilteredGithubFiles: { text: Schema.String },
+  ToggledGithubFile: { index: Schema.Int },
+  ToggledGithubViewed: { index: Schema.Int },
+  ExpandedGithubGap: { key: Schema.String, direction: ExpandDirectionSchema, hidden: Schema.Int },
+  ToggledGithubResolved: { guid: Schema.String },
+  OpenedGithubReply: { guid: Schema.String },
+  CancelledGithubReply: { guid: Schema.String }
+}
+
+const VSCODE_MESSAGES = {
+  ToggledVscodeSidebar: {},
+  ToggledVscodePanel: {},
+  OpenedVscodeTab: { tab: Schema.String, pinned: Schema.Boolean },
+  SelectedVscodeTab: { tab: Schema.String },
+  PinnedVscodeTab: { tab: Schema.String },
+  ClosedVscodeTab: { tab: Schema.String },
+  OpenedVscodeCriterion: { id: Schema.String },
+  ToggledVscodeThread: { guid: Schema.String },
+  OpenedVscodeReply: { guid: Schema.String },
+  ClosedVscodeReply: { guid: Schema.String },
+  GrabbedVscodeWidget: { guid: Schema.String, mode: DragMode, x: Schema.Finite, y: Schema.Finite, from: Frame },
+  DraggedVscodeWidget: { x: Schema.Finite, y: Schema.Finite },
+  DroppedVscodeWidget: {},
+  NudgedVscodeWidget: { guid: Schema.String, x: Schema.Finite, y: Schema.Finite, from: Frame },
+  ResetVscodeWidget: { guid: Schema.String, docked: Schema.Boolean },
+  FocusedVscodeWidget: { guid: Schema.String },
+  MeasuredVscodeEditor: { measure: Measure },
+  ClickedVscodeLine: { tab: Schema.String, line: Schema.Int },
+  PressedVscodeEditorKey: { tab: Schema.String, key: Schema.String },
+  ToggledVscodeDiff: {},
+  FilteredVscodeComments: { text: Schema.String },
+  ToggledVscodeCommentFile: { file: Schema.Int },
+  CollapsedVscodeComments: {},
+  CollapsedVscodeTree: {},
+  RevealedVscodeThread: { guid: Schema.String, file: Schema.Int },
+  OpenedVscodeMenu: { x: Schema.Finite, y: Schema.Finite },
+  PressedVscodeMenuKey: { key: Schema.String, at: Schema.Int, count: Schema.Int },
+  DismissedVscodeUnsaved: {},
+  Ticked: { time: Schema.String }
+}
 
 export const ViewerMessage = UiSchema.TaggedEnum({
   UpdatedPaste: { text: Schema.String },
@@ -19,6 +63,7 @@ export const ViewerMessage = UiSchema.TaggedEnum({
   ClickedReadClipboard: {},
   ReadClipboard: { text: Schema.String },
   FailedReadClipboard: {},
+  ChoseSkin: { skin: Skin },
   SelectedFile: { index: Schema.Int },
   UpdatedAuthor: { name: Schema.String },
   ClickedEnterAuthor: {},
@@ -29,12 +74,20 @@ export const ViewerMessage = UiSchema.TaggedEnum({
   Copied: { target: CopyTarget },
   FailedCopy: { target: CopyTarget },
   ExpiredCopyNotice: {},
+  ClosedNotice: {},
   ClickedOpenAnother: {},
   ClickedDiscard: {},
-  ClickedKeep: {}
+  ClickedKeep: {},
+  PressedTreeKey: { current: Schema.String, key: Schema.String },
+  ClickedTreeFolder: { key: Schema.String },
+  ActivatedTreeFile: { index: Schema.Int, pinned: Schema.Boolean },
+  ...GITHUB_MESSAGES,
+  ...VSCODE_MESSAGES
 })
 
-export const ViewerModel = UiSchema.TaggedEnum({
+export type Message = typeof ViewerMessage.Type
+
+const Page = UiSchema.TaggedEnum({
   Empty: { pasted: Schema.String, invalid: Schema.NullOr(Schema.String), clipboardFailed: Schema.Boolean },
   Loaded: {
     text: Schema.String,
@@ -44,107 +97,51 @@ export const ViewerModel = UiSchema.TaggedEnum({
     unsaved: Schema.Boolean,
     discarding: Schema.Boolean,
     failure: Schema.NullOr(Schema.String),
-    copy: Schema.NullOr(Schema.Struct({ target: CopyTarget, result: Schema.Literals(["copied", "failed"]) }))
+    copy: Schema.NullOr(Schema.Struct({ target: CopyTarget, result: Schema.Literals(["copied", "failed"]) })),
+    github: GithubState,
+    vscode: VscodeState
   }
 })
 
-export type Model = typeof ViewerModel.Type
+export type Model = typeof Page.Type
 
 export type Loaded = Extract<Model, { readonly _tag: "Loaded" }>
 
-export const isEmpty = ViewerModel.is("Empty")
+export const ViewerModel = Schema.Struct({ skin: Skin, page: Page })
 
-export const isLoaded = ViewerModel.is("Loaded")
+export const isEmpty = Page.is("Empty")
 
-export const EMPTY: Model = ViewerModel.Empty({ pasted: "", invalid: null, clipboardFailed: false })
+export const isLoaded = Page.is("Loaded")
 
-export const Title = Html.ref("swarm-review/Title", "h1")
-
-export const PasteBox = Html.ref("swarm-review/PasteBox", "textarea")
-
-export const AuthorBox = Html.ref("swarm-review/AuthorBox", "input")
-
-export const OpenAnotherButton = Html.ref("swarm-review/OpenAnotherButton", "button")
-
-export const KeepButton = Html.ref("swarm-review/KeepButton", "button")
-
-export const CopyText = Command.make("swarm-review/CopyText", { args: { text: Schema.String, target: CopyTarget } }, ({ text, target }) =>
-  Effect.tryPromise({ try: () => navigator.clipboard.writeText(text), catch: () => "not copied" }).pipe(
-    Effect.match({ onSuccess: () => ViewerMessage.Copied({ target }), onFailure: () => ViewerMessage.FailedCopy({ target }) })
-  )
-)
-
-export const ReadClipboard = Command.make("swarm-review/ReadClipboard", {}, () =>
-  Effect.tryPromise({ try: () => navigator.clipboard.readText(), catch: () => "not read" }).pipe(
-    Effect.match({ onSuccess: (text) => ViewerMessage.ReadClipboard({ text }), onFailure: () => ViewerMessage.FailedReadClipboard() })
-  )
-)
-
-const COPY_NOTICE_SHOWN = "4 seconds"
-
-export const ExpireCopyNotice = Command.make("swarm-review/ExpireCopyNotice", { mode: "switch" }, () =>
-  Effect.as(Effect.sleep(COPY_NOTICE_SHOWN), ViewerMessage.ExpiredCopyNotice())
-)
-
-export const StampReply = Command.make(
-  "swarm-review/StampReply",
-  { args: { guid: Schema.String, action: ResponseAction } },
-  ({ guid, action }) => Effect.map(DateTime.now, (now) => ViewerMessage.Stamped({ guid, action, time: DateTime.formatIso(now) }))
-)
-
-export const LEAVE_GUARD = "swarm-review/LeaveGuard"
-
-export const LeaveGuard: Subscription.Subscription<never> = Subscription.direct(LEAVE_GUARD, undefined, null, (context) =>
-  Context.get(context, HtmlSubscription.GlobalEvents).listen("window", "beforeunload", { capture: false }, (_event, preventDefault) => {
-    preventDefault()
-  })
-)
+export const EMPTY: Model = Page.Empty({ pasted: "", invalid: null, clipboardFailed: false })
 
 export const load = (text: string): Model => {
   const parsed = parseOnce(text)
 
-  if (!parsed.ok) return ViewerModel.Empty({ pasted: text, invalid: parsed.reason, clipboardFailed: false })
+  if (!parsed.ok) return Page.Empty({ pasted: text, invalid: parsed.reason, clipboardFailed: false })
 
-  return ViewerModel.Loaded({
+  const first = firstFile(parsed.run)
+
+  return Page.Loaded({
     text,
-    selected: firstFile(parsed.run),
+    selected: first,
     author: "",
     drafts: {},
     unsaved: false,
     discarding: false,
     failure: null,
-    copy: null
+    copy: null,
+    github: githubStart(first),
+    vscode: vscodeStart(first)
   })
-}
-
-export const pageTitle = (texts: Texts, model: Model): string => {
-  const parsed = isLoaded(model) ? parseOnce(model.text) : undefined
-
-  return parsed?.ok === true ? texts.pageTitle(subjectLabel(parsed.run)) : texts.title
 }
 
 export const hasUnsaved = (loaded: Loaded): boolean => loaded.unsaved || Object.values(loaded.drafts).some((draft) => draft.trim() !== "")
 
 const draftOf = (loaded: Loaded, guid: string): Draft => ({ author: loaded.author, text: loaded.drafts[guid] ?? "" })
 
-const tableOf = (text: string): string => {
-  const parsed = parseOnce(text)
-
-  return parsed.ok ? toTsv(findingTable(findingViews(parsed.run))) : ""
-}
-
 export const canRespondTo = (model: Model, guid: string, action: ResponseAction): boolean =>
   isLoaded(model) && canRespond(draftOf(model, guid), action)
-
-const fixLinesOf = (text: string, guid: string): string => {
-  const parsed = parseOnce(text)
-  const fix = parsed.ok ? parsed.run.findings.find((finding) => finding.guid === guid)?.fix : undefined
-
-  return fix === undefined ? "" : fix.lines.join("\n")
-}
-
-export const copied = (text: string, target: CopyTarget): string =>
-  CopyTarget.match(target, { Result: () => text, Table: () => tableOf(text), Fix: ({ guid }) => fixLinesOf(text, guid) })
 
 export const isFixCopy = (target: CopyTarget, guid: string): boolean => CopyTarget.is("Fix")(target) && target.guid === guid
 
@@ -159,7 +156,26 @@ export const respond = (loaded: Loaded, guid: string, action: ResponseAction, ti
 
   const drafts = Object.fromEntries(Object.entries(loaded.drafts).filter(([key]) => key !== guid))
 
-  return { ...loaded, text: written.success.text, drafts, unsaved: true, failure: null, copy: null }
+  return {
+    ...loaded,
+    text: written.success.text,
+    drafts,
+    unsaved: true,
+    failure: null,
+    copy: null,
+    github: { ...loaded.github, replying: loaded.github.replying.filter((kept) => kept !== guid) },
+    vscode: { ...loaded.vscode, replying: loaded.vscode.replying.filter((kept) => kept !== guid) }
+  }
 }
 
 export const onLoaded = (model: Model, change: (loaded: Loaded) => Model): Model => (isLoaded(model) ? change(model) : model)
+
+export const withGithub =
+  (change: (state: GithubState, loaded: Loaded) => GithubState) =>
+  (model: Model): Model =>
+    onLoaded(model, (loaded) => ({ ...loaded, github: change(loaded.github, loaded) }))
+
+export const withVscode =
+  (change: (state: VscodeState, loaded: Loaded) => VscodeState) =>
+  (model: Model): Model =>
+    onLoaded(model, (loaded) => ({ ...loaded, vscode: change(loaded.vscode, loaded) }))

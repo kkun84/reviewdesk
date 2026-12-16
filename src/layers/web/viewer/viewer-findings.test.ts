@@ -33,7 +33,7 @@ describe("Viewerでファイルの指摘を見る", () => {
 
   it.effect("指摘には行と状態を添え、ファイルの先頭に、行の順に並べた指摘へのリンクを出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
 
       s.type(pasteBox, renderSarif(run))
         .click(show)
@@ -55,7 +55,7 @@ describe("Viewerでファイルの指摘を見る", () => {
 
   it.effect("指摘の範囲の行に印を付け、指摘を範囲の最後の行の下に出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
 
       s.type(pasteBox, renderSarif(run))
         .click(show)
@@ -88,7 +88,7 @@ describe("Viewerで差分のレビューを見る", () => {
         })
       )
 
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
 
       s.type(pasteBox, diffSarif)
         .click(show)
