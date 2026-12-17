@@ -28,21 +28,26 @@ disable-model-invocation: true
 node <このスキルのフォルダ>/scripts/swarm-review.mjs findings <結果ファイル>
 ```
 
-出力はJSONで、`findings`に指摘が並ぶ。各指摘の主な項目は次のとおり。
+`findings`の出力はJSONで、`ok`が`true`なら次の値を持つ。
 
-| 項目             | 意味                                                                                                                                                                                                                                                                                  |
-| ---------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `guid`           | 指摘のID。返信を書く時に使う                                                                                                                                                                                                                                                          |
-| `file`           | レビューした時のファイルのパス                                                                                                                                                                                                                                                        |
-| `workspaceFile`  | ワークスペースの中で直すファイルのパス。無い時は下の「直すファイル」に従う                                                                                                                                                                                                            |
-| `startLine`など  | レビューした時の行。`endLine`は指摘が覆う最後の行                                                                                                                                                                                                                                     |
-| `anchor`         | 今のファイルでの指摘の位置。下の「今のファイルとの対応」を参照                                                                                                                                                                                                                        |
-| `level`          | 重さ。`error`、`warning`、`note`                                                                                                                                                                                                                                                      |
-| `message`        | 指摘の文                                                                                                                                                                                                                                                                              |
-| `fix`            | 修正案。無い指摘もある。下の「修正案」を参照                                                                                                                                                                                                                                          |
-| `state`          | 状態                                                                                                                                                                                                                                                                                  |
-| `requiresAction` | 対応を求める指摘か。`error`か`warning`で、状態が`open`の時に`true`                                                                                                                                                                                                                    |
-| `replies`        | これまでの返信。利用者が書いた方針(直し方の指定、`note`を直してほしいなど)を含む。各返信は結果ファイルと同じ形で、書いた時刻`timeUtc`、書いた人`author`(`name`と、人なら`person`、エージェントなら`agent`の`kind`)、文`message.text`を持ち、状態を変えた返信は変えた先の`state`も持つ |
+- `resultFile`: 読んだ結果ファイル
+- `open`: 対応を求める指摘の件数
+- `findings[]`: 指摘ごとの値
+  - `guid`: 指摘のID。返信を書く時に使う
+  - `file`: レビューした時のファイルのパス
+  - `workspaceFile`: ワークスペースの中で直すファイルのパス。無い時は下の「直すファイル」に従う
+  - `startLine`、`endLine`: レビューした時の行。`endLine`は指摘が覆う最後の行
+  - `criterion`: 指摘を付けた観点の識別子
+  - `level`: 重さ。`error`、`warning`、`note`
+  - `message`: 指摘の文
+  - `fix`: 修正案。無い指摘もある。下の「修正案」を参照
+  - `state`: 状態
+  - `reason`: 予定なしとしてクローズした理由。状態が`not_planned`の時だけ入る
+  - `requiresAction`: 対応を求める指摘か。`error`か`warning`で、状態が`open`の時に`true`
+  - `anchor`: 今のファイルでの指摘の位置。下の「今のファイルとの対応」を参照
+  - `replies[]`: これまでの返信。利用者が書いた方針(直し方の指定、`note`を直してほしいなど)を含む。各返信の形は、下の`reply`の出力の`reply`と同じ
+
+`findings`と`reply`の終了コードは、成功が0、結果ファイルを読み書きできないことや返信を断ったことが1、引数の誤りが2である。どの場合も、出力はJSONで、`ok`が`false`なら`error`に理由が入る。
 
 ### 今のファイルとの対応
 
@@ -87,6 +92,17 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs findings <結果�
 node <このスキルのフォルダ>/scripts/swarm-review.mjs reply --finding <guid> --author <このエージェントの名前> --agent --state completed --message <何をしたか> <結果ファイル>
 node <このスキルのフォルダ>/scripts/swarm-review.mjs reply --finding <guid> --author <このエージェントの名前> --agent --message <直さなかった理由> <結果ファイル>
 ```
+
+`reply`の出力は、`ok`が`true`なら次の値を持つ。
+
+- `resultFile`: 書き足した結果ファイル
+- `open`: 返信の後の、対応を求める指摘の件数
+- `guid`: 返信した指摘のID
+- `reply`: 書いた返信。結果ファイルと同じ形
+  - `timeUtc`: 書いた時刻
+  - `author`: 書いた人。`name`と、人なら`person`、エージェントなら`agent`の`kind`を持つ
+  - `message`: 文。`text`を持つ
+  - `state`: 状態を変えた返信だけが持つ、変えた先の状態
 
 `--state not_planned`は使わない。予定なしとしてクローズすると決めるのは利用者だけ。付けると返信は書かれず、出力の`ok`が`false`になる。今の状態から移れない状態にしようとした時(`completed`の指摘をもう一度`completed`にするなど)も同じ。`ok`が`false`の時は`error`の理由を読み、`findings`で今の状態を確かめ直す
 
