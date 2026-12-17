@@ -73,7 +73,7 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     intro: "結果ファイル(.review-history/<実行ID>.swarm-review.sarif)の中身を貼り付けてください。",
     howToCopy: "VS Codeでは、「レビュー履歴」の実行を右クリックして「結果をコピー」を選ぶと、中身をコピーできます。",
     pasteClipboard: "クリップボードから読み込んで表示",
-    clipboardFailed: "クリップボードを読めませんでした。下の欄に貼り付けてください。",
+    clipboardFailed: "クリップボードを読み込めませんでした。下の欄に貼り付けてください。",
     pasteLabel: "レビュー結果を貼り付ける",
     showPasted: "表示する",
     invalid: "swarm-reviewの結果として読めません: ",

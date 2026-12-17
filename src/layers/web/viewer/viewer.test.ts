@@ -63,7 +63,7 @@ describe("Viewerでクリップボードから読み込む", () => {
         .expectExact(ReadClipboard.make())
         .resolve(ReadClipboard, ViewerMessage.FailedReadClipboard())
         .expect(HtmlLocator.role("alert"))
-        .toHaveText("クリップボードを読めませんでした。下の欄に貼り付けてください。")
+        .toHaveText("クリップボードを読み込めませんでした。下の欄に貼り付けてください。")
         .type(pasteBox, "{")
         .expect(HtmlLocator.role("alert"))
         .toBeAbsent()

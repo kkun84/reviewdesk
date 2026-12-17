@@ -68,7 +68,7 @@ describe("formatSummary", () => {
     )
 
     expect(summary).toContain("| somethingNew |")
-    expect(summary.endsWith("他の知らせ:\n\n- newTestNoKills: A new test kills nothing.\n")).toBe(true)
+    expect(summary.endsWith("その他の通知:\n\n- newTestNoKills: A new test kills nothing.\n")).toBe(true)
   })
 
   it("長い書き換え前のコードは80文字で切る", () => {
