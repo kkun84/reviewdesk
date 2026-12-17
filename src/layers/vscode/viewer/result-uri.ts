@@ -1,7 +1,8 @@
 import * as vscode from "vscode"
 import { Effect } from "effect"
 import { parseSarif } from "../../../core/parse-run.ts"
-import { resultId, type FindingState } from "../../../core/review-run.ts"
+import type { ResponseActionKind } from "../../../core/finding-response.ts"
+import { resultId } from "../../../core/review-run.ts"
 import type { RunEntry } from "../../../services/history.ts"
 import { readResultText, writeReply } from "../../../services/result-file.ts"
 import { personAuthor } from "../author.ts"
@@ -70,7 +71,7 @@ export const loadResultUri = (uri: vscode.Uri, cache?: RunCache, publish = false
     )
   })
 
-export const replyAtSource = (cache: RunCache, source: string, guid: string, text: string, state?: FindingState) =>
+export const replyAtSource = (cache: RunCache, source: string, guid: string, action: ResponseActionKind, text: string) =>
   Effect.gen(function* () {
     const uri = vscode.Uri.parse(source)
     const location = atUri(uri)
@@ -80,8 +81,8 @@ export const replyAtSource = (cache: RunCache, source: string, guid: string, tex
         resultFile: location.file,
         guid,
         author: personAuthor(),
-        text,
-        ...(state === undefined ? {} : { state })
+        action,
+        text
       })
     )
 

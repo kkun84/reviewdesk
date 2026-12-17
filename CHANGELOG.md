@@ -65,6 +65,8 @@
 - **Breaking:** 対応するVS Codeのバージョンを1.150.0以上にする([#95](https://github.com/kkun84/swarm-review/pull/95))
 - **Breaking:** 結果ファイルに観点フォルダの場所(`originalUriBaseIds.CRITERIA`)を書き、観点ファイルを開いたエディタの右上の「今のファイルで開く」で、ワークスペースの今の観点ファイルを開く。観点フォルダの場所の無い、これより前の結果ファイルは開けない([#92](https://github.com/kkun84/swarm-review/pull/92))
 - VS Codeで「レビュー履歴」の一覧の読み込み、ファイルを開いた時の指摘コメントの表示、元のファイルを編集した時の古い指摘の再判定を速くする([#96](https://github.com/kkun84/swarm-review/pull/96))
+- **Breaking:** エージェントの返信では指摘を予定なしとしてクローズできないようにし、そのような返信のある結果ファイルは開かない。書き出しスクリプトの`reply`は、エージェントの`--state not_planned`と、今の状態から移れない状態への変更(完了した指摘をもう一度完了にするなど)を、理由と終了コード1で断る([#105](https://github.com/kkun84/swarm-review/pull/105))
+- **Breaking:** 書き出しスクリプトの`reply`の出力の`reply`と、`findings`の出力の`replies`を、結果ファイルと同じ返信の形(`timeUtc`、`author`、`message.text`、`state`)にする([#105](https://github.com/kkun84/swarm-review/pull/105))
 
 ### Fixed
 
@@ -76,5 +78,6 @@
 - HTMLのビューアーで、長い行を横にスクロールすると、指摘も一緒に画面の外へ出るのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアーで、レビュー結果を読み込んだ後と、貼り付ける画面に戻った後に、キーボードのフォーカスがページの先頭に戻るのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアーで、コードの文字がWindowsでビットマップの書体になるのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
+- 書き出しスクリプトの`reply`で、空白だけの文の返信と、空白だけの理由で予定なしとしてクローズする返信を書けたのを直す([#105](https://github.com/kkun84/swarm-review/pull/105))
 
 [Unreleased]: https://github.com/kkun84/swarm-review/commits/main/

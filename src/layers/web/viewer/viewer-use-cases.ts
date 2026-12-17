@@ -1,0 +1,35 @@
+import type { UseCaseId } from "../../../core/use-cases.ts"
+import { CopyTarget, ViewerMessage } from "./viewer-model.ts"
+
+type ViewerMessage = typeof ViewerMessage.Type
+
+const useCase = (id: UseCaseId) => (): UseCaseId => id
+
+const copyUseCase = (target: typeof CopyTarget.Type): UseCaseId =>
+  CopyTarget.match(target, { Result: useCase("run.share"), Table: useCase("findings.export-table"), Fix: useCase("fix.apply") })
+
+const OPEN_RUN = useCase("run.open")
+
+const RESPOND = useCase("finding.respond")
+
+export const viewerUseCase = (message: ViewerMessage): UseCaseId =>
+  ViewerMessage.match(message, {
+    UpdatedPaste: OPEN_RUN,
+    SubmittedPaste: OPEN_RUN,
+    ClickedReadClipboard: OPEN_RUN,
+    ReadClipboard: OPEN_RUN,
+    FailedReadClipboard: OPEN_RUN,
+    ClickedOpenAnother: OPEN_RUN,
+    ClickedDiscard: OPEN_RUN,
+    ClickedKeep: OPEN_RUN,
+    SelectedFile: useCase("snapshot.open"),
+    UpdatedAuthor: RESPOND,
+    ClickedEnterAuthor: RESPOND,
+    UpdatedReply: RESPOND,
+    ClickedRespond: RESPOND,
+    Stamped: RESPOND,
+    ClickedCopy: ({ target }) => copyUseCase(target),
+    Copied: ({ target }) => copyUseCase(target),
+    FailedCopy: ({ target }) => copyUseCase(target),
+    ExpiredCopyNotice: useCase("run.share")
+  })

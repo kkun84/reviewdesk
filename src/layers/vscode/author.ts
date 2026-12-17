@@ -1,4 +1,4 @@
 import { userInfo } from "node:os"
-import type { Author } from "../../core/review-run.ts"
+import type { AuthorInput } from "../../core/finding-response.ts"
 
-export const personAuthor = (): Author => ({ name: userInfo().username, kind: "person" })
+export const personAuthor = (): AuthorInput & { readonly kind: "person" } => ({ name: userInfo().username, kind: "person" })

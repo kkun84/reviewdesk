@@ -1,10 +1,29 @@
 import { DateTime, Effect, Result } from "effect"
 import { findingTable, toCsv } from "../core/finding-table.ts"
 import { parseSarif } from "../core/parse-run.ts"
-import { addReply, findingViews, mergeParsedReplies, openCount, parseRunLog, type CurrentFiles, type FindingView } from "../core/replies.ts"
-import type { Author, FindingState, Reply, ReviewRun } from "../core/review-run.ts"
+import type { AuthorInput, Reply, ResponseActionKind } from "../core/finding-response.ts"
+import {
+  addReply,
+  findingViews,
+  mergeParsedReplies,
+  openCount,
+  parseRunLog,
+  replyFailureMessage,
+  type CurrentFiles,
+  type FindingView,
+  type ReplyFailure
+} from "../core/replies.ts"
+import type { ReviewRun } from "../core/review-run.ts"
 import { decodeText } from "../core/text.ts"
-import { ImportRejected, InvalidResultFile, ReplyRejected, type ImportError, type ReplyError, type ResultFileError } from "./errors.ts"
+import {
+  ImportRejected,
+  InvalidResultFile,
+  MissingReplyText,
+  ReplyRejected,
+  type ImportError,
+  type ReplyError,
+  type ResultFileError
+} from "./errors.ts"
 import { FileStore } from "./ports.ts"
 
 interface FindingList {
@@ -15,9 +34,9 @@ interface FindingList {
 interface ReplyRequest {
   readonly resultFile: string
   readonly guid: string
-  readonly author: Author
+  readonly author: AuthorInput
+  readonly action: ResponseActionKind
   readonly text: string
-  readonly state?: FindingState
 }
 
 export interface Replied {
@@ -89,22 +108,26 @@ interface RepliedRun extends Replied {
   readonly run: ReviewRun
 }
 
+const rejected = (file: string, failure: ReplyFailure): MissingReplyText | ReplyRejected =>
+  failure.kind === "EmptyText"
+    ? new MissingReplyText({ notPlanned: failure.action === "dismiss" })
+    : new ReplyRejected({ file, detail: replyFailureMessage(failure) })
+
 export const writeReply = Effect.fn("writeReply")(function* (request: ReplyRequest) {
   const file = request.resultFile
   const text = yield* readResultText(file)
   const time = DateTime.formatIso(yield* DateTime.now)
-
-  const reply = { time, author: request.author, text: request.text, ...(request.state === undefined ? {} : { state: request.state }) }
-
-  const updated = addReply(text, request.guid, reply)
+  const updated = addReply(text, request.guid, { time, author: request.author, action: request.action, text: request.text })
 
   if (Result.isFailure(updated)) {
-    return yield* new ReplyRejected({ file, detail: updated.failure })
+    return yield* rejected(file, updated.failure)
   }
+
+  const { run, reply } = updated.success
 
   yield* replace(file, updated.success.text)
 
-  return { open: openCount(updated.success.run), guid: request.guid, reply, run: updated.success.run } satisfies RepliedRun
+  return { open: openCount(run), guid: request.guid, reply, run } satisfies RepliedRun
 }) satisfies (request: ReplyRequest) => Effect.Effect<RepliedRun, ReplyError, FileStore>
 
 export const replyToFinding = Effect.fn("replyToFinding")(function* (request: ReplyRequest) {

@@ -1,7 +1,8 @@
 import * as vscode from "vscode"
 import type { Anchor } from "../../../core/anchor.ts"
 import { fixDiff } from "../../../core/fix.ts"
-import { lineSpan, stateOf, type Finding, type FindingState, type Level, type Reply, type ReviewRun } from "../../../core/review-run.ts"
+import { replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
+import { lineSpan, stateOf, type Finding, type Level, type ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
 
 export interface FindingTarget {
@@ -96,16 +97,19 @@ const findingComment = (run: ReviewRun, placed: PlacedFinding): vscode.Comment =
   }
 }
 
-const replyComment = (reply: Reply): vscode.Comment => ({
-  author: { name: reply.author.name },
-  body: new vscode.MarkdownString().appendText(reply.text),
-  mode: vscode.CommentMode.Preview,
-  label: [
-    ...(reply.author.kind === "agent" ? [vscode.l10n.t("Agent")] : []),
-    ...(reply.state === undefined ? [] : [changeLabel(reply.state)])
-  ].join(" · "),
-  timestamp: new Date(reply.time)
-})
+const replyComment = (reply: Reply): vscode.Comment => {
+  const state = replyState(reply)
+
+  return {
+    author: { name: reply.author.name },
+    body: new vscode.MarkdownString().appendText(replyText(reply)),
+    mode: vscode.CommentMode.Preview,
+    label: [...(reply.author.kind === "agent" ? [vscode.l10n.t("Agent")] : []), ...(state === undefined ? [] : [changeLabel(state)])].join(
+      " · "
+    ),
+    timestamp: new Date(reply.time)
+  }
+}
 
 const anchorLabel = (anchor?: Anchor): ReadonlyArray<string> =>
   anchor === undefined

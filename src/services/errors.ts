@@ -130,6 +130,6 @@ export type ReviewBoardError = ResultFileError | ReviewBoardRequestFailed | Draf
 
 export type ResultFileError = NoWorkspaceFolder | FileAccessFailed | InvalidResultFile
 
-export type ReplyError = ResultFileError | ReplyRejected
+export type ReplyError = ResultFileError | ReplyRejected | MissingReplyText
 
 export type ImportError = ResultFileError | ImportRejected

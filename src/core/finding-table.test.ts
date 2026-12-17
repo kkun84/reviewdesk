@@ -1,4 +1,5 @@
 import { describe, expect, it } from "vitest"
+import { replyFrom } from "../layers/test/runs.ts"
 import { findingTable, toCsv, toTsv } from "./finding-table.ts"
 import type { FindingView } from "./replies.ts"
 
@@ -16,7 +17,14 @@ const view = (overrides: Partial<FindingView>): FindingView => ({
   ...overrides
 })
 
-const comment = { time: "2026-12-13T01:00:00.000Z", author: { name: "suzuki", kind: "person" as const }, text: "見た。" }
+const commented = {
+  time: "2026-12-13T01:00:00.000Z",
+  author: { name: "suzuki", kind: "person" as const },
+  action: "comment" as const,
+  text: "見た。"
+}
+
+const comment = replyFrom(commented)
 
 describe("findingTable", () => {
   it("見出しの行のあとに、指摘1件を1行にして並べる", () => {
@@ -27,15 +35,15 @@ describe("findingTable", () => {
   })
 
   it("対応した人と日時には、状態を最後に変えた返信を使う", () => {
-    const completed = {
+    const completed = replyFrom({
       time: "2026-12-13T02:00:00.000Z",
-      author: { name: "GitHub Copilot", kind: "agent" as const },
-      text: "直した。",
-      state: "completed" as const
-    }
+      author: { name: "GitHub Copilot", kind: "agent" },
+      action: "complete",
+      text: "直した。"
+    })
 
     const [, row] = findingTable([
-      view({ state: "completed", replies: [comment, completed, { ...comment, time: "2026-12-13T03:00:00.000Z" }] })
+      view({ state: "completed", replies: [comment, completed, replyFrom({ ...commented, time: "2026-12-13T03:00:00.000Z" })] })
     ])
 
     expect(row).toStrictEqual([
@@ -52,7 +60,7 @@ describe("findingTable", () => {
   })
 
   it("予定なしとしてクローズした指摘には理由を出す", () => {
-    const notPlanned = { ...comment, text: "仕様どおり。", state: "not_planned" as const }
+    const notPlanned = replyFrom({ ...commented, text: "仕様どおり。", action: "dismiss" })
     const [, row] = findingTable([view({ level: "error", state: "not_planned", reason: "仕様どおり。", replies: [notPlanned] })])
 
     expect(row).toStrictEqual([
@@ -69,8 +77,8 @@ describe("findingTable", () => {
   })
 
   it("再オープンした指摘には、対応した人と日時を出さない", () => {
-    const reopened = { ...comment, state: "open" as const }
-    const [, row] = findingTable([view({ replies: [{ ...comment, state: "completed" }, reopened] })])
+    const reopened = replyFrom({ ...commented, action: "reopen" })
+    const [, row] = findingTable([view({ replies: [replyFrom({ ...commented, action: "complete" }), reopened] })])
 
     expect(row?.slice(5)).toStrictEqual(["オープン", "", "", ""])
   })

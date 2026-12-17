@@ -3,6 +3,15 @@ import { Effect, Result } from "effect"
 import { HtmlCommand } from "effect/ui/html"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { addReply } from "../../../core/replies.ts"
+import {
+  ALLOWED_CASES,
+  labeled,
+  REFUSED_CASES,
+  RESPONSE_AUTHORS,
+  RESPONSE_TEXT,
+  sarifInState,
+  type ResponseCase
+} from "../../test/response-matrix.ts"
 import { findingGuid, sampleSarif } from "../../test/runs.ts"
 import { button, focused, nameBox, nth, pasteBox, replyBox, show, text } from "./locators.ts"
 import { Viewer } from "./viewer.ts"
@@ -64,7 +73,7 @@ describe("Viewerで指摘に対応する", () => {
 describe("Viewerで指摘の状態を変える", () => {
   it.effect("予定なしとしてクローズすると、理由が返信として残り、対応が要る指摘が減り、コピーするレビュー結果に入る", () =>
     Effect.gen(function* () {
-      const reply = { time, author: { name: "suzuki", kind: "person" as const }, text: "仕様どおり。", state: "not_planned" as const }
+      const reply = { time, author: { name: "suzuki", kind: "person" as const }, action: "dismiss" as const, text: "仕様どおり。" }
       const updated = Result.getOrThrow(addReply(sampleSarif, guid, reply)).text
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
@@ -78,8 +87,8 @@ describe("Viewerで指摘の状態を変える", () => {
         .type(nameBox, " suzuki ")
         .type(replyBox, " 仕様どおり。 ")
         .click(button("予定なしとしてクローズ"))
-        .expectExact(StampReply.make({ guid, action: "not_planned" }))
-        .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "not_planned", time }))
+        .expectExact(StampReply.make({ guid, action: "dismiss" }))
+        .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "dismiss", time }))
         .expect(text("対応が要る指摘0件"))
         .toExist()
         .expect(button("main.c 1 対応済み"))
@@ -118,19 +127,48 @@ describe("Viewerで指摘の状態を変える", () => {
         .resolve(HtmlCommand.Focus, focused)
         .type(nameBox, "suzuki")
         .click(button("完了としてクローズ"))
-        .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "completed", time }))
+        .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "complete", time }))
         .expect(button("完了としてクローズ"))
         .toBeAbsent()
         .expect(HtmlLocator.role("link", { name: "420行目 警告 クローズ(完了)" }))
         .toExist()
         .click(button("再オープン"))
-        .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "open", time: "2026-12-13T02:00:00.000Z" }))
+        .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "reopen", time: "2026-12-13T02:00:00.000Z" }))
         .expect(button("完了としてクローズ"))
         .toExist()
         .expect(HtmlLocator.role("link", { name: "420行目 警告" }))
         .toExist()
         .expect(text("対応が要る指摘1件"))
         .toExist()
+    })
+  )
+})
+
+const ACTION_LABELS = { comment: "返信", complete: "完了としてクローズ", reopen: "再オープン", dismiss: "予定なしとしてクローズ" } as const
+
+const personCases = <C extends ResponseCase>(cases: ReadonlyArray<C>): ReadonlyArray<C> =>
+  cases.filter((responseCase) => responseCase.kind === "person")
+
+const drafted = (state: ResponseCase["state"]) =>
+  Effect.map(HtmlScene.make(Viewer, { language: "ja" }), (s) =>
+    s
+      .type(pasteBox, sarifInState(state))
+      .click(show)
+      .resolve(HtmlCommand.Focus, focused)
+      .type(nameBox, RESPONSE_AUTHORS.person.name)
+      .type(replyBox, RESPONSE_TEXT)
+  )
+
+describe("Viewerの対応のボタンと許可の表", () => {
+  it.effect.each(labeled(personCases(ALLOWED_CASES)))("%sのボタンを出し、押せるようにする", ([, { state, action }]) =>
+    Effect.map(drafted(state), (s) => {
+      s.expect(button(ACTION_LABELS[action])).toBeDisabled(false)
+    })
+  )
+
+  it.effect.each(labeled(personCases(REFUSED_CASES)))("%sのボタンは出さない", ([, { state, action }]) =>
+    Effect.map(drafted(state), (s) => {
+      s.expect(button(ACTION_LABELS[action])).toBeAbsent()
     })
   )
 })

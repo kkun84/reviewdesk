@@ -1,16 +1,23 @@
 import type { Layer } from "effect"
+import { actionOfState, FINDING_STATES, type FindingState } from "../../core/finding-response.ts"
 import { normalizePath } from "../../core/paths.ts"
 import type { FindingView } from "../../core/replies.ts"
-import { FINDING_STATES, type FindingState } from "../../core/review-run.ts"
+import { replyJson } from "../../core/review-run.ts"
 import type { FileStore } from "../../services/ports.ts"
 import { exportTable, listFindings, replyToFinding, type Exported, type Replied } from "../../services/result-file.ts"
 import type { Parsed } from "./cli-args.ts"
 import { fromCwd, run, usage, type CliResult } from "./cli-result.ts"
 
+type ReplyJson = ReturnType<typeof replyJson>
+
+type FindingOutput = Omit<FindingView, "replies"> & { readonly replies: ReadonlyArray<ReplyJson> }
+
 export type ResultOutput =
-  | { readonly ok: true; readonly resultFile: string; readonly open: number; readonly findings: ReadonlyArray<FindingView> }
-  | ({ readonly ok: true; readonly resultFile: string } & Replied)
+  | { readonly ok: true; readonly resultFile: string; readonly open: number; readonly findings: ReadonlyArray<FindingOutput> }
+  | ({ readonly ok: true; readonly resultFile: string; readonly reply: ReplyJson } & Omit<Replied, "reply">)
   | ({ readonly ok: true; readonly resultFile: string; readonly output: string } & Exported)
+
+const findingOutput = (view: FindingView): FindingOutput => ({ ...view, replies: view.replies.map((reply) => replyJson(reply)) })
 
 const isState = (value: string): value is FindingState => FINDING_STATES.some((state) => state === value)
 
@@ -29,7 +36,12 @@ export const findings = (
 
   return resultFile === undefined
     ? usage("findingsには結果ファイルを1つだけ指定してください")
-    : run(listFindings(resultFile), layer, (list) => ({ ok: true, resultFile, ...list }))
+    : run(listFindings(resultFile), layer, ({ open, findings: views }) => ({
+        ok: true,
+        resultFile,
+        open,
+        findings: views.map((view) => findingOutput(view))
+      }))
 }
 
 export const table = ({ values, positionals }: Parsed, layer: Layer.Layer<FileStore>, cwd: string): Promise<CliResult<ResultOutput>> => {
@@ -52,7 +64,7 @@ export const reply = ({ values, positionals }: Parsed, layer: Layer.Layer<FileSt
 
   if (finding === undefined) return usage("--findingで返信する指摘のguidを指定してください")
 
-  if (author === undefined || author.trim() === "") return usage("--authorで書いた人の名前を指定してください")
+  if (author === undefined) return usage("--authorで書いた人の名前を指定してください")
 
   if (state !== undefined && !isState(state)) return usage(`--stateはopen、completed、not_plannedのどれかです: ${state}`)
 
@@ -62,9 +74,15 @@ export const reply = ({ values, positionals }: Parsed, layer: Layer.Layer<FileSt
     resultFile,
     guid: finding,
     author: { name: author, kind: agent ? ("agent" as const) : ("person" as const) },
-    text: message,
-    ...(state === undefined ? {} : { state })
+    action: actionOfState(state),
+    text: message
   }
 
-  return run(replyToFinding(request), layer, (replied) => ({ ok: true, resultFile, ...replied }))
+  return run(replyToFinding(request), layer, (replied) => ({
+    ok: true,
+    resultFile,
+    open: replied.open,
+    guid: replied.guid,
+    reply: replyJson(replied.reply)
+  }))
 }
