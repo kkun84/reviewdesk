@@ -7,13 +7,13 @@ import { findingViews } from "../../../core/replies.ts"
 import { sampleRun, sampleSarif } from "../../test/runs.ts"
 import { button, focused, pasteBox, show } from "./locators.ts"
 import { Viewer } from "./viewer.ts"
-import { CopyTarget, CopyText, ViewerMessage } from "./kit.ts"
+import { CopyTarget, CopyText, ViewerMessage } from "./viewer-model.ts"
 
 describe("Viewerで表をコピーする", () => {
   it.effect("表をコピーするとExcelに貼れるタブ区切りの一覧を渡し、できなかった時は表を選んでコピーできる欄を出す", () =>
     Effect.gen(function* () {
       const table = toTsv(findingTable(findingViews(sampleRun)))
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, sampleSarif)
         .click(show)

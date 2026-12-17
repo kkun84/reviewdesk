@@ -7,14 +7,14 @@ import { renderSarif } from "../../../core/review-run.ts"
 import { sampleSarif, toRun } from "../../test/runs.ts"
 import { focused, pasteBox, show } from "./locators.ts"
 import { Viewer } from "./viewer.ts"
-import { CopyTarget, CopyText, ExpireCopyNotice, ViewerMessage } from "./kit.ts"
+import { CopyTarget, CopyText, ExpireCopyNotice, ViewerMessage } from "./viewer-model.ts"
 
 const headerStatus = Locator.inside(HtmlLocator.role("banner"), HtmlLocator.role("status"))
 
 describe("Viewerから結果を持ち出す", () => {
   it.effect("コピーできた時は知らせて少し後に消し、できなかった時はレビュー結果を選んでコピーできる欄を出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
       const copy = HtmlLocator.role("button", { name: "レビュー結果をコピー" })
 
       s.type(pasteBox, sampleSarif)
@@ -40,7 +40,7 @@ describe("Viewerから結果を持ち出す", () => {
 
   it.effect("コピーできなかった後に前の知らせの期限が来ても、選んでコピーできる欄を消さない", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
       const copy = HtmlLocator.role("button", { name: "レビュー結果をコピー" })
 
       s.type(pasteBox, sampleSarif)
@@ -84,7 +84,7 @@ describe("Viewerで修正案を見る", () => {
 
   it.effect("指摘の下に修正案の説明と、レビュー時点の行を置き換える差分を出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, fixSarif)
         .click(show)
@@ -100,7 +100,7 @@ describe("Viewerで修正案を見る", () => {
 
   it.effect("修正案の行をコピーでき、できなかった時は修正案の行を選んでコピーできる欄を出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
       const fixStatus = Locator.inside(HtmlLocator.role("region", { name: "修正案" }), HtmlLocator.role("status"))
 
       s.type(pasteBox, fixSarif)

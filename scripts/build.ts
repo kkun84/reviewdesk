@@ -64,29 +64,8 @@ const bundle = async (target: Target): Promise<void> => {
   await Promise.all(target.outputs.map((output) => write(output, code)))
 }
 
-const STYLESHEET = /<link rel="stylesheet" href="\.\/([\w-]+\.css)" \/>/gu
-
-const minifyCss = (css: string): string =>
-  css
-    .replaceAll(/\/\*[\s\S]*?\*\//gu, "")
-    .replaceAll(/\s+/gu, " ")
-    .replaceAll(/\s*([{};,>])\s*/gu, "$1")
-    .trim()
-
-const inlineStyles = async (template: string): Promise<string> => {
-  const names = [...template.matchAll(STYLESHEET)].map((match) => match[1] ?? "")
-
-  if (names.length === 0) throw new Error("src/entrypoints/web/viewer.htmlにスタイルシートがありません")
-
-  const sheets = new Map(
-    await Promise.all(names.map(async (name) => [name, minifyCss(await readFile(path(`src/entrypoints/web/${name}`), "utf8"))] as const))
-  )
-
-  return template.replaceAll(STYLESHEET, (_, name: string) => `<style>${sheets.get(name) ?? ""}</style>`)
-}
-
 const buildViewer = async (): Promise<void> => {
-  const template = await inlineStyles(await readFile(path("src/entrypoints/web/viewer.html"), "utf8"))
+  const template = await readFile(path("src/entrypoints/web/viewer.html"), "utf8")
   const code = await bundleCode({ input: "src/entrypoints/web/viewer.ts", minify: true, platform: "browser" })
 
   if (!template.includes(VIEWER_SCRIPT)) throw new Error(`src/entrypoints/web/viewer.htmlに${VIEWER_SCRIPT}がありません`)

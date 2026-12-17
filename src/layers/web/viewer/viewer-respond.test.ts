@@ -6,8 +6,7 @@ import { addReply } from "../../../core/replies.ts"
 import { findingGuid, sampleSarif } from "../../test/runs.ts"
 import { button, focused, nameBox, nth, pasteBox, replyBox, show, text } from "./locators.ts"
 import { Viewer } from "./viewer.ts"
-import { CopyText, ExpireCopyNotice, StampReply } from "./viewer-commands.ts"
-import { CopyTarget, ViewerMessage } from "./viewer-model.ts"
+import { CopyTarget, CopyText, ExpireCopyNotice, StampReply, ViewerMessage } from "./viewer-model.ts"
 
 const guid = findingGuid(0)
 const time = "2026-12-13T01:00:00.000Z"
@@ -18,7 +17,7 @@ const notSaved = text("返信はこのページの中だけにあります。レ
 describe("Viewerで指摘に対応する", () => {
   it.effect("名前を入れるまでは返信も状態の変更もできず、予定なしとしてクローズする時は理由を書くまで押せない", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, sampleSarif)
         .click(show)
@@ -48,7 +47,7 @@ describe("Viewerで指摘に対応する", () => {
 
   it.effect("名前が無い時の案内の「名前を入れる」で、名前の欄に移る", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, sampleSarif)
         .click(show)
@@ -67,7 +66,7 @@ describe("Viewerで指摘の状態を変える", () => {
     Effect.gen(function* () {
       const reply = { time, author: { name: "suzuki", kind: "person" as const }, text: "仕様どおり。", state: "not_planned" as const }
       const updated = Result.getOrThrow(addReply(sampleSarif, guid, reply)).text
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, sampleSarif)
         .click(show)
@@ -81,7 +80,6 @@ describe("Viewerで指摘の状態を変える", () => {
         .click(button("予定なしとしてクローズ"))
         .expectExact(StampReply.make({ guid, action: "not_planned" }))
         .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "not_planned", time }))
-        .resolve(HtmlCommand.Focus, focused)
         .expect(text("対応が要る指摘0件"))
         .toExist()
         .expect(button("main.c 1 対応済み"))
@@ -113,7 +111,7 @@ describe("Viewerで指摘の状態を変える", () => {
 
   it.effect("完了としてクローズした指摘は、再オープンできる", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, sampleSarif)
         .click(show)
@@ -121,14 +119,12 @@ describe("Viewerで指摘の状態を変える", () => {
         .type(nameBox, "suzuki")
         .click(button("完了としてクローズ"))
         .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "completed", time }))
-        .resolve(HtmlCommand.Focus, focused)
         .expect(button("完了としてクローズ"))
         .toBeAbsent()
         .expect(HtmlLocator.role("link", { name: "420行目 警告 クローズ(完了)" }))
         .toExist()
         .click(button("再オープン"))
         .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "open", time: "2026-12-13T02:00:00.000Z" }))
-        .resolve(HtmlCommand.Focus, focused)
         .expect(button("完了としてクローズ"))
         .toExist()
         .expect(HtmlLocator.role("link", { name: "420行目 警告" }))
