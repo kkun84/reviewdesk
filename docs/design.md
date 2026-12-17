@@ -139,6 +139,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 - 投稿先は、レビュー依頼の最新の差分のリビジョンである。結果ファイルのパスは、ファイルの差分の`dest_file`から、差分の`basedir`(SVNならリポジトリの中の`/trunk`のような場所、Gitなら空)を除いたものと突き合わせる
 - 差分のコメントの`first_line`は、ファイルの行番号ではなく、Review Boardの差分ビューアーの行の番号である。RBToolsの`rbt add-diff-comment`も、この番号を受け取ってそのまま送る。そこで、ファイルの差分を`application/vnd.reviewboard.org.diff.data+json`で読み、変更後のファイルの行番号から差分ビューアーの行の番号に直す。範囲の指摘は、最初の行から最後の行までの差分ビューアーの行の数を`num_lines`にする。間に削除された行があれば、その行も数に入る
 - 差分ビューアーの行の内容(HTMLの文字参照を戻したもの)を、結果ファイルのスナップショットの行と比べ、1行でも違えば投稿しない。レビューしたのと違う差分でレビュー依頼を作った時に、指摘が別の行に付かないようにするためである
+- 投稿するのは結果ファイルの指摘の全てで、返信と状態は見ない。
 - 全ての指摘を差分ビューアーの行に直せた時だけ投稿する。一部だけ投稿すると、直してもう一度実行した時に、同じ指摘が二重に付くためである
 - Review Boardのレビューの下書きは、ユーザーごとにレビュー依頼に1つで、`POST reviews/`は既にある下書きを使う。人が書きかけの下書きに指摘を混ぜないよう、APIトークンのユーザーの下書きがあれば投稿しない。コメントを付ける途中で失敗したら、作った下書きを消す
 - コメントは書式の無い文(`text_type`が`plain`)で、指摘の文の後に観点の題を付ける。`error`と`warning`は課題(issue)を開き、`note`は開かない
@@ -244,6 +245,10 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 
 指摘への対応の許可の表は、`layers/test/response-matrix.ts`が状態、書く人、操作の24通りを表から作り、`core`、`services`、書き出しスクリプト、HTMLのビューアーのテストが同じ24通り(HTMLのビューアーは人の12通り)を確かめる。`scripts/use-cases.test.ts`は、`package.json`のコマンド、メニューの`when`と`enablement`、2つのSKILL.mdの書き出しスクリプトの使い方、`action.yml`の手順が、`core/use-cases.ts`と許可の表に合うかを確かめる。
 
+書き出しスクリプトの出力は、`layers/node/cli-contract.ts`のSchemaで項目を決める。`layers/node/cli-contract.test.ts`は、全てのサブコマンドを成功(終了コード0)、業務の失敗(1)、引数の誤り(2)の3通りで実際に動かし、出力がSchemaと過不足なく同じで、失敗は`ok: false`と`error`の文だけであることを確かめる。`scripts/cli-contract.test.ts`は、2つのSKILL.mdに書いた出力の項目と終了コードの意味が、このSchemaと実際の終了コードに過不足なく同じかを確かめる。
+
+`services/run-lifecycle-contract.test.ts`は、`begin`、`check`、`finish`(`--partial`を含む)が作業フォルダと履歴フォルダに残すものを確かめる。`finish`が失敗しても作業フォルダは残り、履歴フォルダには結果ファイルも一時ファイルも残らない。成功すると結果ファイルがちょうど1件でき、作業フォルダは消える。ワークスペースの外を指すパスは、どの段階でも拒む。`services/review-board-contract.test.ts`は、Review Boardへの投稿が全件かどれも付けないかのどちらかで、作った下書きのレビューを残さないことを確かめる。
+
 単体テストと結合テストは、どちらも1つのプロセスで完結するので、`pnpm test`でまとめて実行する。テストファイルは対象の隣に`*.test.ts`として置く。E2Eは`pnpm test:e2e`で分けて実行する。
 
 ### TanStack Oracles
@@ -298,6 +303,10 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 - rumdlでMarkdownを検査する
 - oxlintの`no-restricted-properties`、`no-restricted-imports`、`no-restricted-globals`、`node/no-process-env`、`node/no-sync`、`typescript/consistent-type-assertions`で、「型と設計の原則」と、`AGENTS.md`の表にある決まりを守らせる。それぞれの理由は[lint-history.md](lint-history.md)にある
 - 文書の例とCIの設定は、`scripts`のテストで実装と突き合わせる
+- 要求(`NEED-`)、機能要件(`FUNC-`)、非機能要件(`NFR-`)は、`scripts/requirements.ts`にIDを付けて並べ、それぞれの検証の手段(型、lint、テスト、E2E)を持たせる。`scripts/requirements.test.ts`が、IDの重複が無いこと、全てのユースケースを機能要件のどれかが参照していること、参照先のファイルとルールと文書の見出しが実在することを確かめる
+  - `test`は、`pnpm check`の中で、破ると失敗するファイルを指す。`scripts/budget.ts`のような検査のスクリプトも含む
+  - `validation-only`は、人が判断するしかない要求だけに使う。自動で確かめられるのにまだ確かめていないものは、`unverified`に理由を書いて残す
+  - 台帳は`src`から読まない。ビルドの成果物に入れないためである
 - 自作のlintを6つ持つ
   - `ja-space`は、和文と英数字の間の半角空白を検出し、直す
   - `no-suppress`は、lintや型検査、ミューテーションテストを黙らせるコメントを禁止する

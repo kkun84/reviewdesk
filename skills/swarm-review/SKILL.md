@@ -48,16 +48,21 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs begin --criteria 
 - パスのレビューでは、対象のファイルとフォルダを並べる。ワークスペース全体なら`.`を指定する。対象はワークスペースの中に限る
 - 履歴フォルダを変える時は`--history <フォルダ>`を付ける。拡張機能の設定`swarmReview.historyFolder`と同じ値にする
 
-出力はJSONで、`ok`が`true`なら次の値を持つ。
+`begin`の出力はJSONで、`ok`が`true`なら次の値を持つ。
 
+- `kind`: レビューの種類。パスのレビューは`paths`、差分のレビューは`diff`
 - `workDirectory`: 作業フォルダ
-- `criteria[]`: 観点ごとの`id`、`shortDescription`(観点の題)、`file`(観点ファイルのコピー)、`findings`(指摘を書くファイル)
+- `criteria[]`: 観点ごとの値
+  - `id`: 観点の識別子
+  - `shortDescription`: 観点の題
+  - `file`: 観点ファイルのコピー
+  - `findings`: 指摘を書くファイル
 - `targets`: パスのレビューの対象。他の対象の中にある対象は、外側の対象にまとめてある
 - `beforeDirectory`、`afterDirectory`: 差分のレビューで、変更前と変更後のコミットかリビジョンを取り出すフォルダ
 - `diffFile`: 差分のレビューで、GitかSVNで作った差分を書くファイル
 - `changesFile`: 差分のレビューで、比べる2つの状態と変更の一覧を書くファイル
 
-`ok`が`false`なら、`error`の文に従って直し、実行し直す。終了コードは、成功が0、レビューの準備や指摘ファイルの誤りが1、引数の誤りが2である。どの場合も、出力はJSONである。
+`ok`が`false`なら、`error`の文に従って直し、実行し直す。終了コードは、成功が0、レビューの準備や指摘ファイルやReview Boardへの投稿の誤りが1、引数の誤りが2である。どの場合も、出力はJSONである。
 
 ### 差分のレビューでは、比べる状態と差分と変更の一覧を用意する
 
@@ -69,6 +74,10 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs begin --criteria 
 ```sh
 node <このスキルのフォルダ>/scripts/swarm-review.mjs check <workDirectory>
 ```
+
+`check`の出力は、`ok`が`true`なら次の値を持つ。
+
+- `findings`: 検査した指摘の件数
 
 #### 差分を作る
 
@@ -193,6 +202,13 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs finish <workDirec
 - 成功すると、出力の`resultFile`に結果ファイルができ、作業フォルダは消える
 - `finish`まで進めずにレビューをやめる時は、作業フォルダを消す
 
+`finish`の出力は、`ok`が`true`なら次の値を持つ。
+
+- `resultFile`: できた結果ファイル
+- `successful`: 全ての観点を終えたか。`--partial`で未完了の観点を残した時は`false`
+- `findings`: 結果ファイルに書いた指摘の件数
+- `missing`: 終えていない観点の識別子。`--partial`を付けた時だけ入る
+
 ### 利用者に報告する
 
 結果ファイル、観点の数、指摘の件数を報告する。指摘の中身は、Swarm Reviewの「レビュー履歴」ビューで読み取り専用で見られると伝える。指摘を1件ずつ書き並べない。
@@ -207,5 +223,12 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs review-board --se
 
 - ワークスペースの最上位のフォルダを作業ディレクトリにして、`finish`が出力した`resultFile`を渡す
 - APIトークンは環境変数`REVIEWBOARD_API_TOKEN`から読む。トークンをチャットで尋ねたり、コマンドに書いたりしない。設定が無いと言われたら、利用者に環境変数を設定してもらう
-- 成功すると、出力の`url`にレビュー依頼のページ、`comments`に付けたコメントの数が入る。この2つを利用者に報告する
+- 成功すると、出力の`url`のレビュー依頼のページと、`comments`の付けたコメントの数を、利用者に報告する
 - `ok`が`false`なら、`error`の文を利用者に伝える。レビュー依頼の差分がレビューした差分と違う時は、レビューした差分でレビュー依頼を作り直してもらう。結果ファイルの指摘を書き換えて投稿し直さない
+
+`review-board`の出力は、`ok`が`true`なら次の値を持つ。
+
+- `reviewRequest`: レビュー依頼の番号
+- `diffRevision`: コメントを付けた差分のリビジョン
+- `comments`: 付けたコメントの数
+- `url`: レビュー依頼のページ
