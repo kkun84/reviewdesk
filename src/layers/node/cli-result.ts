@@ -37,6 +37,8 @@ const explain = Match.type<CommandFailure>().pipe(
       `指摘ファイルが無い観点があります。その観点のレビューを終えるか、--partialで未完了として保存してください: ${error.criteria.join(", ")}`,
     InvalidResultFile: (error) => `${error.file}を結果ファイルとして読めません: ${error.detail}`,
     ReplyRejected: (error) => `${error.file}に返信を書けません: ${error.detail}`,
+    MissingReplyText: (error) =>
+      error.notPlanned ? "--messageに予定なしとしてクローズする理由を書いてください" : "--messageに返信の文を書いてください",
     ReviewBoardRequestFailed: (error) => `Review Boardへの${error.request}が失敗しました: ${error.detail}`,
     DraftReviewExists: (error) =>
       `レビュー依頼${error.reviewRequest}に、APIトークンのユーザーの下書きのレビューがあるので、投稿しませんでした。下書きを公開するか破棄してから、もう一度実行してください`,

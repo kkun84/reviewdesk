@@ -73,7 +73,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 | 不正な状態を表せない型にする(Make illegal states unrepresentable)   | 判別共用体の型と、tsconfigの`exactOptionalPropertyTypes`と`noUncheckedIndexedAccess`                                                                                                          |
 | 誤りは値で返す(Errors as values)                                    | `core`と`services`で`throw`と`try`を使えない(`errors-as-values`)。型付きのエラーを握りつぶすEffectの関数を使えない(oxlintの`no-restricted-properties`)                                        |
 | 純粋な中核と、外とやりとりする殻(Functional core, imperative shell) | `core`は`effect`から`Array`、`Order`、`Option`、`Predicate`、`Result`だけを読める(oxlintの`no-restricted-imports`)。`vscode`とNode.jsの組み込みモジュールに依存できない(fallowの`boundaries`) |
-| 作り方を限った関数で値を作る(Smart constructor)                     | 道具では止めていない。判別共用体で足りない制約がある値にだけ使う                                                                                                                              |
+| 作り方を限った関数で値を作る(Smart constructor)                     | 判別共用体で足りない制約がある値にだけ使う。返信の時刻と文はモジュールの外で作れないブランド型にし、`as`での決め付けをoxlintが禁じるので、作る関数を通らないと返信を作れない                  |
 
 当てはめた場所は次のとおり。
 
@@ -81,7 +81,9 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 - 判別共用体: `ReviewRun`と`Manifest`は`kind`で、`DiffPair`は`status`で分かれる。保存形式は文書の形のまま変えず、読む時に共用体へ解析し、型で表せない組み合わせ(`added`なのに変更前のファイルがあるなど)は誤りとして返す
 - 誤りの値: `core`は`Result`を返し、`services`は`Effect.fromResult`で受けて型付きのエラーに移す。複数の誤りを一度に返したい所(指摘ファイルの各指摘)では、誤りを集めてから返す。外の関数が投げる例外は`Result.try`で包む
 - 中核と殻: `begin`は`services/begin-run.ts`が対象の有無を確かめ、観点を写す。`check`と`finish`は`services/finish-run.ts`にあり、どちらも`services/inspect-run.ts`の同じ検査を通る。検査では、`core/findings.ts`が指摘ファイルを、`core/diff-spec.ts`が変更の一覧を、`core/patch.ts`が差分を読み、`core/assemble.ts`がスナップショットの割り振りと結果のまとめを決める
-- 作り方を限った関数: `core/review-run.ts`の`diffPair`
+- 作り方を限った関数: `core/review-run.ts`の`diffPair`、`core/finding-response.ts`の`createReply`と`respondToFinding`
+- 返信の決まり: 1件の返信として正しいか(書いた人の名前と文が空白だけでない、時刻がSARIFの日時の形、エージェントは予定なしとしてクローズできない)は、結果ファイルを読む時、返信を足す時、返信を取り込む時の全てで`createReply`が確かめる。状態の移り方は、新しく返信を足す時だけ`respondToFinding`が許可の表(`ALLOWED_RESPONSE_ACTIONS`と`ALLOWED_ACTOR_ACTIONS`)で確かめ、履歴には課さない。別々に足した返信を取り込むと、同じ状態への返信が続くことがあるためである。拡張機能、HTMLのビューアー、書き出しスクリプトは、出す操作と押せるかをこの表から決め、同じ関数で返信を足す
+- ユースケース: `core/use-cases.ts`が、行為者(人とエージェント)、画面と道具、ユースケースを並べる。拡張機能のコマンド(`entrypoints/extension/command-use-cases.ts`)、書き出しスクリプトのサブコマンド(`layers/node/cli.ts`の`CLI_USE_CASES`)、HTMLのビューアーのメッセージ(`layers/web/viewer/viewer-use-cases.ts`)は、どれかのユースケースを型で指す
 
 ## 機能の組み立て
 
@@ -92,6 +94,8 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 | 始める・終える | `services/begin-run.ts`、`services/finish-run.ts`                                       | スキルの書き出しスクリプトの`begin`、`check`、`finish`                                                                                                                                   |
 | 履歴を読む     | `services/history.ts`                                                                   | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる                                                                                                                       |
 | Review Board   | `core/review-board.ts`、`services/review-board.ts`                                      | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿                                                                                                                     |
+| 対応の決まり   | `core/finding-response.ts`                                                              | 返信の型と作り方、指摘の状態と、書く人ごとの許可の表。全ての画面と道具が使う                                                                                                             |
+| ユースケース   | `core/use-cases.ts`                                                                     | 行為者、画面と道具、ユースケースの一覧                                                                                                                                                   |
 | 対応の記録     | `core/replies.ts`、`core/finding-table.ts`、`core/anchor.ts`、`services/result-file.ts` | スクリプトの`findings`、`reply`、`table`、拡張機能の返信と取り込み、HTMLのビューアーの返信と表のコピー、対応スキル。返信と状態を足し、指摘の一覧を表にし、今のファイルとの対応を判定する |
 | ファイル       | `services/ports.ts`の`FileStore`                                                        | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する                                                                                                                     |
 | 表示の変換     | `core/run-view.ts`、`core/run-overview.ts`                                              | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置、概要を作る                                                                                                                       |
@@ -160,7 +164,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 - 概要のHTMLは、項目と値を説明リスト(`dl`)で、表の列と行の見出しを`th`と`scope`で書き、表示の言語を`lang`に、開始の時刻を`title`に入れる。スクリーンリーダーが、値がどの項目のものかを読めるようにするためである。指摘の節は、対応が要る指摘の数を先に、件数とレベルごとの数を後に出す。途中で止まった実行は、指摘が欠けていることを先頭で知らせる
 - 概要は`core/run-overview.ts`で作った値を、`layers/vscode/viewer/run-overview.ts`でVS CodeのテーマのCSS変数(`--vscode-*`)を使ったHTMLにし、検索ウィジェット(`enableFindWidget: true`)を有効にしたカスタムエディタのWebviewに出す。開いている結果ファイルを`FileSystemWatcher`で見張り、返信などで中身が変わったら概要を描き直す。概要のファイルの名前をクリックすると、WebviewからのメッセージをSchemaで検証して履歴ツリーと同じ関数でスナップショット(差分のレビューで変更の組にあるファイルは差分ビュー)を最初の指摘の行で開く。観点の名前をクリックすると、レビュー時点の観点ファイルを開く
 - 指摘はComments APIのスレッドで表示し、返信の欄を付ける(`canReply = true`)。各欄にはComments APIの意味どおりの値を入れる。コメントの書き手(`author.name`)は指摘を書いた道具の名前(結果ファイルの`tool.driver.name`)、スレッドの`label`はスレッドの主題である観点の`shortDescription`、コメントの`label`は指摘のレベルと状態(「警告 · オープン」)、本文は指摘の文、`timestamp`はレビューを終えた時刻(結果ファイルの`invocations[0].endTimeUtc`)にする。GitHubで、Copilotのレビューのコメントの書き手が観点ではなく「Copilot」になるのと同じ考え方である。コメントパネルは書き手と本文を出し、スレッドの`label`を出さないので、パネルの行には観点名が出ない。パネルに出すために観点名を別の欄へ入れることはしない。コメントの日時を終えた時刻にするのは、コメントの日時は書いた時刻で、道具の指摘はレビューを終えた時に結果ファイルとして出るためである。SARIFの`result.provenance.firstDetectionTimeUtc`は、実行をまたいで同じ指摘を突き合わせる時に書く項目で、今は書かない。Sarif.Multitoolの突き合わせも、`provenance`の無い指摘を見つけた時刻を`invocations[0].endTimeUtc`(無ければ`startTimeUtc`)とする。スレッドは文書を開いた時に作り、閉じた時に消す。開いていない実行の指摘がコメントパネルに並ばないようにするため。オープンの指摘のスレッドは開いて作り、クローズした指摘のスレッドは畳んで作る。対応が要る指摘に目が行くようにするためで、GitHubのプルリクエストが解決済みの会話を畳むのと同じである。範囲の端を見せるために、装飾も付ける。装飾の下線は、指摘のレベルに合わせてエディタのエラー、警告、情報の色にする
-- 返信欄が空の間は、「返信」と「予定なしとしてクローズ」を押せなくする(コマンドの`enablement`に`!commentIsEmpty`)。押してからエラーの通知で知らせるより、押す前に分かるほうがよいためである。空白だけの文は`commentIsEmpty`では弾けないので、コマンドの中でも確かめる。返信欄の案内(`CommentOptions.placeHolder`)に、予定なしとしてクローズする時は理由を書くことを出す
+- 返信欄が空の間は、「返信」と「予定なしとしてクローズ」を押せなくする(コマンドの`enablement`に`!commentIsEmpty`)。押してからエラーの通知で知らせるより、押す前に分かるほうがよいためである。空白だけの文は`commentIsEmpty`では弾けないが、`core/finding-response.ts`の`createReply`が断り、文を書くよう通知する。返信欄の案内(`CommentOptions.placeHolder`)に、予定なしとしてクローズする時は理由を書くことを出す
 - どのスレッドにも、見出しに「観点を開く」を出し、指摘した観点のレビュー時点の観点ファイルを、コードの横(`ViewColumn.Beside`)に開く。観点名はスレッドの`label`にしか出ず、`label`はリンクにできないので、見出しのボタンにする。コードの横に開くのは、指摘とコードを見ながら観点を読めるようにするため
 - 古い指摘: 文書を開いた時と、ワークスペースのファイルが変わった時(`FileSystemWatcher`で見張り、3ミリ秒まとめて開いている対象ファイルだけを再判定する)に、結果ファイルがワークスペースフォルダの中にあれば`services/result-file.ts`の`readCurrentFile`がワークスペースの今のファイルを読み、`core/anchor.ts`がスナップショットと行ごとに比べる。指摘の範囲の行が全て変わらずに残っていれば今の行に対応づけ、1行でも変わったか消えていれば`outdated`、ファイルが無ければ`deleted`とする。判定は結果ファイルに保存しない。今のファイルとスナップショットがあれば誰でも同じ判定を出せ、保存するとファイルを変えるたびに結果ファイルを書き換えることになるためである。古い指摘は、スレッドの`label`に「古い指摘」を足して示す。GitHubのPRで、行が変わったスレッドに「Outdated」と出るのと同じ考え方である。`contextValue`は状態と`inWorkspace`を空白で区切って並べ、メニューの`when`は正規表現で見る。`inWorkspace`のスレッドには、見出しに「今のファイルで開く」を出す。同じ判定はスクリプトの`findings`の`anchor`にも出し、対応スキルは古い指摘を直さない。なお、VS Code 1.151では`ExtHostCommentThread`がスレッドの属性更新を100ミリ秒まとめて送るため、新規に開いた状態のコメントスレッドを作った時だけ130ミリ秒待ってから文書を返し、返信ボタンの二重生成を防ぐ
 - 差分のレビューで変更の組にあるファイルは`vscode.diff`で開き、変更後の側の文書に指摘のスレッドを作る。組に無いファイルは1つの文書として開く
@@ -174,7 +178,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 結果ファイルを、VS Codeを使わずにブラウザーで見るための、1つのHTMLファイル(`dist/swarm-review-viewer.html`)。静的なホスティングに置いて配る。
 
 - 結果ファイルの中身から表示する値を作る処理は、拡張機能のビューアーと同じ`core/run-view.ts`、`core/run-overview.ts`、`core/parse-run.ts`を使う。`layers/web/viewer`は、その値をHTMLにするだけにする
-- 返信と状態の変更は、拡張機能やスクリプトと同じ`core/replies.ts`の`addReply`で、ページの中のレビュー結果の文字列に足す。返信の時刻はコマンドの中で`DateTime.now`から取り、モデルの更新は時刻を受け取ってから行う。状態を変えるボタンは、名前が空の間は押せない。返信と「予定なしとしてクローズ」は、文が空の間は押せない。押せない理由は、ボタンの下に文で出す。入力例の欄(`placeholder`)には書かない。入力を始めると消え、色も薄いためである。名前が無い時の文には、名前の欄に移るボタンを付ける
+- 返信と状態の変更は、拡張機能やスクリプトと同じ`core/replies.ts`の`addReply`で、ページの中のレビュー結果の文字列に足す。返信の時刻はコマンドの中で`DateTime.now`から取り、モデルの更新は時刻を受け取ってから行う。出すボタンと押せるかは、`core/finding-response.ts`の許可の表と`canRespond`で決める。状態を変えるボタンは、名前が空の間は押せない。返信と「予定なしとしてクローズ」は、文が空の間は押せない。押せない理由は、ボタンの下に文で出す。入力例の欄(`placeholder`)には書かない。入力を始めると消え、色も薄いためである。名前が無い時の文には、名前の欄に移るボタンを付ける
 - ページの中で足した返信はレビュー結果をコピーするまで持ち出されないので、コピーするまで、そのことを知らせる一文を出し、「レビュー結果をコピー」を目立たせる。コピーしていない返信か書きかけの返信がある間は、ページを離れる前にブラウザーの確認を出し(`beforeunload`)、「別のレビュー結果を貼り付ける」を押した時は、消してよいかをページの中で確かめる。`confirm()`は使わない。埋め込み方によっては`confirm()`が開かず、いつも「いいえ」になって先へ進めなくなるためである
 - 古い指摘(今のファイルとの対応)は出さない。ブラウザーからは作業ツリーのファイルを読めないため
 - 「表をコピー」は、スクリプトの`table`と同じ`core/finding-table.ts`の一覧を、タブ区切り(`toTsv`)にしてクリップボードに写す。Excelに貼った時に1つのセルに収まるよう、タブ、改行、二重引用符を含むセルだけを二重引用符で囲む。式として読まれる文字で始まるセルは、CSVと同じく先頭に`'`を付ける
@@ -238,11 +242,13 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 | 法則のテスト | `core`の純関数の約束                        | 使わない | TanStack Oracles(Vitestの上で動く) |
 | E2E          | ビルドした拡張を本物のVS Codeで動かす       | 本物     | Playwrightの`_electron`            |
 
+指摘への対応の許可の表は、`layers/test/response-matrix.ts`が状態、書く人、操作の24通りを表から作り、`core`、`services`、書き出しスクリプト、HTMLのビューアーのテストが同じ24通り(HTMLのビューアーは人の12通り)を確かめる。`scripts/use-cases.test.ts`は、`package.json`のコマンド、メニューの`when`と`enablement`、2つのSKILL.mdの書き出しスクリプトの使い方、`action.yml`の手順が、`core/use-cases.ts`と許可の表に合うかを確かめる。
+
 単体テストと結合テストは、どちらも1つのプロセスで完結するので、`pnpm test`でまとめて実行する。テストファイルは対象の隣に`*.test.ts`として置く。E2Eは`pnpm test:e2e`で分けて実行する。
 
 ### TanStack Oracles
 
-`@tanstack/oracles`の`oracleProperty`で、`core`の約束を法則として書き、生成した入力で本番の関数と独立した模型を比べる。対象は、位置の変換、SARIFの書き出しと読み込みの往復、スナップショットを残す規則、ファイルの階層である。
+`@tanstack/oracles`の`oracleProperty`で、`core`の約束を法則として書き、生成した入力で本番の関数と独立した模型を比べる。対象は、位置の変換、SARIFの書き出しと読み込みの往復、スナップショットを残す規則、ファイルの階層、返信の約束(エージェントは予定なしとしてクローズできない、予定なしの状態と抑止が一致する、完了にすると対応を求める数が減る、返信の取り込みは順に依らず、繰り返しても変わらない)である。
 
 - `@tanstack/oracles`は2026-12-03に公開されたearly preview(0.0.1)で、APIが変わりうる。採用は利用者の判断である。pnpmの供給網対策で、公開から7日経った0.0.1に固定している
 - 入力の生成器は、縮約の時に値から元を辿れるもの(`fc.record`と候補からの選択)で組む。`resolve`で、整合の取れた値(`ReviewRun`など)に組み立てる

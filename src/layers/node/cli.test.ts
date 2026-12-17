@@ -2,8 +2,19 @@ import { access, mkdir, mkdtemp, readFile, rm, writeFile } from "node:fs/promise
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { afterEach, assert, beforeEach, describe, expect, it, vi } from "vitest"
+import { ACTION_STATES, responseErrorMessage } from "../../core/finding-response.ts"
 import { parseSarif } from "../../core/parse-run.ts"
 import { renderSarif } from "../../core/review-run.ts"
+import {
+  ALLOWED_CASES,
+  labeled,
+  REFUSED_CASES,
+  RESPONSE_AUTHORS,
+  RESPONSE_TEXT,
+  sarifInState,
+  stateAfter,
+  type ResponseCase
+} from "../test/response-matrix.ts"
 import { findingGuid, sampleRun } from "../test/runs.ts"
 import { main } from "./cli.ts"
 
@@ -66,7 +77,6 @@ describe("main", () => {
       ["reply", "--finding", "g", "--author", "a", "--message", "m"],
       ["reply", "--author", "a", "--message", "m", "r.sarif"],
       ["reply", "--finding", "g", "--message", "m", "r.sarif"],
-      ["reply", "--finding", "g", "--author", " ", "--message", "m", "r.sarif"],
       ["reply", "--finding", "g", "--author", "a", "--state", "done", "--message", "m", "r.sarif"],
       ["reply", "--finding", "g", "--author", "a", "r.sarif"]
     ]
@@ -295,6 +305,20 @@ describe("main のreview-board", () => {
   })
 })
 
+describe("main のtable", () => {
+  const HISTORY = ".review-history/20261213-073503-e688.swarm-review.sarif"
+
+  it("tableで、指摘の一覧をCSVファイルに書き出す", async () => {
+    await write({ [HISTORY]: renderSarif(sampleRun) })
+
+    const exported = await cli("table", "--output", join(root, "out/review.csv"), HISTORY)
+    const csv = await readFile(join(root, "out/review.csv"), "utf8")
+
+    expect(exported).toStrictEqual({ exitCode: 0, output: { ok: true, resultFile: HISTORY, output: "out/review.csv", rows: 1 } })
+    expect(csv.split("\r\n")[1]).toContain('"src/app/main.c","420"')
+  })
+})
+
 describe("main のfindingsとreply", () => {
   const HISTORY = ".review-history/20261213-073503-e688.swarm-review.sarif"
   const guid = findingGuid(0)
@@ -328,21 +352,23 @@ describe("main のfindingsとreply", () => {
         resultFile: HISTORY,
         open: 0,
         guid,
-        reply: { author: { name: "Copilot", kind: "agent" }, text: "直した。", state: "completed" }
+        reply: { author: { name: "Copilot", kind: "agent" }, message: { text: "直した。" }, state: "completed" }
       }
     })
-    expect(after).toMatchObject({ exitCode: 0, output: { open: 0, findings: [{ state: "completed", requiresAction: false }] } })
+    expect(after).toMatchObject({
+      exitCode: 0,
+      output: {
+        open: 0,
+        findings: [
+          {
+            state: "completed",
+            requiresAction: false,
+            replies: [{ author: { name: "Copilot", kind: "agent" }, message: { text: "直した。" }, state: "completed" }]
+          }
+        ]
+      }
+    })
     expect(await exists(join(root, `${HISTORY}.tmp`))).toBe(false)
-  })
-
-  it("tableで、指摘の一覧をCSVファイルに書き出す", async () => {
-    await write({ [HISTORY]: renderSarif(sampleRun) })
-
-    const exported = await cli("table", "--output", join(root, "out/review.csv"), HISTORY)
-    const csv = await readFile(join(root, "out/review.csv"), "utf8")
-
-    expect(exported).toStrictEqual({ exitCode: 0, output: { ok: true, resultFile: HISTORY, output: "out/review.csv", rows: 1 } })
-    expect(csv.split("\r\n")[1]).toContain('"src/app/main.c","420"')
   })
 
   it("--agentを付けなければ、人の返信として書く", async () => {
@@ -377,5 +403,44 @@ describe("main のfindingsとreply", () => {
       JSON.stringify({ ok: false, error: `${HISTORY}に返信を書けません: guid: 結果ファイルにこの指摘がありません(${findingGuid(3)})` })
     )
     expect(JSON.stringify(results[1].output)).toContain("broken.sarifを結果ファイルとして読めません: ")
+  })
+})
+
+const RESPONSE_HISTORY = ".review-history/20261213-073503-e688.swarm-review.sarif"
+
+const replyArgs = ({ kind, action }: ResponseCase): ReadonlyArray<string> => [
+  "reply",
+  "--finding",
+  findingGuid(0),
+  "--author",
+  RESPONSE_AUTHORS[kind].name,
+  ...(kind === "agent" ? ["--agent"] : []),
+  ...(ACTION_STATES[action] === undefined ? [] : ["--state", ACTION_STATES[action]]),
+  "--message",
+  RESPONSE_TEXT,
+  RESPONSE_HISTORY
+]
+
+describe("main のreplyと指摘への対応の許可の表", () => {
+  it.each(labeled(ALLOWED_CASES))("%sは、許されるので書き、指摘をその返信の状態にする", async (_label, responseCase) => {
+    await write({ [RESPONSE_HISTORY]: sarifInState(responseCase.state) })
+
+    const replied = await cli(...replyArgs(responseCase))
+    const after = await cli("findings", RESPONSE_HISTORY)
+
+    expect(replied.exitCode).toBe(0)
+    expect(after.output).toMatchObject({ findings: [{ state: stateAfter(responseCase) }] })
+  })
+
+  it.each(labeled(REFUSED_CASES))("%sは、許されないので終了コード1で理由を返し、結果ファイルを変えない", async (_label, responseCase) => {
+    await write({ [RESPONSE_HISTORY]: sarifInState(responseCase.state) })
+
+    const replied = await cli(...replyArgs(responseCase))
+
+    expect(replied).toStrictEqual({
+      exitCode: 1,
+      output: { ok: false, error: `${RESPONSE_HISTORY}に返信を書けません: ${responseErrorMessage(responseCase.expected)}` }
+    })
+    expect(await readFile(join(root, RESPONSE_HISTORY), "utf8")).toBe(sarifInState(responseCase.state))
   })
 })

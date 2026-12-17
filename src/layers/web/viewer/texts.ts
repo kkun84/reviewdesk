@@ -1,6 +1,6 @@
 import { Schema } from "effect"
-import type { FindingState, Level, ReviewKind } from "../../../core/review-run.ts"
-import type { ResponseAction } from "./discussion.ts"
+import type { FindingState, ResponseActionKind } from "../../../core/finding-response.ts"
+import type { Level, ReviewKind } from "../../../core/review-run.ts"
 
 export const Language = Schema.Literals(["ja", "en"])
 
@@ -30,7 +30,7 @@ export interface Texts {
   readonly enterAuthor: string
   readonly replyText: string
   readonly reasonHint: string
-  readonly action: Readonly<Record<ResponseAction, string>>
+  readonly action: Readonly<Record<ResponseActionKind, string>>
   readonly state: Readonly<Record<FindingState, string>>
   readonly change: Readonly<Record<FindingState, string>>
   readonly agent: string
@@ -89,7 +89,7 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     enterAuthor: "名前を入れる",
     replyText: "返信",
     reasonHint: "「予定なしとしてクローズ」には、理由を書きます。",
-    action: { reply: "返信", completed: "完了としてクローズ", not_planned: "予定なしとしてクローズ", open: "再オープン" },
+    action: { comment: "返信", complete: "完了としてクローズ", dismiss: "予定なしとしてクローズ", reopen: "再オープン" },
     state: { open: "オープン", completed: "クローズ(完了)", not_planned: "クローズ(予定なし)" },
     change: { open: "再オープンした", completed: "完了としてクローズした", not_planned: "予定なしとしてクローズした" },
     agent: "エージェント",
@@ -144,7 +144,7 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     enterAuthor: "Enter Name",
     replyText: "Reply",
     reasonHint: 'To "Close as Not Planned", write the reason.',
-    action: { reply: "Reply", completed: "Close as Completed", not_planned: "Close as Not Planned", open: "Reopen" },
+    action: { comment: "Reply", complete: "Close as Completed", dismiss: "Close as Not Planned", reopen: "Reopen" },
     state: { open: "Open", completed: "Closed as completed", not_planned: "Closed as not planned" },
     change: { open: "Reopened", completed: "Closed as completed", not_planned: "Closed as not planned" },
     agent: "Agent",

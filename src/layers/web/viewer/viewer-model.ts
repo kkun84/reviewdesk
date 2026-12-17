@@ -2,9 +2,9 @@ import { Context, DateTime, Effect, Result, Schema } from "effect"
 import { Command, Subscription, UiSchema } from "effect/ui"
 import { Html, HtmlSubscription } from "effect/ui/html"
 import { findingTable, toTsv } from "../../../core/finding-table.ts"
-import { addReply, findingViews } from "../../../core/replies.ts"
+import { addReply, findingViews, replyFailureMessage } from "../../../core/replies.ts"
 import { subjectLabel } from "../../../core/run-view.ts"
-import { canRespond, replyOf, ResponseAction, type Draft } from "./discussion.ts"
+import { canRespondIn, responseOf, ResponseAction, type Draft } from "./discussion.ts"
 import { firstFile } from "./file-list.ts"
 import { parseOnce } from "./parse-once.ts"
 import type { Texts } from "./texts.ts"
@@ -133,8 +133,12 @@ const tableOf = (text: string): string => {
   return parsed.ok ? toTsv(findingTable(findingViews(parsed.run))) : ""
 }
 
-export const canRespondTo = (model: Model, guid: string, action: ResponseAction): boolean =>
-  isLoaded(model) && canRespond(draftOf(model, guid), action)
+export const canRespondTo = (model: Model, guid: string, action: ResponseAction): boolean => {
+  const parsed = isLoaded(model) ? parseOnce(model.text) : undefined
+  const finding = parsed?.ok === true ? parsed.run.findings.find((candidate) => candidate.guid === guid) : undefined
+
+  return isLoaded(model) && finding !== undefined && canRespondIn(finding, draftOf(model, guid), action)
+}
 
 const fixLinesOf = (text: string, guid: string): string => {
   const parsed = parseOnce(text)
@@ -149,13 +153,11 @@ export const copied = (text: string, target: CopyTarget): string =>
 export const isFixCopy = (target: CopyTarget, guid: string): boolean => CopyTarget.is("Fix")(target) && target.guid === guid
 
 export const respond = (loaded: Loaded, guid: string, action: ResponseAction, time: string): Loaded => {
-  const draft = draftOf(loaded, guid)
+  if (!canRespondTo(loaded, guid, action)) return loaded
 
-  if (!canRespond(draft, action)) return loaded
+  const written = addReply(loaded.text, guid, { ...responseOf(draftOf(loaded, guid), action), time })
 
-  const written = addReply(loaded.text, guid, replyOf(draft, action, time))
-
-  if (Result.isFailure(written)) return { ...loaded, failure: written.failure }
+  if (Result.isFailure(written)) return { ...loaded, failure: replyFailureMessage(written.failure) }
 
   const drafts = Object.fromEntries(Object.entries(loaded.drafts).filter(([key]) => key !== guid))
 

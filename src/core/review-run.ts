@@ -1,4 +1,5 @@
 import { replaceLines, type Fix } from "./fix.ts"
+import { replyState, replyText, type FindingState, type Reply } from "./finding-response.ts"
 import { fencedBlock } from "./markdown.ts"
 import { baseName, folderUri, pathToUri } from "./paths.ts"
 
@@ -62,26 +63,6 @@ export interface Artifact {
   readonly contents: string
 }
 
-export type FindingState = "open" | "completed" | "not_planned"
-
-export const FINDING_STATES: ReadonlyArray<FindingState> = ["open", "completed", "not_planned"]
-
-type AuthorKind = "person" | "agent"
-
-export const AUTHOR_KINDS: ReadonlyArray<AuthorKind> = ["person", "agent"]
-
-export interface Author {
-  readonly name: string
-  readonly kind: AuthorKind
-}
-
-export interface Reply {
-  readonly time: string
-  readonly author: Author
-  readonly text: string
-  readonly state?: FindingState
-}
-
 export interface Finding {
   readonly guid: string
   readonly criterionId: string
@@ -95,14 +76,15 @@ export interface Finding {
 
 type Answered = Pick<Finding, "replies">
 
-const lastStateChange = (finding: Answered): Reply | undefined => finding.replies.findLast((reply) => reply.state !== undefined)
+const lastStateChange = (finding: Answered): Reply | undefined => finding.replies.findLast((reply) => replyState(reply) !== undefined)
 
-export const stateOf = (finding: Answered): FindingState => lastStateChange(finding)?.state ?? "open"
+export const stateOf = (finding: Answered): FindingState =>
+  finding.replies.reduce<FindingState>((state, reply) => replyState(reply) ?? state, "open")
 
 export const notPlannedReason = (finding: Answered): string | undefined => {
   const last = lastStateChange(finding)
 
-  return last?.state === "not_planned" ? last.text : undefined
+  return last?.action === "dismiss" ? last.reason : undefined
 }
 
 export const requiresAction = (finding: Finding): boolean => finding.level !== "note" && stateOf(finding) === "open"
@@ -314,12 +296,16 @@ const unfinished = (run: ReviewRun) =>
       : [{ level: "error" as const, message: { text: UNFINISHED_MESSAGE }, associatedRule: { id: criterion.id, index: at } }]
   )
 
-export const replyJson = (reply: Reply) => ({
-  timeUtc: reply.time,
-  author: { name: reply.author.name, kind: reply.author.kind },
-  message: { text: reply.text },
-  ...(reply.state === undefined ? {} : { state: reply.state })
-})
+export const replyJson = (reply: Reply) => {
+  const state = replyState(reply)
+
+  return {
+    timeUtc: reply.time,
+    author: { name: reply.author.name, kind: reply.author.kind },
+    message: { text: replyText(reply) },
+    ...(state === undefined ? {} : { state })
+  }
+}
 
 export const suppressionsJson = (finding: Answered) => {
   const reason = notPlannedReason(finding)

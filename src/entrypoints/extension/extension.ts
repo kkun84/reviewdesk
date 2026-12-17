@@ -5,7 +5,7 @@ import { historyView } from "../../layers/vscode/viewer/history-tree.ts"
 import { loadRuns, reloadScheduler, RunCache } from "../../layers/vscode/viewer/run-cache.ts"
 import { reviewDocuments } from "../../layers/vscode/viewer/documents.ts"
 import { watchHistory, watchWorkspaceFiles } from "../../layers/vscode/viewer/watch.ts"
-import { commands, reportFailures, type AppRuntime } from "./commands.ts"
+import { commands, registerAll, reportFailures, type AppRuntime } from "./commands.ts"
 import { findingCommands } from "./finding-commands.ts"
 import { runCommands } from "./run-commands.ts"
 
@@ -24,9 +24,7 @@ export const activate = (context: vscode.ExtensionContext): void => {
     historyView(cache),
     watchWorkspaceFiles(comments.reanchor),
     watchHistory(reloadHistory),
-    ...[...commands(cache, context.extension.id), ...runCommands(), ...findingCommands(cache, comments)].map((command) =>
-      command.register(runtime)
-    )
+    ...registerAll(runtime, [...commands(cache, context.extension.id), ...runCommands(), ...findingCommands(cache, comments)])
   )
 }
 

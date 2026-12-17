@@ -1010,6 +1010,8 @@ const brokenReply: ReadonlyArray<readonly [ReadonlyArray<Key>, unknown]> = [
   [[...RESULT, "properties", "reviewRun", "replies", 0, "timeUtc"], DELETE],
   [[...RESULT, "properties", "reviewRun", "replies", 0, "author"], DELETE],
   [[...RESULT, "properties", "reviewRun", "replies", 0, "author", "name"], ""],
+  [[...RESULT, "properties", "reviewRun", "replies", 0, "author", "name"], 1],
+  [[...RESULT, "properties", "reviewRun", "replies", 0, "timeUtc"], "2026-12-12 01:00:00"],
   [[...RESULT, "properties", "reviewRun", "replies", 0, "author", "kind"], "bot"],
   [[...RESULT, "properties", "reviewRun", "replies", 0, "message"], DELETE],
   [[...RESULT, "suppressions", 0, "kind"], "inSource"],
@@ -1026,6 +1028,59 @@ describe("parseSarif の返信の誤りの場所", () => {
       expect(parsed.reason.slice(0, name.length + 2)).toBe(`${name}: `)
     }
   )
+
+  const REPLY_AT = "runs[0].results[0].properties.reviewRun.replies[0]"
+
+  it.each([
+    [
+      "エージェントが予定なしとしてクローズした返信",
+      [...RESULT, "properties", "reviewRun", "replies", 0, "author", "kind"],
+      "agent",
+      `${REPLY_AT}.state: エージェントの返信では、状態をnot_plannedにできません。予定なしとしてクローズすると決めるのは利用者だけです`
+    ],
+    [
+      "空白だけの理由",
+      [...RESULT, "properties", "reviewRun", "replies", 0, "message", "text"],
+      " \n",
+      `${REPLY_AT}.message.text: 予定なしとしてクローズする理由が空です`
+    ],
+    [
+      "SARIFの日時の形でない時刻",
+      [...RESULT, "properties", "reviewRun", "replies", 0, "timeUtc"],
+      "2026-12-12T10:00:00+09:00",
+      `${REPLY_AT}.timeUtc: UTCの日時(2026-12-13T07:35:03.000Z の形)ではありません(2026-12-12T10:00:00+09:00)`
+    ],
+    [
+      "空白だけの名前",
+      [...RESULT, "properties", "reviewRun", "replies", 0, "author", "name"],
+      "　",
+      `${REPLY_AT}.author.name: 書いた人の名前が空です`
+    ]
+  ] as const)("%sを持つ実行を拒む", (_name, path, replacement, reason) => {
+    expect(edited(REPLIED, path, replacement)).toStrictEqual({ ok: false, reason })
+  })
+
+  it("取り込みで並んだ、同じ状態への返信の続く履歴は読む", () => {
+    const run = toRun({
+      kind: "paths",
+      successful: true,
+      criteria: ["naming"],
+      files: ["src/app/main.c"],
+      findings: [
+        {
+          ...finding(0),
+          replies: [
+            { agent: true, text: "直した。", state: "completed" },
+            { agent: false, text: "", state: "completed" },
+            { agent: false, text: "", state: "open" },
+            { agent: true, text: "", state: "open" }
+          ]
+        }
+      ]
+    })
+
+    expect(parseSarif(renderSarif(run))).toStrictEqual({ ok: true, run })
+  })
 })
 
 describe("parseSarif の誤りの場所", () => {

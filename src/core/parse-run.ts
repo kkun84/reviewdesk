@@ -18,16 +18,23 @@ import {
   type Read
 } from "./json-reader.ts"
 import { readRevision as readRevisionFields } from "./diff-spec.ts"
+import {
+  actionOfState,
+  AUTHOR_KINDS,
+  createReply,
+  FINDING_STATES,
+  responseErrorMessage,
+  type Reply,
+  type ReplyValidationError
+} from "./finding-response.ts"
 import { linesOfReplacement, type Fix } from "./fix.ts"
 import { fencedText } from "./markdown.ts"
 import { isSafeRelativePath, isWorkspacePath } from "./paths.ts"
 import {
-  AUTHOR_KINDS,
   CRITERIA_BASE,
   diffPair,
   lineSpan,
   notPlannedReason,
-  FINDING_STATES,
   SOURCE_ROOT,
   sortChanges,
   STATE_BASES,
@@ -40,7 +47,6 @@ import {
   type DiffState,
   type Finding,
   type Region,
-  type Reply,
   type ReviewRun,
   type Revision,
   type Target
@@ -324,29 +330,30 @@ const readGuid = (value: unknown, path: string): Read<string> =>
     GUID.test(text) ? Result.succeed(text) : fail(path, "小文字の16進数のUUID(8-4-4-4-12の形)ではありません")
   )
 
-export const readReply = (value: unknown, path: string): Read<Reply> =>
+const REPLY_FIELDS = {
+  InvalidTime: "timeUtc",
+  EmptyAuthor: "author.name",
+  AgentCannotDismiss: "state",
+  EmptyText: "message.text"
+} as const satisfies Readonly<Record<ReplyValidationError["kind"], string>>
+
+const readReply = (value: unknown, path: string): Read<Reply> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
     const author = yield* object(json["author"], `${path}.author`)
-    const text = yield* string((yield* object(json["message"], `${path}.message`))["text"], `${path}.message.text`)
     const state = yield* optional(json["state"], (v) => oneOf(v, FINDING_STATES, `${path}.state`))
 
-    if (text === "" && (state === undefined || state === "not_planned")) {
-      return yield* fail(
-        `${path}.message.text`,
-        state === undefined ? "状態を変えない返信の文が空です" : "予定なしとしてクローズする理由が空です"
-      )
-    }
-
-    return {
-      time: yield* utcDateTime(json["timeUtc"], `${path}.timeUtc`),
+    const input = {
+      time: yield* string(json["timeUtc"], `${path}.timeUtc`),
       author: {
-        name: yield* nonEmptyString(author["name"], `${path}.author.name`),
+        name: yield* string(author["name"], `${path}.author.name`),
         kind: yield* oneOf(author["kind"], AUTHOR_KINDS, `${path}.author.kind`)
       },
-      text,
-      ...(state === undefined ? {} : { state })
+      action: actionOfState(state),
+      text: yield* string((yield* object(json["message"], `${path}.message`))["text"], `${path}.message.text`)
     }
+
+    return yield* Result.mapError(createReply(input), (error) => `${path}.${REPLY_FIELDS[error.kind]}: ${responseErrorMessage(error)}`)
   })
 
 const readReplies = (json: JsonObject, path: string): Read<ReadonlyArray<Reply>> => {
