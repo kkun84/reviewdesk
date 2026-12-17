@@ -2,7 +2,15 @@ import { Order, Result } from "effect"
 import { createAnchor, type Anchor, type LineAnchor } from "./anchor.ts"
 import { fixAnchorWith, type Fix } from "./fix.ts"
 import { array, fail, isObject, object, parseJson, type JsonObject, type Read } from "./json-reader.ts"
-import { readReply, readRun } from "./parse-run.ts"
+import {
+  respondToFinding,
+  responseErrorMessage,
+  type FindingState,
+  type Reply,
+  type ReplyInput,
+  type ResponseError
+} from "./finding-response.ts"
+import { readRun } from "./parse-run.ts"
 import { joinPath, normalizePath } from "./paths.ts"
 import { artifactContents } from "./run-view.ts"
 import {
@@ -12,11 +20,9 @@ import {
   requiresAction,
   stateOf,
   suppressionsJson,
-  type FindingState,
   type Level,
   type Artifact,
   type Finding,
-  type Reply,
   type ReviewRun
 } from "./review-run.ts"
 
@@ -75,22 +81,33 @@ const rewrite = (log: JsonObject, base: ReviewRun, repliesAt: (at: number) => Re
     return { text: output, run: { ...base, findings: updatedFindings } }
   })
 
-export const addReply = (text: string, guid: string, reply: Reply): Read<Rewritten> =>
+export type ReplyFailure = { readonly kind: "InvalidResult"; readonly reason: string } | ResponseError
+
+const invalidResult = <A>(read: Read<A>): Result.Result<A, ReplyFailure> =>
+  Result.mapError(read, (reason) => ({ kind: "InvalidResult", reason }))
+
+export const replyFailureMessage = (failure: ReplyFailure): string =>
+  failure.kind === "InvalidResult" ? failure.reason : responseErrorMessage(failure)
+
+interface Added extends Rewritten {
+  readonly reply: Reply
+}
+
+export const addReply = (text: string, guid: string, input: ReplyInput): Result.Result<Added, ReplyFailure> =>
   Result.gen(function* () {
-    const { log, run } = yield* parsedLog(text, "結果ファイル")
+    const { log, run } = yield* invalidResult(parseRunLog(text))
     const target = run.findings.findIndex((finding) => finding.guid === guid)
+    const finding = run.findings[target]
 
-    if (target === -1) return yield* fail("guid", `結果ファイルにこの指摘がありません(${guid})`)
+    if (finding === undefined) return yield* invalidResult(fail("guid", `結果ファイルにこの指摘がありません(${guid})`))
 
-    const targetReplies = run.findings[target]?.replies ?? []
-    const replyPath = `${RUN}.results[${target}].properties.reviewRun.replies[${targetReplies.length}]`
-    const validated = yield* Result.mapError(readReply(replyJson(reply), replyPath), (reason) => `書き換えた結果ファイル: ${reason}`)
+    const reply = yield* respondToFinding(stateOf(finding), input)
 
-    return yield* rewrite(log, run, (at) => {
-      const replies = run.findings[at]?.replies ?? []
+    const rewritten = yield* invalidResult(
+      rewrite(log, run, (at) => (at === target ? [...finding.replies, reply] : (run.findings[at]?.replies ?? [])))
+    )
 
-      return at === target ? [...replies, validated] : replies
-    })
+    return { ...rewritten, reply }
   })
 
 const BY_TIME = Order.mapInput(Order.Number, (reply: Reply) => Date.parse(reply.time))

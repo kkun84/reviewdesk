@@ -61,7 +61,7 @@ describe("manifest", () => {
   })
 })
 
-describe("manifest の誤りの場所", () => {
+describe("manifestの誤りの場所", () => {
   it("決まった場所の外を指すパスは、場所と値を挙げて拒む", () => {
     expect(parseManifest(renderManifest(diff).replace('"criteria/naming.md"', '"snapshot/naming.md"'))).toStrictEqual({
       ok: false,

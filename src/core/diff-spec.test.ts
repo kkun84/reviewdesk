@@ -79,11 +79,11 @@ describe("parseDiffSpec", () => {
           { status: "deleted", before: "y.c" }
         ])
       )
-    ).toStrictEqual({ ok: false, errors: ["changes[2].after: 変更後の同じファイルが、2つ以上の変更にあります(a.c)"] })
+    ).toStrictEqual({ ok: false, errors: ["changes[2].after: 変更後のファイルパスが複数の変更で重複しています(a.c)"] })
   })
 })
 
-describe("parseDiffSpec の変更前と変更後", () => {
+describe("parseDiffSpecの変更前と変更後", () => {
   it("変更前はリビジョンとして読み、取り出す先は作業フォルダのbeforeにする", () => {
     expect(parse(spec([]))).toStrictEqual({
       ok: true,

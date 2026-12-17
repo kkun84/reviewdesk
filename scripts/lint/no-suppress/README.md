@@ -2,7 +2,7 @@
 
 lintや型検査の警告を、コメントで黙らせていないかを検査します。
 
-- 対象の指示: oxlint、ESLint、TypeScript（`@ts-ignore`など）、fallow、oxfmt、Prettier、Effectの言語サービス、ミューテーションテスト（mutatorとStrykerJSの無効化コメント）
+- 対象の指示: oxlint、ESLint、TypeScript(`@ts-ignore`など)、fallow、oxfmt、Prettier、Effectの言語サービス、ミューテーションテスト(mutatorとStrykerJSの無効化コメント)
 - 実行: `node scripts/lint/no-suppress/cli.ts`
 - 実装: [rule.ts](./rule.ts)、[cli.ts](./cli.ts)
 

@@ -30,16 +30,16 @@ const stopped = renderSarif(
 )
 
 describe("Viewerでレビューの概要を見る", () => {
-  it.effect("対応が要る指摘の数、重大度ごとの数、観点ごとの数を出し、途中で止まったレビューはそのことを知らせる", () =>
+  it.effect("要対応の指摘の数、重大度ごとの数、観点ごとの数を出し、途中で止まったレビューはそのことを知らせる", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, stopped)
         .click(show)
         .resolve(HtmlCommand.Focus, focused)
-        .expect(Locator.text("このレビューは途中で止まりました。終えていない観点の指摘は入っていません。"))
+        .expect(Locator.text("このレビューは途中で中断されました。未完了の観点の指摘は含まれていません。"))
         .toExist()
-        .expect(Locator.text("対応が要る指摘3件"))
+        .expect(Locator.text("要対応の指摘3件"))
         .toExist()
         .expect(Locator.text("4件 / 3ファイル"))
         .toExist()
@@ -61,7 +61,7 @@ describe("Viewerでレビューの概要を見る", () => {
       s.type(pasteBox, sampleSarif)
         .click(show)
         .resolve(HtmlCommand.Focus, focused)
-        .expect(Locator.text("このレビューは途中で止まりました。終えていない観点の指摘は入っていません。"))
+        .expect(Locator.text("このレビューは途中で中断されました。未完了の観点の指摘は含まれていません。"))
         .toBeAbsent()
     })
   )
@@ -78,7 +78,7 @@ describe("Viewerでレビューの概要を見る", () => {
         .toHaveText("指摘はありません。")
         .expect(HtmlLocator.role("navigation"))
         .toBeAbsent()
-        .expect(Locator.text("対応が要る指摘0件"))
+        .expect(Locator.text("要対応の指摘0件"))
         .toBeAbsent()
     })
   )

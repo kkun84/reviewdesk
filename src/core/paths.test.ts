@@ -17,7 +17,7 @@ describe("paths", () => {
     expect(isSafeRelativePath(path)).toBe(false)
   })
 
-  it("区切りをそろえ、.の区間を落とす", () => {
+  it("区切りを揃え、.の区間を落とす", () => {
     expect(normalizePath(".\\src\\app\\")).toBe("src/app")
     expect(normalizePath("././a/")).toBe("a")
     expect(normalizePath("a/./b//c")).toBe("a/b/c")

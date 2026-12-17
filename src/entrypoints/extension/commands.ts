@@ -4,9 +4,8 @@ import type { ManagedRuntime } from "effect"
 import { baseName } from "../../core/paths.ts"
 import { LogView } from "../../layers/vscode/logger.ts"
 import { errorMessage, hasLoggedDetail } from "../../layers/vscode/notifier.ts"
-import { confirmAndDeleteRun } from "../../layers/vscode/viewer/delete-run.ts"
 import { openOverview, openTarget, openWorkspaceFile, overviewOf, runSourceOf, workspaceFileOf } from "../../layers/vscode/viewer/open.ts"
-import { revealRun, runFileUri } from "../../layers/vscode/viewer/run-file.ts"
+import { runFileUri } from "../../layers/vscode/viewer/run-file.ts"
 import type { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
 import {
   FileAccessFailed,
@@ -16,13 +15,22 @@ import {
   UnexpectedFailure,
   type CommandError
 } from "../../services/errors.ts"
+import type { COMMAND_USE_CASES, CommandId } from "./command-use-cases.ts"
 
 export type AppRuntime = ManagedRuntime.ManagedRuntime<LogView, never>
 
-export interface Command {
-  readonly id: string
+interface Command<Id extends CommandId = CommandId> {
+  readonly id: Id
+  readonly useCase: (typeof COMMAND_USE_CASES)[Id]
   readonly register: (runtime: AppRuntime) => vscode.Disposable
 }
+
+type Unregistered<C extends ReadonlyArray<Command>> = Exclude<CommandId, C[number]["id"]>
+
+export const registerAll = <const C extends ReadonlyArray<Command>>(
+  runtime: AppRuntime,
+  all: C & ([Unregistered<C>] extends [never] ? unknown : { readonly unregistered: Unregistered<C> })
+): ReadonlyArray<vscode.Disposable> => all.map((command) => command.register(runtime))
 
 const notifyFailure = Effect.fn("notifyFailure")(function* (failure: CommandError) {
   const log = yield* LogView
@@ -56,15 +64,22 @@ export const reportFailures =
       Effect.asVoid
     )
 
-export const defineCommand = <A>(id: string, args: Schema.Codec<A>, run: (args: A) => Effect.Effect<unknown, CommandError>): Command => ({
+export const defineCommand = <Id extends CommandId, A>(
+  id: Id,
+  useCase: (typeof COMMAND_USE_CASES)[Id],
+  args: Schema.Codec<A>,
+  run: (args: A) => Effect.Effect<unknown, CommandError>
+): Command<Id> => ({
   id,
+  useCase,
   register: (runtime) =>
     vscode.commands.registerCommand(id, (...raw: ReadonlyArray<unknown>) =>
       runtime.runPromise(
         Schema.decodeUnknownEffect(args)(raw[0]).pipe(
           Effect.mapError((issue) => new InvalidCommandArguments({ command: id, detail: String(issue) })),
           Effect.flatMap(run),
-          reportFailures(id)
+          reportFailures(id),
+          Effect.annotateLogs({ useCase })
         )
       )
     )
@@ -87,11 +102,11 @@ export const RunNodeArgs = Schema.Struct({
   entry: Schema.Struct({ file: Schema.String, id: Schema.String })
 })
 
-export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Command> => [
-  defineCommand("swarmReview.openSettings", Schema.Unknown, () =>
+export const commands = (cache: RunCache, extensionId: string) => [
+  defineCommand("swarmReview.openSettings", "settings.open", Schema.Unknown, () =>
     Effect.promise(() => Promise.resolve(vscode.commands.executeCommand("workbench.action.openSettings", `@ext:${extensionId}`)))
   ),
-  defineCommand("swarmReview.open", OpenArgs, (target) =>
+  defineCommand("swarmReview.open", "snapshot.open", OpenArgs, (target) =>
     Effect.fromNullishOr(cache.run(target.source)).pipe(
       Effect.mapError(() => new NotARun({ file: target.source })),
       Effect.flatMap((run) =>
@@ -106,7 +121,7 @@ export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Co
       )
     )
   ),
-  defineCommand("swarmReview.openRun", RunArgs, ({ folder, file }) =>
+  defineCommand("swarmReview.openRun", "run.open", RunArgs, ({ folder, file }) =>
     Effect.flatMap(runFileUri(folder, file), (uri) =>
       Effect.tryPromise({
         try: () => openOverview(uri),
@@ -114,7 +129,7 @@ export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Co
       })
     )
   ),
-  defineCommand("swarmReview.openFileOverview", UriArg, (uri) =>
+  defineCommand("swarmReview.openFileOverview", "run.open", UriArg, (uri) =>
     Effect.fromNullishOr(overviewOf(uri)).pipe(
       Effect.mapError(
         () => new InvalidCommandArguments({ command: "swarmReview.openFileOverview", detail: "not a file of a review result" })
@@ -127,7 +142,7 @@ export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Co
       )
     )
   ),
-  defineCommand("swarmReview.openWorkspaceFile", UriArg, (uri) =>
+  defineCommand("swarmReview.openWorkspaceFile", "workspace-file.open", UriArg, (uri) =>
     Effect.gen(function* () {
       const run = yield* Effect.fromNullishOr(cache.run(runSourceOf(uri) ?? "")).pipe(
         Effect.mapError(() => new NotARun({ file: uri.toString() }))
@@ -145,7 +160,5 @@ export const commands = (cache: RunCache, extensionId: string): ReadonlyArray<Co
         catch: (error) => new FileAccessFailed({ path: file.uri.toString(), detail: String(error) })
       })
     })
-  ),
-  defineCommand("swarmReview.deleteRun", RunNodeArgs, ({ folder, entry }) => confirmAndDeleteRun(folder.key, entry)),
-  defineCommand("swarmReview.revealRun", RunNodeArgs, ({ folder, entry }) => revealRun(folder.key, entry.file))
+  )
 ]

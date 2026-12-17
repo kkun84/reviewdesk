@@ -145,13 +145,13 @@ describe("parsePatch", () => {
     expect(changedOf("--- x\nfoo\n@@ -1 +1 @@\n-a\n+b\n")).toStrictEqual(["3行目: ハンクの前に、---と+++の行がありません"])
     expect(changedOf("Index: x\n+++ x\n@@ -1 +1 @@\n-a\n+b\n")).toStrictEqual(["3行目: ハンクの前に、---と+++の行がありません"])
     expect(changedOf("--- a.c\n+++ a.c\n@@ -1 +1 @@\n-a\n-b\n+c\n")).toStrictEqual([
-      "3行目: ハンクの行が、見出しの行数より少ないか、+、-、空白で始まらない行があります"
+      "3行目: ハンクの行数がヘッダーの指定より少ないか、+、-、空白以外で始まる行が含まれています"
     ])
     expect(changedOf("--- a.c\n+++ a.c\n@@ -1 +1 @@\n+a\n+b\n-c\n")).toStrictEqual([
-      "3行目: ハンクの行が、見出しの行数より少ないか、+、-、空白で始まらない行があります"
+      "3行目: ハンクの行数がヘッダーの指定より少ないか、+、-、空白以外で始まる行が含まれています"
     ])
     expect(changedOf("--- a.c\n+++ a.c\n@@ -1,2 +1,2 @@\n-a\n+b\n")).toStrictEqual([
-      "3行目: ハンクの行が、見出しの行数より少ないか、+、-、空白で始まらない行があります"
+      "3行目: ハンクの行数がヘッダーの指定より少ないか、+、-、空白以外で始まる行が含まれています"
     ])
     expect(changedOf('--- /x.c\n+++ /x.c\n@@ -1 +1 @@\n-a\n+b\n--- q\n+++ "q\\9"\n')).toStrictEqual([
       "2行目: 変更後のファイルが、状態のフォルダからの相対パスではありません(/x.c)",
@@ -160,7 +160,7 @@ describe("parsePatch", () => {
   })
 })
 
-describe("parsePatch の引用符で囲んだパス", () => {
+describe("parsePatchの引用符で囲んだパス", () => {
   it("Gitが引用符で囲んだパスの、八進数と1文字のエスケープを戻す", () => {
     expect(changedOf('--- "a\\tb\\"c\\\\d\\303\\251.c"\n+++ "a\\tb\\"c\\\\d\\303\\251.c"\n@@ -1 +1 @@\n-x\n+y\n')).toStrictEqual({
       'a\tb"c/dé.c': [1]

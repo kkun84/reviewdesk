@@ -14,7 +14,7 @@ const finding = (criterion: number, file: number, level: "error" | "warning" | "
 })
 
 describe("runOverview", () => {
-  it("フォルダのレビューでは、対象、道具、時刻、件数を挙げる", () => {
+  it("フォルダのレビューでは、対象、ツール、時刻、件数を挙げる", () => {
     const overview = runOverview(sampleRun)
 
     expect(overview).toMatchObject({
@@ -100,7 +100,7 @@ describe("runOverview", () => {
   })
 })
 
-describe("runOverview のレビューしたファイル", () => {
+describe("runOverviewのレビューしたファイル", () => {
   it("パスのレビューでは、レビューした全てのファイルを指摘の件数とともに挙げ、指摘のあるファイルには開く先を添える", () => {
     const run = toRun({
       kind: "paths",

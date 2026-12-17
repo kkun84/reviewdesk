@@ -18,16 +18,23 @@ import {
   type Read
 } from "./json-reader.ts"
 import { readRevision as readRevisionFields } from "./diff-spec.ts"
+import {
+  actionOfState,
+  AUTHOR_KINDS,
+  createReply,
+  FINDING_STATES,
+  responseErrorMessage,
+  type Reply,
+  type ReplyValidationError
+} from "./finding-response.ts"
 import { linesOfReplacement, type Fix } from "./fix.ts"
 import { fencedText } from "./markdown.ts"
 import { isSafeRelativePath, isWorkspacePath } from "./paths.ts"
 import {
-  AUTHOR_KINDS,
   CRITERIA_BASE,
   diffPair,
   lineSpan,
   notPlannedReason,
-  FINDING_STATES,
   SOURCE_ROOT,
   sortChanges,
   STATE_BASES,
@@ -40,7 +47,6 @@ import {
   type DiffState,
   type Finding,
   type Region,
-  type Reply,
   type ReviewRun,
   type Revision,
   type Target
@@ -324,29 +330,30 @@ const readGuid = (value: unknown, path: string): Read<string> =>
     GUID.test(text) ? Result.succeed(text) : fail(path, "小文字の16進数のUUID(8-4-4-4-12の形)ではありません")
   )
 
-export const readReply = (value: unknown, path: string): Read<Reply> =>
+const REPLY_FIELDS = {
+  InvalidTime: "timeUtc",
+  EmptyAuthor: "author.name",
+  AgentCannotDismiss: "state",
+  EmptyText: "message.text"
+} as const satisfies Readonly<Record<ReplyValidationError["kind"], string>>
+
+const readReply = (value: unknown, path: string): Read<Reply> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
     const author = yield* object(json["author"], `${path}.author`)
-    const text = yield* string((yield* object(json["message"], `${path}.message`))["text"], `${path}.message.text`)
     const state = yield* optional(json["state"], (v) => oneOf(v, FINDING_STATES, `${path}.state`))
 
-    if (text === "" && (state === undefined || state === "not_planned")) {
-      return yield* fail(
-        `${path}.message.text`,
-        state === undefined ? "状態を変えない返信の文が空です" : "予定なしとしてクローズする理由が空です"
-      )
-    }
-
-    return {
-      time: yield* utcDateTime(json["timeUtc"], `${path}.timeUtc`),
+    const input = {
+      time: yield* string(json["timeUtc"], `${path}.timeUtc`),
       author: {
-        name: yield* nonEmptyString(author["name"], `${path}.author.name`),
+        name: yield* string(author["name"], `${path}.author.name`),
         kind: yield* oneOf(author["kind"], AUTHOR_KINDS, `${path}.author.kind`)
       },
-      text,
-      ...(state === undefined ? {} : { state })
+      action: actionOfState(state),
+      text: yield* string((yield* object(json["message"], `${path}.message`))["text"], `${path}.message.text`)
     }
+
+    return yield* Result.mapError(createReply(input), (error) => `${path}.${REPLY_FIELDS[error.kind]}: ${responseErrorMessage(error)}`)
   })
 
 const readReplies = (json: JsonObject, path: string): Read<ReadonlyArray<Reply>> => {
@@ -376,7 +383,7 @@ const checkSuppressions = (json: JsonObject, path: string, reason: string | unde
 
     return suppressions.length === 1 && suppressions[0] === reason
       ? Result.void
-      : fail(`${path}.suppressions`, "最後に予定なしとしてクローズした返信の理由を持つ抑制が1つではありません")
+      : fail(`${path}.suppressions`, "最後に予定なしとしてクローズした返信の理由と一致する抑制要素が1件ではありません")
   })
 
 const single = (value: unknown, path: string): Read<unknown> =>
@@ -513,7 +520,7 @@ const readPair = (artifacts: Artifacts, entry: Entry, at: number): Read<Readonly
     const before = entry.previous === undefined ? null : (yield* snapshotAt(artifacts, entry.previous.index, `${previousPath}.index`)).index
     const pair = diffPair(statusOf(role, entry.previous), before, after.index)
 
-    return pair === undefined ? yield* fail(previousPath, `${role}なのにありません`) : [pair]
+    return pair === undefined ? yield* fail(previousPath, `${role}ですが、変更前のファイルの情報がありません`) : [pair]
   })
 
 const readChange = (entry: Entry, at: number): Read<ReadonlyArray<DiffChange>> => {
@@ -522,7 +529,7 @@ const readChange = (entry: Entry, at: number): Read<ReadonlyArray<DiffChange>> =
   if (entry.side === "before") {
     return entry.roles.includes("deleted")
       ? Result.succeed([{ status: "deleted", before: entry.path, after: null }])
-      : fail(`${RUN}.artifacts[${at}].roles`, "変更前のファイルなのにdeletedがありません")
+      : fail(`${RUN}.artifacts[${at}].roles`, "変更前のファイルですが、deletedがありません")
   }
 
   const role = CHANGE_ROLES.find((candidate) => entry.roles.includes(candidate))
@@ -534,7 +541,7 @@ const readChange = (entry: Entry, at: number): Read<ReadonlyArray<DiffChange>> =
   const change = diffPair(statusOf(role, entry.previous), entry.previous?.path ?? null, entry.path)
 
   return change === undefined
-    ? fail(`${RUN}.artifacts[${at}].properties.reviewRun.previous`, `${role}なのにありません`)
+    ? fail(`${RUN}.artifacts[${at}].properties.reviewRun.previous`, `${role}ですが、変更前のファイルの情報がありません`)
     : Result.succeed([change])
 }
 

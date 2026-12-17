@@ -3,7 +3,7 @@
 日本語と英数字のあいだに半角スペースを入れていないかを検査します。スペースの見た目はレンダラーが決めるので、原文には入れません。
 
 - 対象: Markdown、TypeScriptのコメント、プレーンテキスト、JSON
-- 実行: `node scripts/lint/ja-space/cli.ts`（`--fix`で自動修正）
+- 実行: `node scripts/lint/ja-space/cli.ts`(`--fix`で自動修正)
 - 実装: [rule.ts](./rule.ts)、[cli.ts](./cli.ts)
 
 ## 経緯

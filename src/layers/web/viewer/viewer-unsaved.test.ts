@@ -28,7 +28,7 @@ describe("Viewerで持ち帰っていない返信を守る", () => {
       s.type(replyBox, "直す。")
       expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
 
-      s.click(button("返信")).resolve(StampReply, ViewerMessage.Stamped({ guid, action: "reply", time }))
+      s.click(button("返信")).resolve(StampReply, ViewerMessage.Stamped({ guid, action: "comment", time }))
       expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
 
       s.click(button("表をコピー")).resolve(CopyText, ViewerMessage.Copied({ target: CopyTarget.Table() }))
@@ -50,7 +50,7 @@ describe("Viewerで持ち帰っていない返信を守る", () => {
         .resolve(HtmlCommand.Focus, focused)
         .type(nameBox, "suzuki")
         .click(button("完了としてクローズ"))
-        .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "completed", time }))
+        .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "complete", time }))
         .click(button("別のレビュー結果を貼り付ける"))
         .resolve(HtmlCommand.Focus, focused)
         .expect(question)

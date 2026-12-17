@@ -204,7 +204,7 @@ test.describe("結果ファイルを開いたまま返信する", () => {
     await expect(explorerRow).toBeVisible()
   })
 
-  test("結果ファイルをテキストエディターで開いたまま返信しても、タブが一度も消えない", async ({ workbench }) => {
+  test("結果ファイルをテキストエディタで開いたまま返信しても、タブが一度も消えない", async ({ workbench }) => {
     const view = await workbench.openHistory()
     const overview = await workbench.openRunOverview(view, /1 needs action · src · 1 finding in 1 file/u)
     await expect(overview.getByText("src/main.c")).toBeVisible()

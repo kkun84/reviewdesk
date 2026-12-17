@@ -1,5 +1,7 @@
+import { Result } from "effect"
 import * as fc from "fast-check"
 import { guidFromBytes } from "../../core/assemble.ts"
+import { actionOfState, createReply, type FindingState, type Reply, type ReplyInput } from "../../core/finding-response.ts"
 import type { Fix } from "../../core/fix.ts"
 import { isWithin } from "../../core/paths.ts"
 import { renderSarif, sortChanges } from "../../core/review-run.ts"
@@ -10,9 +12,7 @@ import type {
   DiffInfo,
   DiffPair,
   DiffStatus,
-  FindingState,
   Region,
-  Reply,
   ReviewKind,
   ReviewRun
 } from "../../core/review-run.ts"
@@ -53,25 +53,30 @@ interface RawReply {
   readonly state: FindingState | undefined
 }
 
-const REPLY_TEXTS = ["", "直した。", "仕様どおりなので直さない。{0}も文字のまま", "改行を\n含む"]
+const REPLY_TEXTS = ["", " ", "直した。", "仕様どおりなので直さない。{0}も文字のまま", "改行を\n含む"]
 
-const rawReply: fc.Arbitrary<RawReply> = fc.record({
-  agent: fc.boolean(),
-  text: fc.constantFrom(...REPLY_TEXTS),
-  state: fc.constantFrom<FindingState | undefined>(undefined, "open", "completed", "not_planned")
-})
+const rawReply: fc.Arbitrary<RawReply> = fc
+  .record({
+    agent: fc.boolean(),
+    text: fc.constantFrom(...REPLY_TEXTS),
+    state: fc.constantFrom<FindingState | undefined>(undefined, "open", "completed", "not_planned")
+  })
+  .filter((raw) => !(raw.agent && raw.state === "not_planned"))
 
 const replyText = (raw: RawReply): string =>
-  raw.text === "" && (raw.state === undefined || raw.state === "not_planned") ? "理由" : raw.text
+  raw.text.trim() === "" && (raw.state === undefined || raw.state === "not_planned") ? "理由" : raw.text
 
 export const findingGuid = (at: number): string => guidFromBytes(Array.from({ length: 16 }, (_, byte) => (at * 16 + byte) % 256))
 
-const replyOf = (raw: RawReply, at: number): Reply => ({
-  time: `2026-12-12T0${at % 10}:00:00.000Z`,
-  author: raw.agent ? { name: "GitHub Copilot", kind: "agent" } : { name: "suzuki", kind: "person" },
-  text: replyText(raw),
-  ...(raw.state === undefined ? {} : { state: raw.state })
-})
+export const replyFrom = (input: ReplyInput): Reply => Result.getOrThrow(createReply(input))
+
+const replyOf = (raw: RawReply, at: number): Reply =>
+  replyFrom({
+    time: `2026-12-12T0${at % 10}:00:00.000Z`,
+    author: raw.agent ? { name: "GitHub Copilot", kind: "agent" } : { name: "suzuki", kind: "person" },
+    action: actionOfState(raw.state),
+    text: replyText(raw)
+  })
 
 const PATHS = ["src/app/main.c", "src/app/util.c", "src/lib/a b.ts", "README.md", "日本語/ファイル.txt", "deep/x/y/z.py"]
 const MESSAGES = ["変数名が役割を表していない。", "if (a) { b }や{0}、{{を含む", "emoji 🙂 と結合文字 é", "改行を\n含む"]

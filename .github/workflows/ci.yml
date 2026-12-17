@@ -10,7 +10,7 @@
 # Nixのパッケージはcache.nixos.org(VS Code本体はMicrosoftのサーバー)から取る。
 # 開発環境はnixpkgsのパッケージを並べるだけで、自前でコンパイルする物が無いので、Actionsのキャッシュに置いても速くならない。
 #
-# マージの条件は、変異テストとプレリリース以外のジョブにする。変異テストは指標で、失敗にしないので、
+# マージの条件は、ミューテーションテストとプレリリース以外のジョブにする。ミューテーションテストは指標で、失敗にしないので、
 # 別のジョブにしてマージを待たせない。
 #
 # Actionsはタグではなくコミットのハッシュで固定する。更新はDependabotが行う。
@@ -122,7 +122,7 @@ jobs:
         run: |
           pnpm exec mutator --since "origin/${GITHUB_BASE_REF}" --include-test-changes --concurrency "$(nproc)" | tee "$RUNNER_TEMP/mutation.txt"
           {
-            echo "### ミューテーションテスト（変更した行）"
+            echo "### ミューテーションテスト(変更した行)"
             echo '```text'
             grep -E '^(mutants|Killed|score)' "$RUNNER_TEMP/mutation.txt" || true
             echo '```'
@@ -273,7 +273,7 @@ jobs:
             echo "previous=$previous"
           } >> "$GITHUB_OUTPUT"
           {
-            echo "### $tag のリリースノート"
+            echo "### ${tag}のリリースノート"
             echo
             cat "$notes"
           } >> "$GITHUB_STEP_SUMMARY"
@@ -312,7 +312,7 @@ jobs:
           PREVIOUS: ${{ needs.release-notes.outputs.previous }}
         run: |
           if gh release view "$TAG" > /dev/null 2>&1; then
-            echo "$TAG のプレリリースは出してあります"
+            echo "${TAG}のプレリリースは出してあります"
             exit 0
           fi
           if [ -n "$PREVIOUS" ]; then

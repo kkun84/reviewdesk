@@ -111,7 +111,7 @@ const duplicatedAfters = (changes: ReadonlyArray<DiffChange>): ReadonlyArray<str
 
   return changes.flatMap((change, at) =>
     change.after !== null && afters.indexOf(change.after) !== at
-      ? [`changes[${at}].after: 変更後の同じファイルが、2つ以上の変更にあります(${change.after})`]
+      ? [`changes[${at}].after: 変更後のファイルパスが複数の変更で重複しています(${change.after})`]
       : []
   )
 }

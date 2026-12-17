@@ -28,7 +28,7 @@ describe("listFiles", () => {
     expect(names(listFiles([], dir.root()))).toStrictEqual(["a.md", "src/b.ts"])
   })
 
-  it("ほかのリポジトリから写したtools/oxlint/anti-slopを除く", () => {
+  it("他のリポジトリからコピーしたtools/oxlint/anti-slopを除く", () => {
     dir.write("tools/oxlint/anti-slop/index.ts")
     dir.write("tools/oxlint/other.ts")
     expect(names(listFiles([], dir.root()))).toStrictEqual(["tools/oxlint/other.ts"])
