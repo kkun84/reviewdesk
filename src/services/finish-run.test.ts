@@ -167,7 +167,7 @@ const DIFF: BeginSubject = { kind: "diff" }
 const NO_INPUT: FindingsFile = []
 
 describe("finishRun", () => {
-  it.effect("指摘をSARIFにまとめ、指摘の付いたファイルの中身を入れ、作業状態を消す", () =>
+  it.effect("指摘をSARIFにまとめ、指摘があるファイルの中身を入れ、作業状態を消す", () =>
     Effect.gen(function* () {
       const { finished, files } = yield* review(PATHS, {
         "findings/naming.jsonl": [
@@ -210,7 +210,7 @@ describe("finishRun", () => {
   )
 })
 
-describe("finishRun のレビューしたファイル", () => {
+describe("finishRunのレビューしたファイル", () => {
   it.effect("対象のフォルダの中のファイルを、履歴フォルダとバージョン管理のフォルダを除いて、レビューしたファイルに挙げる", () =>
     Effect.gen(function* () {
       const { finished, files } = yield* review(
@@ -255,7 +255,7 @@ describe("finishRun のレビューしたファイル", () => {
   )
 })
 
-describe("finishRun の修正案", () => {
+describe("finishRunの修正案", () => {
   it.effect("修正案を、スナップショットの指摘の行を置き換える形で書く", () =>
     Effect.gen(function* () {
       const { finished, files } = yield* review(PATHS, {
@@ -291,7 +291,7 @@ describe("finishRun の修正案", () => {
   )
 })
 
-describe("finishRun の指摘ファイルの検証", () => {
+describe("finishRunの指摘ファイルの検証", () => {
   it.effect("指摘ファイルの誤りを全部挙げ、何も書かない", () =>
     Effect.gen(function* () {
       const { finished, files } = yield* review(PATHS, {
@@ -375,8 +375,8 @@ describe("finishRun の指摘ファイルの検証", () => {
 
 const DIFF_WORK = { "changes.json": DIFF_SPEC, "diff.patch": { text: PATCH_TEXT } }
 
-describe("finishRun の差分", () => {
-  it.effect("指摘の付いた変更は両側の中身を入れ、追加したファイルは変更後だけ入れる", () =>
+describe("finishRunの差分", () => {
+  it.effect("指摘がある変更は両側の中身を入れ、追加したファイルは変更後だけ入れる", () =>
     Effect.gen(function* () {
       const { finished, files } = yield* review(DIFF, {
         ...DIFF_WORK,
@@ -416,7 +416,7 @@ describe("finishRun の差分", () => {
   )
 })
 
-describe("finishRun の差分の誤り", () => {
+describe("finishRunの差分の誤り", () => {
   it.effect("変更された行の外への指摘は、外れた行と変更された行を挙げて拒む", () =>
     Effect.gen(function* () {
       const { finished } = yield* review(DIFF, {
@@ -462,7 +462,7 @@ describe("finishRun の差分の誤り", () => {
         new InvalidFindings({
           errors: [
             "changes.json: changes[0]: addedにはafterだけを書きます",
-            "diff.patch: 3行目: ハンクの行が、見出しの行数より少ないか、+、-、空白で始まらない行があります",
+            "diff.patch: 3行目: ハンクの行数がヘッダーの指定より少ないか、+、-、空白以外で始まる行が含まれています",
             "findings/naming.jsonl: 1行目: オブジェクトではありません"
           ],
           missing: []
@@ -534,7 +534,7 @@ describe("checkRun", () => {
   )
 })
 
-describe("finishRun の作業状態", () => {
+describe("finishRunの作業状態", () => {
   it.effect("作業状態が無いか壊れたフォルダと、一時フォルダの外は拒む", () =>
     Effect.gen(function* () {
       const exit = yield* Effect.exit(finishRun({ workDirectory: "/tmp/none", partial: false }))

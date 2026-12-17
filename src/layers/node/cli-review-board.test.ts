@@ -3,7 +3,7 @@ import { fakeReviewBoard, HISTORY, inWorkspace, releaseFakes, REVIEW_BOARD_RESUL
 
 afterEach(releaseFakes)
 
-describe("main のreview-board", () => {
+describe("mainのreview-board", () => {
   it("APIトークンで認証し、指摘をフォームで送ってレビューを公開する", () =>
     inWorkspace(async (workspace) => {
       await workspace.write({ [HISTORY]: REVIEW_BOARD_RESULT })

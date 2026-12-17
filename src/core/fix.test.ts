@@ -293,7 +293,7 @@ describe("fixAnchor", () => {
   const SNAPSHOT = "f() {\n  foo();\n}\n"
   const APPLIED = "f() {\n  if (x) return;\n  foo();\n}\n"
 
-  it("指摘の行を残して行を足す修正案を当てた後は、古い指摘にし、もう一度は当てない", () => {
+  it("指摘の行を残して行を足す修正案を適用した後は、古い指摘にし、もう一度は適用しない", () => {
     expect(fixAnchor(SNAPSHOT, APPLIED, { startLine: 2, endLine: 2 }, GUARD)).toStrictEqual({ kind: "outdated" })
     expect(currentReplacement(SNAPSHOT, { startLine: 2, endLine: 2 }, GUARD, APPLIED)).toBeUndefined()
   })

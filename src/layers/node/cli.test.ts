@@ -108,7 +108,7 @@ describe("main", () => {
   })
 })
 
-describe("main の差分", () => {
+describe("mainの差分", () => {
   it("差分では、checkで変更された行の外への指摘を見つけ、変更前のリビジョンと比べられる", async () => {
     await write({ "src/b.c": "one\nTWO\nthree\n" })
     const started = await begun("--criteria", "rc", "--diff")
@@ -178,7 +178,7 @@ describe("main の差分", () => {
   })
 })
 
-describe("main の絶対パス", () => {
+describe("mainの絶対パス", () => {
   it("beginはワークスペースの中の絶対パスを相対パスに直し、外の絶対パスは拒む", async () => {
     const started = await begun("--criteria", "rc", join(root, "src"))
     expect(started.output).toMatchObject({ ok: true, kind: "paths", targets: ["src"] })
@@ -203,7 +203,7 @@ describe("main の絶対パス", () => {
   })
 })
 
-describe("main のtable", () => {
+describe("mainのtable", () => {
   const HISTORY = ".review-history/20261213-073503-e688.swarm-review.sarif"
 
   it("tableで、指摘の一覧をCSVファイルに書き出す", async () => {
@@ -217,7 +217,7 @@ describe("main のtable", () => {
   })
 })
 
-describe("main のfindingsとreply", () => {
+describe("mainのfindingsとreply", () => {
   const HISTORY = ".review-history/20261213-073503-e688.swarm-review.sarif"
   const guid = findingGuid(0)
 
@@ -319,7 +319,7 @@ const replyArgs = ({ kind, action }: ResponseCase): ReadonlyArray<string> => [
   RESPONSE_HISTORY
 ]
 
-describe("main のreplyと指摘への対応の許可の表", () => {
+describe("mainのreplyと指摘への対応の許可の表", () => {
   it.each(labeled(ALLOWED_CASES))("%sは、許されるので書き、指摘をその返信の状態にする", async (_label, responseCase) => {
     await write({ [RESPONSE_HISTORY]: sarifInState(responseCase.state) })
 

@@ -229,7 +229,7 @@ describe("toSarif", () => {
     ])
   })
 
-  it("道具の名前とバージョンをfullNameに書く", () => {
+  it("ツールの名前とバージョンをfullNameに書く", () => {
     expect(toSarif(sampleRun).runs[0]?.tool.driver.fullName).toBe("swarm-review 0.1.0")
   })
 
@@ -306,7 +306,7 @@ describe("toSarif", () => {
   })
 })
 
-describe("toSarif の観点", () => {
+describe("toSarifの観点", () => {
   it("観点のIDと、題を短い説明に、説明を詳しい説明とhelpのtextに、本文をhelpのmarkdownのコードブロックに書く", () => {
     const run = toRun({ kind: "paths", successful: true, criteria: ["naming", "perf"], files: ["a.c"], findings: [] })
 
@@ -341,7 +341,7 @@ describe("toSarif の観点", () => {
   })
 })
 
-describe("toSarif の差分", () => {
+describe("toSarifの差分", () => {
   it("状態をoriginalUriBaseIdsに、変更の種類をrolesに、変更前のファイルをpreviousに書く", () => {
     const [sarifRun] = toSarif(diffRun(["renamed", "modified", "unchanged"])).runs
     expect(sarifRun?.originalUriBaseIds).toStrictEqual({
@@ -399,7 +399,7 @@ describe("toSarif の差分", () => {
   })
 })
 
-describe("parseSarif の観点", () => {
+describe("parseSarifの観点", () => {
   it("errorの通知が付いた観点を、終えていないと読む", () => {
     const run = toRun({ kind: "paths", successful: false, criteria: ["naming", "perf"], files: ["a.c"], findings: [] })
     const parsed = parseSarif(renderSarif(run))
@@ -578,7 +578,7 @@ describe("レビューしたファイル", () => {
   })
 })
 
-describe("parseSarif の対象", () => {
+describe("parseSarifの対象", () => {
   it("中身の無い対象のuriの./を、ワークスペースそのものとして読む", () => {
     const parsed = parseEdited([...TARGET, "location", "uri"], "./")
     assert(parsed.ok)
@@ -683,7 +683,7 @@ const REJECTED: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown, str
     "予定なしとしてクローズした指摘の抑制の欠け",
     [...RESULT, "properties"],
     { reviewRun: { replies: [{ ...REPLY, state: "not_planned" }] } },
-    "runs[0].results[0].suppressions: 最後に予定なしとしてクローズした返信の理由を持つ抑制が1つではありません"
+    "runs[0].results[0].suppressions: 最後に予定なしとしてクローズした返信の理由と一致する抑制要素が1件ではありません"
   ],
   [
     "状態を変えない空の返信",
@@ -765,14 +765,14 @@ const REJECTED: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown, str
   ]
 ]
 
-describe("parseSarif の拒む形", () => {
+describe("parseSarifの拒む形", () => {
   it.each(REJECTED)("%sを拒む", (_name, path, replacement, reason) => {
     expect(parseEdited(path, replacement)).toStrictEqual({ ok: false, reason })
   })
 
   it("予定なしとしてクローズした理由と違う抑制と、2つ目の抑制を拒む", () => {
     const suppression = { kind: "external", status: "accepted", justification: "仕様どおりなので直さない。{0}も文字のまま" }
-    const reason = "runs[0].results[0].suppressions: 最後に予定なしとしてクローズした返信の理由を持つ抑制が1つではありません"
+    const reason = "runs[0].results[0].suppressions: 最後に予定なしとしてクローズした返信の理由と一致する抑制要素が1件ではありません"
 
     expect([
       edited(REPLIED, [...RESULT, "suppressions", 0, "justification"], "別の理由"),
@@ -817,7 +817,7 @@ describe("parseSarif の拒む形", () => {
   it("差分で、previousの無いmodifiedと、中身の無いartifactを指すpreviousを拒む", () => {
     const diff = diffRun(["modified"])
     expect([edited(diff, PREVIOUS, DELETE), edited(diff, [...PREVIOUS, "index"], 7)]).toStrictEqual([
-      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous: modifiedなのにありません" },
+      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous: modifiedですが、変更前のファイルの情報がありません" },
       { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.index: artifactsの範囲の外です" }
     ])
   })
@@ -843,7 +843,7 @@ describe("parseSarif の拒む形", () => {
       { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.uri: 空の文字列です" },
       { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.uri: パーセントエンコードを戻せません(%E0)" },
       { ok: false, reason: "runs[0].artifacts[1].roles: 変更の種類がありません" },
-      { ok: false, reason: "runs[0].artifacts[2].roles: 変更前のファイルなのにdeletedがありません" }
+      { ok: false, reason: "runs[0].artifacts[2].roles: 変更前のファイルですが、deletedがありません" }
     ])
   })
 })
@@ -860,7 +860,7 @@ const FIX: ReadonlyArray<Key> = [...RESULT, "fixes", 0]
 const CHANGE: ReadonlyArray<Key> = [...FIX, "artifactChanges", 0]
 const REPLACEMENT: ReadonlyArray<Key> = [...CHANGE, "replacements", 0]
 
-describe("parseSarif の修正案", () => {
+describe("parseSarifの修正案", () => {
   it("修正案をSARIFの標準の項目に書く", () => {
     expect(JSON.stringify(sarifOf(FIXED))).toContain(
       JSON.stringify({
@@ -936,7 +936,7 @@ describe("parseSarif の修正案", () => {
   })
 })
 
-describe("parseSarif の観点フォルダ", () => {
+describe("parseSarifの観点フォルダ", () => {
   const paths = toRun({ kind: "paths", successful: true, criteria: ["naming"], files: ["a.c"], findings: [] })
   const CRITERIA: ReadonlyArray<Key> = ["runs", 0, "originalUriBaseIds", "CRITERIA"]
 
@@ -1019,7 +1019,7 @@ const brokenReply: ReadonlyArray<readonly [ReadonlyArray<Key>, unknown]> = [
   [[...RESULT, "suppressions", 0, "justification"], DELETE]
 ]
 
-describe("parseSarif の返信の誤りの場所", () => {
+describe("parseSarifの返信の誤りの場所", () => {
   it.each(brokenReply.map(([path, replacement]) => [jsonPath(path), path, replacement] as const))(
     "返信のある指摘で%sが壊れていれば、その場所を理由の先頭に書く",
     (name, path, replacement) => {
@@ -1048,7 +1048,7 @@ describe("parseSarif の返信の誤りの場所", () => {
       "SARIFの日時の形でない時刻",
       [...RESULT, "properties", "reviewRun", "replies", 0, "timeUtc"],
       "2026-12-12T10:00:00+09:00",
-      `${REPLY_AT}.timeUtc: UTCの日時(2026-12-13T07:35:03.000Z の形)ではありません(2026-12-12T10:00:00+09:00)`
+      `${REPLY_AT}.timeUtc: UTCの日時(2026-12-13T07:35:03.000Zの形)ではありません(2026-12-12T10:00:00+09:00)`
     ],
     [
       "空白だけの名前",
@@ -1083,7 +1083,7 @@ describe("parseSarif の返信の誤りの場所", () => {
   })
 })
 
-describe("parseSarif の誤りの場所", () => {
+describe("parseSarifの誤りの場所", () => {
   const broken: ReadonlyArray<readonly [ReadonlyArray<Key>, unknown]> = [
     [["runs"], DELETE],
     [["runs", 0, "tool", "driver"], "x"],
@@ -1155,7 +1155,7 @@ describe("parseSarif の誤りの場所", () => {
   })
 })
 
-describe("parseSarif の対象の包含判定", () => {
+describe("parseSarifの対象の包含判定", () => {
   it("フォルダ名と同じ文字列で始まる別のパスは、そのフォルダの中とみなさない", () => {
     const prefixed: ReviewRun = {
       ...sampleRun,

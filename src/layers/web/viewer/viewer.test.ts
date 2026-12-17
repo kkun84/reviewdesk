@@ -8,7 +8,7 @@ import { focused, pasteBox, show } from "./locators.ts"
 import { Viewer } from "./viewer.ts"
 import { ReadClipboard, ViewerMessage } from "./viewer-model.ts"
 
-const readClipboard = HtmlLocator.role("button", { name: "クリップボードから読んで表示する" })
+const readClipboard = HtmlLocator.role("button", { name: "クリップボードから読み込んで表示" })
 
 describe("Viewerで結果を読み込む", () => {
   it.effect("貼り付けたレビュー結果の題と最初のファイルの指摘を見せ、別のレビュー結果を貼り付ける画面に戻れる", () =>

@@ -184,7 +184,7 @@ describe("responseErrorMessage", () => {
     ]
 
     expect(errors.map((error) => responseErrorMessage(error))).toStrictEqual([
-      "UTCの日時(2026-12-13T07:35:03.000Z の形)ではありません(x)",
+      "UTCの日時(2026-12-13T07:35:03.000Zの形)ではありません(x)",
       "書いた人の名前が空です",
       "エージェントの返信では、状態をnot_plannedにできません。予定なしとしてクローズすると決めるのは利用者だけです",
       "状態を変えない返信の文が空です",
@@ -313,7 +313,7 @@ oracleProperty(
     id: "review-run/not-planned-suppression",
     law: {
       statement:
-        "指摘が予定なしとしてクローズされている時だけ、SARIFのsuppressionsに1件の抑止を書き、その理由は最後に予定なしとした返信の文になる",
+        "指摘が予定なしとしてクローズされている時だけ、SARIFのsuppressionsに1件の抑制を書き、その理由は最後に予定なしとした返信の文になる",
       authority: "SARIF 2.1.0 §3.27.23 suppressions と §3.35 suppression、docs/review-run-format.md「返信と状態」",
       limits: "返信の履歴は、1件ずつの返信として正しいものだけを並べる。状態の移り方の決まりは履歴に課さない"
     },
@@ -367,7 +367,7 @@ oracleProperty(
     },
     check: (_plan, observations, expected) => {
       if (observations.find(isAt("agreement"))?.value !== true) {
-        return violation("suppressions", "予定なしの状態と、理由の付いた1件の抑止が一致しません", "suppression")
+        return violation("suppressions", "予定なしの状態と、理由の付いた1件の抑制が一致しません", "suppression")
       }
 
       return differs("suppressions", "suppression", observations.find(isAt("suppressions"))?.value, expected) ?? pass
@@ -375,7 +375,7 @@ oracleProperty(
   },
   [
     {
-      name: "予定なしの後の返信で抑止を消す答え",
+      name: "予定なしの後の返信で抑制を消す答え",
       law: "suppression",
       history: { constructed: "予定なしとしてクローズした後の返信" },
       corrupt: (trace) => trace.map((entry) => (entry.checkpoint === "suppressions" ? { ...entry, value: [] } : entry))
@@ -542,7 +542,7 @@ oracleProperty(
     law: {
       statement:
         "同じ実行の結果ファイルの返信を取り込むと、どちらの順に取り込んでも同じ返信が時刻順に並び、同じファイルを取り込んでも変わらず、手元の返信を失わない",
-      authority: "docs/review-run-format.md「返信と状態」、docs/design.md「ビューアー」の結果ファイルの取り込み",
+      authority: "docs/review-run-format.md「返信と状態」、docs/design.md「ビューア」の結果ファイルの取り込み",
       limits: "別々に足した返信の時刻は重ならない。状態の移り方の決まりは履歴に課さない"
     },
     owns: ["src/core/replies.ts#mergeReplies"],

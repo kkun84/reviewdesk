@@ -25,7 +25,7 @@
           )
         );
 
-      # 素の開発環境とE2E用の環境で共通の道具。
+      # 素の開発環境とE2E用の環境で共通のツール。
       basePackages = pkgs: [
         pkgs.nodejs_24
         pkgs.pnpm_12

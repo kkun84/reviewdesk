@@ -139,7 +139,7 @@ const fileHeaderAt = (lines: ReadonlyArray<string>, at: number): Read<string | n
 
 const hunkError = (hunk: Hunk, file: HunkFile, at: number): string | null => {
   if (!hunk.complete) {
-    return `${at + 1}行目: ハンクの行が、見出しの行数より少ないか、+、-、空白で始まらない行があります`
+    return `${at + 1}行目: ハンクの行数がヘッダーの指定より少ないか、+、-、空白以外で始まる行が含まれています`
   }
 
   return file === NO_HEADER ? `${at + 1}行目: ハンクの前に、---と+++の行がありません` : null

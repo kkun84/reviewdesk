@@ -28,7 +28,7 @@ export const nonEmptyString = (value: unknown, path: string): Read<string> =>
 
 const UTC_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u
 
-export const UTC_DATE_TIME_EXPECTED = "UTCの日時(2026-12-13T07:35:03.000Z の形)ではありません"
+export const UTC_DATE_TIME_EXPECTED = "UTCの日時(2026-12-13T07:35:03.000Zの形)ではありません"
 
 export const isUtcDateTime = (text: string): boolean => UTC_DATE_TIME.test(text) && !Number.isNaN(Date.parse(text))
 

@@ -121,7 +121,7 @@ export const REQUIREMENTS = [
       { kind: "test", file: "scripts/use-cases.test.ts" },
       {
         kind: "unverified",
-        reason: "action.ymlをActionsで動かして投稿まで確かめる試験は無い。ステップ名とユースケースの対応だけを確かめている"
+        reason: "action.ymlをActionsで動かして投稿まで確かめるテストは無い。ステップ名とユースケースの対応だけを確かめている"
       }
     ]
   },
@@ -183,7 +183,7 @@ export const REQUIREMENTS = [
   {
     id: "FUNC-WORKSPACE-FILE",
     category: "functional",
-    statement: "指摘の付いたファイルの、ワークスペースの今のファイルを、ずれた先の行で開く",
+    statement: "指摘があるファイルの、ワークスペースの今のファイルを、ずれた先の行で開く",
     useCases: ["workspace-file.open"],
     verifications: [
       { kind: "e2e", file: "e2e/outdated.spec.ts" },
@@ -264,7 +264,7 @@ export const REQUIREMENTS = [
   {
     id: "NFR-SIZE-BUNDLE",
     category: "non-functional",
-    statement: "拡張機能とHTMLのビューアーのビルド成果物は、決めたバイト数の上限に収める",
+    statement: "拡張機能とHTMLのビューアのビルド成果物は、決めたバイト数の上限に収める",
     verifications: [{ kind: "test", file: "scripts/budget.ts" }]
   },
   {
@@ -314,13 +314,13 @@ export const REQUIREMENTS = [
   {
     id: "NFR-COMPAT-BROWSER",
     category: "non-functional",
-    statement: "HTMLのビューアーは、実際のブラウザで動く",
+    statement: "HTMLのビューアは、実際のブラウザで動く",
     verifications: [{ kind: "unverified", reason: "実ブラウザで開くE2Eは無い。HtmlSceneのテストで、画面の部品と操作を確かめている" }]
   },
   {
     id: "NFR-A11Y-VIEWER",
     category: "non-functional",
-    statement: "HTMLのビューアーは、コントラスト比4.5以上、ARIAの属性、キーボード操作を満たす",
+    statement: "HTMLのビューアは、コントラスト比4.5以上、ARIAの属性、キーボード操作を満たす",
     verifications: [
       { kind: "unverified", reason: "アクセシビリティの自動検査は無い。ARIAの属性の一部をHtmlSceneのテストで確かめているだけ" }
     ]
@@ -329,7 +329,7 @@ export const REQUIREMENTS = [
     id: "NFR-PERF-LIMITS",
     category: "non-functional",
     statement: "大きなファイルと大量の指摘でも、結果の読み込みと表示を、決めた時間に収める",
-    verifications: [{ kind: "unverified", reason: "ファイルの大きさと指摘の数を増やして時間を測る試験は無い" }]
+    verifications: [{ kind: "unverified", reason: "ファイルの大きさと指摘の数を増やして時間を測るテストは無い" }]
   },
   {
     id: "NFR-CONC-FILES",
@@ -338,7 +338,8 @@ export const REQUIREMENTS = [
     verifications: [
       {
         kind: "unverified",
-        reason: "同時の書き換えと監視の競合を起こす試験は無い。書き換えは一時ファイルを経る作りで、E2Eは1つずつ書いている"
+        reason:
+          "同時の書き換えと監視の競合を起こすテストは無い。書き出しスクリプトは一時ファイルを経て置くが、拡張機能はwriteFileでその場で書き換える。E2Eは1つずつ書いている"
       }
     ]
   }

@@ -58,7 +58,7 @@ describe("front-matter", () => {
       { shortDescription: "x", fullDescription: "x", name: "x" },
       ["a.md: name: 書ける項目はshortDescription、fullDescription、helpUriだけです"]
     ]
-  ])("フロントマターが%sと、誤りをすべて挙げる", (_, value, errors) => {
+  ])("フロントマターに問題がある場合(%s)は、誤りを全て挙げる", (_, value, errors) => {
     expect(readFrontMatter(value, "a.md")).toStrictEqual(Result.fail(errors))
   })
 })

@@ -68,7 +68,7 @@ describe("parseFindings", () => {
   })
 })
 
-describe("parseFindings の修正案", () => {
+describe("parseFindingsの修正案", () => {
   it("修正案の説明と置き換え後の行を読む", () => {
     const result = parse(paths, [{ file: "src/a.c", startLine: 3, message: "m", fix: { description: "消す", lines: [] } }])
     assert(result.ok)
@@ -115,7 +115,7 @@ describe("fixOutsideSnapshot", () => {
   })
 })
 
-describe("parseFindings の誤り", () => {
+describe("parseFindingsの誤り", () => {
   it("誤りを全部集めて返す", () => {
     expect(
       parse(paths, [
@@ -141,7 +141,7 @@ describe("parseFindings の誤り", () => {
     })
   })
 
-  it("JSONとして読めない行は、行番号を挙げて拒み、ほかの行も検査する", () => {
+  it("JSONとして読めない行は、行番号を挙げて拒み、他の行も検査する", () => {
     expect(parseFindings(paths, criterion, `{\n${JSON.stringify({ file: "src/a.c", startLine: 0, message: "m" })}\n`)).toMatchObject({
       ok: false,
       errors: [expect.stringMatching(/^1行目: JSONとして読めません/u), "2行目.startLine: 1以上の整数ではありません"]
@@ -155,7 +155,7 @@ describe("parseFindings の誤り", () => {
   })
 })
 
-describe("parseFindings の行", () => {
+describe("parseFindingsの行", () => {
   it("空のファイルは指摘の無い観点として読み、空の行とCRLFの改行を読み飛ばす", () => {
     expect(parseFindings(paths, criterion, "")).toStrictEqual({ ok: true, findings: [] })
     const result = parseFindings(paths, criterion, `\r\n${JSON.stringify({ file: "src/a.c", startLine: 1, message: "m" })}\r\n  \n`)

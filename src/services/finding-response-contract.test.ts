@@ -28,7 +28,7 @@ const writtenState = Effect.gen(function* () {
 
 const inState = (state: FindingState) => Effect.provide(testLayer({ files: { [RESULT]: sarifInState(state) } }))
 
-describe("replyToFinding と指摘への対応の許可の表", () => {
+describe("replyToFindingと指摘への対応の許可の表", () => {
   it.effect.each(labeled(ALLOWED_CASES))("%sは、許されるので書き、指摘をその返信の状態にする", ([, { state, kind, action }]) =>
     Effect.gen(function* () {
       yield* replyToFinding({ resultFile: RESULT, guid: findingGuid(0), author: RESPONSE_AUTHORS[kind], action, text: RESPONSE_TEXT })
