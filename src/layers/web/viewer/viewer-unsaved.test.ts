@@ -5,8 +5,7 @@ import { HtmlScene } from "effect/ui/html/testing"
 import { findingGuid, sampleSarif } from "../../test/runs.ts"
 import { button, focused, nameBox, pasteBox, replyBox, show, text } from "./locators.ts"
 import { Viewer } from "./viewer.ts"
-import { CopyText, ExpireCopyNotice, LEAVE_GUARD, StampReply } from "./viewer-commands.ts"
-import { CopyTarget, ViewerMessage } from "./viewer-model.ts"
+import { CopyTarget, CopyText, ExpireCopyNotice, LEAVE_GUARD, StampReply, ViewerMessage } from "./viewer-model.ts"
 
 const guid = findingGuid(0)
 const time = "2026-12-13T01:00:00.000Z"
@@ -16,7 +15,7 @@ const question = text("コピーしていない返信と書きかけの返信は
 describe("Viewerで持ち帰っていない返信を守る", () => {
   it.effect("書きかけの返信か、コピーしていない返信がある間だけ、ページを離れる前に確かめる", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       expect(s.subscriptions).toStrictEqual([])
 
@@ -29,9 +28,7 @@ describe("Viewerで持ち帰っていない返信を守る", () => {
       s.type(replyBox, "直す。")
       expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
 
-      s.click(button("返信"))
-        .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "reply", time }))
-        .resolve(HtmlCommand.Focus, focused)
+      s.click(button("返信")).resolve(StampReply, ViewerMessage.Stamped({ guid, action: "reply", time }))
       expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
 
       s.click(button("表をコピー")).resolve(CopyText, ViewerMessage.Copied({ target: CopyTarget.Table() }))
@@ -46,7 +43,7 @@ describe("Viewerで持ち帰っていない返信を守る", () => {
 
   it.effect("コピーしていない返信がある時は、別のレビュー結果を貼り付ける前に確かめ、続けるか消すかを選べる", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, sampleSarif)
         .click(show)
@@ -54,7 +51,6 @@ describe("Viewerで持ち帰っていない返信を守る", () => {
         .type(nameBox, "suzuki")
         .click(button("完了としてクローズ"))
         .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "completed", time }))
-        .resolve(HtmlCommand.Focus, focused)
         .click(button("別のレビュー結果を貼り付ける"))
         .resolve(HtmlCommand.Focus, focused)
         .expect(question)
@@ -80,7 +76,7 @@ describe("Viewerで持ち帰っていない返信を守る", () => {
 
   it.effect("書きかけの返信がある時も、別のレビュー結果を貼り付ける前に確かめる", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, sampleSarif)
         .click(show)

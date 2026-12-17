@@ -32,7 +32,7 @@ const stopped = renderSarif(
 describe("Viewerでレビューの概要を見る", () => {
   it.effect("対応が要る指摘の数、重大度ごとの数、観点ごとの数を出し、途中で止まったレビューはそのことを知らせる", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, stopped)
         .click(show)
@@ -56,7 +56,7 @@ describe("Viewerでレビューの概要を見る", () => {
 
   it.effect("終えたレビューには、止まった知らせを出さない", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, sampleSarif)
         .click(show)
@@ -69,7 +69,7 @@ describe("Viewerでレビューの概要を見る", () => {
   it.effect("指摘の無いレビューは、ファイルの一覧を出さず、指摘が無いことを伝える", () =>
     Effect.gen(function* () {
       const none = renderSarif(toRun({ kind: "paths", successful: true, criteria: ["naming"], files: ["src/app/main.c"], findings: [] }))
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, none)
         .click(show)
@@ -85,7 +85,7 @@ describe("Viewerでレビューの概要を見る", () => {
 
   it.effect("英語では、件数に合わせて単数と複数を書き分ける", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "en", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "en" })
 
       s.type(HtmlLocator.role("textbox", { name: "Paste Review Result" }), sampleSarif)
         .click(HtmlLocator.role("button", { name: "Show" }))
@@ -105,7 +105,7 @@ describe("Viewerでレビューの概要を見る", () => {
 describe("Viewerでファイルの一覧を見る", () => {
   it.effect("ファイルの一覧は、フォルダだけの階層を1行にまとめ、一覧の最初のファイルを開き、対応の要らないファイルに印を付ける", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, stopped)
         .click(show)

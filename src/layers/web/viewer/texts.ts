@@ -1,9 +1,6 @@
 import { Schema } from "effect"
 import type { FindingState, Level, ReviewKind } from "../../../core/review-run.ts"
 import type { ResponseAction } from "./discussion.ts"
-import { GITHUB_TEXTS, type GithubTexts } from "./github/texts.ts"
-import type { SkinLabels } from "./skin.ts"
-import { VSCODE_TEXTS, type VscodeTexts } from "./vscode/texts.ts"
 
 export const Language = Schema.Literals(["ja", "en"])
 
@@ -65,11 +62,6 @@ export interface Texts {
   readonly fix: string
   readonly fixDescription: (description: string) => string
   readonly copyFix: string
-  readonly closeNotice: string
-  readonly language: "ja" | "en"
-  readonly skin: SkinLabels
-  readonly github: GithubTexts
-  readonly vscode: VscodeTexts
 }
 
 const plural = (count: number, one: string, many: string): string => `${count} ${count === 1 ? one : many}`
@@ -128,12 +120,7 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     column: { line: "行", before: "変更前の行", after: "変更後の行", change: "変更(+は追加、-は削除)", code: "コード" },
     fix: "修正案",
     fixDescription: (description) => `修正案: ${description}`,
-    copyFix: "修正案の行をコピー",
-    closeNotice: "閉じる",
-    language: "ja",
-    skin: { legend: "表示", names: { swarm: "標準", github: "GitHub", vscode: "VS Code" } },
-    github: GITHUB_TEXTS.ja,
-    vscode: VSCODE_TEXTS.ja
+    copyFix: "修正案の行をコピー"
   },
   en: {
     title: "swarm-review results",
@@ -191,11 +178,6 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     column: { line: "Line", before: "Line before", after: "Line after", change: "Change (+ added, - removed)", code: "Code" },
     fix: "Suggested change",
     fixDescription: (description) => `Suggested change: ${description}`,
-    copyFix: "Copy Suggested Lines",
-    closeNotice: "Close",
-    language: "en",
-    skin: { legend: "View", names: { swarm: "Standard", github: "GitHub", vscode: "VS Code" } },
-    github: GITHUB_TEXTS.en,
-    vscode: VSCODE_TEXTS.en
+    copyFix: "Copy Suggested Lines"
   }
 }

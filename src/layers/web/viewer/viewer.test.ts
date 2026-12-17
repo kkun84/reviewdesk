@@ -6,15 +6,14 @@ import { Locator } from "effect/ui/testing"
 import { sampleSarif } from "../../test/runs.ts"
 import { focused, pasteBox, show } from "./locators.ts"
 import { Viewer } from "./viewer.ts"
-import { ReadClipboard } from "./viewer-commands.ts"
-import { ViewerMessage } from "./viewer-model.ts"
+import { ReadClipboard, ViewerMessage } from "./viewer-model.ts"
 
 const readClipboard = HtmlLocator.role("button", { name: "クリップボードから読んで表示する" })
 
 describe("Viewerで結果を読み込む", () => {
   it.effect("貼り付けたレビュー結果の題と最初のファイルの指摘を見せ、別のレビュー結果を貼り付ける画面に戻れる", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, sampleSarif)
         .click(show)
@@ -36,7 +35,7 @@ describe("Viewerで結果を読み込む", () => {
 
   it.effect("swarm-reviewの結果でない貼り付けは、貼り付けた欄に理由を結び付けて出し、貼り付けた中身を残す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.expect(pasteBox)
         .toHaveAttribute("aria-invalid", false)
@@ -58,7 +57,7 @@ describe("Viewerで結果を読み込む", () => {
 describe("Viewerでクリップボードから読み込む", () => {
   it.effect("クリップボードから読んで表示でき、読めなかった時は欄に貼り付けるよう案内する", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.click(readClipboard)
         .expectExact(ReadClipboard.make())
@@ -78,7 +77,7 @@ describe("Viewerでクリップボードから読み込む", () => {
 
   it.effect("クリップボードの中身がswarm-reviewの結果でなければ、読んだ中身を欄に残して理由を出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja", skin: "swarm" })
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.click(readClipboard)
         .resolve(ReadClipboard, ViewerMessage.ReadClipboard({ text: "メモ" }))
