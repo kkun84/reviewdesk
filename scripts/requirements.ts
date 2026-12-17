@@ -282,7 +282,7 @@ export const REQUIREMENTS = [
   {
     id: "NFR-L10N-PALETTE",
     category: "non-functional",
-    statement: "コマンドパレットには、利用者が直接使うコマンドだけを出す",
+    statement: "拡張のコマンドをコマンドパレットに一切出さず、キーボードショートカットも割り当てない",
     verifications: [{ kind: "test", file: "scripts/command-palette.test.ts" }]
   },
   {
