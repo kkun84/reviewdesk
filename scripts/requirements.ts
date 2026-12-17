@@ -78,7 +78,7 @@ export const REQUIREMENTS = [
   {
     id: "NEED-REVIEW-BOARD",
     category: "need",
-    statement: "SVNとReview Boardを使う人も、プルリクエストと同じ形で指摘を受け取りたい",
+    statement: "差分のレビューの指摘を、Review Boardのレビュー依頼でも、プルリクエストと同じ形で受け取りたい",
     verifications: [purpose]
   },
   {
