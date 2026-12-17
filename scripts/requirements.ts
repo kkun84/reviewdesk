@@ -183,7 +183,7 @@ export const REQUIREMENTS = [
   {
     id: "FUNC-WORKSPACE-FILE",
     category: "functional",
-    statement: "指摘があるファイルの、ワークスペース内の現在のファイルを、指摘のずれた先の行で開く",
+    statement: "指摘がある箇所を、ワークスペース内の現在のファイルの、ずれた先の行で開く",
     useCases: ["workspace-file.open"],
     verifications: [
       { kind: "e2e", file: "e2e/outdated.spec.ts" },
