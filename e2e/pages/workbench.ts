@@ -160,6 +160,28 @@ export class Workbench {
     await menu.getByRole("menuitem", { name: label }).click({ delay: MENU_CLICK_DELAY_MS })
   }
 
+  get dialog(): Locator {
+    return this.window.locator(".monaco-dialog-box")
+  }
+
+  async answerDialog(button: string): Promise<void> {
+    await this.dialog.getByRole("button", { name: button }).click()
+    await expect(this.dialog).toHaveCount(0)
+  }
+
+  async deleteReview(run: Locator): Promise<void> {
+    await this.contextMenu(run, "Delete Review")
+    await expect(this.dialog).toContainText("Delete the review")
+    await this.answerDialog("Move to Trash")
+
+    const permanent = this.dialog.getByRole("button", { name: "Delete Permanently" })
+    await expect.poll(async () => (await permanent.isVisible()) || (await run.count()) === 0).toBe(true)
+
+    if (await permanent.isVisible()) {
+      await this.answerDialog("Delete Permanently")
+    }
+  }
+
   async reopenActiveEditorWith(editor: string): Promise<void> {
     await this.window.keyboard.press("F1")
     const input = this.window.locator(".quick-input-widget input.input")

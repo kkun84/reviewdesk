@@ -1,4 +1,4 @@
-import { rename, rm } from "node:fs/promises"
+import { access, rename, rm } from "node:fs/promises"
 import { join } from "node:path"
 import type { FrameLocator } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
@@ -350,15 +350,19 @@ test.describe("履歴フォルダの設定がワークスペースの外を指�
   })
 })
 
-const resultOf = (files: Readonly<Record<string, string>>): string => {
+const resultEntryOf = (files: Readonly<Record<string, string>>): readonly [string, string] => {
   const result = Object.entries(files).find(([path]) => path.startsWith(".review-history/") && path.endsWith(".swarm-review.sarif"))
 
   if (result === undefined) {
     throw new TypeError("結果ファイルが見つかりません")
   }
 
-  return result[1]
+  return result
 }
+
+const resultOf = (files: Readonly<Record<string, string>>): string => resultEntryOf(files)[1]
+
+const resultPathOf = (files: Readonly<Record<string, string>>): string => resultEntryOf(files)[0]
 
 const putResult = async (workspace: string, id: string, content: string): Promise<void> => {
   await writeFiles(workspace, { [`.review-history/${id}.swarm-review.sarif.tmp`]: content })
@@ -388,5 +392,35 @@ test.describe("結果ファイルの変化", () => {
 
     await rm(join(workspace, ".review-history"), { recursive: true })
     await expect(view.getByText(welcome)).toBeVisible()
+  })
+})
+
+const fileExists = (path: string): Promise<boolean> =>
+  access(path).then(
+    () => true,
+    () => false
+  )
+
+test.describe("実行の削除", () => {
+  test.use({ files: folderRun, settings: { "window.dialogStyle": "custom" } })
+
+  const run = /1 needs action · src · 1 finding in 1 file/u
+
+  test("確認でキャンセルすると、結果ファイルも履歴の行も残る", async ({ workbench, workspace }) => {
+    const view = await workbench.openHistory()
+    await workbench.contextMenu(workbench.treeItem(view, run), "Delete Review")
+    await expect(workbench.dialog).toContainText("Delete the review")
+    await workbench.answerDialog("Cancel")
+
+    await expect(workbench.treeItem(view, run)).toHaveCount(1)
+    expect(await fileExists(join(workspace, resultPathOf(folderRun)))).toBe(true)
+  })
+
+  test("確認で削除すると、結果ファイルが消え、履歴の行も消える", async ({ workbench, workspace }) => {
+    const view = await workbench.openHistory()
+    await workbench.deleteReview(workbench.treeItem(view, run))
+
+    await expect(workbench.treeItem(view, run)).toHaveCount(0)
+    await expect.poll(() => fileExists(join(workspace, resultPathOf(folderRun)))).toBe(false)
   })
 })

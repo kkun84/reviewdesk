@@ -210,7 +210,8 @@ export const REQUIREMENTS = [
       { kind: "e2e", file: "e2e/history.spec.ts" },
       {
         kind: "unverified",
-        reason: "メニューに出ることだけを確かめている。削除の確認と、ごみ箱へ移す動作、エクスプローラーでの表示は操作していない"
+        reason:
+          "エクスプローラーで表示(run.reveal)は、OSのウィンドウを起動する操作を確かめていない。E2Eはメニューに出ることだけを確かめている"
       }
     ]
   },
@@ -329,17 +330,19 @@ export const REQUIREMENTS = [
     id: "NFR-PERF-LIMITS",
     category: "non-functional",
     statement: "大きなファイルと大量の指摘でも、結果の読み込みと表示を、決めた時間に収める",
-    verifications: [{ kind: "unverified", reason: "ファイルの大きさと指摘の数を増やして時間を測るテストは無い" }]
+    verifications: [{ kind: "test", file: "src/core/performance-contract.test.ts" }]
   },
   {
     id: "NFR-CONC-FILES",
     category: "non-functional",
     statement: "結果ファイルの監視と、返信の書き込みが同時に起きても、結果ファイルを壊さない",
     verifications: [
+      { kind: "test", file: "src/layers/node/file-store-concurrency.test.ts" },
+      { kind: "test", file: "src/services/result-file-concurrency.test.ts" },
       {
         kind: "unverified",
         reason:
-          "同時の書き換えと監視の競合を起こすテストは無い。書き出しスクリプトは一時ファイルを経て置くが、拡張機能はwriteFileでその場で書き換える。E2Eは1つずつ書いている"
+          "拡張機能のwriteFileによるその場の書き換えと、FileSystemWatcherの読み直しが、実際のエディタで競合する場合は確かめていない。E2Eは1つずつ書いている"
       }
     ]
   }

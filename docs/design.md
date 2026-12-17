@@ -249,6 +249,10 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 
 `services/run-lifecycle-contract.test.ts`は、`begin`、`check`、`finish`(`--partial`を含む)が作業フォルダと履歴フォルダに残すものを確かめる。`finish`が失敗しても作業フォルダは残り、履歴フォルダには結果ファイルも一時ファイルも残らない。成功すると結果ファイルがちょうど1件でき、作業フォルダは消える。ワークスペースの外を指すパスは、どの段階でも拒む。`services/review-board-contract.test.ts`は、Review Boardへの投稿が全件かどれも付けないかのどちらかで、作った下書きのレビューを残さないことを確かめる。
 
+`layers/node/file-store-concurrency.test.ts`と`services/result-file-concurrency.test.ts`は、実際のファイルシステムで結果ファイルの置き換えと読み込みを並行して動かし、結果ファイルの置き換えが常に1回分の完全な内容になることを確かめる。書き出しスクリプトの`FileStore`の`replace`は、置き換えごとに別の名前の一時ファイルへ書いてから名前を変え、同じ結果ファイルへの置き換えは順に行う。一時ファイルの名前が固定で置き換えが重なると、名前の変更が衝突して失敗するためである(WindowsではEPERMになる)。返信が重なった時に、読み込んでから書く間に他の返信を上書きして失う可能性は残り、テストは失われる返信があっても結果ファイルが壊れないことと、返信を1つずつ続ける時と同じ返信の取り込みが重なる時に全ての返信が残ることを確かめる。拡張機能の`writeFile`によるその場の書き換えと`FileSystemWatcher`の競合は、実際のエディタでは確かめていない。
+
+`core/performance-contract.test.ts`は、5ファイル計25,000行と200件の指摘を、結果ファイルへの書き出しと読み込み、今のファイルとの行の対応づけ、概要の集計、表とCSVの出力まで通し、結果が欠けないことと、全体が5秒に収まることを確かめる。手元では約40ミリ秒で終わるので、上限は共有ランナーでも確実に収まる値にしてあり、処理が桁違いに遅くなった時だけ落ちる。
+
 単体テストと結合テストは、どちらも1つのプロセスで完結するので、`pnpm test`でまとめて実行する。テストファイルは対象の隣に`*.test.ts`として置く。E2Eは`pnpm test:e2e`で分けて実行する。
 
 ### TanStack Oracles
@@ -285,6 +289,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 - `ELECTRON_RUN_AS_NODE`を外してから起動する。他のツールがこれを設定していると、VS CodeがNode.jsとして起動してしまう
 - 他の拡張は無効にする
 - ロケーターはroleとラベルで書き、VS Codeの画面の操作は`e2e/pages`にまとめる
+- 確認ダイアログを操作するテストは、設定`window.dialogStyle`を`custom`にして、画面の中のダイアログとして操作する。ごみ箱へ移せない環境(ヘッドレスのLinuxなど)では、確認が「Delete Permanently」に続くので、`e2e/pages`の`deleteReview`が、行が消えるか2つ目の確認が出るかを待って答える
 
 VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそれを使い、無ければ`@vscode/test-electron`で最新の安定版をダウンロードする。
 
