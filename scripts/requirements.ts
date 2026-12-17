@@ -183,7 +183,7 @@ export const REQUIREMENTS = [
   {
     id: "FUNC-WORKSPACE-FILE",
     category: "functional",
-    statement: "指摘があるファイルの、ワークスペースの今のファイルを、ずれた先の行で開く",
+    statement: "指摘があるファイルの、ワークスペース内の現在のファイルを、指摘のずれた先の行で開く",
     useCases: ["workspace-file.open"],
     verifications: [
       { kind: "e2e", file: "e2e/outdated.spec.ts" },
@@ -218,7 +218,7 @@ export const REQUIREMENTS = [
   {
     id: "FUNC-FIX-APPLY",
     category: "functional",
-    statement: "指摘の修正案を、今のファイルの指摘の行に、保存せずに当てる",
+    statement: "指摘の修正案を、今のファイルの指摘の行に、保存せずに適用する",
     useCases: ["fix.apply"],
     verifications: [
       { kind: "e2e", file: "e2e/fix.spec.ts" },
@@ -228,7 +228,7 @@ export const REQUIREMENTS = [
   {
     id: "FUNC-SETTINGS",
     category: "functional",
-    statement: "この拡張の設定だけを、履歴ビューから開く",
+    statement: "この拡張機能の設定だけを、履歴ビューから開く",
     useCases: ["settings.open"],
     verifications: [{ kind: "e2e", file: "e2e/history.spec.ts" }]
   },
@@ -283,7 +283,7 @@ export const REQUIREMENTS = [
   {
     id: "NFR-L10N-PALETTE",
     category: "non-functional",
-    statement: "拡張のコマンドをコマンドパレットに一切出さず、キーボードショートカットも割り当てない",
+    statement: "拡張機能のコマンドをコマンドパレットに一切出さず、キーボードショートカットも割り当てない",
     verifications: [{ kind: "test", file: "scripts/command-palette.test.ts" }]
   },
   {

@@ -189,9 +189,9 @@ describe("responseErrorMessage", () => {
       "エージェントの返信では、状態をnot_plannedにできません。予定なしとしてクローズすると決めるのは利用者だけです",
       "状態を変えない返信の文が空です",
       "予定なしとしてクローズする理由が空です",
-      "状態がopenの指摘の状態は、completed、not_plannedにだけ変えられます",
-      "状態がcompletedの指摘の状態は、openにだけ変えられます",
-      "状態がnot_plannedの指摘の状態は、openにだけ変えられます"
+      "状態がopenの指摘は、completed、not_plannedにだけ変えられます",
+      "状態がcompletedの指摘は、openにだけ変えられます",
+      "状態がnot_plannedの指摘は、openにだけ変えられます"
     ])
   })
 })

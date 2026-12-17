@@ -164,7 +164,7 @@ export const commentTargets = (
   files: ReadonlyArray<ReviewBoardFile>
 ): Planned<ReadonlyArray<CommentTarget>> => {
   if (run.kind !== "diff") {
-    return { ok: false, errors: ["差分のレビューの結果ではありません。Review Boardには、差分のレビューの結果だけを投稿できます"] }
+    return { ok: false, errors: ["差分のレビュー結果ではありません。Review Boardには差分のレビュー結果だけを投稿できます"] }
   }
 
   const byPath = new Map(

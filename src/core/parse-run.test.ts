@@ -13,7 +13,7 @@ oracleProperty(
     law: {
       statement: "実行を結果ファイルに書いて読むと、元の実行と同じになる",
       authority: "docs/review-run-format.md「結果ファイルの例」と「各項目」",
-      limits: "この拡張が書いた形のSARIFだけを確かめる"
+      limits: "この拡張機能が書いた形のSARIFだけを確かめる"
     },
     owns: ["src/core/review-run.ts#renderSarif", "src/core/parse-run.ts#parseSarif"],
     histories: {

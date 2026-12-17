@@ -175,7 +175,7 @@ const reachable = (state: FindingState): string =>
     })
     .join("、")
 
-const transitionMessage = ({ from }: InvalidTransition): string => `状態が${from}の指摘の状態は、${reachable(from)}にだけ変えられます`
+const transitionMessage = ({ from }: InvalidTransition): string => `状態が${from}の指摘は、${reachable(from)}にだけ変えられます`
 
 export const responseErrorMessage = (error: ResponseError): string => {
   if (error.kind === "InvalidTime") return `${UTC_DATE_TIME_EXPECTED}(${error.time})`

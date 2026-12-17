@@ -41,7 +41,7 @@ const explain = Match.type<CommandFailure>().pipe(
       error.notPlanned ? "--messageに予定なしとしてクローズする理由を書いてください" : "--messageに返信の文を書いてください",
     ReviewBoardRequestFailed: (error) => `Review Boardへの${error.request}が失敗しました: ${error.detail}`,
     DraftReviewExists: (error) =>
-      `レビュー依頼${error.reviewRequest}に、APIトークンのユーザーの下書きのレビューがあるので、投稿しませんでした。下書きを公開するか破棄してから、もう一度実行してください`,
+      `レビュー依頼${error.reviewRequest}に、APIトークンのユーザーによる下書きレビューがあるため、投稿しませんでした。下書きを公開するか破棄してから、もう一度実行してください`,
     NotPostable: (error) => ["Review Boardに投稿できないため、処理を中断しました:", ...error.errors].join("\n"),
     MissingApiToken: (error) => `環境変数${error.variable}に、Review BoardのAPIトークンを設定してください`
   })
