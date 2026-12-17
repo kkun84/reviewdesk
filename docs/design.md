@@ -130,7 +130,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 
 ### Review Boardへの投稿
 
-- SVNで開発する人も、GitHubのプルリクエストと同じ形で指摘を受け取れるようにする。Review BoardはSVNを扱え、MITライセンスで商用でも無料である。サーバーは利用者の所にあるものを使い、このリポジトリでは用意しない。reviewdogはReview Boardに投稿できないので、書き出しスクリプトの`review-board`で、Review BoardのWeb APIを直に呼ぶ
+- SVNのリポジトリでも、GitHubのプルリクエストと同じ形で指摘を受け取れるようにする。Review BoardはSVNを扱え、MITライセンスである。サーバーは利用者の所にあるものを使い、このリポジトリでは用意しない。reviewdogはReview Boardに投稿できないので、書き出しスクリプトの`review-board`で、Review BoardのWeb APIを直に呼ぶ
 - GitHubと同じく、変更された行の指摘だけをその行に付ける。差分のレビューの指摘は、`finish`の検査で変更された行にだけ付いているので、そのまま付ける
 - 投稿先は、レビュー依頼の最新の差分のリビジョンである。結果ファイルのパスは、ファイルの差分の`dest_file`から、差分の`basedir`(SVNならリポジトリの中の`/trunk`のような場所、Gitなら空)を除いたものと突き合わせる
 - 差分のコメントの`first_line`は、ファイルの行番号ではなく、Review Boardの差分ビューアーの行の番号である。RBToolsの`rbt add-diff-comment`も、この番号を受け取ってそのまま送る。そこで、ファイルの差分を`application/vnd.reviewboard.org.diff.data+json`で読み、変更後のファイルの行番号から差分ビューアーの行の番号に直す。範囲の指摘は、最初の行から最後の行までの差分ビューアーの行の数を`num_lines`にする。間に削除された行があれば、その行も数に入る
