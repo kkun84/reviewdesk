@@ -383,7 +383,7 @@ const checkSuppressions = (json: JsonObject, path: string, reason: string | unde
 
     return suppressions.length === 1 && suppressions[0] === reason
       ? Result.void
-      : fail(`${path}.suppressions`, "最後に予定なしとしてクローズした返信の理由を持つ抑制が1つではありません")
+      : fail(`${path}.suppressions`, "最後に予定なしとしてクローズした返信の理由と一致する抑制要素が1件ではありません")
   })
 
 const single = (value: unknown, path: string): Read<unknown> =>
@@ -520,7 +520,7 @@ const readPair = (artifacts: Artifacts, entry: Entry, at: number): Read<Readonly
     const before = entry.previous === undefined ? null : (yield* snapshotAt(artifacts, entry.previous.index, `${previousPath}.index`)).index
     const pair = diffPair(statusOf(role, entry.previous), before, after.index)
 
-    return pair === undefined ? yield* fail(previousPath, `${role}なのにありません`) : [pair]
+    return pair === undefined ? yield* fail(previousPath, `${role}ですが、変更前のファイルの情報がありません`) : [pair]
   })
 
 const readChange = (entry: Entry, at: number): Read<ReadonlyArray<DiffChange>> => {
@@ -529,7 +529,7 @@ const readChange = (entry: Entry, at: number): Read<ReadonlyArray<DiffChange>> =
   if (entry.side === "before") {
     return entry.roles.includes("deleted")
       ? Result.succeed([{ status: "deleted", before: entry.path, after: null }])
-      : fail(`${RUN}.artifacts[${at}].roles`, "変更前のファイルなのにdeletedがありません")
+      : fail(`${RUN}.artifacts[${at}].roles`, "変更前のファイルですが、deletedがありません")
   }
 
   const role = CHANGE_ROLES.find((candidate) => entry.roles.includes(candidate))
@@ -541,7 +541,7 @@ const readChange = (entry: Entry, at: number): Read<ReadonlyArray<DiffChange>> =
   const change = diffPair(statusOf(role, entry.previous), entry.previous?.path ?? null, entry.path)
 
   return change === undefined
-    ? fail(`${RUN}.artifacts[${at}].properties.reviewRun.previous`, `${role}なのにありません`)
+    ? fail(`${RUN}.artifacts[${at}].properties.reviewRun.previous`, `${role}ですが、変更前のファイルの情報がありません`)
     : Result.succeed([change])
 }
 

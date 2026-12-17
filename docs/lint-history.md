@@ -9,9 +9,9 @@
 - [errors-as-values](../scripts/lint/errors-as-values/README.md)
 - [require-catch-binding](../scripts/lint/require-catch-binding/README.md)
 
-設定を変えるときは、ここに理由を書き足します。lintに掛かる書き方を別の書き方で避けるのではなく、設定を変えるべきかをここで判断します。
+設定を変える時は、ここに理由を書き足します。lintに掛かる書き方を別の書き方で避けるのではなく、設定を変えるべきかをここで判断します。
 
-## oxlint（[.oxlintrc.json](../.oxlintrc.json)）
+## oxlint([.oxlintrc.json](../.oxlintrc.json))
 
 ### `typescript/prefer-readonly-parameter-types`: off
 
@@ -39,11 +39,11 @@ Effectのタグ付きの型は`_tag`で判別するので、この名前は避�
 
 `no-restricted-globals`で`fetch`、`XMLHttpRequest`、`WebSocket`、`EventSource`を、fallowの`architecture.rules.json`(ARCH-NETWORK-001)で`node:http`などの通信のモジュールを、`node/no-process-env`で`process.env`を、`node/no-sync`で`readFileSync`などを、`src`で禁じます。この拡張機能は外と通信せず、設定はVS Codeの設定から、ファイルは`FileStore`から非同期に読みます。エージェントが手近な書き方で、この設計を迂回しないようにしました。
 
-例外は、スキルの書き出しスクリプトの`review-board`が、Review BoardのWeb APIを呼ぶことだけです。Effectの`effect/http`は、ARCH-NETWORK-002で`src/layers/node/review-board.ts`の外では禁じ、サービスは`ReviewBoardApi`のポートを通します。`effect/http`は`fetch`を内部で呼ぶので、`no-restricted-globals`では止まりません。APIトークンは、`process.env`ではなくEffectの`Config`で読みます。`scripts`と`e2e`は、手元とCIで動く道具なので掛けません。`globalThis.fetch`や`const { env } = process`のように、名前を直に書かない形は止まりません。
+例外は、スキルの書き出しスクリプトの`review-board`が、Review BoardのWeb APIを呼ぶことだけです。Effectの`effect/http`は、ARCH-NETWORK-002で`src/layers/node/review-board.ts`の外では禁じ、サービスは`ReviewBoardApi`のポートを通します。`effect/http`は`fetch`を内部で呼ぶので、`no-restricted-globals`では止まりません。APIトークンは、`process.env`ではなくEffectの`Config`で読みます。`scripts`と`e2e`は、手元とCIで動くツールなので掛けません。`globalThis.fetch`や`const { env } = process`のように、名前を直に書かない形は止まりません。
 
 ### 抜け道と書き方の規則
 
-`typescript/no-explicit-any`、`no-empty`、`typescript/no-empty-function`、`complexity`(上限15)、`unicorn/filename-case`(ケバブケース)、`import/no-default-export`を有効にしました。`vitest.config.ts`、`playwright.config.ts`、Playwrightの`globalSetup`は、道具が既定のexportを求めるので、名指しで`import/no-default-export`から外します。`new Function`は、既存の`typescript/no-implied-eval`が止めるので、`no-new-func`は足していません。
+`typescript/no-explicit-any`、`no-empty`、`typescript/no-empty-function`、`complexity`(上限15)、`unicorn/filename-case`(ケバブケース)、`import/no-default-export`を有効にしました。`vitest.config.ts`、`playwright.config.ts`、Playwrightの`globalSetup`は、ツールが既定のexportを求めるので、名指しで`import/no-default-export`から外します。`new Function`は、既存の`typescript/no-implied-eval`が止めるので、`no-new-func`は足していません。
 
 次の規則は入れていません。
 
@@ -107,7 +107,7 @@ Review BoardのWeb APIの応答を読む`src/core/review-board.ts`も、同じ�
 
 上流との差分を比べられるよう、写したanti-slopは書き換えません。このリポジトリの書き方で検査すると直すことになるので、oxlintでは検査しません。同じ理由で、oxfmtとfallowの`ignorePatterns`と、`scripts/lint/`の検査(ja-space、no-suppress、no-commentsなど)の対象からも外しています。
 
-## fallow（[.fallowrc.json](../.fallowrc.json)）
+## fallow([.fallowrc.json](../.fallowrc.json))
 
 ### `ignorePatterns`: `examples/**`
 
@@ -131,17 +131,17 @@ oxlintの`ignorePatterns`の`examples`と同じ理由です。サンプルはど
 
 スキルの書き出しスクリプトは、`layers/node`の`FileStore`と引数の解析を通って動きます。作業ディレクトリの外を指すパスの拒否、シンボリックリンクの扱い、引数の誤りをJSONで返すことは、実際のファイルシステムとこの層の組み合わせでしか確かめられません。テストは対象の隣に置くので、`src/layers/node`のテストが同じ層を読めるようにしました。`layers-vscode`は本物のVS Codeが要るので、引き続きE2Eで確かめます。
 
-同じ理由で、HTMLのビューアーの`layers-web`も単体テストから読めるようにしました。`effect/ui`の`HtmlScene`は、ブラウザーを使わずに画面の操作と表示を確かめられます。
+同じ理由で、HTMLのビューアの`layers-web`も単体テストから読めるようにしました。`effect/ui`の`HtmlScene`は、ブラウザを使わずに画面の操作と表示を確かめられます。
 
 ## 型検査
 
-型検査は`tsc`ではなく`@effect/tsgo`で行います。`tsc`はEffectの診断（エラー型にbrandが無い、など）を出さないので、`tsc`が通っても`pnpm typecheck`で落ちることがあります。
+型検査は`tsc`ではなく`@effect/tsgo`で行います。`tsc`はEffectの診断(エラー型にbrandが無い、など)を出さないので、`tsc`が通っても`pnpm typecheck`で落ちることがあります。
 
 ### 既定で無効なEffectの診断を有効にする
 
 [tsconfig.base.json](../tsconfig.base.json)の`diagnosticSeverity`で、既定で無効な診断のうち、次のものを有効にしています。
 
-- `deterministicKeys`: サービスの識別子を、ファイルの場所とクラス名から決まる名前にそろえる
+- `deterministicKeys`: サービスの識別子を、ファイルの場所とクラス名から決まる名前に揃える
 - `globalDateInEffect`: Effectの中では、日時を`new Date`ではなく`DateTime`で扱う
 - `anyUnknownInErrorContext`、`effectTryWithoutCatch`、`strictBooleanExpressions`、`unsafeEffectTypeAssertion`など: 違反を止めるために有効にしています
 
@@ -155,25 +155,25 @@ oxlintの`ignorePatterns`の`examples`と同じ理由です。サンプルはど
 
 ### `src/layers/web`で`apiStabilityLeak`を無効にする
 
-この診断は、安定していないAPIの型を公開する関数や値を報告します。HTMLのビューアーは`effect/ui`で書いており、`effect/ui`はすべてが安定していないAPIなので、部品を書き出すたびに報告されます。ビューアーの層の外へは出ないので、`src/layers/web`でだけ無効にしました。
+この診断は、安定していないAPIの型を公開する関数や値を報告します。HTMLのビューアは`effect/ui`で書いており、`effect/ui`は全てが安定していないAPIなので、部品を書き出すたびに報告されます。ビューアの層の外へは出ないので、`src/layers/web`でだけ無効にしました。
 
 ### DOMの型を使うコードを`tsconfig.web.json`で検査する
 
-HTMLのビューアーはブラウザーで動くので、DOMの型が要ります。1つの設定の`lib`にDOMを足すと、拡張機能やスキルの書き出しスクリプトのコードからも`document`などの型が見え、Node.jsで動くコードがブラウザーのAPIを使っても型の検査で止まりません。そこで、TypeScriptのプロジェクト参照で設定を分けました。Viteの雛形と同じ形です。
+HTMLのビューアはブラウザで動くので、DOMの型が要ります。1つの設定の`lib`にDOMを足すと、拡張機能やスキルの書き出しスクリプトのコードからも`document`などの型が見え、Node.jsで動くコードがブラウザのAPIを使っても型の検査で止まりません。そこで、TypeScriptのプロジェクト参照で設定を分けました。Viteの雛形と同じ形です。
 
 - `tsconfig.json`: ファイルを持たず、次の2つを参照するだけ
 - `tsconfig.node.json`: Node.jsで動くコード、テスト、スクリプト。DOMを含めない
 - `tsconfig.web.json`: `src/layers/web`と`src/entrypoints/web`。DOMを含め、Node.jsの型を含めない
 - `tsconfig.base.json`: 2つが共有するコンパイラーの設定と、Effectの診断の設定
 
-`src/core`は、`tsconfig.node.json`では`include`から、`tsconfig.web.json`ではビューアーの`import`から読まれ、両方の設定で検査されます。`src/core`でDOMを使えば`tsconfig.node.json`の検査で、Node.jsの型を使えば`tsconfig.web.json`の検査で止まります。
+`src/core`は、`tsconfig.node.json`では`include`から、`tsconfig.web.json`ではビューアの`import`から読まれ、両方の設定で検査されます。`src/core`でDOMを使えば`tsconfig.node.json`の検査で、Node.jsの型を使えば`tsconfig.web.json`の検査で止まります。
 
 `tsconfig.node.json`と`tsconfig.web.json`は互いを参照しません。参照される側のプロジェクトのファイルは、参照する側のプログラムでは型の検査が行われないためです。以前、ルートの`tsconfig.json`をNode.jsのコードの設定にして`tsconfig.web.json`を参照し、`tsconfig.web.json`の`include`に`src/core`を書いていた時は、`src/core`がDOMを含む設定でしか検査されず、ミューテーションテストの型検査も`src/core`のミュータントの型の誤りを見つけられませんでした。
 
 `pnpm typecheck`は`tsgo -b`で両方を検査します。oxlintの型を使う規則も、参照をたどって各ファイルの設定を使います。ミューテーションテストの`@mizchi/mutator`は、`mutator.config.json`の`typecheckTsconfig`で`tsconfig.node.json`を使ってミュータントを型検査します。変異させる`src/core`と`src/services`が、どちらもこの設定のファイルだからです。
 
-## アーキテクチャの規則（[architecture.rules.json](../architecture.rules.json)）
+## アーキテクチャの規則([architecture.rules.json](../architecture.rules.json))
 
-`ARCH-LAYER-003`は、HTMLのビューアー(`src/layers/web`と`src/entrypoints/web`)から、VS CodeとNode.jsの組み込みモジュールを使うことを禁じます。ブラウザーで動くコードなので、ビルドしてから動かないと分かるのでは遅いためです。
+`ARCH-LAYER-003`は、HTMLのビューア(`src/layers/web`と`src/entrypoints/web`)から、VS CodeとNode.jsの組み込みモジュールを使うことを禁じます。ブラウザで動くコードなので、ビルドしてから動かないと分かるのでは遅いためです。
 
 `ARCH-EXTERNAL-001`は`src/core`から外部パッケージを使うことを禁じます。`src/core`のテストはvitestを使うので、テストファイルは除外しました。

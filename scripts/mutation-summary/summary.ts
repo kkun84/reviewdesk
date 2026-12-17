@@ -91,7 +91,7 @@ const tableOf = (rows: ReadonlyArray<Row>): ReadonlyArray<string> =>
         ...rows.map(({ cells }) => `| ${cells.join(" | ")} |`)
       ]
 
-const notesOf = (notes: ReadonlyArray<string>): ReadonlyArray<string> => (notes.length === 0 ? [] : ["", "ほかの知らせ:", "", ...notes])
+const notesOf = (notes: ReadonlyArray<string>): ReadonlyArray<string> => (notes.length === 0 ? [] : ["", "他の知らせ:", "", ...notes])
 
 export const formatSummary = (report: Report, { blobBase }: { readonly blobBase?: string } = {}): string => {
   const located = new Map(

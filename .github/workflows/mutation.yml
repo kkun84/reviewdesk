@@ -3,7 +3,7 @@
 # どちらも指標で、検出できなかったミュータントやgapがあっても失敗にしない。
 # 全件の実行は時間がかかるので、PRでは動かさず、1日1回と手動で動かし、スコアと検出できなかったミュータントをジョブの概要に書く。
 # PRでは、ci.ymlが変更した行だけを動かす。
-# 全件の結果(.mutator)をActionsのキャッシュに残し、PRの変異テストが判定を使い回せるようにする。
+# 全件の結果(.mutator)をActionsのキャッシュに残し、PRのミューテーションテストが判定を使い回せるようにする。
 #
 # Actionsはタグではなくコミットのハッシュで固定する。更新はDependabotが行う。
 name: Mutation
@@ -40,7 +40,7 @@ jobs:
         run: |
           pnpm mutation --concurrency "$(nproc)" | tee "$RUNNER_TEMP/mutation.txt"
           {
-            echo "### ミューテーションテスト（全件）"
+            echo "### ミューテーションテスト(全件)"
             echo '```text'
             grep -E '^(mutants|Killed|score)' "$RUNNER_TEMP/mutation.txt" || true
             echo '```'

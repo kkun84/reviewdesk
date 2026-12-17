@@ -58,7 +58,7 @@ describe("CHANGELOG.mdを読む", () => {
     ["2行にまたがる項目", changelog("## [Unreleased]", "### Added", "- 足した", "  続き"), "1行の項目だけ"],
     ["空の項目", changelog("## [Unreleased]", "### Added", "- "), "空の項目"],
     ["項目の無い種類", changelog("## [Unreleased]", "### Added"), "「### Added」に項目がありません"]
-  ])("%sと、問題として返す", (_name, text, problem) => {
+  ])("CHANGELOGに問題がある場合(%s)は、問題として返す", (_name, text, problem) => {
     expect(parseChangelog(text).problems.join("\n")).toContain(problem)
   })
 })

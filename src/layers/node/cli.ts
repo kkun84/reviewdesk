@@ -50,7 +50,7 @@ export const main = (argv: ReadonlyArray<string>, cwd: string, version: string):
     return usage(error instanceof Error ? error.message : String(error))
   }
 
-  if (!isCliCommand(command)) return usage(`知らないコマンドです: ${command ?? "(なし)"}`)
+  if (!isCliCommand(command)) return usage(`不明なコマンドです: ${command ?? "(なし)"}`)
 
   return RUN_COMMAND[command]({ parsed, layer: nodeFileStoreLayer(cwd), cwd, version })
 }

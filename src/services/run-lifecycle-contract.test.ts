@@ -235,8 +235,8 @@ describe("実行ライフサイクルの契約: ワークスペースの外を�
   ]
 
   it.effect.each(
-    STAGES.flatMap(([stage, run]) => OUTSIDE_WORK.map((outside) => [`${stage}は、${outside.label}なら拒み`, { run, ...outside }] as const))
-  )("%sは、履歴フォルダと作業フォルダ以外に何も書かない", ([, { run, subject, work }]) =>
+    STAGES.flatMap(([stage, run]) => OUTSIDE_WORK.map((outside) => [`${stage}は、${outside.label}なら拒む`, { run, ...outside }] as const))
+  )("%s。履歴フォルダと作業フォルダ以外に何も書かない", ([, { run, subject, work }]) =>
     Effect.gen(function* () {
       yield* start(subject)
       yield* writeWork(work)

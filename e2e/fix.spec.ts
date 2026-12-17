@@ -44,7 +44,7 @@ test("「Apply Suggested Change」で今のファイルの指摘の行を置き�
   expect(await readFile(join(workspace, "src/main.c"), "utf8")).toBe(SOURCE)
 })
 
-test("指摘の行がレビューの後に変わっていれば、修正案を当てるボタンを出さない", async ({ workbench, workspace }) => {
+test("指摘の行がレビューの後に変わっていれば、修正案を適用するボタンを出さない", async ({ workbench, workspace }) => {
   const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
   await expect(thread.getByRole("button", { name: "Apply Suggested Change" })).toBeVisible()
 

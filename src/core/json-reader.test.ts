@@ -36,7 +36,7 @@ describe("json-reader", () => {
   })
 
   it("日時はSARIFの日時の形(UTCのISO 8601)だけを受け取る", () => {
-    const expected = "t: UTCの日時(2026-12-13T07:35:03.000Z の形)ではありません"
+    const expected = "t: UTCの日時(2026-12-13T07:35:03.000Zの形)ではありません"
     expect(["2026-12-13T07:35:03Z", "2026-12-13T07:35:03.000Z"].map((text) => utcDateTime(text, "t"))).toStrictEqual([
       Result.succeed("2026-12-13T07:35:03Z"),
       Result.succeed("2026-12-13T07:35:03.000Z")

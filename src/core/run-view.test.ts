@@ -204,7 +204,7 @@ describe("placeFindings", () => {
     ])
   })
 
-  it("ほかのファイルの指摘は含めない", () => {
+  it("他のファイルの指摘は含めない", () => {
     expect(placeFindings(sampleRun, 1)).toStrictEqual([])
   })
 })

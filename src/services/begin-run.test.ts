@@ -104,7 +104,7 @@ describe("beginRun", () => {
   )
 })
 
-describe("beginRun の実行ID", () => {
+describe("beginRunの実行ID", () => {
   it.effect("同じ秒の実行IDが既にあれば、別の乱数で作り直す", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(START)
@@ -123,7 +123,7 @@ describe("beginRun の実行ID", () => {
   )
 })
 
-describe("beginRun の観点とパスの検証", () => {
+describe("beginRunの観点とパスの検証", () => {
   it.effect("通常のファイルでないもの(リンクなど)と、名前に\\を含むファイルを、観点にしない", () =>
     Effect.gen(function* () {
       const result = yield* beginRun(options({}))
@@ -183,7 +183,7 @@ const runOf = (attempt: number): string => `20261211-171300-${(2 * attempt * 256
 const occupied = (count: number): TestOptions["files"] =>
   Object.fromEntries(Array.from({ length: count }, (_, attempt) => [`.review-history/${runOf(attempt)}.swarm-review.sarif`, "{}"]))
 
-describe("beginRun の実行IDの作り直し", () => {
+describe("beginRunの実行IDの作り直し", () => {
   it.effect("実行IDは16回まで作り直し、16回とも埋まっていればあきらめる", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(START)
@@ -196,7 +196,7 @@ describe("beginRun の実行IDの作り直し", () => {
   )
 })
 
-describe("beginRun の観点ファイル", () => {
+describe("beginRunの観点ファイル", () => {
   it.effect("指摘ファイルの名前が重なる観点を拒む", () =>
     Effect.gen(function* () {
       const conflict = yield* Effect.exit(beginRun(options({ criteriaFolder: "dup" })))

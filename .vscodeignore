@@ -1,5 +1,5 @@
 # いったん全部を除外し、配布に要るものだけを戻す。
-# 戻したもの以外が入らないことは scripts/check-vsix.ts が検査する。
+# 戻したもの以外が入らないことはscripts/check-vsix.tsが検査する。
 **
 !dist/extension.js
 !skills/swarm-review/SKILL.md

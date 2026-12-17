@@ -137,7 +137,7 @@ describe("addReply", () => {
     expect(resultsOf(added(text, findingGuid(1), completing))).toEqual([resultsOf(text)[0], expect.anything(), resultsOf(text)[2]])
   })
 
-  it("指摘のほかの独自の項目と、2つ目の実行を残す", () => {
+  it("指摘の他の独自の項目と、2つ目の実行を残す", () => {
     const extended = edit(sample, ({ log, run, results }) => ({
       ...log,
       runs: [
@@ -181,7 +181,7 @@ describe("addReply", () => {
   })
 })
 
-describe("addReply の書かない返信", () => {
+describe("addReplyの書かない返信", () => {
   const sample = renderSarif(sampleRun)
   const guid = findingGuid(0)
 
@@ -364,7 +364,7 @@ describe("findingViews", () => {
       findings: [finding("error")]
     })
 
-  it("差分のレビューで変更後が作業ツリーなら、作業ツリーの根から辿ったワークスペースのファイルを示す", () => {
+  it("差分のレビューで変更後が作業ツリーなら、作業ツリーのルートから辿ったワークスペースのファイルを示す", () => {
     const [view] = findingViews(read(renderSarif(diffRun(false))))
 
     expect([view?.file, view?.workspaceFile]).toStrictEqual(["src/app/main.c", "packages/app/src/app/main.c"])
@@ -392,7 +392,7 @@ describe("findingViews", () => {
   })
 })
 
-describe("findingViews の修正案", () => {
+describe("findingViewsの修正案", () => {
   it("修正案のある指摘は修正案も示す", () => {
     const fixed = toRun({
       kind: "paths",

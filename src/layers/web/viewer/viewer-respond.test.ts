@@ -19,12 +19,12 @@ import { CopyTarget, CopyText, ExpireCopyNotice, StampReply, ViewerMessage } fro
 
 const guid = findingGuid(0)
 const time = "2026-12-13T01:00:00.000Z"
-const needName = text("返信するには、名前を入れてください。 名前を入れる")
-const needReason = text("「予定なしとしてクローズ」には、理由を書きます。")
+const needName = text("返信するには名前を入力してください。 名前を入力")
+const needReason = text("「予定なしとしてクローズ」する場合は理由を入力してください。")
 const notSaved = text("返信はこのページの中だけにあります。レビュー結果をコピーして持ち帰ってください。")
 
 describe("Viewerで指摘に対応する", () => {
-  it.effect("名前を入れるまでは返信も状態の変更もできず、予定なしとしてクローズする時は理由を書くまで押せない", () =>
+  it.effect("名前を入力するまでは返信も状態の変更もできず、予定なしとしてクローズする時は理由を書くまで押せない", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
@@ -54,14 +54,14 @@ describe("Viewerで指摘に対応する", () => {
     })
   )
 
-  it.effect("名前が無い時の案内の「名前を入れる」で、名前の欄に移る", () =>
+  it.effect("名前が無い時の案内の「名前を入力」で、名前の欄に移る", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, sampleSarif)
         .click(show)
         .resolve(HtmlCommand.Focus, focused)
-        .click(button("名前を入れる"))
+        .click(button("名前を入力"))
         .expectExact(HtmlCommand.Focus)
         .resolve(HtmlCommand.Focus, focused)
 
@@ -71,7 +71,7 @@ describe("Viewerで指摘に対応する", () => {
 })
 
 describe("Viewerで指摘の状態を変える", () => {
-  it.effect("予定なしとしてクローズすると、理由が返信として残り、対応が要る指摘が減り、コピーするレビュー結果に入る", () =>
+  it.effect("予定なしとしてクローズすると、理由が返信として残り、要対応の指摘が減り、コピーするレビュー結果に入る", () =>
     Effect.gen(function* () {
       const reply = { time, author: { name: "suzuki", kind: "person" as const }, action: "dismiss" as const, text: "仕様どおり。" }
       const updated = Result.getOrThrow(addReply(sampleSarif, guid, reply)).text
@@ -80,7 +80,7 @@ describe("Viewerで指摘の状態を変える", () => {
       s.type(pasteBox, sampleSarif)
         .click(show)
         .resolve(HtmlCommand.Focus, focused)
-        .expect(text("対応が要る指摘1件"))
+        .expect(text("要対応の指摘1件"))
         .toExist()
         .expect(button("main.c 1 対応済み"))
         .toBeAbsent()
@@ -89,7 +89,7 @@ describe("Viewerで指摘の状態を変える", () => {
         .click(button("予定なしとしてクローズ"))
         .expectExact(StampReply.make({ guid, action: "dismiss" }))
         .resolve(StampReply, ViewerMessage.Stamped({ guid, action: "dismiss", time }))
-        .expect(text("対応が要る指摘0件"))
+        .expect(text("要対応の指摘0件"))
         .toExist()
         .expect(button("main.c 1 対応済み"))
         .toExist()
@@ -138,7 +138,7 @@ describe("Viewerで指摘の状態を変える", () => {
         .toExist()
         .expect(HtmlLocator.role("link", { name: "420行目 警告" }))
         .toExist()
-        .expect(text("対応が要る指摘1件"))
+        .expect(text("要対応の指摘1件"))
         .toExist()
     })
   )

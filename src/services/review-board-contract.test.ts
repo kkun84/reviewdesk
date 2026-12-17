@@ -111,13 +111,13 @@ const ABORTS = [
     writes: []
   },
   {
-    label: "2件目の指摘の行の内容が、差分ビューアーの行と食い違う",
+    label: "2件目の指摘の行の内容が、差分ビューアの行と食い違う",
     routes: { ...server, [`GET ${REQUEST}/diffs/1/files/7/`]: diffData(["int a;", "int B;", "int c;"]) },
     tag: "NotPostable",
     writes: []
   },
   {
-    label: "3件目の指摘の行が、差分ビューアーに無い",
+    label: "3件目の指摘の行が、差分ビューアに無い",
     routes: { ...server, [`GET ${REQUEST}/diffs/1/files/7/`]: diffData(["int a;", "int b;"]) },
     tag: "NotPostable",
     writes: []

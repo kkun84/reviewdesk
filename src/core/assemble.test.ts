@@ -283,7 +283,7 @@ describe("assemble", () => {
   })
 })
 
-describe("assemble の差分", () => {
+describe("assembleの差分", () => {
   it("差分のレビューでは、状態と組を結果に書く", () => {
     const subject: Subject = {
       kind: "diff",
