@@ -2,7 +2,7 @@ import { Context, Effect, Layer, Ref } from "effect"
 import { ReviewBoardApi, type ApiReply, type ApiRequest } from "../../services/ports.ts"
 
 export class SentRequests extends Context.Service<SentRequests, { readonly read: Effect.Effect<ReadonlyArray<ApiRequest>> }>()(
-  "swarm-review/layers/test/review-board/SentRequests"
+  "reviewdesk/layers/test/review-board/SentRequests"
 ) {}
 
 const NOT_FOUND: ApiReply = { status: 404, text: JSON.stringify({ stat: "fail", err: { code: 100, msg: "Object does not exist" } }) }

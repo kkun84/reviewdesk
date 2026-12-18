@@ -4,7 +4,7 @@ import { joinPath } from "../../../core/paths.ts"
 import { workspaceFileOf } from "../../../core/replies.ts"
 import { pairView } from "../../../core/run-view.ts"
 
-export const SCHEME = "swarm-review"
+export const SCHEME = "reviewdesk"
 
 type Segment = DiffSide | "files" | "criteria"
 

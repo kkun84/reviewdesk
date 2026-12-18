@@ -33,7 +33,7 @@ describe("Viewerで結果を読み込む", () => {
     })
   )
 
-  it.effect("swarm-reviewの結果でない貼り付けは、貼り付けた欄に理由を結び付けて出し、貼り付けた中身を残す", () =>
+  it.effect("Reviewdeskの結果でない貼り付けは、貼り付けた欄に理由を結び付けて出し、貼り付けた中身を残す", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
@@ -43,7 +43,7 @@ describe("Viewerで結果を読み込む", () => {
         .click(show)
         .resolve(HtmlCommand.Focus, focused)
         .expect(HtmlLocator.role("alert"))
-        .toHaveText(/^swarm-reviewの結果として読めません: /u)
+        .toHaveText(/^Reviewdeskの結果として読めません: /u)
         .expect(HtmlLocator.role("alert"))
         .toHaveAttribute("id", "paste-invalid")
         .expect(pasteBox)
@@ -75,7 +75,7 @@ describe("Viewerでクリップボードから読み込む", () => {
     })
   )
 
-  it.effect("クリップボードの中身がswarm-reviewの結果でなければ、読んだ中身を欄に残して理由を出す", () =>
+  it.effect("クリップボードの中身がReviewdeskの結果でなければ、読んだ中身を欄に残して理由を出す", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 

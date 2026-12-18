@@ -144,7 +144,7 @@ const manifest: Manifest = {
   historyFolder: ".review-history",
   criteriaFolder: "review-criteria",
   targets: [{ path: "src", directory: true }],
-  tool: { name: "swarm-review", version: "0.1.0" },
+  tool: { name: "reviewdesk", version: "0.1.0" },
   criteria: [{ id: "naming", shortDescription: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }]
 }
 

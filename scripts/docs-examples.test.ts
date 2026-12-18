@@ -40,7 +40,7 @@ const manifest = parseManifest(
     startTime: "2026-12-11T08:13:00.000Z",
     historyFolder: ".review-history",
     criteriaFolder: "review-criteria",
-    tool: { name: "swarm-review", version: "0.1.0" },
+    tool: { name: "reviewdesk", version: "0.1.0" },
     criteria: [CRITERION]
   })
 )
@@ -125,7 +125,7 @@ describe("文書の例", () => {
 
   it("SKILL.mdの変更の一覧の例を、finishが受け付ける", () => {
     expect(
-      parseDiffSpec(jsonBlockAfter("skills/swarm-review/SKILL.md", "`changesFile`に、次の形のJSONを書く"), "/tmp/swarm-review-1")
+      parseDiffSpec(jsonBlockAfter("skills/swarm-review/SKILL.md", "`changesFile`に、次の形のJSONを書く"), "/tmp/reviewdesk-1")
     ).toMatchObject({ ok: true })
   })
 })

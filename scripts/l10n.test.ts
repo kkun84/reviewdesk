@@ -60,7 +60,7 @@ describe("実行時の文言の翻訳", () => {
   const translated = Object.keys(readTexts("l10n/bundle.l10n.ja.json"))
 
   it("vscode.l10n.tの文言を読み取れる", () => {
-    expect(keys).toContain("Swarm Review")
+    expect(keys).toContain("Reviewdesk")
     expect(keys).toContain("Open/finding state")
   })
 

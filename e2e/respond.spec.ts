@@ -45,7 +45,7 @@ interface ElectronClipboard {
 
 const resultFile = async (workspace: string): Promise<string> => {
   const history = join(workspace, ".review-history")
-  const name = (await readdir(history)).find((file) => file.endsWith(".swarm-review.sarif")) ?? ""
+  const name = (await readdir(history)).find((file) => file.endsWith(".reviewdesk.sarif")) ?? ""
 
   return join(history, name)
 }
@@ -197,10 +197,10 @@ test.describe("結果ファイルを開いたまま返信する", () => {
     await expect(thread).toBeVisible()
     await runItem.hover()
     await runItem.getByRole("button", { name: "Reveal in Explorer" }).click()
-    const explorerRow = workbench.explorerRow(/\.swarm-review\.sarif$/u)
+    const explorerRow = workbench.explorerRow(/\.reviewdesk\.sarif$/u)
     await expect(explorerRow).toBeVisible()
 
-    await replyAndExpectNothingRemoved(workbench, thread, workbench.editorTab(/\.swarm-review\.sarif/u))
+    await replyAndExpectNothingRemoved(workbench, thread, workbench.editorTab(/\.reviewdesk\.sarif/u))
     await expect(explorerRow).toBeVisible()
   })
 
@@ -208,7 +208,7 @@ test.describe("結果ファイルを開いたまま返信する", () => {
     const view = await workbench.openHistory()
     const overview = await workbench.openRunOverview(view, /1 needs action · src · 1 finding in 1 file/u)
     await expect(overview.getByText("src/main.c")).toBeVisible()
-    const tab = workbench.editorTab(/\.swarm-review\.sarif/u)
+    const tab = workbench.editorTab(/\.reviewdesk\.sarif/u)
     await workbench.reopenActiveEditorWith("Text Editor")
     await expect(workbench.activeEditorText).toContainText('"version": "2.1.0"')
 

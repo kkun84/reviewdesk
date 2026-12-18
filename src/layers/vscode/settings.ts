@@ -7,12 +7,12 @@ import { DEFAULT_HISTORY_FOLDER, HistoryFolder } from "../../services/settings.t
 const decodeHistoryFolder = Schema.decodeUnknownResult(HistoryFolder)
 
 const configuredHistoryFolder = (folder: vscode.WorkspaceFolder): Result.Result<string, Schema.SchemaError> =>
-  decodeHistoryFolder(vscode.workspace.getConfiguration("swarmReview", folder.uri).get("historyFolder"))
+  decodeHistoryFolder(vscode.workspace.getConfiguration("reviewdesk", folder.uri).get("historyFolder"))
 
 export const historyFolderWarning = (): string =>
   (vscode.workspace.workspaceFolders ?? []).some((folder) => Result.isFailure(configuredHistoryFolder(folder)))
     ? vscode.l10n.t(
-        "The setting swarmReview.historyFolder is not a relative path inside the workspace folder, so {0} is used.",
+        "The setting reviewdesk.historyFolder is not a relative path inside the workspace folder, so {0} is used.",
         DEFAULT_HISTORY_FOLDER
       )
     : ""
@@ -26,7 +26,7 @@ export const settingsLayer = (folder: vscode.WorkspaceFolder): Layer.Layer<Setti
       const configured = configuredHistoryFolder(folder)
 
       if (Result.isFailure(configured)) {
-        yield* Effect.logWarning("swarmReview.historyFolder is invalid. Using the default.", folder.name, configured.failure.message)
+        yield* Effect.logWarning("reviewdesk.historyFolder is invalid. Using the default.", folder.name, configured.failure.message)
       }
 
       return { historyFolder: historyFolderOf(folder) }

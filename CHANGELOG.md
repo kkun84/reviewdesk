@@ -2,7 +2,7 @@
 
 この拡張機能の利用者に関わる変更を書きます。書き方は[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)に従います。変更の種類の見出しは英語のまま、項目を日本語で書きます。
 
-安定版はまだリリースしていません。mainに変更が入るたびに、[GitHubのReleases](https://github.com/kkun84/swarm-review/releases)にプレリリースを出し、`.vsix`と`swarm-review-viewer.html`を添付します。プレリリースの変更はUnreleasedの節に書きます。
+安定版はまだリリースしていません。mainに変更が入るたびに、[GitHubのReleases](https://github.com/kkun84/reviewdesk/releases)にプレリリースを出し、`.vsix`と`reviewdesk-viewer.html`を添付します。プレリリースの変更はUnreleasedの節に書きます。
 
 ## [Unreleased]
 
@@ -48,6 +48,7 @@
 
 ### Changed
 
+- **Breaking:** 拡張機能の名前をReviewdeskに変える。コマンドと設定の名前を`reviewdesk.*`(履歴フォルダは`reviewdesk.historyFolder`)、結果ファイルの拡張子を`.reviewdesk.sarif`、HTMLのビューアを`reviewdesk-viewer.html`、指摘に対応するスキルを`/reviewdesk-respond`、書き出しスクリプトを`scripts/reviewdesk.mjs`にする。レビューのスキル`/swarm-review`の名前は変えない([#113](https://github.com/kkun84/reviewdesk/pull/113))
 - 「レビュー履歴」ビューの一覧は、読み直しのボタンを押さなくても、履歴フォルダの結果ファイルが増えた、変わった、消えた時と、履歴フォルダができた、消えた時に自動で読み直す。読み直しのボタンは無くした。設定`files.watcherExclude`で履歴フォルダを除外していると、一覧は自動で変わらない([#63](https://github.com/kkun84/swarm-review/pull/63))
 - スナップショットのパスか作業ツリーのフォルダがワークスペースの外を指すレビュー結果(`../`を含むパスや絶対パス)を開かず、読み込めなかった実行として理由を出す([#79](https://github.com/kkun84/swarm-review/pull/79))
 - **Breaking:** 結果ファイルの名前を`YYYYMMDD-HHMMSS-<hex4>.swarm-review.sarif`に変え、履歴ビューでもファイルを直接開いた時でもレビューの概要がカスタムエディタで開くようにする。差分のレビューの概要からファイルを開いた時も差分ビューで開く([#80](https://github.com/kkun84/swarm-review/pull/80))
@@ -82,4 +83,4 @@
 - HTMLのビューアで、コードの文字がWindowsでビットマップの書体になるのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - 書き出しスクリプトの`reply`で、空白だけの文の返信と、空白だけの理由で予定なしとしてクローズする返信を書けたのを直す([#105](https://github.com/kkun84/swarm-review/pull/105))
 
-[Unreleased]: https://github.com/kkun84/swarm-review/commits/main/
+[Unreleased]: https://github.com/kkun84/reviewdesk/commits/main/

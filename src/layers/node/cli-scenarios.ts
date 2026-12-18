@@ -20,7 +20,7 @@ interface Workspace {
 const CRITERION = "---\nshortDescription: 命名\nfullDescription: 名前を見る。\n---\n# 命名\n"
 
 export const inWorkspace = async <A>(use: (workspace: Workspace) => Promise<A>): Promise<A> => {
-  const root = await mkdtemp(join(tmpdir(), "swarm-review-cli-"))
+  const root = await mkdtemp(join(tmpdir(), "reviewdesk-cli-"))
 
   const write = async (files: Readonly<Record<string, string | Uint8Array>>): Promise<void> => {
     await Promise.all(
@@ -40,7 +40,7 @@ export const inWorkspace = async <A>(use: (workspace: Workspace) => Promise<A>):
   }
 }
 
-export const HISTORY = ".review-history/20261213-073503-e688.swarm-review.sarif"
+export const HISTORY = ".review-history/20261213-073503-e688.reviewdesk.sarif"
 
 export const SERVER = "https://rb.example.com"
 
@@ -57,7 +57,7 @@ const WARNING: Finding = {
 }
 
 const diffRun: ReviewRun = {
-  tool: { name: "swarm-review", version: "0.1.0" },
+  tool: { name: "reviewdesk", version: "0.1.0" },
   criteriaFolder: "review-criteria",
   startTime: "2026-12-13T07:35:03.000Z",
   endTime: "2026-12-13T07:40:00.000Z",

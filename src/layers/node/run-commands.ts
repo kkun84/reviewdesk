@@ -42,7 +42,7 @@ export const begin = (
     subject: values.diff ? { kind: "diff" } : { kind: "paths", targets: positionals.map((path) => fromCwd(cwd, path)) },
     criteriaFolder: values.criteria,
     historyFolder: values.history,
-    tool: { name: "swarm-review", version }
+    tool: { name: "reviewdesk", version }
   })
 
   return run(effect, layer, ({ workDirectory, manifest }) => {

@@ -211,10 +211,10 @@ describe("placeFindings", () => {
 
 describe("resultId", () => {
   it.each([
-    [".review-history/20261211-171300-0001.swarm-review.sarif", "20261211-171300-0001"],
-    ["pr-42.swarm-review.sarif", "pr-42"],
+    [".review-history/20261211-171300-0001.reviewdesk.sarif", "20261211-171300-0001"],
+    ["pr-42.reviewdesk.sarif", "pr-42"],
     ["other/tool.sarif", "tool.sarif"],
-    [".review-history/.swarm-review.sarif", ".swarm-review.sarif"]
+    [".review-history/.reviewdesk.sarif", ".reviewdesk.sarif"]
   ])("%sから実行の識別子%sを取り出す", (path, expected) => {
     expect(resultId(path)).toBe(expected)
   })

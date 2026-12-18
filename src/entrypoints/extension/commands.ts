@@ -103,10 +103,10 @@ export const RunNodeArgs = Schema.Struct({
 })
 
 export const commands = (cache: RunCache, extensionId: string) => [
-  defineCommand("swarmReview.openSettings", "settings.open", Schema.Unknown, () =>
+  defineCommand("reviewdesk.openSettings", "settings.open", Schema.Unknown, () =>
     Effect.promise(() => Promise.resolve(vscode.commands.executeCommand("workbench.action.openSettings", `@ext:${extensionId}`)))
   ),
-  defineCommand("swarmReview.open", "snapshot.open", OpenArgs, (target) =>
+  defineCommand("reviewdesk.open", "snapshot.open", OpenArgs, (target) =>
     Effect.fromNullishOr(cache.run(target.source)).pipe(
       Effect.mapError(() => new NotARun({ file: target.source })),
       Effect.flatMap((run) =>
@@ -117,11 +117,11 @@ export const commands = (cache: RunCache, extensionId: string) => [
       ),
       Effect.filterOrFail(
         (opened) => opened,
-        () => new InvalidCommandArguments({ command: "swarmReview.open", detail: "no such file in the review" })
+        () => new InvalidCommandArguments({ command: "reviewdesk.open", detail: "no such file in the review" })
       )
     )
   ),
-  defineCommand("swarmReview.openRun", "run.open", RunArgs, ({ folder, file }) =>
+  defineCommand("reviewdesk.openRun", "run.open", RunArgs, ({ folder, file }) =>
     Effect.flatMap(runFileUri(folder, file), (uri) =>
       Effect.tryPromise({
         try: () => openOverview(uri),
@@ -129,10 +129,10 @@ export const commands = (cache: RunCache, extensionId: string) => [
       })
     )
   ),
-  defineCommand("swarmReview.openFileOverview", "run.open", UriArg, (uri) =>
+  defineCommand("reviewdesk.openFileOverview", "run.open", UriArg, (uri) =>
     Effect.fromNullishOr(overviewOf(uri)).pipe(
       Effect.mapError(
-        () => new InvalidCommandArguments({ command: "swarmReview.openFileOverview", detail: "not a file of a review result" })
+        () => new InvalidCommandArguments({ command: "reviewdesk.openFileOverview", detail: "not a file of a review result" })
       ),
       Effect.flatMap((result) =>
         Effect.tryPromise({
@@ -142,7 +142,7 @@ export const commands = (cache: RunCache, extensionId: string) => [
       )
     )
   ),
-  defineCommand("swarmReview.openWorkspaceFile", "workspace-file.open", UriArg, (uri) =>
+  defineCommand("reviewdesk.openWorkspaceFile", "workspace-file.open", UriArg, (uri) =>
     Effect.gen(function* () {
       const run = yield* Effect.fromNullishOr(cache.run(runSourceOf(uri) ?? "")).pipe(
         Effect.mapError(() => new NotARun({ file: uri.toString() }))

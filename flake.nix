@@ -1,5 +1,5 @@
 {
-  description = "Swarm Reviewの開発環境";
+  description = "Reviewdeskの開発環境";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 

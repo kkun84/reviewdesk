@@ -1,7 +1,7 @@
 {
-  "displayName": "Swarm Review",
+  "displayName": "Reviewdesk",
   "description": "Review code with many viewpoints in parallel through an agent skill, and browse the saved results read-only.",
-  "command.category": "Swarm Review",
+  "command.category": "Reviewdesk",
   "command.openSettings.title": "Open Settings",
   "command.open.title": "Open Review Result",
   "command.openRun.title": "Open Review Overview",
@@ -19,10 +19,10 @@
   "command.copyRun.title": "Copy Review Result",
   "command.importRun.title": "Import Replies from Clipboard",
   "customEditor.overview.displayName": "Review Overview",
-  "viewContainer.title": "Swarm Review",
+  "viewContainer.title": "Reviewdesk",
   "view.history.name": "Review History",
   "view.history.welcome.noFolder": "Open a folder to see its review history.\n[Open Folder](command:vscode.openFolder)",
   "view.history.welcome": "No reviews yet.\nType /swarm-review in the chat to review files with every viewpoint in parallel. The results are saved in the history folder and shown here.",
-  "config.title": "Swarm Review",
+  "config.title": "Reviewdesk",
   "config.historyFolder.description": "The folder where review results are saved, as a relative path inside the workspace folder. Use the same folder as the `--history` option of the swarm-review skill."
 }

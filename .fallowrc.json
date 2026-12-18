@@ -1,7 +1,7 @@
 // 既定から変えた設定の理由はdocs/lint-history.mdにある。
 {
   "$schema": "./node_modules/fallow/schema.json",
-  "entry": ["src/entrypoints/extension/extension.ts", "src/entrypoints/cli/swarm-review.ts", "src/entrypoints/web/viewer.ts"],
+  "entry": ["src/entrypoints/extension/extension.ts", "src/entrypoints/cli/reviewdesk.ts", "src/entrypoints/web/viewer.ts"],
   // 拡張機能の外で動くツール。テスト、E2E、ビルドやlintのスクリプト。
   "supportEntry": ["scripts/*.ts", "scripts/lint/*/cli.ts", "e2e/**/*.spec.ts", "*.config.ts", "src/**/*.test.ts", "scripts/**/*.test.ts"],
   "ignorePatterns": [

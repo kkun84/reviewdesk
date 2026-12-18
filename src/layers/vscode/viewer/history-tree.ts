@@ -26,8 +26,8 @@ interface FileValue {
   readonly file: FileFindings
 }
 
-const OPEN_COMMAND = "swarmReview.open"
-const OPEN_RUN_COMMAND = "swarmReview.openRun"
+const OPEN_COMMAND = "reviewdesk.open"
+const OPEN_RUN_COMMAND = "reviewdesk.openRun"
 
 const fileValues = (
   folder: FolderRef,
@@ -170,7 +170,7 @@ export const historyView = (cache: RunCache): vscode.Disposable => {
     getTreeItem: treeItem
   }
 
-  const view = vscode.window.createTreeView("swarmReview.history", { treeDataProvider, showCollapseAll: true })
+  const view = vscode.window.createTreeView("reviewdesk.history", { treeDataProvider, showCollapseAll: true })
 
   const warned = cache.onDidChange(() => {
     view.message = historyFolderWarning()

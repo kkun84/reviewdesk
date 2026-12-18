@@ -1,6 +1,6 @@
 # レビュー結果の保存形式
 
-Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルートの直下の1つのSARIF 2.1.0のファイル(結果ファイル)に保存する。指摘があるファイルの中身(スナップショット)も、結果ファイルの`artifacts[].contents.text`に入れる。拡張機能の履歴ビューは、結果ファイルを読み取り専用で開く。
+Reviewdeskのスキルは、レビューの実行1回分を、履歴ルートの直下の1つのSARIF 2.1.0のファイル(結果ファイル)に保存する。指摘があるファイルの中身(スナップショット)も、結果ファイルの`artifacts[].contents.text`に入れる。拡張機能の履歴ビューは、結果ファイルを読み取り専用で開く。
 
 書き出しは`src/core/review-run.ts`、読み込みは`src/core/parse-run.ts`にある。読み手は、書き手が書く形だけを読む。
 
@@ -17,14 +17,14 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
 ## 結果ファイル
 
 ```text
-<履歴ルート>/                               既定は .review-history(設定 swarmReview.historyFolder)
-  20261211-171300-3fa9.swarm-review.sarif  実行ID + .swarm-review.sarif。実行IDは現地の開始時刻(YYYYMMDD-HHMMSS) + 16進4桁の乱数
+<履歴ルート>/                               既定は .review-history(設定 reviewdesk.historyFolder)
+  20261211-171300-3fa9.reviewdesk.sarif    実行ID + .reviewdesk.sarif。実行IDは現地の開始時刻(YYYYMMDD-HHMMSS) + 16進4桁の乱数
 ```
 
-- 拡張子は複合拡張子`.swarm-review.sarif`にする。末尾を`.sarif`に保って標準のSARIF 2.1.0のツールでそのまま読めるようにしつつ、どのフォルダに置かれた結果ファイルでも他のツールの`.sarif`と区別してSwarm Reviewのカスタムエディタで開けるようにするためである
+- 拡張子は複合拡張子`.reviewdesk.sarif`にする。末尾を`.sarif`に保って標準のSARIF 2.1.0のツールでそのまま読めるようにしつつ、どのフォルダに置かれた結果ファイルでも他のツールの`.sarif`と区別してReviewdeskのカスタムエディタで開けるようにするためである
 - 実行IDは人がファイルを見分けるための名前で、レビューを始めたPCの現地の時刻で書く。同じ秒に2つ始めても、乱数で区別する
 - 正確な開始時刻は、結果ファイルの中の`invocations[0].startTimeUtc`(UTC)にある。履歴の一覧はこの時刻で並べる。読めない結果ファイルは、名前の時刻で並べる
-- 書き出しスクリプトは`<実行ID>.swarm-review.sarif.<乱数>.tmp`に書いてから`<実行ID>.swarm-review.sarif`に名前を変える。拡張機能は、返信と取り込みで結果ファイルをその場で書き換える。読み手は、履歴ルートの直下の`.swarm-review.sarif`で終わるファイルだけを実行として扱う
+- 書き出しスクリプトは`<実行ID>.reviewdesk.sarif.<乱数>.tmp`に書いてから`<実行ID>.reviewdesk.sarif`に名前を変える。拡張機能は、返信と取り込みで結果ファイルをその場で書き換える。読み手は、履歴ルートの直下の`.reviewdesk.sarif`で終わるファイルだけを実行として扱う
 - スナップショットは、指摘があるテキストファイルだけを`artifacts`に入れる。差分のレビューで、変更したファイルに指摘があれば、その変更の変更前と変更後の両方を入れる
 - レビューしたファイルは、指摘が無くても全て`artifacts`に挙げる。スナップショットの無いファイルは、中身(`contents`)の無い要素にする。ビューアは、これを使って指摘の無かったファイルを見せる
 - 履歴ルートはバージョン管理に入れない(SVNは`svn:ignore`、gitは`.gitignore`)。人に渡す時は、結果ファイルを渡す
@@ -55,10 +55,10 @@ Swarm Reviewのスキルは、レビューの実行1回分を、履歴ルート�
     {
       "tool": {
         "driver": {
-          "name": "swarm-review",
-          "fullName": "swarm-review 0.1.0",
+          "name": "reviewdesk",
+          "fullName": "reviewdesk 0.1.0",
           "version": "0.1.0",
-          "informationUri": "https://github.com/kkun84/swarm-review",
+          "informationUri": "https://github.com/kkun84/reviewdesk",
           "rules": [
             {
               "id": "naming",
@@ -336,8 +336,8 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
     {
       "tool": {
         "driver": {
-          "name": "swarm-review",
-          "fullName": "swarm-review 0.1.0",
+          "name": "reviewdesk",
+          "fullName": "reviewdesk 0.1.0",
           "version": "0.1.0",
           "rules": [
             {

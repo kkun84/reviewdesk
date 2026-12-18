@@ -14,7 +14,7 @@ const recordRemovedLabels = (selector: string): string => `(() => {
     for (const label of last) if (!now.has(label)) removed.push(label)
     last = now
   }).observe(document.body, { subtree: true, childList: true, attributes: true })
-  globalThis.swarmReviewRemovedLabels = removed
+  globalThis.reviewdeskRemovedLabels = removed
 })()`
 
 const isLabels = Schema.is(Schema.Array(Schema.String))
@@ -40,7 +40,7 @@ export class Workbench {
 
   async openHistory(): Promise<Locator> {
     const activityBar = this.window.locator(".part.activitybar")
-    const icon = activityBar.getByRole("tab", { name: /^Swarm Review/u })
+    const icon = activityBar.getByRole("tab", { name: /^Reviewdesk/u })
     const overflow = activityBar.getByRole("tab", { name: "Additional Views" })
     await expect(icon.or(overflow).first()).toBeVisible()
 
@@ -48,7 +48,7 @@ export class Workbench {
       await icon.click()
     } else {
       await overflow.click()
-      await this.window.getByRole("menuitemcheckbox", { name: "Swarm Review" }).click({ delay: MENU_CLICK_DELAY_MS })
+      await this.window.getByRole("menuitemcheckbox", { name: "Reviewdesk" }).click({ delay: MENU_CLICK_DELAY_MS })
     }
 
     const view = this.window.locator(".part.sidebar")
@@ -86,7 +86,7 @@ export class Workbench {
 
   async openRunOverview(view: Locator, run: RegExp): Promise<FrameLocator> {
     await this.treeItem(view, run).click()
-    await expect(this.editorTab(/\.swarm-review\.sarif/u)).toBeVisible()
+    await expect(this.editorTab(/\.reviewdesk\.sarif/u)).toBeVisible()
 
     return this.overviewFrame
   }
@@ -139,7 +139,7 @@ export class Workbench {
     await this.window.evaluate(recordRemovedLabels(EDITOR_TABS_AND_EXPLORER_ROWS))
 
     return async () => {
-      const removed: unknown = await this.window.evaluate("globalThis.swarmReviewRemovedLabels")
+      const removed: unknown = await this.window.evaluate("globalThis.reviewdeskRemovedLabels")
 
       return isLabels(removed) ? removed : [`unexpected: ${JSON.stringify(removed)}`]
     }

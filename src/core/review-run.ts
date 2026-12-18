@@ -3,7 +3,7 @@ import { replyState, replyText, type FindingState, type Reply } from "./finding-
 import { fencedBlock } from "./markdown.ts"
 import { baseName, folderUri, pathToUri } from "./paths.ts"
 
-export const RESULT_EXTENSION = ".swarm-review.sarif"
+export const RESULT_EXTENSION = ".reviewdesk.sarif"
 
 export const resultFile = (historyFolder: string, runId: string): string => `${historyFolder}/${runId}${RESULT_EXTENSION}`
 
@@ -169,7 +169,7 @@ export type ReviewRun =
   | (RunRecord & { readonly kind: "diff"; readonly diff: DiffInfo })
 
 const SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
-const INFORMATION_URI = "https://github.com/kkun84/swarm-review"
+const INFORMATION_URI = "https://github.com/kkun84/reviewdesk"
 
 const escapeBraces = (text: string): string => text.replaceAll("{", "{{").replaceAll("}", "}}")
 

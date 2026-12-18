@@ -89,7 +89,7 @@ const focus = <N extends HTMLElement>(ref: Renderer.Ref<N>) => HtmlCommand.focus
 const focusShown = (model: Model) => (isLoaded(model) ? focus(Title) : focus(PasteBox))
 
 export const Viewer = Html.component({
-  name: "SwarmReviewViewer",
+  name: "ReviewdeskViewer",
   props: Schema.Struct({ language: Language }),
   model: ViewerModel,
   message: ViewerMessage

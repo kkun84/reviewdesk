@@ -22,7 +22,7 @@ interface TestState {
 export class TestFiles extends Context.Service<
   TestFiles,
   { readonly read: Effect.Effect<ReadonlyMap<string, Uint8Array>>; readonly state: Effect.Effect<TestState> }
->()("swarm-review/layers/test/TestFiles") {}
+>()("reviewdesk/layers/test/TestFiles") {}
 
 const TEMP = "/tmp"
 
@@ -137,7 +137,7 @@ export const testLayer = (options: TestOptions = {}): Layer.Layer<FileStore | En
         Layer.succeed(FileStore, fileStore(state, options)),
         Layer.succeed(TempFolder, {
           make: Ref.updateAndGet(temps, (value) => value + 1).pipe(
-            Effect.map((count) => `${TEMP}/swarm-review-${count}`),
+            Effect.map((count) => `${TEMP}/reviewdesk-${count}`),
             Effect.tap((path) => Ref.update(state, (current) => ({ ...current, directories: new Set([...current.directories, path]) })))
           )
         }),

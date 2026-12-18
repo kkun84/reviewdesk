@@ -47,21 +47,21 @@ describe("CIのステップ", () => {
     expect(steps.filter((step) => !jobRuns(workflow, job).includes(step))).toStrictEqual([])
   })
 
-  it("checkが.vsixとswarm-review-viewer.htmlを成果物に残し、prereleaseが両方を受け取って添付する", () => {
+  it("checkが.vsixとreviewdesk-viewer.htmlを成果物に残し、prereleaseが両方を受け取って添付する", () => {
     const uploads = jobSteps(workflow, "check")
       .filter((step) => step.uses?.startsWith("actions/upload-artifact@") === true)
       .map((step) => ({ path: step.with?.path, archive: step.with?.archive }))
 
     expect(uploads).toStrictEqual([
       { path: "*.vsix", archive: false },
-      { path: "dist/swarm-review-viewer.html", archive: false }
+      { path: "dist/reviewdesk-viewer.html", archive: false }
     ])
 
     const downloads = jobSteps(workflow, "prerelease")
       .filter((step) => step.uses?.startsWith("actions/download-artifact@") === true)
       .map((step) => step.with?.name)
 
-    expect(downloads).toContain("swarm-review-viewer.html")
+    expect(downloads).toContain("reviewdesk-viewer.html")
 
     const releaseCreates = jobRuns(workflow, "prerelease")
       .flatMap((run) => run.split("\n"))
@@ -72,7 +72,7 @@ describe("CIのステップ", () => {
 
     for (const command of releaseCreates) {
       expect(command).toContain('"$VSIX"')
-      expect(command).toContain("swarm-review-viewer.html")
+      expect(command).toContain("reviewdesk-viewer.html")
     }
   })
 })

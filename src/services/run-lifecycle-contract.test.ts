@@ -9,7 +9,7 @@ import { MissingFindings, type CheckError, type FinishError } from "./errors.ts"
 import { Entropy, FileStore } from "./ports.ts"
 
 const START = Date.UTC(2026, 11, 11, 8, 13, 0)
-const WORK = "/tmp/swarm-review-1"
+const WORK = "/tmp/reviewdesk-1"
 const HISTORY = ".review-history"
 
 const WORKSPACE = {
@@ -77,7 +77,7 @@ const start = (subject: BeginSubject) =>
       subject,
       criteriaFolder: "review-criteria",
       historyFolder: HISTORY,
-      tool: { name: "swarm-review", version: "0.1.0" }
+      tool: { name: "reviewdesk", version: "0.1.0" }
     })
   })
 
@@ -198,7 +198,7 @@ describe("実行ライフサイクルの契約: finishの成功", () => {
 
         expect(exit.value).toMatchObject({ successful: true, findings: 1, missing: [] })
         expect(layout).toStrictEqual({ work: [], history: [exit.value.resultFile], stray: [] })
-        expect(exit.value.resultFile.endsWith(".swarm-review.sarif")).toBe(true)
+        expect(exit.value.resultFile.endsWith(".reviewdesk.sarif")).toBe(true)
         expect(parseSarif(textOf(files, exit.value.resultFile)).ok).toBe(true)
       }).pipe(provide)
   )

@@ -70,7 +70,7 @@ test.describe("フォルダのレビュー", () => {
 
     await expectReviewedCode(workbench, /^main\.c \(review \d{4}-\d{2}-\d{2} \d{2}:\d{2}\)/u, "int tmp2 = 0;", "tmp2は役割が読み取れない。")
     await expect(workbench.commentThread("tmp2は役割が読み取れない。").getByText("命名規則", { exact: true })).toHaveCount(1)
-    await expect(workbench.commentThread("tmp2は役割が読み取れない。").getByText("swarm-review", { exact: true })).toBeVisible()
+    await expect(workbench.commentThread("tmp2は役割が読み取れない。").getByText("reviewdesk", { exact: true })).toBeVisible()
     await expect(workbench.commentThread("tmp2は役割が読み取れない。").locator(".timestamp")).toHaveText(/\S/u)
     const panelItem = await workbench.commentsPanelItem("tmp2は役割が読み取れない。")
     await expect(panelItem).toBeVisible()
@@ -182,7 +182,7 @@ test.describe("エディタからレビューの概要を開く", () => {
     await workbench.openRunFile(view, /1 needs action · src · 1 finding in 1 file/u, /^main\.c/u)
     await workbench.editorAction("Open Review Overview").click()
 
-    await expect(workbench.editorTab(/\.swarm-review\.sarif/u)).toBeVisible()
+    await expect(workbench.editorTab(/\.reviewdesk\.sarif/u)).toBeVisible()
     await expect(workbench.overviewFrame.getByRole("heading", { level: 1, name: "src" })).toBeVisible()
 
     await workbench.overviewFrame.getByRole("link", { name: "命名規則" }).click()
@@ -258,27 +258,27 @@ test.describe("差分のレビュー", () => {
   })
 })
 
-const sharedResult = Object.entries(folderRun).find(([path]) => path.endsWith(".swarm-review.sarif"))?.[1] ?? ""
+const sharedResult = Object.entries(folderRun).find(([path]) => path.endsWith(".reviewdesk.sarif"))?.[1] ?? ""
 
 test.describe("結果ファイルを直接開く", () => {
   test.use({
     settings: { "comments.collapseOnResolve": false },
     files: {
       "src/app/main.c": "int main() {\n  int tmp2 = 0;\n  return tmp2;\n}\n",
-      "shared/pr-42.swarm-review.sarif": sharedResult,
+      "shared/pr-42.reviewdesk.sarif": sharedResult,
       "other/eslint.sarif": '{\n  "version": "2.1.0",\n  "runs": []\n}\n'
     }
   })
 
-  test("履歴フォルダの外にある.swarm-review.sarifを開いてもJSONではなく概要が開き、リンクからコードと指摘を開いて返信できる", async ({
+  test("履歴フォルダの外にある.reviewdesk.sarifを開いてもJSONではなく概要が開き、リンクからコードと指摘を開いて返信できる", async ({
     workbench
   }) => {
-    await workbench.openWorkspaceFile("shared/pr-42.swarm-review.sarif")
+    await workbench.openWorkspaceFile("shared/pr-42.reviewdesk.sarif")
 
-    await expect(workbench.editorTab(/^pr-42\.swarm-review\.sarif/u)).toBeVisible()
+    await expect(workbench.editorTab(/^pr-42\.reviewdesk\.sarif/u)).toBeVisible()
     const overview = workbench.overviewFrame
     await expect(overview.getByRole("heading", { level: 1, name: "src" })).toBeVisible()
-    await expect(overview.getByText("shared/pr-42.swarm-review.sarif")).toBeVisible()
+    await expect(overview.getByText("shared/pr-42.reviewdesk.sarif")).toBeVisible()
     await expectRows(overview, [/src\/app\/main\.c 1/u])
 
     await overview.getByRole("link", { name: "src/app/main.c" }).click()
@@ -300,7 +300,7 @@ test.describe("結果ファイルを直接開く", () => {
 })
 
 test.describe("読み込めなかった実行", () => {
-  test.use({ files: { ".review-history/20261211-081300-0a1b.swarm-review.sarif": "{ broken" } })
+  test.use({ files: { ".review-history/20261211-081300-0a1b.reviewdesk.sarif": "{ broken" } })
 
   test("行をクリックすると、読み込めなかった理由が概要に出る", async ({ workbench }) => {
     const view = await workbench.openHistory()
@@ -310,7 +310,7 @@ test.describe("読み込めなかった実行", () => {
     await expect(preview.getByRole("heading", { level: 1, name: /could not be loaded/u })).toBeVisible()
     await expect(preview.getByRole("heading", { level: 2, name: "Reason" })).toBeVisible()
     await expect(preview.locator("pre code")).not.toBeEmpty()
-    await expect(preview.getByText(/20261211-081300-0a1b\.swarm-review\.sarif/u)).toBeVisible()
+    await expect(preview.getByText(/20261211-081300-0a1b\.reviewdesk\.sarif/u)).toBeVisible()
   })
 })
 
@@ -339,19 +339,19 @@ test.describe("フォルダを開いていない場合", () => {
 })
 
 test.describe("履歴フォルダの設定がワークスペースの外を指す場合", () => {
-  test.use({ files: folderRun, settings: { "swarmReview.historyFolder": "../outside" } })
+  test.use({ files: folderRun, settings: { "reviewdesk.historyFolder": "../outside" } })
 
   test("既定の履歴フォルダを使うことを知らせ、既定の履歴フォルダの実行を並べる", async ({ workbench }) => {
     const view = await workbench.openHistory()
     await expect(
-      view.getByText(/swarmReview\.historyFolder is not a relative path inside the workspace folder, so \.review-history is used/u)
+      view.getByText(/reviewdesk\.historyFolder is not a relative path inside the workspace folder, so \.review-history is used/u)
     ).toBeVisible()
     await expect(workbench.treeItem(view, /1 needs action · src/u)).toBeVisible()
   })
 })
 
 const resultEntryOf = (files: Readonly<Record<string, string>>): readonly [string, string] => {
-  const result = Object.entries(files).find(([path]) => path.startsWith(".review-history/") && path.endsWith(".swarm-review.sarif"))
+  const result = Object.entries(files).find(([path]) => path.startsWith(".review-history/") && path.endsWith(".reviewdesk.sarif"))
 
   if (result === undefined) {
     throw new TypeError("結果ファイルが見つかりません")
@@ -365,8 +365,8 @@ const resultOf = (files: Readonly<Record<string, string>>): string => resultEntr
 const resultPathOf = (files: Readonly<Record<string, string>>): string => resultEntryOf(files)[0]
 
 const putResult = async (workspace: string, id: string, content: string): Promise<void> => {
-  await writeFiles(workspace, { [`.review-history/${id}.swarm-review.sarif.tmp`]: content })
-  await rename(join(workspace, `.review-history/${id}.swarm-review.sarif.tmp`), join(workspace, `.review-history/${id}.swarm-review.sarif`))
+  await writeFiles(workspace, { [`.review-history/${id}.reviewdesk.sarif.tmp`]: content })
+  await rename(join(workspace, `.review-history/${id}.reviewdesk.sarif.tmp`), join(workspace, `.review-history/${id}.reviewdesk.sarif`))
 }
 
 test.describe("結果ファイルの変化", () => {
@@ -387,7 +387,7 @@ test.describe("結果ファイルの変化", () => {
     await putResult(workspace, "20261214-020000-0002", resultOf(folderRun))
     await expect(workbench.treeItem(view, run)).toHaveCount(2)
 
-    await rm(join(workspace, ".review-history/20261214-010000-0001.swarm-review.sarif"))
+    await rm(join(workspace, ".review-history/20261214-010000-0001.reviewdesk.sarif"))
     await expect(workbench.treeItem(view, run)).toHaveCount(1)
 
     await rm(join(workspace, ".review-history"), { recursive: true })

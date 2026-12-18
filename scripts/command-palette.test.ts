@@ -24,7 +24,7 @@ describe("コマンドパレット", () => {
   const hidden = new Set(contributes.menus.commandPalette.flatMap((entry) => (entry.when === "false" ? [entry.command] : [])))
 
   it("拡張機能のコマンドを読み取れる", () => {
-    expect(commands).toContain("swarmReview.openSettings")
+    expect(commands).toContain("reviewdesk.openSettings")
   })
 
   it("拡張機能のコマンドをコマンドパレットに出さない。操作は画面のボタンと設定画面から行う", () => {

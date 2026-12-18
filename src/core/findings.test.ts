@@ -11,7 +11,7 @@ const paths: Manifest = {
   historyFolder: ".review-history",
   criteriaFolder: "review-criteria",
   targets: [{ path: "src", directory: true }],
-  tool: { name: "swarm-review", version: "0.1.0" },
+  tool: { name: "reviewdesk", version: "0.1.0" },
   criteria: [criterion]
 }
 

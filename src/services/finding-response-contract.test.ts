@@ -9,7 +9,7 @@ import { findingGuid } from "../layers/test/runs.ts"
 import { ReplyRejected } from "./errors.ts"
 import { replyToFinding } from "./result-file.ts"
 
-const RESULT = ".review-history/20261213-073503-e688.swarm-review.sarif"
+const RESULT = ".review-history/20261213-073503-e688.reviewdesk.sarif"
 
 const resultText = Effect.gen(function* () {
   const files = yield* (yield* TestFiles).read

@@ -124,7 +124,7 @@ const locate = (cache: RunCache, uri: vscode.Uri): Located | undefined => {
 }
 
 const commentController = (): vscode.CommentController => {
-  const controller = vscode.comments.createCommentController("swarmReview", vscode.l10n.t("Swarm Review"))
+  const controller = vscode.comments.createCommentController("reviewdesk", vscode.l10n.t("Reviewdesk"))
   controller.options = { placeHolder: vscode.l10n.t("Write a reply. To close as not planned, write the reason.") }
 
   return controller
