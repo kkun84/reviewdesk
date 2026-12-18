@@ -256,7 +256,7 @@ oracleProperty(
     id: "replies/agent-cannot-dismiss",
     law: {
       statement: "エージェントの予定なしとしてのクローズは、指摘の状態や返信の文に関わらず断られ、新しい結果ファイルの文を返さない",
-      authority: "docs/review-run-format.md「返信と状態」、skills/swarm-review-respond/SKILL.md",
+      authority: "docs/review-run-format.md「返信と状態」、skills/reviewdesk-respond/SKILL.md",
       limits: "返信の履歴は、1件ずつの返信として正しいものだけを並べる。状態の移り方の決まりは履歴に課さない"
     },
     owns: ["src/core/replies.ts#addReply", "src/core/finding-response.ts#respondToFinding"],

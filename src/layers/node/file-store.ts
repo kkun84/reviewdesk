@@ -15,7 +15,7 @@ const isHeld = Schema.is(Schema.Struct({ code: Schema.Literals(["EPERM", "EACCES
 const typeOf = (entry: { isFile: () => boolean; isDirectory: () => boolean }): EntryType =>
   entry.isFile() ? "file" : entry.isDirectory() ? "directory" : "other"
 
-const TEMP_PREFIX = "swarm-review-"
+const TEMP_PREFIX = "reviewdesk-"
 const TEMP_SUFFIX_BYTES = 6
 
 const createTurns = (): ((key: string, run: () => Promise<void>) => Promise<void>) => {

@@ -14,13 +14,13 @@ const methods = {
 } as const satisfies Record<LogLevel.LogLevel, keyof vscode.LogOutputChannel>
 
 export class LogView extends Context.Service<LogView, { readonly show: Effect.Effect<void> }>()(
-  "swarm-review/layers/vscode/logger/LogView"
+  "reviewdesk/layers/vscode/logger/LogView"
 ) {}
 
 export const LoggerLive = Layer.unwrap(
   Effect.gen(function* () {
     const channel = yield* Effect.acquireRelease(
-      Effect.sync(() => vscode.window.createOutputChannel(vscode.l10n.t("Swarm Review"), { log: true })),
+      Effect.sync(() => vscode.window.createOutputChannel(vscode.l10n.t("Reviewdesk"), { log: true })),
       (opened) =>
         Effect.sync(() => {
           opened.dispose()

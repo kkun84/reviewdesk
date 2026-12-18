@@ -49,7 +49,7 @@ const begun = async (...argv: ReadonlyArray<string>) => {
 }
 
 beforeEach(async () => {
-  root = await mkdtemp(join(tmpdir(), "swarm-review-cli-"))
+  root = await mkdtemp(join(tmpdir(), "reviewdesk-cli-"))
   await write({ "rc/naming.md": "---\nshortDescription: 命名\nfullDescription: 名前を見る。\n---\n# 命名\n", "src/a.c": "int a;\n" })
 })
 
@@ -91,7 +91,7 @@ describe("main", () => {
   })
 
   it("ワークスペース全体(.)をレビューした実行は、読み手が読め、作業フォルダは消える", async () => {
-    await write({ ".review-history/20261210-000000-0000.swarm-review.sarif": "{}" })
+    await write({ ".review-history/20261210-000000-0000.reviewdesk.sarif": "{}" })
     const started = await begun("--criteria", "rc", ".")
     expect(started.output).toMatchObject({ ok: true, kind: "paths", targets: [""] })
     expect(started.workDirectory.startsWith(tmpdir())).toBe(true)
@@ -102,7 +102,7 @@ describe("main", () => {
     const finished = await cli("finish", started.workDirectory)
     expect(finished).toMatchObject({ exitCode: 0, output: { ok: true, findings: 1 } })
     assert("resultFile" in finished.output)
-    expect(finished.output.resultFile).toMatch(/^\.review-history\/\d{8}-\d{6}-[0-9a-f]{4}\.swarm-review\.sarif$/u)
+    expect(finished.output.resultFile).toMatch(/^\.review-history\/\d{8}-\d{6}-[0-9a-f]{4}\.reviewdesk\.sarif$/u)
     expect(parseSarif(await readFile(join(root, finished.output.resultFile), "utf8")).ok).toBe(true)
     expect(await exists(started.workDirectory)).toBe(false)
   })
@@ -204,7 +204,7 @@ describe("mainの絶対パス", () => {
 })
 
 describe("mainのtable", () => {
-  const HISTORY = ".review-history/20261213-073503-e688.swarm-review.sarif"
+  const HISTORY = ".review-history/20261213-073503-e688.reviewdesk.sarif"
 
   it("tableで、指摘の一覧をCSVファイルに書き出す", async () => {
     await write({ [HISTORY]: renderSarif(sampleRun) })
@@ -218,7 +218,7 @@ describe("mainのtable", () => {
 })
 
 describe("mainのfindingsとreply", () => {
-  const HISTORY = ".review-history/20261213-073503-e688.swarm-review.sarif"
+  const HISTORY = ".review-history/20261213-073503-e688.reviewdesk.sarif"
   const guid = findingGuid(0)
 
   it("replyで書いた状態と返信を、findingsで読める", async () => {
@@ -304,7 +304,7 @@ describe("mainのfindingsとreply", () => {
   })
 })
 
-const RESPONSE_HISTORY = ".review-history/20261213-073503-e688.swarm-review.sarif"
+const RESPONSE_HISTORY = ".review-history/20261213-073503-e688.reviewdesk.sarif"
 
 const replyArgs = ({ kind, action }: ResponseCase): ReadonlyArray<string> => [
   "reply",

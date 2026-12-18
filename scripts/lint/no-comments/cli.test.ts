@@ -30,8 +30,8 @@ describe("run", () => {
 describe("isHandWrittenScript", () => {
   it("ビルドで作るスキルの書き出しスクリプトを除く", () => {
     const repo = resolve(import.meta.dirname, "../../..")
-    expect(isHandWrittenScript(resolve(repo, "skills/swarm-review/scripts/swarm-review.mjs"))).toBe(false)
-    expect(isHandWrittenScript(resolve(repo, "skills/swarm-review-respond/scripts/swarm-review.mjs"))).toBe(false)
+    expect(isHandWrittenScript(resolve(repo, "skills/swarm-review/scripts/reviewdesk.mjs"))).toBe(false)
+    expect(isHandWrittenScript(resolve(repo, "skills/reviewdesk-respond/scripts/reviewdesk.mjs"))).toBe(false)
     expect(isHandWrittenScript(resolve(repo, "skills/swarm-review/SKILL.ts"))).toBe(true)
     expect(isHandWrittenScript(resolve(repo, "src/core/paths.ts"))).toBe(true)
     expect(isHandWrittenScript(resolve(repo, "skills/swarm-review/SKILL.md"))).toBe(false)

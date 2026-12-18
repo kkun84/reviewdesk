@@ -27,7 +27,7 @@ describe("CHANGELOG.mdを読む", () => {
         "",
         "- 安定版に入った機能",
         "",
-        "[Unreleased]: https://github.com/kkun84/swarm-review/compare/v0.2.0...HEAD"
+        "[Unreleased]: https://github.com/kkun84/reviewdesk/compare/v0.2.0...HEAD"
       )
     )
 

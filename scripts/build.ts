@@ -12,13 +12,13 @@ interface Target extends Source {
   readonly outputs: ReadonlyArray<string>
 }
 
-const SKILLS = ["swarm-review", "swarm-review-respond"]
+const SKILLS = ["swarm-review", "reviewdesk-respond"]
 
 const targets: ReadonlyArray<Target> = [
   { input: "src/entrypoints/extension/extension.ts", outputs: ["dist/extension.js"], minify: true, platform: "node" },
   {
-    input: "src/entrypoints/cli/swarm-review.ts",
-    outputs: SKILLS.map((skill) => `skills/${skill}/scripts/swarm-review.mjs`),
+    input: "src/entrypoints/cli/reviewdesk.ts",
+    outputs: SKILLS.map((skill) => `skills/${skill}/scripts/reviewdesk.mjs`),
     minify: false,
     platform: "node"
   }
@@ -71,7 +71,7 @@ const buildViewer = async (): Promise<void> => {
   if (!template.includes(VIEWER_SCRIPT)) throw new Error(`src/entrypoints/web/viewer.htmlに${VIEWER_SCRIPT}がありません`)
 
   await write(
-    "dist/swarm-review-viewer.html",
+    "dist/reviewdesk-viewer.html",
     template.replace(VIEWER_SCRIPT, () => `<script type="module">${code.replaceAll("</script", "<\\/script")}</script>`)
   )
 }

@@ -9,11 +9,11 @@ import { FileAccessFailed, FixOutdated, InvalidCommandArguments, type CommandErr
 import type { COMMAND_USE_CASES } from "./command-use-cases.ts"
 import { defineCommand } from "./commands.ts"
 
-const OPEN_CURRENT = "swarmReview.openCurrent"
+const OPEN_CURRENT = "reviewdesk.openCurrent"
 
-const APPLY_FIX = "swarmReview.applyFix"
+const APPLY_FIX = "reviewdesk.applyFix"
 
-const OPEN_CRITERION = "swarmReview.openCriterion"
+const OPEN_CRITERION = "reviewdesk.openCriterion"
 
 type ThreadCommandId = typeof OPEN_CURRENT | typeof APPLY_FIX | typeof OPEN_CRITERION
 

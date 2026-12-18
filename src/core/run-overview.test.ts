@@ -21,7 +21,7 @@ describe("runOverview", () => {
       kind: "paths",
       subject: "src",
       successful: true,
-      tool: { name: "swarm-review", version: "0.1.0" },
+      tool: { name: "reviewdesk", version: "0.1.0" },
       startTime: "2026-12-11T08:13:00.000Z",
       endTime: "2026-12-11T08:21:40.000Z",
       findings: 1,

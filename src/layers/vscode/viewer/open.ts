@@ -18,7 +18,7 @@ import {
   workspacePathOf
 } from "./document-uri.ts"
 
-export const OVERVIEW_VIEW_TYPE = "swarmReview.overview"
+export const OVERVIEW_VIEW_TYPE = "reviewdesk.overview"
 
 interface OpenTarget {
   readonly source: string

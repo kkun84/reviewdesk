@@ -7,14 +7,14 @@ disable-model-invocation: true
 
 # swarm-review
 
-観点ファイル1件につきサブエージェントを1体起動し、同時に最大10体でレビューする。結果は、Swarm Review拡張機能の履歴ビューで読み取り専用で見られる形式で保存する。
+観点ファイル1件につきサブエージェントを1体起動し、同時に最大10体でレビューする。結果は、Reviewdesk拡張機能の履歴ビューで読み取り専用で見られる形式で保存する。
 
 ## 用語
 
 - 観点ファイル: レビューの観点を書いたMarkdownファイル。観点フォルダの下に置く。1ファイルが1観点
-- 書き出しスクリプト: このSKILL.mdと同じフォルダの`scripts/swarm-review.mjs`。Node.jsで動き、依存パッケージは要らない
+- 書き出しスクリプト: このSKILL.mdと同じフォルダの`scripts/reviewdesk.mjs`。Node.jsで動き、依存パッケージは要らない
 - 作業フォルダ: 1回のレビューの間だけ使うフォルダ。書き出しスクリプトがOSの一時フォルダの下に作り、`finish`が成功すると消す
-- 結果ファイル: 1回のレビューの結果。履歴フォルダ(既定は`.review-history`)の直下の`<実行ID>.swarm-review.sarif`
+- 結果ファイル: 1回のレビューの結果。履歴フォルダ(既定は`.review-history`)の直下の`<実行ID>.reviewdesk.sarif`
 - 状態: 差分レビューで比べる、変更前と変更後のファイルの集まり。変更前はGitのコミットかSVNのリビジョン、変更後はコミットかリビジョンか作業ツリー
 
 ## 手順
@@ -41,12 +41,12 @@ disable-model-invocation: true
 ワークスペースの最上位のフォルダを作業ディレクトリにして、書き出しスクリプトの`begin`を実行する。スクリプトのパスは、このSKILL.mdがあるフォルダからの相対パスで解決する。
 
 ```sh
-node <このスキルのフォルダ>/scripts/swarm-review.mjs begin --criteria review-criteria src/app README.md
-node <このスキルのフォルダ>/scripts/swarm-review.mjs begin --criteria review-criteria --diff
+node <このスキルのフォルダ>/scripts/reviewdesk.mjs begin --criteria review-criteria src/app README.md
+node <このスキルのフォルダ>/scripts/reviewdesk.mjs begin --criteria review-criteria --diff
 ```
 
 - パスのレビューでは、対象のファイルとフォルダを並べる。ワークスペース全体なら`.`を指定する。対象はワークスペースの中に限る
-- 履歴フォルダを変える時は`--history <フォルダ>`を付ける。拡張機能の設定`swarmReview.historyFolder`と同じ値にする
+- 履歴フォルダを変える時は`--history <フォルダ>`を付ける。拡張機能の設定`reviewdesk.historyFolder`と同じ値にする
 
 `begin`の出力はJSONで、`ok`が`true`なら次の値を持つ。
 
@@ -72,7 +72,7 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs begin --criteria 
 4. `check`に`workDirectory`を渡して実行し、差分と変更の一覧に誤りが無いことを確かめる。`ok`が`false`なら、挙がった誤りを直して実行し直す
 
 ```sh
-node <このスキルのフォルダ>/scripts/swarm-review.mjs check <workDirectory>
+node <このスキルのフォルダ>/scripts/reviewdesk.mjs check <workDirectory>
 ```
 
 `check`の出力は、`ok`が`true`なら次の値を持つ。
@@ -192,7 +192,7 @@ SVNでは、`--git`を付けずに`svn diff`で作る。`--git`を付けると�
 全てのサブエージェントが終わったら、`finish`を実行する。`finish`は、`check`と同じ検査をした上で、指摘があるファイルのスナップショットを取り、結果ファイルにまとめる。
 
 ```sh
-node <このスキルのフォルダ>/scripts/swarm-review.mjs finish <workDirectory>
+node <このスキルのフォルダ>/scripts/reviewdesk.mjs finish <workDirectory>
 ```
 
 `begin`と同じく、ワークスペースの最上位のフォルダを作業ディレクトリにして実行し、`begin`が出力した`workDirectory`をそのまま渡す。
@@ -211,14 +211,14 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs finish <workDirec
 
 ### 利用者に報告する
 
-結果ファイル、観点の数、指摘の件数を報告する。指摘の中身は、Swarm Reviewの「レビュー履歴」ビューで読み取り専用で見られると伝える。指摘を1件ずつ書き並べない。
+結果ファイル、観点の数、指摘の件数を報告する。指摘の中身は、Reviewdeskの「レビュー履歴」ビューで読み取り専用で見られると伝える。指摘を1件ずつ書き並べない。
 
 ### Review Boardに投稿する
 
 利用者が差分のレビューの結果をReview Boardのレビュー依頼に投稿するよう頼んだ時だけ、書き出しスクリプトの`review-board`を実行する。Review BoardのURLとレビュー依頼の番号が依頼から決まらない時は、利用者に尋ねる。
 
 ```sh
-node <このスキルのフォルダ>/scripts/swarm-review.mjs review-board --server https://rb.example.com --review-request 42 .review-history/<実行ID>.swarm-review.sarif
+node <このスキルのフォルダ>/scripts/reviewdesk.mjs review-board --server https://rb.example.com --review-request 42 .review-history/<実行ID>.reviewdesk.sarif
 ```
 
 - ワークスペースの最上位のフォルダを作業ディレクトリにして、`finish`が出力した`resultFile`を渡す

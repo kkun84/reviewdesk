@@ -6,7 +6,7 @@ import type { FileStore } from "../../services/ports.ts"
 import { nodeFileStoreLayer } from "./file-store.ts"
 
 export const inTemporaryStore = async <A, E>(effect: Effect.Effect<A, E, FileStore>): Promise<A> => {
-  const root = await mkdtemp(join(tmpdir(), "swarm-review-store-"))
+  const root = await mkdtemp(join(tmpdir(), "reviewdesk-store-"))
 
   try {
     return await Effect.runPromise(effect.pipe(Effect.provide(nodeFileStoreLayer(root))))

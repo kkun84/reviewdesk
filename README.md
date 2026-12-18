@@ -1,13 +1,13 @@
-# Swarm Review
+# Reviewdesk
 
 レビュー観点のMarkdownファイルを全部使って、エージェントのスキルでソースコードを並列にレビューし、結果を保存して後から見るためのVS Code拡張機能です。
 
 - チャットで`/swarm-review`を送ると、観点ファイル1件につきサブエージェントを1体起動し、同時に最大10体でレビューします
-- 結果は実行1回を1つのファイル(`.review-history/<実行ID>.swarm-review.sarif`)にして、ワークスペースに保存します。レビュー中の作業ファイルはOSの一時フォルダに置き、終わったら消します。形式はSARIF 2.1.0で、[docs/review-run-format.md](docs/review-run-format.md)にあります
+- 結果は実行1回を1つのファイル(`.review-history/<実行ID>.reviewdesk.sarif`)にして、ワークスペースに保存します。レビュー中の作業ファイルはOSの一時フォルダに置き、終わったら消します。形式はSARIF 2.1.0で、[docs/review-run-format.md](docs/review-run-format.md)にあります
 - 「レビュー履歴」ビューやエクスプローラーから結果ファイルを開くと、JSONではなくレビューの概要が開き、そこからレビュー時点のコードを読み取り専用で開いて指摘をコメントで見られます。元のファイルを編集しても、指摘の位置はずれません
 - 指摘のコメントに返信し、GitHubのissueと同じように、完了としてクローズ、予定なしとしてクローズ(理由を書く)、再オープンができます。返信と状態は結果ファイルに書き足します
 - エージェントが指摘に付けた修正案を、コメントで差分として見て、今のファイルにそのまま当てられます
-- チャットで`/swarm-review-respond`を送ると、エージェントが対応を求める指摘を直し、指摘ごとに何をしたかを返信します
+- チャットで`/reviewdesk-respond`を送ると、エージェントが対応を求める指摘を直し、指摘ごとに何をしたかを返信します
 - ファイルやフォルダのほか、GitやSVNのブランチ、コミット、リビジョン、未コミットの変更の差分をレビューできます。差分は差分ビューで開き、変更後の側の変更された行に指摘を出します
 - GitHubのプルリクエストでは、GitHub Actionsでレビューし、変更された行にレビューコメントを付けられます。使い方は「GitHubのプルリクエストでレビューする」にあります
 - [Review Board](https://www.reviewboard.org/)を使っている所では、差分のレビューの指摘を、レビュー依頼の変更された行にレビューコメントとして投稿できます。使い方は「Review Boardのレビュー依頼に投稿する」にあります
@@ -16,11 +16,11 @@
 
 1. レビュー観点のMarkdownファイル(観点ファイル)を、ワークスペースの`review-criteria`フォルダに置きます。1ファイルが1観点です。サブフォルダに分けても構いません。書き方は「観点ファイルの書き方」にあります
 2. チャットで`/swarm-review`を送り、続けて対象を書きます。例: `/swarm-review src/app`、`/swarm-review mainとの差分`、`/swarm-review release/v1ブランチとrelease/v2ブランチの差分`
-3. 終わると、アクティビティバーの「Swarm Review」の「レビュー履歴」に実行が増えます。実行の行を選ぶか、`*.swarm-review.sarif`のファイルを直接開くと、実行の概要が開きます。ツリーか概要からファイルを選ぶとレビュー時点のコード(差分のレビューでは差分ビュー)が開き、そのファイルの指摘がエディタのコメントとパネルの「コメント」に出ます。今のファイルと見分けられるよう、タブの名前は「main.c (レビュー2026-12-11 17:13)」になります
+3. 終わると、アクティビティバーの「Reviewdesk」の「レビュー履歴」に実行が増えます。実行の行を選ぶか、`*.reviewdesk.sarif`のファイルを直接開くと、実行の概要が開きます。ツリーか概要からファイルを選ぶとレビュー時点のコード(差分のレビューでは差分ビュー)が開き、そのファイルの指摘がエディタのコメントとパネルの「コメント」に出ます。今のファイルと見分けられるよう、タブの名前は「main.c (レビュー2026-12-11 17:13)」になります
 
 - 観点フォルダを変える時は、依頼に書きます(例: `観点はdocs/review`)
 - マルチルートのワークスペースでは、フォルダごとに履歴を表示します。スキルは、エージェントが作業するフォルダに保存します
-- 履歴フォルダは設定`swarmReview.historyFolder`で変えられます。フォルダごとに設定できます。ワークスペースフォルダの中の相対パスで書きます。そうでない時は既定の`.review-history`を使い、「レビュー履歴」ビューの上にそのことを出します。バージョン管理には入れないでください(SVNは`svn:ignore`、gitは`.gitignore`)
+- 履歴フォルダは設定`reviewdesk.historyFolder`で変えられます。フォルダごとに設定できます。ワークスペースフォルダの中の相対パスで書きます。そうでない時は既定の`.review-history`を使い、「レビュー履歴」ビューの上にそのことを出します。バージョン管理には入れないでください(SVNは`svn:ignore`、gitは`.gitignore`)
 - スキルはNode.jsで書き出しスクリプトを動かします。エージェントのターミナルで`node`が使える必要があります
 
 ### 観点ファイルの書き方
@@ -55,12 +55,12 @@ helpUri: https://example.com/review-guide/naming
 
 ## GitHubのプルリクエストでレビューする
 
-このリポジトリは、GitHub Actionsのアクション(`action.yml`)にもなっています。プルリクエストを作ると、Copilot CLIを非対話で動かしてスキルを呼び、マージ先との分岐点からプルリクエストの先頭までの変更をレビューします。GitHubのプルリクエストの「Files changed」と同じ三点の差分です。指摘は[reviewdog](https://github.com/reviewdog/reviewdog)が、変更された行へのレビューコメントとして`github-actions[bot]`の名前で投稿します。コメントには返信でき、1件ずつ解決にできます。結果ファイルとCopilot CLIのセッションの記録は、Actionsの成果物(`swarm-review-<実行のID>-<試行の回数>`)に残ります。
+このリポジトリは、GitHub Actionsのアクション(`action.yml`)にもなっています。プルリクエストを作ると、Copilot CLIを非対話で動かしてスキルを呼び、マージ先との分岐点からプルリクエストの先頭までの変更をレビューします。GitHubのプルリクエストの「Files changed」と同じ三点の差分です。指摘は[reviewdog](https://github.com/reviewdog/reviewdog)が、変更された行へのレビューコメントとして`github-actions[bot]`の名前で投稿します。コメントには返信でき、1件ずつ解決にできます。結果ファイルとCopilot CLIのセッションの記録は、Actionsの成果物(`reviewdesk-<実行のID>-<試行の回数>`)に残ります。
 
 レビューするリポジトリに、次のワークフローを置きます。観点ファイルは、そのリポジトリの`review-criteria`フォルダに置きます。
 
 ```yaml
-name: Swarm Review
+name: Reviewdesk
 on:
   pull_request:
     types: [opened]
@@ -77,7 +77,7 @@ jobs:
           ref: ${{ github.event.pull_request.head.sha }}
           fetch-depth: 0
           persist-credentials: false
-      - uses: kkun84/swarm-review@<mainのコミットのハッシュ>
+      - uses: kkun84/reviewdesk@<mainのコミットのハッシュ>
 ```
 
 - `actions/checkout`には、プルリクエストの先頭のコミット(`head.sha`)と、全ての履歴(`fetch-depth: 0`)を指定します。既定のマージコミットでは、指摘の行番号がプルリクエストの差分の行番号と合わなくなります。分岐点を求めるには、マージ先の履歴が要ります
@@ -131,9 +131,9 @@ VS Codeでは、指摘のコメントで次のとおりです。返信を書い�
 書き出しスクリプトでは次のとおりです。
 
 ```sh
-node <スキルのフォルダ>/scripts/swarm-review.mjs findings .review-history/<実行ID>.swarm-review.sarif
-node <スキルのフォルダ>/scripts/swarm-review.mjs reply --finding <指摘のguid> --author <名前> --state not_planned --message <予定なしとしてクローズする理由> .review-history/<実行ID>.swarm-review.sarif
-node <スキルのフォルダ>/scripts/swarm-review.mjs table --output review.csv .review-history/<実行ID>.swarm-review.sarif
+node <スキルのフォルダ>/scripts/reviewdesk.mjs findings .review-history/<実行ID>.reviewdesk.sarif
+node <スキルのフォルダ>/scripts/reviewdesk.mjs reply --finding <指摘のguid> --author <名前> --state not_planned --message <予定なしとしてクローズする理由> .review-history/<実行ID>.reviewdesk.sarif
+node <スキルのフォルダ>/scripts/reviewdesk.mjs table --output review.csv .review-history/<実行ID>.reviewdesk.sarif
 ```
 
 - `findings`は、指摘ごとのguid、ファイル、ワークスペースで直すファイル、行、観点、重さ、状態、理由、返信と、対応を求める指摘の数をJSONで出します。変更後をコミットかリビジョンにした差分のレビューでは、ワークスペースで直すファイルは出ません。ワークスペースで直すファイルがある指摘には、今のファイルでの位置(`anchor`)も出ます。指摘の行が変わっていなければ今の行、変わったか消えていれば`outdated`、ファイルが無ければ`deleted`です
@@ -142,7 +142,7 @@ node <スキルのフォルダ>/scripts/swarm-review.mjs table --output review.c
 
 ### 指摘をエージェントに直させる
 
-チャットで`/swarm-review-respond`を送ると、エージェントが結果ファイルの指摘を直し、指摘ごとに何をしたかを返信します。結果ファイルを付けない時は、`.review-history`の最も新しい結果を使います。
+チャットで`/reviewdesk-respond`を送ると、エージェントが結果ファイルの指摘を直し、指摘ごとに何をしたかを返信します。結果ファイルを付けない時は、`.review-history`の最も新しい結果を使います。
 
 - 対応を求める指摘(`error`と`warning`のオープン)を直し、完了としてクローズします。直さない指摘は、先に「予定なしとしてクローズ」で理由を書いておきます
 - `note`は、返信か依頼の文で直すよう書いた指摘だけ直します
@@ -163,7 +163,7 @@ node <スキルのフォルダ>/scripts/swarm-review.mjs table --output review.c
 エージェントは、書き出しスクリプトの`review-board`を実行します。手で実行する時は次のとおりです。
 
 ```sh
-REVIEWBOARD_API_TOKEN=<トークン> node <スキルのフォルダ>/scripts/swarm-review.mjs review-board --server https://rb.example.com --review-request 42 .review-history/<実行ID>.swarm-review.sarif
+REVIEWBOARD_API_TOKEN=<トークン> node <スキルのフォルダ>/scripts/reviewdesk.mjs review-board --server https://rb.example.com --review-request 42 .review-history/<実行ID>.reviewdesk.sarif
 ```
 
 - 投稿先は、レビュー依頼の最新の差分のリビジョンです。指摘を付ける行の内容が結果ファイルと1行でも違うと、別の差分とみなして何も投稿しません
@@ -173,9 +173,9 @@ REVIEWBOARD_API_TOKEN=<トークン> node <スキルのフォルダ>/scripts/swa
 
 ## ブラウザで結果を見る
 
-VS Codeを使わずに結果を見られるよう、結果ファイルをブラウザで見るための、1つのHTMLファイル(`swarm-review-viewer.html`)を用意しています。[GitHubのReleases](https://github.com/kkun84/swarm-review/releases)からダウンロードできます(手元では`pnpm build`で`dist/swarm-review-viewer.html`に作られます)。このファイル1つを、静的なホスティングに置くか、配ってください。
+VS Codeを使わずに結果を見られるよう、結果ファイルをブラウザで見るための、1つのHTMLファイル(`reviewdesk-viewer.html`)を用意しています。[GitHubのReleases](https://github.com/kkun84/reviewdesk/releases)からダウンロードできます(手元では`pnpm build`で`dist/reviewdesk-viewer.html`に作られます)。このファイル1つを、静的なホスティングに置くか、配ってください。
 
-1. VS Codeの「レビュー履歴」の実行を右クリックして「結果をコピー」を選び、結果ファイル(`.review-history/<実行ID>.swarm-review.sarif`)の中身をコピーします。HTMLを開いて「クリップボードから読み込んで表示」を押します。ブラウザでクリップボードの読み取りが許可されない時は、欄に貼り付けて「表示する」を押します
+1. VS Codeの「レビュー履歴」の実行を右クリックして「結果をコピー」を選び、結果ファイル(`.review-history/<実行ID>.reviewdesk.sarif`)の中身をコピーします。HTMLを開いて「クリップボードから読み込んで表示」を押します。ブラウザでクリップボードの読み取りが許可されない時は、欄に貼り付けて「表示する」を押します
 2. 左に、要対応の指摘の数などの概要と、指摘があるファイルが並びます。要対応の指摘の無いファイルには✓が付きます。ファイルを選ぶと、レビュー時点のコードと、各行の指摘が出ます。ファイルの名前の下のリンクで、そのファイルの指摘へ飛べます。差分のレビューでは、変更前と変更後の行を並べます。修正案のある指摘には、修正案の説明と、指摘の行をどう置き換えるかの差分が出ます。「修正案の行をコピー」で置き換え後の行をクリップボードにコピーし、自分のエディタで指摘の行に貼り付けて直せます
 3. 上の欄に名前を入力すると、指摘ごとに返信を書き、「完了としてクローズ」「予定なしとしてクローズ」「再オープン」で状態を変えられます。「予定なしとしてクローズ」には理由が要ります。返信はページの中のレビュー結果に足すだけなので、終わったら「レビュー結果をコピー」で持ち帰り、VS Codeの履歴ツリーの実行の「クリップボードから返信を取り込む」で結果ファイルに取り込みます。コピーしていない返信がある間は、ページを閉じる時と、別のレビュー結果を貼り付ける時に確かめます
 4. 「レビュー結果をコピー」で、表示しているレビュー結果をクリップボードにコピーできます。結果は、ファイルではなく中身の貼り付けとコピーで受け渡します
@@ -211,7 +211,7 @@ pnpm package         # プレリリースの.vsixを作る。バージョンはm
 
 開発はLinuxかWSLの上で、Nixの開発環境で行います。Windowsでは、WSLの中でリポジトリをWSLのファイルシステム(`~/`の下)に置き、VS CodeのWSL拡張機能で開きます。`/mnt/c`の下に置くと、ファイルの読み書きが遅くなります。Windowsの上で動くことは、CIの`check (Windows)`で確かめます。
 
-`pnpm build`が、スキルの書き出しスクリプトを`skills/swarm-review/scripts/swarm-review.mjs`に作ります。生成物なのでGitには入れません。
+`pnpm build`が、スキルの書き出しスクリプトを`skills/swarm-review/scripts/reviewdesk.mjs`と`skills/reviewdesk-respond/scripts/reviewdesk.mjs`に作ります。生成物なのでGitには入れません。
 
 ## ミューテーションテスト
 
@@ -223,14 +223,14 @@ pnpm package         # プレリリースの.vsixを作る。バージョンはm
 
 ## リリース
 
-mainに変更が入るたびに、CIの検査を全部通った後で、[GitHubのReleases](https://github.com/kkun84/swarm-review/releases)にプレリリース(`v0.1.<mainのコミットの数>`)を出し、`.vsix`と`swarm-review-viewer.html`を添付します。Marketplaceには公開しません。安定版はまだ出していません。
+mainに変更が入るたびに、CIの検査を全部通った後で、[GitHubのReleases](https://github.com/kkun84/reviewdesk/releases)にプレリリース(`v0.1.<mainのコミットの数>`)を出し、`.vsix`と`reviewdesk-viewer.html`を添付します。Marketplaceには公開しません。安定版はまだ出していません。
 
 1. Releasesから、使いたいプレリリースの`.vsix`をダウンロードします
 2. VS Codeの拡張機能のビューの「…」から「VSIXからのインストール」を選び、ダウンロードしたファイルを選びます
 
 変更の一覧は[CHANGELOG.md](CHANGELOG.md)にあり、VS Codeの拡張機能のページの「変更履歴」にも出ます。各プレリリースのリリースノートには、前のプレリリースから増えた項目と、入ったプルリクエストの一覧が載ります。
 
-プルリクエストのCIでも、`check (Linux)`のジョブが作った`.vsix`と`swarm-review-viewer.html`がActionsの実行の成果物に残ります。zipに包んでいないので、ダウンロードしたファイルをそのまま使えます。
+プルリクエストのCIでも、`check (Linux)`のジョブが作った`.vsix`と`reviewdesk-viewer.html`がActionsの実行の成果物に残ります。zipに包んでいないので、ダウンロードしたファイルをそのまま使えます。
 
 ## 文書
 

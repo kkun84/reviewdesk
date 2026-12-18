@@ -7,7 +7,7 @@ import { sampleRun } from "../test/runs.ts"
 import { inTemporaryStore } from "./temporary-store.ts"
 
 const FOLDER = ".review-history"
-const NAME = "20261213-073503-e688.swarm-review.sarif"
+const NAME = "20261213-073503-e688.reviewdesk.sarif"
 const RESULT = `${FOLDER}/${NAME}`
 const WRITERS = 24
 const READERS = 48

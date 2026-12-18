@@ -224,13 +224,13 @@ describe("toSarif", () => {
     expect([log.version, log.$schema, log.runs[0]?.tool.driver.informationUri, log.runs[0]?.columnKind]).toStrictEqual([
       "2.1.0",
       "https://json.schemastore.org/sarif-2.1.0.json",
-      "https://github.com/kkun84/swarm-review",
+      "https://github.com/kkun84/reviewdesk",
       "utf16CodeUnits"
     ])
   })
 
   it("ツールの名前とバージョンをfullNameに書く", () => {
-    expect(toSarif(sampleRun).runs[0]?.tool.driver.fullName).toBe("swarm-review 0.1.0")
+    expect(toSarif(sampleRun).runs[0]?.tool.driver.fullName).toBe("reviewdesk 0.1.0")
   })
 
   it("指摘に観点の添字と、返信の宛先にするguidを書く", () => {

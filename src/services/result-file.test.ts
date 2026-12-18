@@ -8,7 +8,7 @@ import { findingGuid, replyFrom, sampleRun } from "../layers/test/runs.ts"
 import { ImportRejected, InvalidResultFile, MissingReplyText, ReplyRejected } from "./errors.ts"
 import { exportTable, importReplies, listFindings, readResultText, replyToFinding } from "./result-file.ts"
 
-const RESULT = ".review-history/20261213-073503-e688.swarm-review.sarif"
+const RESULT = ".review-history/20261213-073503-e688.reviewdesk.sarif"
 const NOW = Date.parse("2026-12-14T01:02:03.000Z")
 const guid = findingGuid(0)
 const agent = { name: "Copilot", kind: "agent" as const }

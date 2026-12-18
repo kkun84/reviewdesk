@@ -16,7 +16,7 @@ const diff: Manifest = {
   startTime: "2026-12-11T08:13:00.000Z",
   historyFolder: ".review-history",
   criteriaFolder: "review-criteria",
-  tool: { name: "swarm-review", version: "0.1.0" },
+  tool: { name: "reviewdesk", version: "0.1.0" },
   criteria: [{ id: "naming", shortDescription: "", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }]
 }
 
@@ -95,7 +95,7 @@ describe("manifestの誤りの場所", () => {
     ["targets[0].path", { ...written, targets: [{ directory: true }] }],
     ["targets[0].directory", { ...written, targets: [{ path: "src" }] }],
     ["tool.name", { ...written, tool: { name: "", version: "0.1.0" } }],
-    ["tool.version", { ...written, tool: { name: "swarm-review", version: 1 } }]
+    ["tool.version", { ...written, tool: { name: "reviewdesk", version: 1 } }]
   ])("%sが壊れていれば、その場所を理由の先頭に書く", (path, broken) => {
     const result = parse(broken)
     assert(!result.ok)

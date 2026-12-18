@@ -53,7 +53,7 @@ const THREAD_CONTEXTS = (state: FindingState): ReadonlyArray<string> => [state, 
 const shownOnThread = (command: string, thread: string): boolean =>
   THREAD_MENUS.some((menu) =>
     (contributes.menus[menu] ?? []).some(
-      (item) => item.command === command && whenHolds(item.when ?? "", { commentController: "swarmReview", commentThread: thread })
+      (item) => item.command === command && whenHolds(item.when ?? "", { commentController: "reviewdesk", commentThread: thread })
     )
   )
 
@@ -88,9 +88,9 @@ describe("VS Codeのコマンドとユースケース", () => {
 
 const surfacesOf = (id: UseCaseId): ReadonlyArray<Surface> => USE_CASES[id].surfaces
 
-const SKILLS = ["skills/swarm-review/SKILL.md", "skills/swarm-review-respond/SKILL.md"]
+const SKILLS = ["skills/swarm-review/SKILL.md", "skills/reviewdesk-respond/SKILL.md"]
 
-const SCRIPT_CALL = /scripts\/swarm-review\.mjs (\S+)(.*)$/
+const SCRIPT_CALL = /scripts\/reviewdesk\.mjs (\S+)(.*)$/
 
 const skillLines = SKILLS.flatMap((path) => read(path).split("\n"))
 

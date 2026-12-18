@@ -58,23 +58,23 @@ export const isLoaded = ViewerModel.is("Loaded")
 
 export const EMPTY: Model = ViewerModel.Empty({ pasted: "", invalid: null, clipboardFailed: false })
 
-export const Title = Html.ref("swarm-review/Title", "h1")
+export const Title = Html.ref("reviewdesk/Title", "h1")
 
-export const PasteBox = Html.ref("swarm-review/PasteBox", "textarea")
+export const PasteBox = Html.ref("reviewdesk/PasteBox", "textarea")
 
-export const AuthorBox = Html.ref("swarm-review/AuthorBox", "input")
+export const AuthorBox = Html.ref("reviewdesk/AuthorBox", "input")
 
-export const OpenAnotherButton = Html.ref("swarm-review/OpenAnotherButton", "button")
+export const OpenAnotherButton = Html.ref("reviewdesk/OpenAnotherButton", "button")
 
-export const KeepButton = Html.ref("swarm-review/KeepButton", "button")
+export const KeepButton = Html.ref("reviewdesk/KeepButton", "button")
 
-export const CopyText = Command.make("swarm-review/CopyText", { args: { text: Schema.String, target: CopyTarget } }, ({ text, target }) =>
+export const CopyText = Command.make("reviewdesk/CopyText", { args: { text: Schema.String, target: CopyTarget } }, ({ text, target }) =>
   Effect.tryPromise({ try: () => navigator.clipboard.writeText(text), catch: () => "not copied" }).pipe(
     Effect.match({ onSuccess: () => ViewerMessage.Copied({ target }), onFailure: () => ViewerMessage.FailedCopy({ target }) })
   )
 )
 
-export const ReadClipboard = Command.make("swarm-review/ReadClipboard", {}, () =>
+export const ReadClipboard = Command.make("reviewdesk/ReadClipboard", {}, () =>
   Effect.tryPromise({ try: () => navigator.clipboard.readText(), catch: () => "not read" }).pipe(
     Effect.match({ onSuccess: (text) => ViewerMessage.ReadClipboard({ text }), onFailure: () => ViewerMessage.FailedReadClipboard() })
   )
@@ -82,17 +82,17 @@ export const ReadClipboard = Command.make("swarm-review/ReadClipboard", {}, () =
 
 const COPY_NOTICE_SHOWN = "4 seconds"
 
-export const ExpireCopyNotice = Command.make("swarm-review/ExpireCopyNotice", { mode: "switch" }, () =>
+export const ExpireCopyNotice = Command.make("reviewdesk/ExpireCopyNotice", { mode: "switch" }, () =>
   Effect.as(Effect.sleep(COPY_NOTICE_SHOWN), ViewerMessage.ExpiredCopyNotice())
 )
 
 export const StampReply = Command.make(
-  "swarm-review/StampReply",
+  "reviewdesk/StampReply",
   { args: { guid: Schema.String, action: ResponseAction } },
   ({ guid, action }) => Effect.map(DateTime.now, (now) => ViewerMessage.Stamped({ guid, action, time: DateTime.formatIso(now) }))
 )
 
-export const LEAVE_GUARD = "swarm-review/LeaveGuard"
+export const LEAVE_GUARD = "reviewdesk/LeaveGuard"
 
 export const LeaveGuard: Subscription.Subscription<never> = Subscription.direct(LEAVE_GUARD, undefined, null, (context) =>
   Context.get(context, HtmlSubscription.GlobalEvents).listen("window", "beforeunload", { capture: false }, (_event, preventDefault) => {

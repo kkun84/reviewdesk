@@ -5,7 +5,7 @@ import { dirname, join, relative, resolve } from "node:path"
 import { Schema } from "effect"
 import { writeFiles } from "./vscode.ts"
 
-const script = resolve(import.meta.dirname, "../skills/swarm-review/scripts/swarm-review.mjs")
+const script = resolve(import.meta.dirname, "../skills/swarm-review/scripts/reviewdesk.mjs")
 
 interface Begun {
   readonly workDirectory: string

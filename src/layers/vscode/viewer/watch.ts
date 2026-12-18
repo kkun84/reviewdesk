@@ -64,7 +64,7 @@ export const watchHistory = (reload: (changedUris: ReadonlySet<string>) => void)
 
   const subscriptions = [
     vscode.workspace.onDidChangeConfiguration((event) => {
-      if (event.affectsConfiguration("swarmReview.historyFolder")) {
+      if (event.affectsConfiguration("reviewdesk.historyFolder")) {
         watch()
       }
     }),

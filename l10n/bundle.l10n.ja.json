@@ -1,5 +1,5 @@
 {
-  "Swarm Review": "Swarm Review",
+  "Reviewdesk": "Reviewdesk",
   "(The recorded position is outside this file: line {0})": "(記録された位置がこのファイルの外です: {0}行目)",
   "Added": "追加",
   "After": "変更後",
@@ -98,7 +98,7 @@
   "Move to Trash": "ごみ箱に移す",
   "You cannot undo this.": "この操作は元に戻せません。",
   "Write a reply. To close as not planned, write the reason.": "返信を入力してください。予定なしとしてクローズする場合は理由を入力してください。",
-  "The setting swarmReview.historyFolder is not a relative path inside the workspace folder, so {0} is used.": "設定swarmReview.historyFolderがワークスペースフォルダの中の相対パスではないので、{0}を使います。",
+  "The setting reviewdesk.historyFolder is not a relative path inside the workspace folder, so {0} is used.": "設定reviewdesk.historyFolderがワークスペースフォルダの中の相対パスではないので、{0}を使います。",
   "This review stopped before it finished. Findings of unfinished criteria are missing.": "このレビューは途中で中断されました。未完了の観点の指摘は含まれていません。",
   "{0} ({1} with findings, {2} without findings)": "{0}(指摘あり{1}、指摘なし{2})"
 }

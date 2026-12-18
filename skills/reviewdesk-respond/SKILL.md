@@ -1,31 +1,31 @@
 ---
-name: swarm-review-respond
-description: swarm-reviewのレビュー結果の指摘のうち、対応を求めるものをソースコードで直し、何をしたかを結果ファイルに返信として書き足す。利用者が/swarm-review-respondを送った時だけ使う。
+name: reviewdesk-respond
+description: swarm-reviewのレビュー結果の指摘のうち、対応を求めるものをソースコードで直し、何をしたかを結果ファイルに返信として書き足す。利用者が/reviewdesk-respondを送った時だけ使う。
 argument-hint: "[結果ファイル]"
 disable-model-invocation: true
 ---
 
-# swarm-review-respond
+# reviewdesk-respond
 
 レビューの結果ファイルを読み、直すべき指摘を直して、指摘ごとに何をしたかを返信として結果ファイルに書き足す。結果ファイルを読むのも書くのも、書き出しスクリプトだけを使う。結果ファイルを直接編集しない。
 
 ## 用語
 
-- 結果ファイル: swarm-reviewが履歴フォルダ(既定は`.review-history`)に保存した`<実行ID>.swarm-review.sarif`
+- 結果ファイル: swarm-reviewが履歴フォルダ(既定は`.review-history`)に保存した`<実行ID>.reviewdesk.sarif`
 - ワークスペース: 結果ファイルの履歴フォルダがあるフォルダ。スクリプトはここを作業ディレクトリにして動かす
-- 書き出しスクリプト: このSKILL.mdと同じフォルダの`scripts/swarm-review.mjs`。Node.jsで動き、依存パッケージは要らない
+- 書き出しスクリプト: このSKILL.mdと同じフォルダの`scripts/reviewdesk.mjs`。Node.jsで動き、依存パッケージは要らない
 - 状態: 指摘ごとの`open`(オープン)、`completed`(完了としてクローズ)、`not_planned`(予定なしとしてクローズ)。GitHubのissueと同じ。`not_planned`には理由が付く
 
 ## 手順
 
 ### 結果ファイルを決める
 
-利用者が結果ファイルを指定したら、それを使う。指定が無ければ、ワークスペースの`.review-history`の中で最も新しい`.swarm-review.sarif`を使い、どれを使うかを利用者に伝えてから始める。
+利用者が結果ファイルを指定したら、それを使う。指定が無ければ、ワークスペースの`.review-history`の中で最も新しい`.reviewdesk.sarif`を使い、どれを使うかを利用者に伝えてから始める。
 
 ### 指摘を読む
 
 ```sh
-node <このスキルのフォルダ>/scripts/swarm-review.mjs findings <結果ファイル>
+node <このスキルのフォルダ>/scripts/reviewdesk.mjs findings <結果ファイル>
 ```
 
 `findings`の出力はJSONで、`ok`が`true`なら次の値を持つ。
@@ -89,8 +89,8 @@ node <このスキルのフォルダ>/scripts/swarm-review.mjs findings <結果�
 返信は次のとおり書く。`--agent`を必ず付ける。
 
 ```sh
-node <このスキルのフォルダ>/scripts/swarm-review.mjs reply --finding <guid> --author <このエージェントの名前> --agent --state completed --message <何をしたか> <結果ファイル>
-node <このスキルのフォルダ>/scripts/swarm-review.mjs reply --finding <guid> --author <このエージェントの名前> --agent --message <直さなかった理由> <結果ファイル>
+node <このスキルのフォルダ>/scripts/reviewdesk.mjs reply --finding <guid> --author <このエージェントの名前> --agent --state completed --message <何をしたか> <結果ファイル>
+node <このスキルのフォルダ>/scripts/reviewdesk.mjs reply --finding <guid> --author <このエージェントの名前> --agent --message <直さなかった理由> <結果ファイル>
 ```
 
 `reply`の出力は、`ok`が`true`なら次の値を持つ。

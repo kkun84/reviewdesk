@@ -7,9 +7,9 @@ import { FileStore } from "./ports.ts"
 import { importReplies, loadRun, readResultText, replyToFinding } from "./result-file.ts"
 
 const FOLDER = ".review-history"
-const NAME = "20261213-073503-e688.swarm-review.sarif"
+const NAME = "20261213-073503-e688.reviewdesk.sarif"
 const RESULT = `${FOLDER}/${NAME}`
-const OTHER = `${FOLDER}/20261213-073503-0000.swarm-review.sarif`
+const OTHER = `${FOLDER}/20261213-073503-0000.reviewdesk.sarif`
 const REPLIES = 12
 const READERS = 12
 const IMPORTED = 5

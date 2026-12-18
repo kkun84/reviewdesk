@@ -3,14 +3,14 @@ import { Cause, Effect, Exit, Match, Option, type Layer } from "effect"
 import type { BeginError, CheckError, FinishError, MissingApiToken, ReplyError, ReviewBoardError } from "../../services/errors.ts"
 
 const USAGE = `使い方:
-  swarm-review.mjs begin --criteria <観点フォルダ> [--history <履歴フォルダ>] <ファイルかフォルダ...>
-  swarm-review.mjs begin --criteria <観点フォルダ> [--history <履歴フォルダ>] --diff
-  swarm-review.mjs check <作業フォルダか指摘ファイル>
-  swarm-review.mjs finish [--partial] <作業フォルダ>
-  swarm-review.mjs findings <結果ファイル>
-  swarm-review.mjs table --output <CSVファイル> <結果ファイル>
-  swarm-review.mjs reply --finding <指摘のguid> --author <名前> [--agent] [--state open|completed|not_planned] --message <文> <結果ファイル>
-  swarm-review.mjs review-board --server <Review BoardのURL> --review-request <レビュー依頼の番号> <結果ファイル>`
+  reviewdesk.mjs begin --criteria <観点フォルダ> [--history <履歴フォルダ>] <ファイルかフォルダ...>
+  reviewdesk.mjs begin --criteria <観点フォルダ> [--history <履歴フォルダ>] --diff
+  reviewdesk.mjs check <作業フォルダか指摘ファイル>
+  reviewdesk.mjs finish [--partial] <作業フォルダ>
+  reviewdesk.mjs findings <結果ファイル>
+  reviewdesk.mjs table --output <CSVファイル> <結果ファイル>
+  reviewdesk.mjs reply --finding <指摘のguid> --author <名前> [--agent] [--state open|completed|not_planned] --message <文> <結果ファイル>
+  reviewdesk.mjs review-board --server <Review BoardのURL> --review-request <レビュー依頼の番号> <結果ファイル>`
 
 const EXIT_FAILED = 1
 const EXIT_USAGE = 2

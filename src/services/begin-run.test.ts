@@ -7,7 +7,7 @@ import { FileAccessFailed, InvalidCriteria, InvalidTarget, NoCriteria } from "./
 
 const START = Date.UTC(2026, 11, 11, 8, 13, 0)
 const RUN_ID = "20261211-171300-0001"
-const WORK = "/tmp/swarm-review-1"
+const WORK = "/tmp/reviewdesk-1"
 
 const workspace: TestOptions["files"] = {
   "review-criteria/naming.md": "---\nshortDescription: 命名規則\nfullDescription: 名前が役割を表すかを見る。\n---\n# 命名規則\n",
@@ -23,7 +23,7 @@ const options = (overrides: Partial<BeginOptions>): BeginOptions => ({
   subject: { kind: "paths", targets: ["src"] },
   criteriaFolder: "review-criteria",
   historyFolder: ".review-history",
-  tool: { name: "swarm-review", version: "0.1.0" },
+  tool: { name: "reviewdesk", version: "0.1.0" },
   ...overrides
 })
 
@@ -49,7 +49,7 @@ describe("beginRun", () => {
         startTime: "2026-12-11T08:13:00.000Z",
         historyFolder: ".review-history",
         criteriaFolder: "review-criteria",
-        tool: { name: "swarm-review", version: "0.1.0" },
+        tool: { name: "reviewdesk", version: "0.1.0" },
         criteria: [
           { id: "naming", shortDescription: "命名規則", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" },
           {
@@ -110,7 +110,7 @@ describe("beginRunの実行ID", () => {
       yield* TestClock.setTime(START)
       const result = yield* beginRun(options({}))
       expect(result.manifest.runId).toBe("20261211-171300-0203")
-    }).pipe(Effect.provide(testLayer({ files: { ...workspace, [`.review-history/${RUN_ID}.swarm-review.sarif`]: "{}" } })))
+    }).pipe(Effect.provide(testLayer({ files: { ...workspace, [`.review-history/${RUN_ID}.reviewdesk.sarif`]: "{}" } })))
   )
 
   it.effect("実行IDを何度作り直しても空きが無ければ、あきらめて失敗する", () =>
@@ -119,7 +119,7 @@ describe("beginRunの実行ID", () => {
       const failed = yield* Effect.exit(beginRun(options({})))
       expect(failureOf(failed)).toBeInstanceOf(FileAccessFailed)
       expect(failureOf(failed)).toMatchObject({ path: ".review-history" })
-    }).pipe(Effect.provide(testLayer({ files: { ...workspace, [`.review-history/${RUN_ID}.swarm-review.sarif`]: "{}" }, entropy: [0, 1] })))
+    }).pipe(Effect.provide(testLayer({ files: { ...workspace, [`.review-history/${RUN_ID}.reviewdesk.sarif`]: "{}" }, entropy: [0, 1] })))
   )
 })
 
@@ -181,7 +181,7 @@ describe("beginRunの観点とパスの検証", () => {
 const runOf = (attempt: number): string => `20261211-171300-${(2 * attempt * 256 + 2 * attempt + 1).toString(16).padStart(4, "0")}`
 
 const occupied = (count: number): TestOptions["files"] =>
-  Object.fromEntries(Array.from({ length: count }, (_, attempt) => [`.review-history/${runOf(attempt)}.swarm-review.sarif`, "{}"]))
+  Object.fromEntries(Array.from({ length: count }, (_, attempt) => [`.review-history/${runOf(attempt)}.reviewdesk.sarif`, "{}"]))
 
 describe("beginRunの実行IDの作り直し", () => {
   it.effect("実行IDは16回まで作り直し、16回とも埋まっていればあきらめる", () =>

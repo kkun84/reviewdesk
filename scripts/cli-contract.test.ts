@@ -8,7 +8,7 @@ import { SCENARIOS } from "../src/layers/node/cli-scenarios.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
 
-const SKILLS = ["skills/swarm-review/SKILL.md", "skills/swarm-review-respond/SKILL.md"]
+const SKILLS = ["skills/swarm-review/SKILL.md", "skills/reviewdesk-respond/SKILL.md"]
 
 const read = (path: string): string => readFileSync(resolve(REPO_ROOT, path), "utf8")
 

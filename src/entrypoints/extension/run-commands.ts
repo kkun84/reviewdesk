@@ -13,15 +13,15 @@ const notify = (message: string): Effect.Effect<void> =>
   })
 
 export const runCommands = () => [
-  defineCommand("swarmReview.deleteRun", "run.delete", RunNodeArgs, ({ folder, entry }) => confirmAndDeleteRun(folder.key, entry)),
-  defineCommand("swarmReview.revealRun", "run.reveal", RunNodeArgs, ({ folder, entry }) => revealRun(folder.key, entry.file)),
-  defineCommand("swarmReview.copyRun", "run.share", RunNodeArgs, ({ folder, entry }) =>
+  defineCommand("reviewdesk.deleteRun", "run.delete", RunNodeArgs, ({ folder, entry }) => confirmAndDeleteRun(folder.key, entry)),
+  defineCommand("reviewdesk.revealRun", "run.reveal", RunNodeArgs, ({ folder, entry }) => revealRun(folder.key, entry.file)),
+  defineCommand("reviewdesk.copyRun", "run.share", RunNodeArgs, ({ folder, entry }) =>
     inFolder(folder.key)(readResultText(entry.file)).pipe(
       Effect.flatMap((text) => Effect.promise(() => Promise.resolve(vscode.env.clipboard.writeText(text)))),
       Effect.flatMap(() => notify(vscode.l10n.t("Copied the review result. Paste it into the review viewer.")))
     )
   ),
-  defineCommand("swarmReview.importRun", "run.import-replies", RunNodeArgs, ({ folder, entry }) =>
+  defineCommand("reviewdesk.importRun", "run.import-replies", RunNodeArgs, ({ folder, entry }) =>
     Effect.gen(function* () {
       const incoming = yield* Effect.promise(() => Promise.resolve(vscode.env.clipboard.readText()))
       const imported = yield* inFolder(folder.key)(importReplies(entry.file, incoming))

@@ -22,28 +22,28 @@ export class FileStore extends Context.Service<
     readonly remove: (path: string) => Effect.Effect<void, FileAccessFailed | NoWorkspaceFolder>
     readonly trash: (path: string) => Effect.Effect<void, FileAccessFailed | NoWorkspaceFolder>
   }
->()("swarm-review/services/ports/FileStore") {}
+>()("reviewdesk/services/ports/FileStore") {}
 
 export class TempFolder extends Context.Service<
   TempFolder,
   {
     readonly make: Effect.Effect<string, FileAccessFailed>
   }
->()("swarm-review/services/ports/TempFolder") {}
+>()("reviewdesk/services/ports/TempFolder") {}
 
 export class Entropy extends Context.Service<
   Entropy,
   {
     readonly bytes: (count: number) => Effect.Effect<ReadonlyArray<number>>
   }
->()("swarm-review/services/ports/Entropy") {}
+>()("reviewdesk/services/ports/Entropy") {}
 
 export class Settings extends Context.Service<
   Settings,
   {
     readonly read: Effect.Effect<ViewerSettings>
   }
->()("swarm-review/services/ports/Settings") {}
+>()("reviewdesk/services/ports/Settings") {}
 
 type ApiMethod = "GET" | "POST" | "PUT" | "DELETE"
 
@@ -64,4 +64,4 @@ export class ReviewBoardApi extends Context.Service<
   {
     readonly send: (request: ApiRequest) => Effect.Effect<ApiReply, ReviewBoardRequestFailed>
   }
->()("swarm-review/services/ports/ReviewBoardApi") {}
+>()("reviewdesk/services/ports/ReviewBoardApi") {}

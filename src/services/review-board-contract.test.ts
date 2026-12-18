@@ -8,7 +8,7 @@ import { DraftReviewExists, NotPostable, ReviewBoardRequestFailed } from "./erro
 import type { ApiReply } from "./ports.ts"
 import { postToReviewBoard } from "./review-board.ts"
 
-const RESULT = ".review-history/20261213-073503-e688.swarm-review.sarif"
+const RESULT = ".review-history/20261213-073503-e688.reviewdesk.sarif"
 const REQUEST = "/review-requests/5"
 const AFTER = "int a;\nint b;\nint c;\n"
 
@@ -52,7 +52,7 @@ const finding = (startLine: number, level: Level = "warning", replies: Finding["
 
 const resultOf = (findings: ReadonlyArray<Finding>): string => {
   const run: ReviewRun = {
-    tool: { name: "swarm-review", version: "0.1.0" },
+    tool: { name: "reviewdesk", version: "0.1.0" },
     criteriaFolder: "review-criteria",
     startTime: "2026-12-13T07:35:03.000Z",
     endTime: "2026-12-13T07:40:00.000Z",

@@ -9,8 +9,8 @@ import { FileStore } from "./ports.ts"
 import { InvalidFindings, InvalidManifest, MissingFindings, UnknownFindingsFile } from "./errors.ts"
 
 const START = Date.UTC(2026, 11, 11, 8, 13, 0)
-const RESULT = ".review-history/20261211-171300-0001.swarm-review.sarif"
-const WORK = "/tmp/swarm-review-1"
+const RESULT = ".review-history/20261211-171300-0001.reviewdesk.sarif"
+const WORK = "/tmp/reviewdesk-1"
 
 const workspace: TestOptions["files"] = {
   "review-criteria/naming.md": "---\nshortDescription: 命名規則\nfullDescription: 名前が役割を表すかを見る。\n---\n# 命名規則\n",
@@ -142,7 +142,7 @@ const review = (
       subject,
       criteriaFolder: "review-criteria",
       historyFolder: ".review-history",
-      tool: { name: "swarm-review", version: "0.1.0" }
+      tool: { name: "reviewdesk", version: "0.1.0" }
     })
 
     yield* TestClock.adjust("8 minutes")
@@ -232,7 +232,7 @@ describe("finishRunのレビューしたファイル", () => {
             "lib/util.c": "int util;\n",
             ".git/config": "[core]\n",
             "node_modules/x/index.js": "x\n",
-            ".review-history/2026-12-10_09-00-00_0001.swarm-review.sarif": "{}\n"
+            ".review-history/2026-12-10_09-00-00_0001.reviewdesk.sarif": "{}\n"
           },
           others: ["review.sock"]
         })
@@ -558,7 +558,7 @@ describe("finishRunの作業状態", () => {
         subject: PATHS,
         criteriaFolder: "review-criteria",
         historyFolder: ".review-history",
-        tool: { name: "swarm-review", version: "0.1.0" }
+        tool: { name: "reviewdesk", version: "0.1.0" }
       })
 
       yield* writeFile(`${started.workDirectory}/criteria/naming.md`, "---\nshortDescription: ''\nfullDescription: ''\n---\n")
