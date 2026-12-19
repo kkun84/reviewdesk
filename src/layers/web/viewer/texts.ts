@@ -8,17 +8,35 @@ type Count = (count: number) => string
 
 type Column = "line" | "before" | "after" | "change" | "code"
 
+type Named = (name: string) => string
+
+interface FileProblemTexts {
+  readonly Several: Count
+  readonly TooLarge: Named
+  readonly Unreadable: Named
+  readonly NotUtf8: Named
+  readonly Invalid: Named
+  readonly NotImported: Named
+}
+
 export interface Texts {
   readonly title: string
   readonly pageTitle: (subject: string) => string
   readonly intro: string
   readonly howToCopy: string
   readonly pasteClipboard: string
+  readonly chooseFile: string
+  readonly dropHint: string
+  readonly problem: FileProblemTexts
   readonly clipboardFailed: string
   readonly pasteLabel: string
   readonly showPasted: string
   readonly invalid: string
   readonly copy: string
+  readonly download: string
+  readonly downloaded: Named
+  readonly importReplies: string
+  readonly imported: (name: string, added: number) => string
   readonly copyTable: string
   readonly copied: string
   readonly copyFailed: string
@@ -69,14 +87,30 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
   ja: {
     title: "Reviewdeskの結果",
     pageTitle: (subject) => `${subject} - Reviewdesk`,
-    intro: "結果ファイル(.review-history/<実行ID>.reviewdesk.sarif)の中身を貼り付けてください。",
+    intro:
+      "結果ファイル(.review-history/<実行ID>.reviewdesk.sarif)を選ぶか、このページにドロップしてください。中身を貼り付けても開けます。",
     howToCopy: "VS Codeでは、「レビュー履歴」の実行を右クリックして「結果をコピー」を選ぶと、中身をコピーできます。",
     pasteClipboard: "クリップボードから読み込んで表示",
+    chooseFile: "結果ファイルを選んで開く",
+    dropHint: "結果ファイルをこのページにドロップしても開けます。",
+    problem: {
+      Several: (count) => `${count}個のファイルが渡されました。結果ファイルは1つずつ開いてください。`,
+      TooLarge: (name) => `${name}は大きすぎるので読み込みません。32MiBまでのファイルを開けます。`,
+      Unreadable: (name) => `${name}を読み込めませんでした。`,
+      NotUtf8: (name) => `${name}は、UTF-8のテキストとして読めません。`,
+      Invalid: (name) => `${name}は、Reviewdeskの結果として読めません: `,
+      NotImported: (name) => `${name}の返信を取り込めませんでした: `
+    },
     clipboardFailed: "クリップボードを読み込めませんでした。下の欄に貼り付けてください。",
     pasteLabel: "レビュー結果を貼り付ける",
     showPasted: "表示する",
     invalid: "Reviewdeskの結果として読めません: ",
     copy: "レビュー結果をコピー",
+    download: "レビュー結果をダウンロード",
+    downloaded: (name) => `${name}のダウンロードを開始しました。`,
+    importReplies: "別の結果ファイルから返信を取り込む",
+    imported: (name, added) =>
+      added === 0 ? `${name}に、取り込む新しい返信はありませんでした。` : `${name}から返信を${added}件取り込みました。`,
     copyTable: "表をコピー",
     copied: "コピーしました。",
     copyFailed: "コピーできませんでした。下の欄の中身を選んでコピーしてください。",
@@ -92,11 +126,11 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     state: { open: "オープン", completed: "クローズ(完了)", not_planned: "クローズ(予定なし)" },
     change: { open: "再オープンした", completed: "完了としてクローズした", not_planned: "予定なしとしてクローズした" },
     agent: "エージェント",
-    notSaved: "返信はこのページの中だけにあります。レビュー結果をコピーして持ち帰ってください。",
+    notSaved: "返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして持ち帰ってください。",
     respondFailed: "返信を書き込めませんでした: ",
-    openAnother: "別のレビュー結果を貼り付ける",
-    discardQuestion: "コピーしていない返信と書きかけの返信は消えます。別のレビュー結果を貼り付けますか?",
-    discard: "消して貼り付ける",
+    openAnother: "別のレビュー結果を開く",
+    discardQuestion: "ダウンロードもコピーもしていない返信と、書きかけの返信は消えます。別のレビュー結果を開きますか?",
+    discard: "消して開く",
     keep: "このまま続ける",
     overview: "レビューの概要",
     needAction: (count) => `要対応の指摘${count}件`,
@@ -123,14 +157,29 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
   en: {
     title: "Reviewdesk results",
     pageTitle: (subject) => `${subject} - Reviewdesk`,
-    intro: "Paste the contents of a result file (.review-history/<run ID>.reviewdesk.sarif).",
+    intro: "Choose a result file (.review-history/<run ID>.reviewdesk.sarif) or drop it on this page. You can also paste its contents.",
     howToCopy: 'In VS Code, right-click a run in "Review History" and choose "Copy Review Result" to copy the contents.',
     pasteClipboard: "Read from Clipboard and Show",
+    chooseFile: "Choose a Result File to Open",
+    dropHint: "You can also drop a result file on this page.",
+    problem: {
+      Several: (count) => `${count} files were given. Open one result file at a time.`,
+      TooLarge: (name) => `${name} is too large to read. Files up to 32 MiB can be opened.`,
+      Unreadable: (name) => `Could not read ${name}.`,
+      NotUtf8: (name) => `${name} is not UTF-8 text.`,
+      Invalid: (name) => `${name} is not a Reviewdesk result: `,
+      NotImported: (name) => `Could not import replies from ${name}: `
+    },
     clipboardFailed: "Could not read the clipboard. Paste into the box below.",
     pasteLabel: "Paste Review Result",
     showPasted: "Show",
     invalid: "This is not a Reviewdesk result: ",
     copy: "Copy Review Result",
+    download: "Download Review Result",
+    downloaded: (name) => `Started downloading ${name}.`,
+    importReplies: "Import Replies from Another Result File",
+    imported: (name, added) =>
+      added === 0 ? `${name} has no new replies to import.` : `Imported ${plural(added, "reply", "replies")} from ${name}.`,
     copyTable: "Copy Table",
     copied: "Copied.",
     copyFailed: "Could not copy. Select the contents of the box below and copy them.",
@@ -146,11 +195,11 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     state: { open: "Open", completed: "Closed as completed", not_planned: "Closed as not planned" },
     change: { open: "Reopened", completed: "Closed as completed", not_planned: "Closed as not planned" },
     agent: "Agent",
-    notSaved: "Replies live only in this page. Copy the review result to take them back.",
+    notSaved: "Replies live only in this page. Download or copy the review result to take them back.",
     respondFailed: "Could not add the reply: ",
-    openAnother: "Paste Another Review Result",
-    discardQuestion: "Replies you have not copied and unfinished replies will be lost. Paste another review result?",
-    discard: "Discard and Paste",
+    openAnother: "Open Another Review Result",
+    discardQuestion: "Replies you have not downloaded or copied, and unfinished replies, will be lost. Open another review result?",
+    discard: "Discard and Open",
     keep: "Keep Reviewing",
     overview: "Review overview",
     needAction: (count) => (count === 1 ? "1 finding needs action" : `${count} findings need action`),

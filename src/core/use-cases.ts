@@ -30,7 +30,7 @@ export const USE_CASES = {
   "finding.respond": { actors: ["person", "agent"], surfaces: ["vscode", "web", "cli", "skill"] },
   "run.open": { actors: ["person"], surfaces: ["vscode", "web"] },
   "run.share": { actors: ["person"], surfaces: ["vscode", "web"] },
-  "run.import-replies": { actors: ["person"], surfaces: ["vscode"] },
+  "run.import-replies": { actors: ["person"], surfaces: ["vscode", "web"] },
   "run.reveal": { actors: ["person"], surfaces: ["vscode"] },
   "run.delete": { actors: ["person"], surfaces: ["vscode"] },
   "snapshot.open": { actors: ["person"], surfaces: ["vscode", "web"] },
