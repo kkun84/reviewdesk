@@ -272,9 +272,12 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 カバレッジは、コードが実行されたことしか示さない。実装を書き換えてもテストが落ちない箇所を見つけるために、`@mizchi/mutator`で`core`と`services`の実装を1か所ずつ書き換え、単体テストと結合テストが落ちるかを確かめる。
 
 - 生き残りとスコアは指標として扱い、失敗にはしない。100%を強制すると、ミュータントを落とすためだけに実装をなぞるテストが増える。生き残りはPRのレビューで見て、テストを足すか、等価として記録するかを決める。Googleも、変更した行の生き残りをコードレビューに出し、レビュアーが求めた時だけ直させている([Practical Mutation Testing at Scale](https://arxiv.org/pdf/2102.11378))
-- PRでも定期実行でも、検出できなかったミュータントを全部、場所、理由、書き換えの前後、キーの表にしてジョブの概要に書く。表は`scripts/mutation-summary`が、mutatorのJSONのレポート(`.mutator/report/mutation.json`)の`findings`から作る。mutatorがPRの差分に付ける注釈は一部しか表示されず、#60では37個のうち10個だった
-- 全件の実行は時間がかかるので、毎回は動かさない。PRでは`--since`で変更した行と、変えたテストが届くコードだけを、マージの条件にしない別のジョブで動かす。全件は1日1回の定期実行で動かし、スコアを記録する。作者の[運用の勧め](https://zenn.dev/mizchi/articles/mutation-test-quality)に従う
-- 差分の外でアサーションを弱めた変更は、差分の実行では見つからない。mutatorは、前に検出していたテストを消した場合だけを差分の実行でも確かめる。それ以外は、定期実行のスコアの低下で気付く
+- PRでも全件でも、スコア、実行の内訳、状態ごとの数、検出できなかったミュータントの全部をジョブの概要に書く。検出できなかったミュータントは、場所、理由、書き換えの前後、キーの表にする。どれも`scripts/mutation-summary`が作る。スコアと状態ごとの数は各ミュータントの`status`から、表は`findings`から、どちらもmutatorのJSONのレポート(`.mutator/report/mutation.json`)から読む。スコアは、mutatorと同じく、検出(Killed、Timeout、RuntimeError)の数を、検出と未検出(Survived、NoCoverage)の数の和で割る。Pendingはスコアに入らない。mutatorがPRの差分に付ける注釈は一部しか表示されず、#60では37個のうち10個だった
+- 実行の内訳は、差分の対象の数、全体の数、実行した数、前回の判定を使い回した数、時間の上限で実行していない数である。JSONのレポートには無く、mutatorの文字の出力の`mutants:`と`not run:`の行にしか無い。CIは、`scripts/mutator-ci.sh`でこの出力をファイルにも残し、`scripts/mutation-summary`に渡す。JSONのレポートのPendingは、差分の外のミュータントと時間の上限で実行していないミュータントを区別しないので、時間の上限で実行していない数はこの出力から読み、スコアの次に別の文で書く
+- 全件の実行は時間がかかるので、PRでは動かさない。PRでは`--since`で変更した行だけを、マージの条件にしない別のジョブで動かす。全件はmainへのpush、1日1回の定期実行、手動の実行で動かし、最新の判定をキャッシュに残す。作者の[運用の勧め](https://zenn.dev/mizchi/articles/mutation-test-quality)に従う
+- PRでは`--include-test-changes`を付けない。付けると、変えたテストが届くコードまで対象になる。テストは多くのコードに届くので、テストを少し変えただけでほぼ全件が対象になり、時間の上限を超えていた
+- このため、テストだけを変えてアサーションを弱めた変更は、PRの実行では見つけにくい。mutatorは、前に検出していたテストを消した場合だけを差分の実行でも確かめる。それ以外は、mainへのpushの全件の実行で、スコアの低下と新しい生き残りとして気付く。手元の`pnpm mutation:diff`は`--include-test-changes`を付けたままにし、テストを変えた作者が、変えたテストが届くコードの生き残りをPRの前に見直せるようにする
+- 時間の上限(`--time-budget`)を、PRでは900秒、全件では2700秒にする。上限を過ぎると新しいミュータントを始めず、残りはPendingになる。ジョブの時間切れ(PRは25分、全件は60分)より前に区切りよく終え、終わった判定とジョブの概要を残すためである。残りは、次の実行が前回の判定を使い回したうえで動かす
 - `src/services/ports.ts`は対象から外す。サービスの識別子の文字列だけで、空にしても観測できない
 - 等価ミュータントは、理由を付けて`mutator.accepted.json`に記録する
 - 検出できなかったミュータントの見直し方は、`node_modules/@mizchi/mutator/skills/mutation-test-loop/SKILL.md`にある
@@ -335,7 +338,10 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 
 - LinuxとWindowsで、lint、型検査、テスト、ビルド、E2Eを動かす。有名な拡張機能の多くがこの2つを使っている。WindowsではNixが動かないので、`pnpm/setup`でpnpmの単体の実行ファイルを入れ、そのpnpmでNode.jsを入れる。バージョンは`.node-version`と`package.json`の`packageManager`から読む。`pnpm/action-setup`と`actions/setup-node`の組み合わせは使わない。npmでpnpmを入れてから目的のバージョンに入れ替えるので、Windowsで20〜30秒かかっていた。`engines.node`は`^24.22.3`の範囲にする。完全に固定すると、Node.jsを自前で用意するDependabotがインストールで止まるため。Linuxでは`scripts/check-env.ts`が、Nixの入れたNode.jsとpnpmがこの2つと一致することを検査する。こうして、バージョンを書く場所を`flake.lock`、`.node-version`、`package.json`に限り、食い違えばCIで落とす
 - PRでは、Linuxで変更した行のミューテーションテストを動かし、結果をジョブの概要に書く。失敗にしない指標なので、マージの条件にしない別のジョブにし、検査とE2Eの結果を待たせない。mutatorの設定の誤りや時間切れでジョブが失敗しても、マージは止まらない。PRにはジョブの失敗の印が出る。ランナーのCPUの数だけ並列に動かす。mutatorの既定は半分である
-- ミューテーションテストの結果(`.mutator`)はActionsのキャッシュに残す。mutatorは、コードと届くテストが変わっていないミュータントの判定を使い回す。PRでは、同じPRの前回の実行の結果か、無ければ`mutation.yml`がmainで残した全件の結果から始める。全件のミューテーションテストとTanStack Oraclesのgapは、時間がかかるので`mutation.yml`で1日1回動かす
+- PRでも全件でも、mutatorは公式のAction(`mizchi/mutator`)で動かす。ActionのステップはNixの開発環境の外で動くので、`command`に`nix develop --command bash scripts/mutator-ci.sh`を渡す。このスクリプトは`node_modules/.bin/mutator`を動かすので、手元と同じNode.jsと、`package.json`で固定したバージョンのmutatorで動く。渡さないと、ActionはランナーのNode.jsを使い、`node_modules`に無ければnpxで別のバージョンを取ってくる
+- PRで比べる相手は、Actionの既定のPRのベースのコミットにする。Actionがそのコミットを浅い履歴に取ってくるので、全部の履歴は取らない。mutatorは、merge-baseを求められない時はそのコミットと直に比べる。PRのマージコミットとベースのコミットの差分は、PRの変更と同じである
+- ミューテーションテストの結果(`.mutator`)は、ActionがActionsのキャッシュから戻し、実行が失敗しても残す。mutatorは、コードと届くテストが変わっていないミュータントの判定を使い回す。PRでは、同じPRの前回の実行の結果か、無ければ`mutation.yml`がmainで残した全件の結果から始める。キーはActionが決めるので、`ci.yml`と`mutation.yml`は同じActionを同じ`command`で使う。`scripts/ci-steps.test.ts`がこれを確かめる。Actionはレポート(`.mutator/report`)もキャッシュに含めるので、ジョブの概要はmutatorが成功した時だけ書き、前回のレポートを書かない
+- 全件のミューテーションテストは、`mutation.yml`でmainへのpush、1日1回、手動で動かす。mainへのpushのたびにキャッシュの判定を新しくし、PRが使い回せる判定を増やす。前回の判定から始めるので、変わっていないミュータントは動かし直さない。実行中の全件は止めず、次の実行を待たせる。TanStack Oraclesのgapは、時間がかかるので1日1回と手動でだけ動かす。2つのジョブに分け、gapを数える時間がミューテーションテストの時間の上限とジョブの時間切れに食い込まないようにする
 - Nixのパッケージはcache.nixos.org(VS Code本体はMicrosoftのサーバー)から取り、Actionsのキャッシュには置かない。開発環境はnixpkgsのパッケージを並べるだけで、自前でコンパイルする物が無い。以前使っていた`magic-nix-cache-action`は、ストアのパスを1つずつActionsのキャッシュに上げる。2026年1月からのActionsのキャッシュの上限(リポジトリごとに1分200件)に当たり、後始末に最大12分かかったうえ、同じリポジトリの他のキャッシュも429で読めなくなっていた
 - CIは、手元の`pnpm check`がまとめて動かす検査を、1つずつのステップに分けて動かす。どの検査で落ちたかが一覧で分かる。`scripts/ci-steps.test.ts`が、`pnpm check`の検査がLinuxとWindowsのジョブに全部あることを確かめる
 - CodeQLと、プルリクエストで増える依存関係のレビューを動かす。既に入っている依存の`pnpm audit`は、週1回の定期実行で動かす。プルリクエストで動かすと、修正版の無い勧告が出た時に無関係な変更まで落ちる

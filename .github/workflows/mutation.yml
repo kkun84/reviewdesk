@@ -1,21 +1,28 @@
 # 全件のミューテーションテストと、TanStack Oraclesのgap。
 #
 # どちらも指標で、検出できなかったミュータントやgapがあっても失敗にしない。
-# 全件の実行は時間がかかるので、PRでは動かさず、1日1回と手動で動かし、スコアと検出できなかったミュータントをジョブの概要に書く。
-# PRでは、ci.ymlが変更した行だけを動かす。
-# 全件の結果(.mutator)をActionsのキャッシュに残し、PRのミューテーションテストが判定を使い回せるようにする。
+# 全件の実行は時間がかかるので、PRでは動かさない。PRでは、ci.ymlが変更した行だけを動かす。
+# 全件のミューテーションテストは、mainへのpushと、1日1回と、手動で動かし、スコアと検出できなかったミュータントをジョブの概要に書く。
+# mizchi/mutatorのActionが、全件の結果(.mutator)をActionsのキャッシュに残し、PRのミューテーションテストが判定を使い回せるようにする。
+# mainへのpushのたびに動かし、PRが戻すmainの判定を新しく保つ。前回の結果から始めるので、変わっていないミュータントは動かし直さない。
+# gapは、mainへのpushでは動かさず、1日1回と手動で動かす。
+# 2つのジョブに分け、gapを数える時間がミューテーションテストの時間の上限に食い込まないようにする。
 #
 # Actionsはタグではなくコミットのハッシュで固定する。更新はDependabotが行う。
 name: Mutation
 
 on:
+  push:
+    branches: [main]
   schedule:
     - cron: "43 18 * * *"
   workflow_dispatch:
 
+# 実行中の全件を止めず、次の実行を待たせる。待つ実行は新しい1つだけが残る。
+# 次の実行は、前の実行が残した判定から始める。
 concurrency:
   group: ${{ github.workflow }}
-  cancel-in-progress: true
+  cancel-in-progress: false
 
 permissions:
   contents: read
@@ -34,28 +41,47 @@ jobs:
           persist-credentials: false
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Install
-        id: install
         run: pnpm install --frozen-lockfile
+      # ランナーのCPUの数だけ並列に動かす。mutatorの既定は半分。
+      - name: Count the CPUs
+        id: cpus
+        run: echo "count=$(nproc)" >> "$GITHUB_OUTPUT"
+      # PRの外では、Actionはsinceを渡さず全件を動かす。
+      # ActionのステップはNixの開発環境の外で動くので、mutatorをNixの開発環境のNode.jsで動かすコマンドを渡す。
+      # commandを渡すと、npxで別のバージョンのmutatorを取ってこない。
+      # 2700秒を過ぎたら新しいミュータントを始めない。残りはPendingになり、次の実行で動かす。
       - name: Mutation tests (all)
+        uses: mizchi/mutator@549eac9262ffcd87385fcd697f7154b0391be96e # v0.5.8
+        with:
+          command: nix develop --command bash scripts/mutator-ci.sh
+          time-budget: 2700
+          args: --concurrency ${{ steps.cpus.outputs.count }}
+      # キャッシュから戻した古いレポートを書かないよう、mutatorが成功した時だけ書く。
+      - name: Mutation summary
         run: |
-          pnpm mutation --concurrency "$(nproc)" | tee "$RUNNER_TEMP/mutation.txt"
           {
             echo "### ミューテーションテスト(全件)"
-            echo '```text'
-            grep -E '^(mutants|Killed|score)' "$RUNNER_TEMP/mutation.txt" || true
-            echo '```'
-            node scripts/mutation-summary/cli.ts --blob-base "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}"
+            echo
+            node scripts/mutation-summary/cli.ts --run-log "$RUNNER_TEMP/mutator.txt" --blob-base "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${GITHUB_SHA}"
           } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: ${{ !cancelled() && steps.install.conclusion == 'success' }}
+
+  oracle-gaps:
+    name: oracle gaps
+    if: github.event_name != 'push'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    defaults:
+      run:
+        shell: nix develop --command bash -euo pipefail {0}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
-          path: |
-            .mutator
-            !.mutator/report
-          key: mutator-${{ github.ref }}-${{ github.run_id }}-${{ github.run_attempt }}
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - name: Install
+        run: pnpm install --frozen-lockfile
       # oracle-gaps自体が失敗(拒否や内部エラー)したら失敗にする。
       - name: Oracle gaps
-        if: ${{ !cancelled() && steps.install.conclusion == 'success' }}
         run: |
           pnpm oracle:gaps --seed 1 | tee "$RUNNER_TEMP/oracle-gaps.txt" | grep '^oracle-gaps: \(baseline\|done\)'
           {
