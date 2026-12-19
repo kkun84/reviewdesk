@@ -1,20 +1,21 @@
-import { Schema } from "effect"
+import { Result, Schema } from "effect"
 import { Component, Head, type Renderer } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
-import { TopBar } from "./header.ts"
-import { Panes } from "./panes.ts"
-import { parseOnce } from "./parse-once.ts"
-import { Reason } from "./parts.ts"
-import { Language, TEXTS, type Texts } from "./texts.ts"
+import { Review, Start } from "./screens.ts"
+import { Language, TEXTS } from "./texts.ts"
+import { copied } from "./copy-text.ts"
+import { chosenFile, Discarding, Notice } from "./file-io.ts"
 import {
   AuthorBox,
   canRespondTo,
-  copied,
   CopyTarget,
   CopyText,
+  downloadName,
+  DownloadResult,
   EMPTY,
   ExpireCopyNotice,
   hasUnsaved,
+  importReplies,
   isEmpty,
   isLoaded,
   KeepButton,
@@ -22,67 +23,19 @@ import {
   load,
   onLoaded,
   OpenAnotherButton,
+  openFile,
   pageTitle,
   PasteBox,
   ReadClipboard,
+  ReadResultFile,
   respond,
   StampReply,
   Title,
   ViewerMessage,
   ViewerModel,
-  type Loaded,
+  withFileProblem,
   type Model
 } from "./viewer-model.ts"
-
-const INTRO = "paste-intro"
-const INVALID = "paste-invalid"
-
-const Start = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model: Extract<Model, { readonly _tag: "Empty" }>) =>
-  h.main.class("start").children(
-    h.h1(texts.title),
-    h.div.attr("id", INTRO).children(h.p(texts.intro), h.p.class("hint").children(texts.howToCopy)),
-    h.div
-      .class("actions")
-      .children(
-        h.button.class("primary").attrs({ type: "button" }).on("click", ViewerMessage.ClickedReadClipboard()).children(texts.pasteClipboard)
-      ),
-    model.clipboardFailed && h.p.attr("role", "alert").children(texts.clipboardFailed),
-    h.form
-      .class("paste")
-      .on("submit", ViewerMessage.SubmittedPaste())
-      .children(
-        h.label(
-          texts.pasteLabel,
-          h.textarea
-            .ref(PasteBox)
-            .attrs({
-              rows: "8",
-              spellcheck: "false",
-              autocomplete: "off",
-              autocapitalize: "off",
-              "aria-describedby": model.invalid === null ? INTRO : `${INVALID} ${INTRO}`,
-              "aria-invalid": model.invalid === null ? undefined : "true"
-            })
-            .value(model.pasted)
-            .on("input", ({ value }) => ViewerMessage.UpdatedPaste({ text: value }))
-        ),
-        model.invalid !== null && h.p.attrs({ id: INVALID, role: "alert" }).children(texts.invalid, Reason(h, model.invalid)),
-        h.div.class("actions").children(
-          h.button
-            .attrs({ type: "submit" })
-            .disabled(model.pasted.trim() === "")
-            .children(texts.showPasted)
-        )
-      )
-  )
-
-const Review = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model: Loaded) => {
-  const parsed = parseOnce(model.text)
-
-  if (!parsed.ok) return h.p.attr("role", "alert").children(texts.invalid, Reason(h, parsed.reason))
-
-  return h.div.class("shell").children(TopBar(h, texts, parsed.run, model), Panes(h, texts, parsed.run, model))
-}
 
 const focus = <N extends HTMLElement>(ref: Renderer.Ref<N>) => HtmlCommand.focus(ref, () => Component.noop)
 
@@ -96,6 +49,30 @@ export const Viewer = Html.component({
 }).make({
   init: () => EMPTY,
   update: {
+    ChoseFiles: ($, { files, purpose }) =>
+      Result.match(chosenFile(files), {
+        onFailure: (problem) => withFileProblem($.model, problem),
+        onSuccess: (file) => (file === undefined ? $.model : $.run(ReadResultFile.make({ file, purpose })))
+      }),
+    ReadFile: ($, { name, text, purpose }) => {
+      if (purpose === "import") return onLoaded($.model, (loaded) => importReplies(loaded, name, text))
+
+      const opened = openFile($.model, name, text)
+
+      if (isLoaded(opened) && opened.discarding !== null) return $.set(opened).run(focus(KeepButton))
+
+      return opened.fileProblem === null ? $.set(opened).run(focus(Title)) : opened
+    },
+    FailedReadFile: ($, { problem }) => withFileProblem($.model, problem),
+    ClickedDownload: ($) => {
+      if (!isLoaded($.model)) return $.model
+
+      const name = downloadName($.model)
+
+      return $.set({ ...$.model, unsaved: false, fileProblem: null, notice: Notice.Downloaded({ name }), copy: null }).run(
+        DownloadResult.make({ text: $.model.text, name })
+      )
+    },
     UpdatedPaste: ($, { text }) => (isEmpty($.model) ? { ...$.model, pasted: text, clipboardFailed: false } : $.model),
     SubmittedPaste: ($) => {
       if (!isEmpty($.model)) return $.model
@@ -125,6 +102,7 @@ export const Viewer = Html.component({
         ? $.set({
             ...$.model,
             copy: { target, result: "copied" },
+            notice: null,
             unsaved: $.model.unsaved && !CopyTarget.is("Result")(target)
           }).run(ExpireCopyNotice.make())
         : $.model,
@@ -132,10 +110,16 @@ export const Viewer = Html.component({
     ExpiredCopyNotice: ($) => onLoaded($.model, (loaded) => (loaded.copy?.result === "copied" ? { ...loaded, copy: null } : loaded)),
     ClickedOpenAnother: ($) =>
       isLoaded($.model) && hasUnsaved($.model)
-        ? $.set({ ...$.model, discarding: true }).run(focus(KeepButton))
+        ? $.set({ ...$.model, discarding: Discarding.ToStart() }).run(focus(KeepButton))
         : $.set(EMPTY).run(focus(PasteBox)),
-    ClickedDiscard: ($) => $.set(EMPTY).run(focus(PasteBox)),
-    ClickedKeep: ($) => (isLoaded($.model) ? $.set({ ...$.model, discarding: false }).run(focus(OpenAnotherButton)) : $.model)
+    ClickedDiscard: ($) => {
+      const discarding = isLoaded($.model) ? $.model.discarding : null
+
+      return discarding !== null && Discarding.is("ToFile")(discarding)
+        ? $.set(openFile(EMPTY, discarding.name, discarding.text)).run(focus(Title))
+        : $.set(EMPTY).run(focus(PasteBox))
+    },
+    ClickedKeep: ($) => (isLoaded($.model) ? $.set({ ...$.model, discarding: null }).run(focus(OpenAnotherButton)) : $.model)
   },
   subscriptions: ({ model }) => [isLoaded(model) && hasUnsaved(model) && LeaveGuard],
   head: ({ model, props }) => [Head.title(pageTitle(TEXTS[props.language], model))],

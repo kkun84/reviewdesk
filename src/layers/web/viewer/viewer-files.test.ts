@@ -1,0 +1,148 @@
+import { describe, it } from "@effect/vitest"
+import { Effect } from "effect"
+import { Component } from "effect/ui"
+import { HtmlCommand } from "effect/ui/html"
+import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
+import { CHOSEN_NAME, CHOSEN_TEXT, OTHER_NAME, otherSarif, pickedFile } from "../../test/viewer-files.ts"
+import { FileProblem, MAX_FILE_BYTES } from "./file-io.ts"
+import {
+  alert,
+  button,
+  chooseFile,
+  downloadButton,
+  focused,
+  headerStatus,
+  importFile,
+  pasteBox,
+  replyBox,
+  text,
+  title
+} from "./locators.ts"
+import { Viewer } from "./viewer.ts"
+import { DownloadResult, ReadResultFile, ViewerMessage } from "./viewer-model.ts"
+
+const question = text("ダウンロードもコピーもしていない返信と、書きかけの返信は消えます。別のレビュー結果を開きますか?")
+
+const opened = (s: HtmlScene.Steps<typeof Viewer>, shown: string = CHOSEN_TEXT) =>
+  s
+    .change(chooseFile, { files: [pickedFile] })
+    .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: CHOSEN_NAME, text: shown, purpose: "open" }))
+    .resolve(HtmlCommand.Focus, focused)
+
+describe("Viewerで結果ファイルを開く", () => {
+  it.effect("選んだ結果ファイルを読み込んで表示し、ダウンロードでは元のファイル名を使う", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+
+      s.change(chooseFile, { files: [pickedFile] })
+        .expectExact(ReadResultFile.make({ file: pickedFile, purpose: "open" }))
+        .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: CHOSEN_NAME, text: CHOSEN_TEXT, purpose: "open" }))
+        .resolve(HtmlCommand.Focus, focused)
+        .expect(title)
+        .toHaveText("src")
+        .click(downloadButton)
+        .expectExact(DownloadResult.make({ text: CHOSEN_TEXT, name: CHOSEN_NAME }))
+        .resolve(DownloadResult, Component.noop)
+        .expect(headerStatus)
+        .toHaveText(`${CHOSEN_NAME}のダウンロードを開始しました。`)
+    })
+  )
+
+  it.effect("ページにドロップした結果ファイルも読み込む", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+
+      s.drop(HtmlLocator.role("main"), { files: [pickedFile] })
+        .expectExact(ReadResultFile.make({ file: pickedFile, purpose: "open" }))
+        .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: CHOSEN_NAME, text: CHOSEN_TEXT, purpose: "open" }))
+        .resolve(HtmlCommand.Focus, focused)
+        .expect(title)
+        .toHaveText("src")
+    })
+  )
+
+  it.effect("ファイルを選ばずに閉じた時は、表示も書きかけの返信も変えない", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+
+      s.type(pasteBox, "貼りかけ").change(chooseFile, { files: [] }).expectNone().expect(pasteBox).toHaveValue("貼りかけ")
+      opened(s)
+        .type(replyBox, "書きかけ")
+        .change(importFile, { files: [] })
+        .expectNone()
+        .expect(title)
+        .toHaveText("src")
+        .expect(replyBox)
+        .toHaveValue("書きかけ")
+        .expect(alert)
+        .toBeAbsent()
+    })
+  )
+
+  it.effect("2つ以上のファイルのドロップと、上限より大きいファイルは、読み込まずに理由を出す", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const large = new File([new Uint8Array(MAX_FILE_BYTES + 1)], "large.reviewdesk.sarif")
+
+      s.drop(HtmlLocator.role("main"), { files: [pickedFile, pickedFile] })
+        .expectNone()
+        .expect(alert)
+        .toHaveText("2個のファイルが渡されました。結果ファイルは1つずつ開いてください。")
+        .change(chooseFile, { files: [large] })
+        .expectNone()
+        .expect(alert)
+        .toHaveText("large.reviewdesk.sarifは大きすぎるので読み込みません。32MiBまでのファイルを開けます。")
+    })
+  )
+})
+
+describe("Viewerで開けないファイルから今の表示を守る", () => {
+  it.effect("UTF-8でないファイルと、Reviewdeskの結果でないファイルは、理由を出し、表示と書きかけの返信を残す", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+
+      opened(s)
+        .type(replyBox, "書きかけ")
+        .drop(title, { files: [pickedFile] })
+        .resolve(ReadResultFile, ViewerMessage.FailedReadFile({ problem: FileProblem.NotUtf8({ name: "a.sarif" }), purpose: "open" }))
+        .expect(alert)
+        .toHaveText("a.sarifは、UTF-8のテキストとして読めません。")
+        .drop(title, { files: [pickedFile] })
+        .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: "b.json", text: "{}", purpose: "open" }))
+        .expect(alert)
+        .toHaveText(/^b\.jsonは、Reviewdeskの結果として読めません: ./u)
+        .expect(title)
+        .toHaveText("src")
+        .expect(replyBox)
+        .toHaveValue("書きかけ")
+    })
+  )
+
+  it.effect("持ち帰っていない返信がある時は、ドロップしたファイルを開く前に確かめ、続けるか消して開くかを選べる", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+
+      opened(s)
+        .type(replyBox, "書きかけ")
+        .drop(title, { files: [pickedFile] })
+        .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: otherSarif, purpose: "open" }))
+        .resolve(HtmlCommand.Focus, focused)
+        .expect(question)
+        .toExist()
+        .click(button("このまま続ける"))
+        .resolve(HtmlCommand.Focus, focused)
+        .expect(replyBox)
+        .toHaveValue("書きかけ")
+        .drop(title, { files: [pickedFile] })
+        .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: otherSarif, purpose: "open" }))
+        .resolve(HtmlCommand.Focus, focused)
+        .click(button("消して開く"))
+        .resolve(HtmlCommand.Focus, focused)
+        .expect(title)
+        .toHaveText("lib/util.c, src")
+        .click(downloadButton)
+        .expectExact(DownloadResult.make({ text: otherSarif, name: OTHER_NAME }))
+        .resolve(DownloadResult, Component.noop)
+    })
+  )
+})
