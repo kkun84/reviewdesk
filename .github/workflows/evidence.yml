@@ -1,0 +1,104 @@
+name: PR evidence
+on: pull_request
+permissions:
+  contents: read
+concurrency:
+  group: evidence-${{ github.event.number }}
+  cancel-in-progress: true
+jobs:
+  compare:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
+    runs-on: ubuntu-24.04
+    timeout-minutes: 30
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1
+        with:
+          fetch-depth: 0
+          persist-credentials: false
+      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877
+      - name: Compare base with merge
+        env:
+          BASE: ${{ github.event.pull_request.base.sha }}
+          REVISION: ${{ github.event.pull_request.base.sha }} → ${{ github.sha }} / PR ${{ github.event.pull_request.head.sha }}
+        shell: nix develop .#evidence --command bash -euo pipefail {0}
+        run: |
+          pnpm install --frozen-lockfile
+          pnpm artifacts "$BASE"
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9
+        if: ${{ !cancelled() }}
+        with:
+          name: comparison-${{ github.run_attempt }}
+          path: out/evidence/reports/
+          if-no-files-found: error
+          retention-days: 7
+
+  publish:
+    if: github.event.pull_request.head.repo.full_name == github.repository && github.actor != 'dependabot[bot]' && github.event.pull_request.user.login != 'dependabot[bot]'
+    needs: compare
+    permissions:
+      actions: read
+      contents: write
+      pull-requests: write
+    runs-on: ubuntu-24.04
+    timeout-minutes: 5
+    steps:
+      - uses: actions/download-artifact@9000827ccba6bdab643e8b6fd33ac0654aef8333
+        with:
+          name: comparison-${{ github.run_attempt }}
+          path: reports
+      - name: Publish comparisons
+        env:
+          GH_TOKEN: ${{ github.token }}
+          PR: ${{ github.event.number }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+          BASE_SHA: ${{ github.event.pull_request.base.sha }}
+        shell: bash
+        run: |
+          set -euo pipefail
+          endpoint="repos/$GITHUB_REPOSITORY/pulls/$PR"
+          current() {
+            [[ "$(gh api "$endpoint" --jq '[.state,.head.sha,.base.sha]|join(" ")')" == "open $HEAD_SHA $BASE_SHA" ]]
+          }
+          current || exit 0
+          url="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/pull/$PR"
+          run="$GITHUB_SERVER_URL/$GITHUB_REPOSITORY/actions/runs/$GITHUB_RUN_ID"
+          marker='<!-- swarm-review-evidence -->'
+          printf '%s\n## 変更前後の比較\n\n対象 %s · [比較資料と実行記録](%s)\n\n' "$marker" "$HEAD_SHA" "$run" > comment.md
+          declare -A labels=(
+            [01-visual-diff]=画面の比較 [02-behavior-diff]=操作後の状態 [03-viewer-preview]=HTMLの操作見本
+            [04-cli-format-diff]=CLIと保存形式 [05-build-report]=配布サイズと依存関係 [08-performance]=処理時間
+            [web]=HTMLビューアー [extension]=拡張機能
+          )
+          for name in 01-visual-diff 02-behavior-diff 03-viewer-preview 04-cli-format-diff 05-build-report 08-performance; do
+            current || exit 0
+            if number=$(gh api -X PUT "$endpoint/artifacts/$name" -f type=embedded_html -F "body=@reports/$name.html" -f commit_oid="$HEAD_SHA" --jq .number); then
+              if [[ "$name" == 03-viewer-preview ]]; then
+                gh api "$endpoint/artifacts/$number" | jq -j .artifact.body | cmp - "reports/$name.html"
+              fi
+              printf -- '- [%s](%s/artifacts/%s)\n' "${labels[$name]}" "$url" "$number" >> comment.md
+            else
+              echo "::warning::$name はActionsから取得してください"
+            fi
+          done
+          gh api "$endpoint/artifacts?per_page=100" | jq -r --arg u "$url" --arg h "$HEAD_SHA" '.[]|select(.commit_oid==$h and .creator.login=="github-actions[bot]" and (.name=="06-coverage" or .name=="07-mutation"))|"- [\(.name)](\($u)/artifacts/\(.number))"' >> comment.md
+          curl -fsSL https://github.com/github/gh-pr-artifact/releases/download/v0.5.1/linux-amd64 -o publish
+          echo '36d2307fb991d3752eb6c87ccfde1911288eb20faa1062cfdc5dc1a62990e126  publish' | sha256sum -c -
+          chmod +x publish
+          for mode in web extension; do
+            current || exit 0
+            printf '## %s\n\n左が変更前、右が変更後です。\n\n![](./%s.mp4)\n' "${labels[$mode]}" "$mode" > "reports/$mode.md"
+            if ./publish publish "$url" --commit "$HEAD_SHA" --name "$mode-video" --body-file "reports/$mode.md" --attach "reports/$mode.mp4"; then
+              printf '\n' >> comment.md
+              gh api "$endpoint/artifacts?per_page=100" | jq -r --arg n "$mode-video" --arg h "$HEAD_SHA" '.[]|select(.name==$n and .commit_oid==$h and .creator.login=="github-actions[bot]")|.body' >> comment.md
+            else
+              echo "::warning::$mode の動画はActionsから取得してください"
+            fi
+          done
+          current || exit 0
+          comments="repos/$GITHUB_REPOSITORY/issues"
+          id=$(gh api --paginate "$comments/$PR/comments" --jq '.[]|select(.user.login=="github-actions[bot]" and (.body|startswith("<!-- swarm-review-evidence -->")))|.id' | head -1)
+          if [[ -n "$id" ]]; then
+            gh api --silent -X PATCH "$comments/comments/$id" -F body=@comment.md
+          else
+            gh api --silent -X POST "$comments/$PR/comments" -F body=@comment.md
+          fi

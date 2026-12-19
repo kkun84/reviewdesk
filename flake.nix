@@ -42,6 +42,11 @@
         # VSCodiumは1.143で更新が止まっているため使わず、vscodeだけunfreeを許可する。
         # このバージョンが最低の対応バージョンでもある(package.jsonのengines.vscode)。
         # Linux以外では環境変数を渡さず、E2Eが最新のVS Codeをダウンロードする。
+        evidence = pkgs.mkShellNoCC {
+          packages = basePackages pkgs ++ [ pkgs.xvfb-run pkgs.chromium pkgs.ffmpeg-full (pkgs.python3.withPackages (p: [ p.pillow ])) pkgs.noto-fonts-cjk-sans ];
+          VSCODE_EXECUTABLE = "${pkgs.vscode}/lib/vscode/code";
+          FONTCONFIG_FILE = pkgs.makeFontsConf { fontDirectories = [ pkgs.noto-fonts-cjk-sans pkgs.dejavu_fonts ]; };
+        };
         e2e = pkgs.mkShellNoCC {
           packages =
             basePackages pkgs

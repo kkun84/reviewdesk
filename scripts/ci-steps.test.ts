@@ -53,6 +53,7 @@ describe("CIのステップ", () => {
       .map((step) => ({ path: step.with?.path, archive: step.with?.archive }))
 
     expect(uploads).toStrictEqual([
+      { path: "${{ runner.temp }}/06-coverage.html", archive: undefined },
       { path: "*.vsix", archive: false },
       { path: "dist/reviewdesk-viewer.html", archive: false }
     ])
