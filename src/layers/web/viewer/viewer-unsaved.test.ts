@@ -9,8 +9,8 @@ import { CopyTarget, CopyText, ExpireCopyNotice, LEAVE_GUARD, StampReply, Viewer
 
 const guid = findingGuid(0)
 const time = "2026-12-13T01:00:00.000Z"
-const notSaved = text("返信はこのページの中だけにあります。レビュー結果をコピーして持ち帰ってください。")
-const question = text("コピーしていない返信と書きかけの返信は消えます。別のレビュー結果を貼り付けますか?")
+const notSaved = text("返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして持ち帰ってください。")
+const question = text("ダウンロードもコピーもしていない返信と、書きかけの返信は消えます。別のレビュー結果を開きますか?")
 
 describe("Viewerで持ち帰っていない返信を守る", () => {
   it.effect("書きかけの返信か、コピーしていない返信がある間だけ、ページを離れる前に確かめる", () =>
@@ -44,7 +44,7 @@ describe("Viewerで持ち帰っていない返信を守る", () => {
     })
   )
 
-  it.effect("コピーしていない返信がある時は、別のレビュー結果を貼り付ける前に確かめ、続けるか消すかを選べる", () =>
+  it.effect("コピーしていない返信がある時は、別のレビュー結果を開く前に確かめ、続けるか消すかを選べる", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
@@ -54,7 +54,7 @@ describe("Viewerで持ち帰っていない返信を守る", () => {
         .type(nameBox, "suzuki")
         .click(button("完了としてクローズ"))
         .resolve(StampReply, ViewerMessage.Stamped({ id: "00000109-0000-4000-8000-000000000000", guid, action: "complete", time }))
-        .click(button("別のレビュー結果を貼り付ける"))
+        .click(button("別のレビュー結果を開く"))
         .resolve(HtmlCommand.Focus, focused)
         .expect(question)
         .toHaveAttribute("role", "alert")
@@ -68,16 +68,16 @@ describe("Viewerで持ち帰っていない返信を守る", () => {
         .toExist()
         .expect(button("再オープン"))
         .toExist()
-        .click(button("別のレビュー結果を貼り付ける"))
+        .click(button("別のレビュー結果を開く"))
         .resolve(HtmlCommand.Focus, focused)
-        .click(button("消して貼り付ける"))
+        .click(button("消して開く"))
         .resolve(HtmlCommand.Focus, focused)
         .expect(pasteBox)
         .toHaveValue("")
     })
   )
 
-  it.effect("書きかけの返信がある時も、別のレビュー結果を貼り付ける前に確かめる", () =>
+  it.effect("書きかけの返信がある時も、別のレビュー結果を開く前に確かめる", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
@@ -85,7 +85,7 @@ describe("Viewerで持ち帰っていない返信を守る", () => {
         .click(show)
         .resolve(HtmlCommand.Focus, focused)
         .type(replyBox, "書きかけ")
-        .click(button("別のレビュー結果を貼り付ける"))
+        .click(button("別のレビュー結果を開く"))
         .resolve(HtmlCommand.Focus, focused)
         .expect(question)
         .toExist()
