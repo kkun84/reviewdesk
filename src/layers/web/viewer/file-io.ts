@@ -21,10 +21,7 @@ export const Notice = UiSchema.TaggedEnum({
   Imported: { name: Schema.String, added: Schema.Int }
 })
 
-export const Discarding = UiSchema.TaggedEnum({
-  ToStart: {},
-  ToFile: { name: Schema.String, text: Schema.String }
-})
+export const Discarding = Schema.Struct({ name: Schema.String, text: Schema.String })
 
 export const MAX_FILE_BYTES = 32 * 1024 * 1024
 

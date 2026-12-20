@@ -4,7 +4,7 @@ import { Html, HtmlCommand } from "effect/ui/html"
 import { Review, Start } from "./screens.ts"
 import { Language, TEXTS } from "./texts.ts"
 import { copied } from "./copy-text.ts"
-import { chosenFile, Discarding, Notice } from "./file-io.ts"
+import { chosenFile, Notice } from "./file-io.ts"
 import {
   AuthorBox,
   canRespondTo,
@@ -13,8 +13,8 @@ import {
   downloadName,
   DownloadResult,
   EMPTY,
-  ExpireCopyNotice,
   hasUnsaved,
+  ExpireCopyNotice,
   importReplies,
   isEmpty,
   isLoaded,
@@ -22,7 +22,7 @@ import {
   LeaveGuard,
   load,
   onLoaded,
-  OpenAnotherButton,
+  OpenAnotherFile,
   openFile,
   pageTitle,
   PasteBox,
@@ -108,18 +108,12 @@ export const Viewer = Html.component({
         : $.model,
     FailedCopy: ($, { target }) => onLoaded($.model, (loaded) => ({ ...loaded, copy: { target, result: "failed" } })),
     ExpiredCopyNotice: ($) => onLoaded($.model, (loaded) => (loaded.copy?.result === "copied" ? { ...loaded, copy: null } : loaded)),
-    ClickedOpenAnother: ($) =>
-      isLoaded($.model) && hasUnsaved($.model)
-        ? $.set({ ...$.model, discarding: Discarding.ToStart() }).run(focus(KeepButton))
-        : $.set(EMPTY).run(focus(PasteBox)),
     ClickedDiscard: ($) => {
       const discarding = isLoaded($.model) ? $.model.discarding : null
 
-      return discarding !== null && Discarding.is("ToFile")(discarding)
-        ? $.set(openFile(EMPTY, discarding.name, discarding.text)).run(focus(Title))
-        : $.set(EMPTY).run(focus(PasteBox))
+      return discarding === null ? $.model : $.set(openFile(EMPTY, discarding.name, discarding.text)).run(focus(Title))
     },
-    ClickedKeep: ($) => (isLoaded($.model) ? $.set({ ...$.model, discarding: null }).run(focus(OpenAnotherButton)) : $.model)
+    ClickedKeep: ($) => (isLoaded($.model) ? $.set({ ...$.model, discarding: null }).run(focus(OpenAnotherFile)) : $.model)
   },
   subscriptions: ({ model }) => [isLoaded(model) && hasUnsaved(model) && LeaveGuard],
   head: ({ model, props }) => [Head.title(pageTitle(TEXTS[props.language], model))],

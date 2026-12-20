@@ -1,4 +1,5 @@
 import type { Html } from "effect/ui/html"
+import type { Renderer } from "effect/ui"
 import { Reason } from "./parts.ts"
 import type { Texts } from "./texts.ts"
 import { FileProblem, FilePurpose } from "./file-io.ts"
@@ -8,15 +9,21 @@ type H = Html.H<typeof ViewerMessage.Type>
 
 const ACCEPTED = ".sarif,.json"
 
-export const FileButton = (h: H, label: string, purpose: typeof FilePurpose.Type, primary: boolean) =>
-  h.label.class("file-button", primary && "primary").children(
-    label,
-    h.input
-      .class("visually-hidden")
-      .attrs({ type: "file", accept: ACCEPTED })
-      .value("")
-      .on("change", ({ files }) => ViewerMessage.ChoseFiles({ files, purpose }))
-  )
+export const FileButton = (
+  h: H,
+  label: string,
+  purpose: typeof FilePurpose.Type,
+  primary: boolean,
+  ref: Renderer.Ref<HTMLInputElement> | null = null
+) => {
+  const input = h.input
+    .class("visually-hidden")
+    .attrs({ type: "file", accept: ACCEPTED })
+    .value("")
+    .on("change", ({ files }) => ViewerMessage.ChoseFiles({ files, purpose }))
+
+  return h.label.class("file-button", primary && "primary").children(label, ref === null ? input : input.ref(ref))
+}
 
 export const dropFiles = ({ files }: { readonly files: ReadonlyArray<File> }) => ViewerMessage.ChoseFiles({ files, purpose: "open" })
 

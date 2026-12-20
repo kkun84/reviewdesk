@@ -27,7 +27,6 @@ export const viewerUseCase = (message: ViewerMessage): UseCaseId =>
     ClickedReadClipboard: OPEN_RUN,
     ReadClipboard: OPEN_RUN,
     FailedReadClipboard: OPEN_RUN,
-    ClickedOpenAnother: OPEN_RUN,
     ClickedDiscard: OPEN_RUN,
     ClickedKeep: OPEN_RUN,
     SelectedFile: useCase("snapshot.open"),

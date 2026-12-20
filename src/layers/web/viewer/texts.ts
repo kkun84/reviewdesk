@@ -55,7 +55,7 @@ export interface Texts {
   readonly notSaved: string
   readonly respondFailed: string
   readonly openAnother: string
-  readonly discardQuestion: string
+  readonly discardQuestion: (name: string) => string
   readonly discard: string
   readonly keep: string
   readonly overview: string
@@ -129,7 +129,7 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     notSaved: "返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして持ち帰ってください。",
     respondFailed: "返信を書き込めませんでした: ",
     openAnother: "別のレビュー結果を開く",
-    discardQuestion: "ダウンロードもコピーもしていない返信と、書きかけの返信は消えます。別のレビュー結果を開きますか?",
+    discardQuestion: (name) => `ダウンロードもコピーもしていない返信と、書きかけの返信は消えます。${name}を開きますか?`,
     discard: "消して開く",
     keep: "このまま続ける",
     overview: "レビューの概要",
@@ -198,7 +198,7 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     notSaved: "Replies live only in this page. Download or copy the review result to take them back.",
     respondFailed: "Could not add the reply: ",
     openAnother: "Open Another Review Result",
-    discardQuestion: "Replies you have not downloaded or copied, and unfinished replies, will be lost. Open another review result?",
+    discardQuestion: (name) => `Replies you have not downloaded or copied, and unfinished replies, will be lost. Open ${name}?`,
     discard: "Discard and Open",
     keep: "Keep Reviewing",
     overview: "Review overview",

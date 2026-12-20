@@ -31,7 +31,6 @@ const MESSAGES: Readonly<Record<keyof typeof ViewerMessage.cases, ReadonlyArray<
   Copied: TARGETS.map((target) => ViewerMessage.Copied({ target })),
   FailedCopy: TARGETS.map((target) => ViewerMessage.FailedCopy({ target })),
   ExpiredCopyNotice: [ViewerMessage.ExpiredCopyNotice()],
-  ClickedOpenAnother: [ViewerMessage.ClickedOpenAnother()],
   ClickedDiscard: [ViewerMessage.ClickedDiscard()],
   ClickedKeep: [ViewerMessage.ClickedKeep()]
 }

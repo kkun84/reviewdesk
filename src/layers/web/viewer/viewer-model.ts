@@ -33,7 +33,6 @@ export const ViewerMessage = UiSchema.TaggedEnum({
   Copied: { target: CopyTarget },
   FailedCopy: { target: CopyTarget },
   ExpiredCopyNotice: {},
-  ClickedOpenAnother: {},
   ClickedDiscard: {},
   ClickedKeep: {}
 })
@@ -76,7 +75,7 @@ export const PasteBox = Html.ref("reviewdesk/PasteBox", "textarea")
 
 export const AuthorBox = Html.ref("reviewdesk/AuthorBox", "input")
 
-export const OpenAnotherButton = Html.ref("reviewdesk/OpenAnotherButton", "button")
+export const OpenAnotherFile = Html.ref("reviewdesk/OpenAnotherFile", "input")
 
 export const KeepButton = Html.ref("reviewdesk/KeepButton", "button")
 
@@ -160,15 +159,14 @@ export const load = (text: string): Model => {
 }
 
 export const withFileProblem = (model: Model, problem: FileProblem | null): Model =>
-  isLoaded(model) ? { ...model, fileProblem: problem, notice: null } : { ...model, fileProblem: problem }
+  isLoaded(model) ? { ...model, discarding: null, fileProblem: problem, notice: null } : { ...model, fileProblem: problem }
 
 export const openFile = (model: Model, name: string, text: string): Model => {
   const parsed = parseOnce(text)
 
   if (!parsed.ok) return withFileProblem(model, FileProblem.Invalid({ name, reason: parsed.reason }))
 
-  if (isLoaded(model) && hasUnsaved(model))
-    return { ...model, discarding: Discarding.ToFile({ name, text }), fileProblem: null, notice: null }
+  if (isLoaded(model) && hasUnsaved(model)) return { ...model, discarding: { name, text }, fileProblem: null, notice: null }
 
   return loadedRun(text, firstFile(parsed.run), name)
 }

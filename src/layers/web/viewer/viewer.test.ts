@@ -11,7 +11,7 @@ import { ReadClipboard, ViewerMessage } from "./viewer-model.ts"
 const readClipboard = HtmlLocator.role("button", { name: "クリップボードから読み込んで表示" })
 
 describe("Viewerで結果を読み込む", () => {
-  it.effect("貼り付けたレビュー結果の題と最初のファイルの指摘を見せ、別のレビュー結果を開く画面に戻れる", () =>
+  it.effect("貼り付けたレビュー結果の題と最初のファイルの指摘を見せる", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
@@ -26,10 +26,6 @@ describe("Viewerで結果を読み込む", () => {
         .toExist()
         .expect(HtmlLocator.role("link", { name: "42行目 警告" }))
         .toExist()
-        .click(HtmlLocator.role("button", { name: "別のレビュー結果を開く" }))
-        .resolve(HtmlCommand.Focus, focused)
-        .expect(pasteBox)
-        .toHaveValue("")
     })
   )
 
