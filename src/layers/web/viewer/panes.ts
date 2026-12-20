@@ -60,7 +60,7 @@ const CodePane = (
   if (file === undefined) return h.main.class("code-pane").children(h.p.class("empty").children(texts.noFindings))
 
   return h.main
-    .key(`file-${selected}`)
+    .key(`file-${run.guid}-${selected}`)
     .class("code-pane")
     .attrs({ tabindex: "0" })
     .children(

@@ -174,7 +174,8 @@ export const openFile = (model: Model, name: string, text: string): Model => {
 export const importReplies = (loaded: Loaded, name: string, text: string): Loaded => {
   const merged = mergeReplies(loaded.text, text)
 
-  if (Result.isFailure(merged)) return { ...loaded, fileProblem: FileProblem.NotImported({ name, reason: merged.failure }), notice: null }
+  if (Result.isFailure(merged))
+    return { ...loaded, discarding: null, fileProblem: FileProblem.NotImported({ name, reason: merged.failure }), notice: null }
 
   const before = parseOnce(loaded.text)
   const added = replyCount(merged.success.run) - (before.ok ? replyCount(before.run) : 0)

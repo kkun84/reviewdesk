@@ -10,6 +10,7 @@ import {
   FIRST_FINDING,
   ofOtherRun,
   OTHER_NAME,
+  otherSarif,
   pickedFile,
   replied,
   REPLY_TIME,
@@ -26,6 +27,7 @@ import {
   importFile,
   nameBox,
   pasteBox,
+  replyBox,
   show,
   text,
   title
@@ -176,5 +178,27 @@ describe("Viewerでレビュー結果をダウンロードする", () => {
         )
         expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
       })
+  )
+
+  it.effect("開く前の確かめの間に返信を取り込めなかった時は、古い確かめを閉じて理由だけを出し、書きかけの返信を残す", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+
+      opened(s)
+        .type(replyBox, "書きかけ")
+        .drop(title, { files: [pickedFile] })
+        .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: otherSarif, purpose: "open" }))
+        .resolve(HtmlCommand.Focus, focused)
+        .expect(button("消して開く"))
+        .toExist()
+        .change(importFile, { files: [pickedFile] })
+        .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: ofOtherRun(replied), purpose: "import" }))
+        .expect(button("消して開く"))
+        .toBeAbsent()
+        .expect(alert)
+        .toHaveText(`${OTHER_NAME}の返信を取り込めませんでした: runs[0].automationDetails.guid: 別の実行の結果ファイルです`)
+        .expect(replyBox)
+        .toHaveValue("書きかけ")
+    })
   )
 })
