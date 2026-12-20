@@ -85,13 +85,13 @@ jobs:
           if-no-files-found: error
 
   # 変更した行のミューテーションテスト。結果は指標で、検出できなかったミュータントがあっても失敗にしない。
-  # 全件の実行は時間がかかるので、PRでは動かさず、mutation.ymlでmainへのpushと1日1回動かす。
+  # 全件の実行は時間がかかるので、PRでは動かさず、mutation.ymlでmainへのpushと手動で動かす。
   # mizchi/mutatorのActionが、前回の結果(.mutator)をActionsのキャッシュから戻し、実行の後で残す。
   # 途中で止まっても、終わったミュータントの判定を残す。キャッシュのキーはActionが決め、mutation.ymlと共通である。
   # mutatorは、コードと届くテストが変わっていないミュータントの判定を使い回す。
   # 同じPRの前回の実行の結果か、無ければmutation.ymlがmainで残した全件の結果から始める。
   # --include-test-changesは付けない。変えたテストが届くコードまで広げると、ほぼ全件が対象になり20分を超えていた。
-  # テストだけを変えてアサーションを弱めた変更は、mainへのpushの全件の実行で気付く。
+  # テストだけを変えてアサーションを弱めた変更は、mainへのpushの全件の実行のジョブの概要で確認できる。
   mutation:
     name: mutation (changed lines)
     if: github.event_name == 'pull_request'
@@ -115,7 +115,7 @@ jobs:
         run: echo "count=$(nproc)" >> "$GITHUB_OUTPUT"
       # ActionのステップはNixの開発環境の外で動くので、mutatorをNixの開発環境のNode.jsで動かすコマンドを渡す。
       # commandを渡すと、npxで別のバージョンのmutatorを取ってこない。
-      # 900秒を過ぎたら新しいミュータントを始めない。残りはPendingになり、次の実行で動かす。
+      # 900秒を過ぎたら新しいミュータントを始めない。残りはPendingになり、この実行では判定しない。
       - name: Mutation tests (changed lines)
         uses: mizchi/mutator@549eac9262ffcd87385fcd697f7154b0391be96e # v0.5.8
         with:

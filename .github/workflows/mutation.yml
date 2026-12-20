@@ -2,7 +2,8 @@
 #
 # どちらも指標で、検出できなかったミュータントやgapがあっても失敗にしない。
 # 全件の実行は時間がかかるので、PRでは動かさない。PRでは、ci.ymlが変更した行だけを動かす。
-# 全件のミューテーションテストは、mainへのpushと、1日1回と、手動で動かし、スコアと検出できなかったミュータントをジョブの概要に書く。
+# 全件のミューテーションテストは、mainへのpushと手動で動かし、スコアと検出できなかったミュータントをジョブの概要に書く。
+# 定期実行では動かさない。同じコミットの2回目の実行は、Actionのキャッシュのキー(ref、コミット、試行回数)が前の実行と重なり、判定を残せない。
 # mizchi/mutatorのActionが、全件の結果(.mutator)をActionsのキャッシュに残し、PRのミューテーションテストが判定を使い回せるようにする。
 # mainへのpushのたびに動かし、PRが戻すmainの判定を新しく保つ。前回の結果から始めるので、変わっていないミュータントは動かし直さない。
 # gapは、mainへのpushでは動かさず、1日1回と手動で動かす。
@@ -19,7 +20,7 @@ on:
   workflow_dispatch:
 
 # 実行中の全件を止めず、次の実行を待たせる。待つ実行は新しい1つだけが残る。
-# 次の実行は、前の実行が残した判定から始める。
+# 次の実行は、キャッシュに残っている最も新しい判定から始める。
 concurrency:
   group: ${{ github.workflow }}
   cancel-in-progress: false
@@ -30,6 +31,7 @@ permissions:
 jobs:
   mutation:
     name: mutation (all)
+    if: github.event_name != 'schedule'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
@@ -49,7 +51,7 @@ jobs:
       # PRの外では、Actionはsinceを渡さず全件を動かす。
       # ActionのステップはNixの開発環境の外で動くので、mutatorをNixの開発環境のNode.jsで動かすコマンドを渡す。
       # commandを渡すと、npxで別のバージョンのmutatorを取ってこない。
-      # 2700秒を過ぎたら新しいミュータントを始めない。残りはPendingになり、次の実行で動かす。
+      # 2700秒を過ぎたら新しいミュータントを始めない。残りはPendingになり、この実行では判定しない。
       - name: Mutation tests (all)
         uses: mizchi/mutator@549eac9262ffcd87385fcd697f7154b0391be96e # v0.5.8
         with:

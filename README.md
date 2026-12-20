@@ -219,7 +219,7 @@ pnpm package         # プレリリースの.vsixを作る。バージョンはm
 
 - 全件は時間がかかるので、毎回は動かしません。手元では`pnpm mutation:diff`(`mutator --since origin/main --include-test-changes`)で、変えた行と、変えたテストが届くコードだけを動かします
 - PRでは、CIがPRのベースのコミットと比べて、変えた行だけを動かします。`--include-test-changes`は付けないので、テストだけを変えてアサーションを弱めた変更は、PRでは見つけにくくなります。テストを変えたら、手元の`pnpm mutation:diff`で見直します
-- 全件は`.github/workflows/mutation.yml`が、mainへのpushと1日1回動かします。手動でも動かせます。結果はキャッシュに残り、PRの実行が判定を使い回します
+- 全件は`.github/workflows/mutation.yml`が、mainへのpushで動かします。手動でも動かせます。結果はキャッシュに残り、PRの実行が判定を使い回します
 - PRでも全件でも、スコア、実行の内訳(差分の対象、実行した数、判定を使い回した数、時間の上限で実行していない数)、状態ごとの数、検出できなかったミュータントの一覧をジョブの概要に書きます
 - 検出できなかったミュータントの扱いは、[AGENTS.md](AGENTS.md)の完了の条件と[docs/design.md](docs/design.md)のミューテーションテストの節にあります
 

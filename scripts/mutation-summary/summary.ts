@@ -179,9 +179,7 @@ const runTableOf = (run: RunStats | undefined): ReadonlyArray<string> =>
   run === undefined
     ? []
     : [
-        ...(run.overBudget === 0
-          ? []
-          : ["", `時間の上限で、${run.overBudget}個のミュータントを実行していません。スコアに含めず、次の実行で動かします。`]),
+        ...(run.overBudget === 0 ? [] : ["", `時間の上限で、${run.overBudget}個のミュータントを実行していません。スコアには含めません。`]),
         "",
         "| 実行の内訳 | 数 |",
         "| --- | --- |",
