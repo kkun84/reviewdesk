@@ -15,7 +15,8 @@ const Step = Schema.Struct({
     Schema.Struct({
       name: Schema.optional(Schema.String),
       path: Schema.optional(Schema.String),
-      archive: Schema.optional(Schema.Boolean)
+      archive: Schema.optional(Schema.Boolean),
+      command: Schema.optional(Schema.String)
     })
   )
 })
@@ -34,6 +35,9 @@ const jobSteps = (workflow: string, job: string): ReadonlyArray<typeof Step.Type
 
 const jobRuns = (workflow: string, job: string): ReadonlyArray<string> =>
   jobSteps(workflow, job).flatMap((step) => (step.run === undefined ? [] : [step.run.trim()]))
+
+const mutatorSteps = (workflow: string, job: string): ReadonlyArray<typeof Step.Type> =>
+  jobSteps(workflow, job).filter((step) => step.uses?.startsWith("mizchi/mutator@") === true)
 
 describe("CIのステップ", () => {
   const steps = checkSteps(readFileSync(resolve(REPO_ROOT, "package.json"), "utf8"))
@@ -74,5 +78,18 @@ describe("CIのステップ", () => {
       expect(command).toContain('"$VSIX"')
       expect(command).toContain("reviewdesk-viewer.html")
     }
+  })
+
+  it("ミュータントのキャッシュを共有するため、PRと全件のミューテーションテストは、同じmizchi/mutatorのActionで、Nixの開発環境のmutatorを動かす", () => {
+    const mutators = [
+      ...mutatorSteps(workflow, "mutation"),
+      ...mutatorSteps(readFileSync(resolve(REPO_ROOT, ".github/workflows/mutation.yml"), "utf8"), "mutation")
+    ]
+
+    expect(mutators.map((step) => step.with?.command)).toStrictEqual([
+      "nix develop --command bash scripts/mutator-ci.sh",
+      "nix develop --command bash scripts/mutator-ci.sh"
+    ])
+    expect(mutators[1]?.uses).toBe(mutators[0]?.uses)
   })
 })

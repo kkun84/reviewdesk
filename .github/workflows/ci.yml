@@ -85,57 +85,54 @@ jobs:
           if-no-files-found: error
 
   # 変更した行のミューテーションテスト。結果は指標で、検出できなかったミュータントがあっても失敗にしない。
-  # 全件の実行は時間がかかるので、PRでは動かさず、mutation.ymlで1日1回動かす。
-  # mutatorは前回の結果(.mutator)から、コードと届くテストが変わっていないミュータントの判定を使い回す。
+  # 全件の実行は時間がかかるので、PRでは動かさず、mutation.ymlでmainへのpushと手動で動かす。
+  # mizchi/mutatorのActionが、前回の結果(.mutator)をActionsのキャッシュから戻し、実行の後で残す。
+  # 途中で止まっても、終わったミュータントの判定を残す。キャッシュのキーはActionが決め、mutation.ymlと共通である。
+  # mutatorは、コードと届くテストが変わっていないミュータントの判定を使い回す。
   # 同じPRの前回の実行の結果か、無ければmutation.ymlがmainで残した全件の結果から始める。
+  # --include-test-changesは付けない。変えたテストが届くコードまで広げると、ほぼ全件が対象になり20分を超えていた。
+  # テストだけを変えてアサーションを弱めた変更は、mainへのpushの全件の実行のジョブの概要で確認できる。
   mutation:
     name: mutation (changed lines)
     if: github.event_name == 'pull_request'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 25
     defaults:
       run:
         shell: nix develop --command bash -euo pipefail {0}
     steps:
+      # 比べる相手はPRのベースのコミットで、Actionが浅い履歴に取ってくる。
+      # mutatorは、merge-baseを求められない時は、そのコミットと直に比べる。PRのマージコミットとの差分はPRの変更と同じである。
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # 比べる相手のブランチの履歴が要る。
-          fetch-depth: 0
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
-      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        with:
-          path: |
-            .mutator
-            !.mutator/report
-          key: mutator-${{ github.ref }}-${{ github.run_id }}-${{ github.run_attempt }}
-          restore-keys: |
-            mutator-${{ github.ref }}-
-            mutator-refs/heads/main-
       - name: Install
         run: pnpm install --frozen-lockfile
-      # ランナーのCPUの数だけ並列に動かす。既定は半分。
-      # 差分の注釈はPRに一部しか出ない(#60では37個のうち10個)。検出できなかったミュータントは全部ジョブの概要に書く。
+      # ランナーのCPUの数だけ並列に動かす。mutatorの既定は半分。
+      - name: Count the CPUs
+        id: cpus
+        run: echo "count=$(nproc)" >> "$GITHUB_OUTPUT"
+      # ActionのステップはNixの開発環境の外で動くので、mutatorをNixの開発環境のNode.jsで動かすコマンドを渡す。
+      # commandを渡すと、npxで別のバージョンのmutatorを取ってこない。
+      # 900秒を過ぎたら新しいミュータントを始めない。残りはPendingになり、この実行では判定しない。
       - name: Mutation tests (changed lines)
+        uses: mizchi/mutator@549eac9262ffcd87385fcd697f7154b0391be96e # v0.5.8
+        with:
+          command: nix develop --command bash scripts/mutator-ci.sh
+          time-budget: 900
+          args: --concurrency ${{ steps.cpus.outputs.count }}
+      # 差分の注釈はPRに一部しか出ない(#60では37個のうち10個)。スコアと、検出できなかったミュータントの全部をジョブの概要に書く。
+      # キャッシュから戻した古いレポートを書かないよう、mutatorが成功した時だけ書く。
+      - name: Mutation summary
         env:
           HEAD_SHA: ${{ github.event.pull_request.head.sha }}
         run: |
-          pnpm exec mutator --since "origin/${GITHUB_BASE_REF}" --include-test-changes --concurrency "$(nproc)" | tee "$RUNNER_TEMP/mutation.txt"
           {
             echo "### ミューテーションテスト(変更した行)"
-            echo '```text'
-            grep -E '^(mutants|Killed|score)' "$RUNNER_TEMP/mutation.txt" || true
-            echo '```'
-            node scripts/mutation-summary/cli.ts --blob-base "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${HEAD_SHA}"
+            echo
+            node scripts/mutation-summary/cli.ts --run-log "$RUNNER_TEMP/mutator.txt" --blob-base "${GITHUB_SERVER_URL}/${GITHUB_REPOSITORY}/blob/${HEAD_SHA}"
           } >> "$GITHUB_STEP_SUMMARY"
-      # 途中で止まっても、終わったミュータントの判定を次の実行に残す。
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: always()
-        with:
-          path: |
-            .mutator
-            !.mutator/report
-          key: mutator-${{ github.ref }}-${{ github.run_id }}-${{ github.run_attempt }}
 
   e2e:
     name: e2e (Linux)
