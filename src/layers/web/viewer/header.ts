@@ -1,9 +1,12 @@
 import type { Html } from "effect/ui/html"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import { subjectLabel } from "../../../core/run-view.ts"
+import { FileButton, FileProblemAlert } from "./file-parts.ts"
 import { Reason } from "./parts.ts"
 import type { Texts } from "./texts.ts"
-import { AuthorBox, copied, CopyTarget, KeepButton, OpenAnotherButton, Title, ViewerMessage, type Loaded } from "./viewer-model.ts"
+import { copied } from "./copy-text.ts"
+import { Notice } from "./file-io.ts"
+import { AuthorBox, CopyTarget, KeepButton, OpenAnotherFile, Title, ViewerMessage, type Loaded } from "./viewer-model.ts"
 
 type H = Html.H<typeof ViewerMessage.Type>
 
@@ -19,11 +22,11 @@ const CopyFailed = (h: H, texts: Texts, model: Loaded) =>
       )
     )
 
-const Discard = (h: H, texts: Texts) =>
+const Discard = (h: H, texts: Texts, name: string) =>
   h.div
     .class("notice confirm")
     .children(
-      h.p.attr("role", "alert").children(texts.discardQuestion),
+      h.p.attr("role", "alert").children(texts.discardQuestion(name)),
       h.div
         .class("actions")
         .children(
@@ -39,6 +42,17 @@ const copyButton = (h: H, target: typeof CopyTarget.Type, label: string, primary
     .on("click", ViewerMessage.ClickedCopy({ target }))
     .children(label)
 
+const statusText = (texts: Texts, model: Loaded): string => {
+  if (model.copy?.result === "copied" && !CopyTarget.is("Fix")(model.copy.target)) return texts.copied
+
+  return model.notice === null
+    ? ""
+    : Notice.match(model.notice, {
+        Downloaded: ({ name }) => texts.downloaded(name),
+        Imported: ({ name, added }) => texts.imported(name, added)
+      })
+}
+
 export const TopBar = (h: H, texts: Texts, run: ReviewRun, model: Loaded) =>
   h.header.class("top").children(
     h.div.class("bar").children(
@@ -52,21 +66,21 @@ export const TopBar = (h: H, texts: Texts, run: ReviewRun, model: Loaded) =>
           .on("input", ({ value }) => ViewerMessage.UpdatedAuthor({ name: value }))
       ),
       h.div.class("actions").children(
-        copyButton(h, CopyTarget.Result(), texts.copy, model.unsaved),
-        copyButton(h, CopyTarget.Table(), texts.copyTable, false),
         h.button
-          .ref(OpenAnotherButton)
+          .class(model.unsaved && "primary")
           .attrs({ type: "button" })
-          .on("click", ViewerMessage.ClickedOpenAnother())
-          .children(texts.openAnother),
-        h.span
-          .class("status")
-          .attr("role", "status")
-          .children(model.copy?.result === "copied" && !CopyTarget.is("Fix")(model.copy.target) ? texts.copied : "")
+          .on("click", ViewerMessage.ClickedDownload())
+          .children(texts.download),
+        copyButton(h, CopyTarget.Result(), texts.copy, false),
+        copyButton(h, CopyTarget.Table(), texts.copyTable, false),
+        FileButton(h, texts.importReplies, "import", false),
+        FileButton(h, texts.openAnother, "open", false, OpenAnotherFile),
+        h.span.class("status").attr("role", "status").children(statusText(texts, model))
       )
     ),
-    model.discarding && Discard(h, texts),
+    model.discarding !== null && Discard(h, texts, model.discarding.name),
+    model.fileProblem !== null && FileProblemAlert(h, texts, model.fileProblem),
     model.failure !== null && h.p.class("notice").attr("role", "alert").children(texts.respondFailed, Reason(h, model.failure)),
-    model.unsaved && !model.discarding && h.p.class("notice").attr("role", "status").children(texts.notSaved),
+    model.unsaved && model.discarding === null && h.p.class("notice").attr("role", "status").children(texts.notSaved),
     CopyFailed(h, texts, model)
   )

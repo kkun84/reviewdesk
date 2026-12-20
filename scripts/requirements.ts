@@ -177,7 +177,8 @@ export const REQUIREMENTS = [
     useCases: ["run.open", "snapshot.open", "criterion.open"],
     verifications: [
       { kind: "e2e", file: "e2e/history.spec.ts" },
-      { kind: "test", file: "src/layers/web/viewer/viewer-overview.test.ts" }
+      { kind: "test", file: "src/layers/web/viewer/viewer-overview.test.ts" },
+      { kind: "test", file: "src/layers/web/viewer/viewer-files.test.ts" }
     ]
   },
   {
@@ -193,12 +194,13 @@ export const REQUIREMENTS = [
   {
     id: "FUNC-RUN-SHARE",
     category: "functional",
-    statement: "実行の結果をクリップボードに渡し、書き足された返信を取り込む",
+    statement: "実行の結果をクリップボードかファイルで渡し、書き足された返信を取り込む",
     useCases: ["run.share", "run.import-replies"],
     verifications: [
       { kind: "e2e", file: "e2e/respond.spec.ts" },
       { kind: "test", file: "src/core/replies.test.ts" },
-      { kind: "test", file: "src/layers/web/viewer/viewer-copy.test.ts" }
+      { kind: "test", file: "src/layers/web/viewer/viewer-copy.test.ts" },
+      { kind: "test", file: "src/layers/web/viewer/viewer-files.test.ts" }
     ]
   },
   {

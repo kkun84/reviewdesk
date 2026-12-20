@@ -17,3 +17,19 @@ export const focused = { found: true }
 
 export const nth = (locator: Locator.Locator, at: number): Locator.Locator =>
   Locator.make(`${locator.description} [${at}]`, (root) => locator.all(root).slice(at, at + 1))
+
+export const chooseFile = HtmlLocator.label("結果ファイルを選んで開く")
+
+export const importFile = HtmlLocator.label("別の結果ファイルから返信を取り込む")
+
+export const title = HtmlLocator.role("heading", { level: 1 })
+
+export const alert = HtmlLocator.role("alert")
+
+export const downloadButton = button("レビュー結果をダウンロード")
+
+export const headerStatus = Locator.inside(HtmlLocator.role("banner"), Locator.className("status"))
+
+export const openAnotherFile = HtmlLocator.label("別のレビュー結果を開く")
+
+export const dropArea = Locator.className("drop-area")

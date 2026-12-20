@@ -155,43 +155,49 @@ test("返信欄に書いて「Close as Completed」を押すと、その文が�
   expect(await readFile(await resultFile(workspace), "utf8")).toContain("名前をcountに直した。")
 })
 
-test("実行の右クリックで結果をクリップボードにコピーし、書き足した結果を取り込める", async ({ editor, workbench, workspace }) => {
-  const { view } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
-  const runItem = workbench.treeItem(view, /1 finding in 1 file/u)
+test.describe("システムのクリップボードを使う", { lock: "clipboard" }, () => {
+  test("実行の右クリックで結果をクリップボードにコピーし、書き足した結果を取り込める", async ({ editor, workbench, workspace }) => {
+    const { view } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
+    const runItem = workbench.treeItem(view, /1 finding in 1 file/u)
 
-  await workbench.contextMenu(runItem, "Copy Review Result")
-  await expect(workbench.notification(/Copied the review result/u)).toBeVisible()
+    await workbench.contextMenu(runItem, "Copy Review Result")
+    await expect(workbench.notification(/Copied the review result/u)).toBeVisible()
 
-  const copied = await editor.app.evaluate(({ clipboard }: ElectronClipboard) => clipboard.readText())
-  expect(copied).toBe(await readFile(await resultFile(workspace), "utf8"))
+    const copied = await editor.app.evaluate(({ clipboard }: ElectronClipboard) => clipboard.readText())
+    expect(copied).toBe(await readFile(await resultFile(workspace), "utf8"))
 
-  const answered = copied.replace(
-    '"suppressions": []',
-    '"suppressions": [{ "kind": "external", "status": "accepted", "justification": "対象外。" }], "properties": { "reviewRun": { "replies": [{ "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918", "timeUtc": "2026-12-14T01:02:03Z", "author": { "name": "tanaka", "kind": "person" }, "message": { "text": "対象外。" }, "state": "not_planned" }] } }'
-  )
+    const answered = copied.replace(
+      '"suppressions": []',
+      '"suppressions": [{ "kind": "external", "status": "accepted", "justification": "対象外。" }], "properties": { "reviewRun": { "replies": [{ "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918", "timeUtc": "2026-12-14T01:02:03Z", "author": { "name": "tanaka", "kind": "person" }, "message": { "text": "対象外。" }, "state": "not_planned" }] } }'
+    )
 
-  await writeClipboard(editor, answered)
-  await workbench.contextMenu(runItem, "Import Replies from Clipboard")
+    await writeClipboard(editor, answered)
+    await workbench.contextMenu(runItem, "Import Replies from Clipboard")
 
-  await expect(workbench.notification(/Imported 1 reply\. 0 findings still need action\./u)).toBeVisible()
-  await expect(workbench.treeItem(view, /0 need action ·/u)).toBeVisible()
-  expect(await savedResult(workspace)).toStrictEqual({ reasons: ["対象外。"], replies: [{ state: "not_planned" }] })
-})
+    await expect(workbench.notification(/Imported 1 reply\. 0 findings still need action\./u)).toBeVisible()
+    await expect(workbench.treeItem(view, /0 need action ·/u)).toBeVisible()
+    expect(await savedResult(workspace)).toStrictEqual({ reasons: ["対象外。"], replies: [{ state: "not_planned" }] })
+  })
 
-test("返信を書いてすぐに別の結果ファイルの返信を取り込むと、どちらの返信も結果ファイルに残る", async ({ editor, workbench, workspace }) => {
-  const { view, thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
-  const runItem = workbench.treeItem(view, /1 finding in 1 file/u)
-  const answered = withReply(await readFile(await resultFile(workspace), "utf8"), "取り込む返信。")
+  test("返信を書いてすぐに別の結果ファイルの返信を取り込むと、どちらの返信も結果ファイルに残る", async ({
+    editor,
+    workbench,
+    workspace
+  }) => {
+    const { view, thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
+    const runItem = workbench.treeItem(view, /1 finding in 1 file/u)
+    const answered = withReply(await readFile(await resultFile(workspace), "utf8"), "取り込む返信。")
 
-  await writeClipboard(editor, answered)
-  await workbench.reply(thread, "名前を直した。")
-  await thread.getByRole("button", { name: "Close as Completed" }).click()
-  await workbench.contextMenu(runItem, "Import Replies from Clipboard")
+    await writeClipboard(editor, answered)
+    await workbench.reply(thread, "名前を直した。")
+    await thread.getByRole("button", { name: "Close as Completed" }).click()
+    await workbench.contextMenu(runItem, "Import Replies from Clipboard")
 
-  await expect(workbench.notification(/Imported 1 reply\. 0 findings still need action\./u)).toBeVisible()
-  await expect(workbench.commentThread(MESSAGE).getByText("取り込む返信。")).toBeVisible()
-  await expect(workbench.commentThread(MESSAGE).getByText("名前を直した。")).toBeVisible()
-  expect(await savedResult(workspace)).toStrictEqual({ reasons: [], replies: [{}, { state: "completed" }] })
+    await expect(workbench.notification(/Imported 1 reply\. 0 findings still need action\./u)).toBeVisible()
+    await expect(workbench.commentThread(MESSAGE).getByText("取り込む返信。")).toBeVisible()
+    await expect(workbench.commentThread(MESSAGE).getByText("名前を直した。")).toBeVisible()
+    expect(await savedResult(workspace)).toStrictEqual({ reasons: [], replies: [{}, { state: "completed" }] })
+  })
 })
 
 const replyAndExpectNothingRemoved = async (workbench: Workbench, thread: Locator, tab: Locator): Promise<void> => {

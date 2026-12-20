@@ -1,4 +1,5 @@
 import type { UseCaseId } from "../../../core/use-cases.ts"
+import { FilePurpose } from "./file-io.ts"
 import { CopyTarget, ViewerMessage } from "./viewer-model.ts"
 
 type ViewerMessage = typeof ViewerMessage.Type
@@ -12,14 +13,20 @@ const OPEN_RUN = useCase("run.open")
 
 const RESPOND = useCase("finding.respond")
 
+const fileUseCase = ({ purpose }: { readonly purpose: typeof FilePurpose.Type }): UseCaseId =>
+  purpose === "open" ? "run.open" : "run.import-replies"
+
 export const viewerUseCase = (message: ViewerMessage): UseCaseId =>
   ViewerMessage.match(message, {
+    ChoseFiles: fileUseCase,
+    ReadFile: fileUseCase,
+    FailedReadFile: fileUseCase,
+    ClickedDownload: useCase("run.share"),
     UpdatedPaste: OPEN_RUN,
     SubmittedPaste: OPEN_RUN,
     ClickedReadClipboard: OPEN_RUN,
     ReadClipboard: OPEN_RUN,
     FailedReadClipboard: OPEN_RUN,
-    ClickedOpenAnother: OPEN_RUN,
     ClickedDiscard: OPEN_RUN,
     ClickedKeep: OPEN_RUN,
     SelectedFile: useCase("snapshot.open"),
