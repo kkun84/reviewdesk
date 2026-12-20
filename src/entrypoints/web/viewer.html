@@ -237,6 +237,14 @@
         align-items: center;
         gap: 0.5rem 1rem;
       }
+      .notice,
+      .confirm,
+      .confirm > p,
+      .status,
+      .start [role="alert"] {
+        min-width: 0;
+        overflow-wrap: anywhere;
+      }
       .side {
         border-bottom: 1px solid var(--line);
         background: var(--panel);
@@ -541,6 +549,7 @@
         .shell {
           display: grid;
           grid-template-rows: auto minmax(0, 1fr);
+          grid-template-columns: minmax(0, 1fr);
           height: 100vh;
           height: 100dvh;
         }

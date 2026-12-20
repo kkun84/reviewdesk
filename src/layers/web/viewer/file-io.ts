@@ -1,6 +1,6 @@
 import { Effect, Result, Schema } from "effect"
 import { UiSchema } from "effect/ui"
-import { RESULT_EXTENSION, type ReviewRun } from "../../../core/review-run.ts"
+import { isResultFile, RESULT_EXTENSION, type ReviewRun } from "../../../core/review-run.ts"
 import { decodeText } from "../../../core/text.ts"
 
 export const FilePurpose = Schema.Literals(["open", "import"])
@@ -48,5 +48,15 @@ export const readResultText = (file: File): Effect.Effect<string, FileProblem> =
 export const resultFileOf = (text: string, name: string): File => new File([text], name, { type: "application/sarif+json" })
 
 export const defaultFileName = (run: ReviewRun): string => `reviewdesk-${run.guid}${RESULT_EXTENSION}`
+
+const SARIF_OR_JSON = /(?:\.reviewdesk)?\.(?:sarif|json)$/iu
+
+export const resultFileName = (name: string, fallback: string): string => {
+  if (isResultFile(name)) return name
+
+  const stem = name.replace(SARIF_OR_JSON, "")
+
+  return stem === "" ? fallback : `${stem}${RESULT_EXTENSION}`
+}
 
 export const replyCount = (run: ReviewRun): number => run.findings.reduce((count, finding) => count + finding.replies.length, 0)

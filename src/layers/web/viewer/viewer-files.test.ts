@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { Component } from "effect/ui"
 import { HtmlCommand } from "effect/ui/html"
 import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
-import { CHOSEN_NAME, CHOSEN_TEXT, OTHER_NAME, otherSarif, pickedFile } from "../../test/viewer-files.ts"
+import { CHOSEN_NAME, CHOSEN_TEXT, DEFAULT_NAME, OTHER_NAME, otherSarif, pickedFile } from "../../test/viewer-files.ts"
 import { FileProblem, MAX_FILE_BYTES } from "./file-io.ts"
 import {
   alert,
@@ -172,6 +172,32 @@ describe("Viewerで開けないファイルから今の表示を守る", () => {
         .toHaveText("a.sarifは、UTF-8のテキストとして読めません。")
         .expect(replyBox)
         .toHaveValue("書きかけ")
+    })
+  )
+})
+
+describe("Viewerでダウンロードする結果ファイルの名前", () => {
+  it.effect("Reviewdeskの結果の名前でないファイルを開いた時は、名前を.reviewdesk.sarifで終わる名前に整えてダウンロードする", () =>
+    Effect.gen(function* () {
+      const cases = [
+        ["run1.sarif", "run1.reviewdesk.sarif"],
+        ["run1.JSON", "run1.reviewdesk.sarif"],
+        ["run1.reviewdesk.json", "run1.reviewdesk.sarif"],
+        ["run1.txt", "run1.txt.reviewdesk.sarif"],
+        [".sarif", DEFAULT_NAME],
+        [CHOSEN_NAME, CHOSEN_NAME]
+      ] as const
+
+      for (const [chosen, downloaded] of cases) {
+        const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+
+        s.change(chooseFile, { files: [pickedFile] })
+          .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: chosen, text: CHOSEN_TEXT, purpose: "open" }))
+          .resolve(HtmlCommand.Focus, focused)
+          .click(downloadButton)
+          .expectExact(DownloadResult.make({ text: CHOSEN_TEXT, name: downloaded }))
+          .resolve(DownloadResult, Component.noop)
+      }
     })
   )
 })

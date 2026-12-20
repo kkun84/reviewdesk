@@ -4,7 +4,17 @@ import { Html, HtmlFiles, HtmlSubscription } from "effect/ui/html"
 import { addReply, mergeReplies, REPLY_ID_BYTES, replyFailureMessage, replyIdFrom } from "../../../core/replies.ts"
 import { subjectLabel } from "../../../core/run-view.ts"
 import { canRespondIn, responseOf, ResponseAction, type Draft } from "./discussion.ts"
-import { defaultFileName, Discarding, FileProblem, FilePurpose, Notice, readResultText, replyCount, resultFileOf } from "./file-io.ts"
+import {
+  defaultFileName,
+  Discarding,
+  FileProblem,
+  FilePurpose,
+  Notice,
+  readResultText,
+  replyCount,
+  resultFileName,
+  resultFileOf
+} from "./file-io.ts"
 import { firstFile } from "./file-list.ts"
 import { parseOnce } from "./parse-once.ts"
 import type { Texts } from "./texts.ts"
@@ -192,8 +202,9 @@ export const importReplies = (loaded: Loaded, name: string, text: string): Loade
 
 export const downloadName = (loaded: Loaded): string => {
   const parsed = parseOnce(loaded.text)
+  const fallback = parsed.ok ? defaultFileName(parsed.run) : "reviewdesk-result.reviewdesk.sarif"
 
-  return loaded.fileName ?? (parsed.ok ? defaultFileName(parsed.run) : "reviewdesk-result.reviewdesk.sarif")
+  return loaded.fileName === null ? fallback : resultFileName(loaded.fileName, fallback)
 }
 
 export const pageTitle = (texts: Texts, model: Model): string => {
