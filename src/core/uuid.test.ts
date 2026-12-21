@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { isGuid, isUuidV4, uuidFromBytes, uuidsFromBytes } from "./uuid.ts"
 
 describe("uuidFromBytes", () => {
-  it("乱数のバイトを16進数の2桁ずつに並べ、UUIDのバージョンと変種(variant)の位を立てる", () => {
+  it("乱数のバイトを16進数の2桁ずつに並べ、UUIDのバージョンとバリアント(variant)のビットを設定する", () => {
     expect(uuidFromBytes(Array.from({ length: 16 }, (_, at) => at))).toBe("00010203-0405-4607-8809-0a0b0c0d0e0f")
     expect(uuidFromBytes(Array.from({ length: 16 }, () => 0xff))).toBe("ffffffff-ffff-4fff-bfff-ffffffffffff")
   })
@@ -14,7 +14,7 @@ describe("uuidFromBytes", () => {
   })
 })
 
-describe("isGuid と isUuidV4", () => {
+describe("isGuidとisUuidV4", () => {
   it.each([
     ["00010203-0405-4607-8809-0a0b0c0d0e0f", true, true],
     ["00010203-0405-1607-8809-0a0b0c0d0e0f", true, false],

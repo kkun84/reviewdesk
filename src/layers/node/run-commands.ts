@@ -31,7 +31,7 @@ export const begin = (
   cwd: string
 ): Promise<CliResult<RunOutput>> => {
   if (values.criteria === undefined) {
-    return usage("--criteriaで観点のフォルダを指定してください")
+    return usage("--criteriaで観点フォルダを指定してください")
   }
 
   if (values.diff && positionals.length > 0) {

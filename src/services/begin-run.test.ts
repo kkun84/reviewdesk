@@ -165,7 +165,7 @@ describe("beginRunの観点とパスの検証", () => {
       expect(details).toStrictEqual([
         new InvalidTarget({ detail: "レビューするファイルかフォルダを1つ以上指定してください" }),
         new InvalidTarget({ detail: "見つかりません: nope, nope.c" }),
-        new InvalidTarget({ detail: "ワークスペースの中を相対パスで指定してください: /abs/x, ../y" })
+        new InvalidTarget({ detail: "ワークスペース内の相対パスで指定してください: /abs/x, ../y" })
       ])
     }).pipe(Effect.provide(testLayer({ files: workspace })))
   )
@@ -225,7 +225,7 @@ describe("beginRunの観点ファイル", () => {
     Effect.gen(function* () {
       const failure = failureOf(yield* Effect.exit(beginRun(options({ criteriaFolder: "bad" }))))
       const errors = failure?._tag === "InvalidCriteria" ? failure.errors : []
-      expect(errors[0]).toMatch(/^bad\/broken\.md: フロントマターをYAMLとして読めません\(/u)
+      expect(errors[0]).toMatch(/^bad\/broken\.md: フロントマターをYAMLとして読み込めません\(/u)
       expect(errors.slice(1)).toStrictEqual([
         "bad/empty.md: fullDescription: 空の文字列です",
         "bad/plain.md: 先頭にYAMLのフロントマターがありません。shortDescriptionとfullDescriptionを書いてください"

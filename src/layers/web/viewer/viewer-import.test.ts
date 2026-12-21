@@ -42,7 +42,7 @@ const opened = (s: HtmlScene.Steps<typeof Viewer>, shown: string = CHOSEN_TEXT) 
     .resolve(HtmlCommand.Focus, focused)
 
 describe("Viewerで別の結果ファイルから返信を取り込む", () => {
-  it.effect("同じ実行の結果ファイルの返信を合わせ、取り込んだ数を知らせ、持ち帰っていない返信として扱う", () =>
+  it.effect("同じ実行の結果ファイルの返信を合わせ、取り込んだ数を知らせ、未保存の返信として扱う", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
@@ -54,7 +54,7 @@ describe("Viewerで別の結果ファイルから返信を取り込む", () => {
         .toHaveText(`${OTHER_NAME}から返信を1件取り込みました。`)
         .expect(text("直しました。"))
         .toExist()
-        .expect(text("返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして持ち帰ってください。"))
+        .expect(text("返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして保存してください。"))
         .toExist()
       expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
 
@@ -84,8 +84,8 @@ describe("Viewerで別の結果ファイルから返信を取り込む", () => {
   )
 })
 
-describe("Viewerで取り込めない返信と、取り込む物の無い結果ファイル", () => {
-  it.effect("同じidで中身の違う返信があれば取り込まず、新しい返信が無ければそう知らせて、持ち帰る物を増やさない", () =>
+describe("Viewerで取り込めない返信と、取り込むものが無い結果ファイル", () => {
+  it.effect("同じidで内容の違う返信があれば取り込まず、新しい返信が無ければそう知らせて、未保存の返信を増やさない", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
       const conflicting = replyTo(CHOSEN_TEXT, "00000201-0000-4000-8000-000000000000", "comment", "sato", "直していません。")
@@ -94,13 +94,13 @@ describe("Viewerで取り込めない返信と、取り込む物の無い結果�
         .change(importFile, { files: [pickedFile] })
         .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: conflicting, purpose: "import" }))
         .expect(alert)
-        .toHaveText(/^other\.reviewdesk\.sarifの返信を取り込めませんでした: .*同じidで中身の違う返信があります/u)
+        .toHaveText(/^other\.reviewdesk\.sarifの返信を取り込めませんでした: .*同じidで内容が異なる返信があります/u)
         .expect(text("直していません。"))
         .toBeAbsent()
         .change(importFile, { files: [pickedFile] })
         .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: CHOSEN_TEXT, purpose: "import" }))
         .expect(headerStatus)
-        .toHaveText(`${OTHER_NAME}に、取り込む新しい返信はありませんでした。`)
+        .toHaveText(`${OTHER_NAME}に取り込む新しい返信はありませんでした。`)
         .expect(alert)
         .toBeAbsent()
       expect(s.subscriptions).toStrictEqual([])
@@ -140,47 +140,45 @@ describe("Viewerで結果ファイルの文を文として出す", () => {
 })
 
 describe("Viewerでレビュー結果をダウンロードする", () => {
-  it.effect(
-    "貼り付けたレビュー結果は実行のIDの名前でダウンロードし、ダウンロードの後に返信すると、また持ち帰っていない返信として扱う",
-    () =>
-      Effect.gen(function* () {
-        const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+  it.effect("貼り付けたレビュー結果は実行IDの名前でダウンロードし、ダウンロードの後に返信すると、また未保存の返信として扱う", () =>
+    Effect.gen(function* () {
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
-        s.type(pasteBox, CHOSEN_TEXT)
-          .click(show)
-          .resolve(HtmlCommand.Focus, focused)
-          .type(nameBox, "suzuki")
-          .click(button("完了としてクローズ"))
-          .resolve(
-            StampReply,
-            ViewerMessage.Stamped({
-              id: "00000202-0000-4000-8000-000000000000",
-              guid: FIRST_FINDING,
-              action: "complete",
-              time: REPLY_TIME
-            })
-          )
-        expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
-
-        s.click(downloadButton)
-          .expectExact(
-            DownloadResult.make({
-              text: replyTo(CHOSEN_TEXT, "00000202-0000-4000-8000-000000000000", "complete", "suzuki", ""),
-              name: DEFAULT_NAME
-            })
-          )
-          .resolve(DownloadResult, Component.noop)
-        expect(s.subscriptions).toStrictEqual([])
-
-        s.click(button("再オープン")).resolve(
+      s.type(pasteBox, CHOSEN_TEXT)
+        .click(show)
+        .resolve(HtmlCommand.Focus, focused)
+        .type(nameBox, "suzuki")
+        .click(button("完了としてクローズ"))
+        .resolve(
           StampReply,
-          ViewerMessage.Stamped({ id: "00000203-0000-4000-8000-000000000000", guid: FIRST_FINDING, action: "reopen", time: REPLY_TIME })
+          ViewerMessage.Stamped({
+            id: "00000202-0000-4000-8000-000000000000",
+            guid: FIRST_FINDING,
+            action: "complete",
+            time: REPLY_TIME
+          })
         )
-        expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
-      })
+      expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
+
+      s.click(downloadButton)
+        .expectExact(
+          DownloadResult.make({
+            text: replyTo(CHOSEN_TEXT, "00000202-0000-4000-8000-000000000000", "complete", "suzuki", ""),
+            name: DEFAULT_NAME
+          })
+        )
+        .resolve(DownloadResult, Component.noop)
+      expect(s.subscriptions).toStrictEqual([])
+
+      s.click(button("再オープン")).resolve(
+        StampReply,
+        ViewerMessage.Stamped({ id: "00000203-0000-4000-8000-000000000000", guid: FIRST_FINDING, action: "reopen", time: REPLY_TIME })
+      )
+      expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
+    })
   )
 
-  it.effect("開く前の確かめの間に返信を取り込めなかった時は、古い確かめを閉じて理由だけを出し、書きかけの返信を残す", () =>
+  it.effect("開く前の確認の間に返信を取り込めなかった時は、古い確認を閉じて理由だけを出し、書きかけの返信を残す", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 

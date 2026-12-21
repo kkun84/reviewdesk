@@ -11,7 +11,7 @@ import { CopyTarget, CopyText, ExpireCopyNotice, ViewerMessage } from "./viewer-
 
 const headerStatus = Locator.inside(HtmlLocator.role("banner"), HtmlLocator.role("status"))
 
-describe("Viewerから結果を持ち出す", () => {
+describe("Viewerから結果を保存する", () => {
   it.effect("コピーできた時は知らせて少し後に消し、できなかった時はレビュー結果を選んでコピーできる欄を出す", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
@@ -33,7 +33,7 @@ describe("Viewerから結果を持ち出す", () => {
         .toHaveText("")
         .click(copy)
         .resolve(CopyText, ViewerMessage.FailedCopy({ target: CopyTarget.Result() }))
-        .expect(HtmlLocator.role("textbox", { name: "レビュー結果の中身" }))
+        .expect(HtmlLocator.role("textbox", { name: "レビュー結果の内容" }))
         .toHaveValue(sampleSarif)
     })
   )
@@ -51,7 +51,7 @@ describe("Viewerから結果を持ち出す", () => {
         .click(copy)
         .resolve(CopyText, ViewerMessage.FailedCopy({ target: CopyTarget.Result() }))
         .resolve(ExpireCopyNotice, ViewerMessage.ExpiredCopyNotice())
-        .expect(HtmlLocator.role("textbox", { name: "レビュー結果の中身" }))
+        .expect(HtmlLocator.role("textbox", { name: "レビュー結果の内容" }))
         .toExist()
     })
   )

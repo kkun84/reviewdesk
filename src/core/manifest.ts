@@ -37,12 +37,12 @@ const pathUnder = (value: unknown, prefix: string, path: string): Read<string> =
   Result.flatMap(nonEmptyString(value, path), (text) =>
     isSafeRelativePath(text) && text.startsWith(`${prefix}/`)
       ? Result.succeed(text)
-      : fail(path, `${prefix}/の中を指す相対パスではありません(${text})`)
+      : fail(path, `${prefix}/内を指す相対パスではありません(${text})`)
   )
 
 const workspaceFolder = (value: unknown, path: string): Read<string> =>
   Result.flatMap(nonEmptyString(value, path), (text) =>
-    isSafeRelativePath(text) ? Result.succeed(text) : fail(path, `ワークスペースの中のフォルダを指す相対パスではありません(${text})`)
+    isSafeRelativePath(text) ? Result.succeed(text) : fail(path, `ワークスペース内のフォルダを指す相対パスではありません(${text})`)
   )
 
 const readCriterion = (value: unknown, path: string): Read<ManifestCriterion> =>

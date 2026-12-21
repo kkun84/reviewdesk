@@ -65,14 +65,14 @@ describe("manifestの誤りの場所", () => {
   it("決まった場所の外を指すパスは、場所と値を挙げて拒む", () => {
     expect(parseManifest(renderManifest(diff).replace('"criteria/naming.md"', '"snapshot/naming.md"'))).toStrictEqual({
       ok: false,
-      reason: "criteria[0].snapshot: criteria/の中を指す相対パスではありません(snapshot/naming.md)"
+      reason: "criteria[0].snapshot: criteria/内を指す相対パスではありません(snapshot/naming.md)"
     })
   })
 
   it("ワークスペースの外を指す履歴フォルダは、場所と値を挙げて拒む", () => {
     expect(parseManifest(renderManifest(diff).replace('".review-history"', '"../history"'))).toStrictEqual({
       ok: false,
-      reason: "historyFolder: ワークスペースの中のフォルダを指す相対パスではありません(../history)"
+      reason: "historyFolder: ワークスペース内のフォルダを指す相対パスではありません(../history)"
     })
   })
 

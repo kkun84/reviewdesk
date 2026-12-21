@@ -153,7 +153,7 @@ describe("respondToFinding", () => {
     expect(respondToFinding("open", input({ action: "reopen", time: "x" }))).toStrictEqual(Result.fail({ kind: "InvalidTime", time: "x" }))
   })
 
-  it("文の要る返信は、文が空なら状態に関わらず書けない", () => {
+  it("文が必要な返信は、文が空なら状態に関わらず書けない", () => {
     expect([
       canRespond("open", { author: RESPONSE_AUTHORS.person, action: "comment", text: " " }),
       canRespond("open", { author: RESPONSE_AUTHORS.person, action: "complete", text: "" })
@@ -169,7 +169,7 @@ describe("返信の操作と状態", () => {
     expect(states.map((state) => actionOfState(state))).toStrictEqual(["comment", "complete", "reopen", "dismiss"])
   })
 
-  it("文が要るのは、状態を変えない返信と予定なしとしてのクローズだけ", () => {
+  it("文が必要なのは、状態を変えない返信と予定なしとしてのクローズだけ", () => {
     expect((["comment", "complete", "reopen", "dismiss"] as const).map((action) => requiresText(action))).toStrictEqual([
       true,
       false,
@@ -195,7 +195,7 @@ describe("responseErrorMessage", () => {
     ]
 
     expect(errors.map((error) => responseErrorMessage(error))).toStrictEqual([
-      "小文字の16進数のUUID v4(8-4-4-4-12の形で、3つ目の区切りが4で始まるもの)ではありません(x)",
+      "小文字の16進数のUUID v4(8-4-4-4-12の形式で、3つ目のグループが4で始まるもの)ではありません(x)",
       "UTCの日時(2026-12-13T07:35:03.000Zの形)ではありません(x)",
       "書いた人の名前が空です",
       "エージェントの返信では、状態をnot_plannedにできません。予定なしとしてクローズすると決めるのは利用者だけです",
@@ -272,7 +272,7 @@ oracleProperty(
     law: {
       statement: "エージェントの予定なしとしてのクローズは、指摘の状態や返信の文に関わらず断られ、新しい結果ファイルの文を返さない",
       authority: "docs/review-run-format.md「返信と状態」、skills/reviewdesk-respond/SKILL.md",
-      limits: "返信の履歴は、1件ずつの返信として正しいものだけを並べる。状態の移り方の決まりは履歴に課さない"
+      limits: "返信の履歴は、1件ずつの返信として正しいものだけを並べる。状態遷移の決まりは履歴に課さない"
     },
     owns: ["src/core/replies.ts#addReply", "src/core/finding-response.ts#respondToFinding"],
     histories: {
@@ -335,8 +335,8 @@ oracleProperty(
     law: {
       statement:
         "指摘が予定なしとしてクローズされている時だけ、SARIFのsuppressionsに1件の抑制を書き、その理由は最後に予定なしとした返信の文になる",
-      authority: "SARIF 2.1.0 §3.27.23 suppressions と §3.35 suppression、docs/review-run-format.md「返信と状態」",
-      limits: "返信の履歴は、1件ずつの返信として正しいものだけを並べる。状態の移り方の決まりは履歴に課さない"
+      authority: "SARIF 2.1.0 §3.27.23 suppressionsと§3.35 suppression、docs/review-run-format.md「返信と状態」",
+      limits: "返信の履歴は、1件ずつの返信として正しいものだけを並べる。状態遷移の決まりは履歴に課さない"
     },
     owns: ["src/core/review-run.ts#stateOf", "src/core/review-run.ts#notPlannedReason", "src/core/review-run.ts#suppressionsJson"],
     histories: {
@@ -577,9 +577,8 @@ oracleProperty(
     law: {
       statement:
         "同じ実行の結果ファイルの返信を取り込むと、取り込む順と組み方と繰り返しによらず、idで重ねない全ての返信が時刻とidの順に並び、状態も同じになる",
-      authority: "docs/review-run-format.md「返信の合併」、docs/design.md「ビューア」の結果ファイルの取り込み",
-      limits:
-        "同じidの返信は同じ中身にする。中身の違う同じidの競合は、別のテストで確かめる。状態の移り方の決まりは、取り込んだ履歴に課さない"
+      authority: "docs/review-run-format.md「返信と状態」、docs/design.md「ビューア」の結果ファイルの取り込み",
+      limits: "同じidの返信は同じ内容にする。内容の違う同じidの競合は、別のテストで確かめる。状態遷移の決まりは、取り込んだ履歴に課さない"
     },
     owns: ["src/core/replies.ts#mergeReplies", "src/core/replies.ts#mergeReplyLists"],
     histories: {

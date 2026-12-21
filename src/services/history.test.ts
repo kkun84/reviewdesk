@@ -106,7 +106,7 @@ describe("listRuns", () => {
 })
 
 describe("deleteRun", () => {
-  it.effect("結果のファイルをごみ箱に移す", () =>
+  it.effect("結果ファイルをごみ箱に移す", () =>
     Effect.gen(function* () {
       yield* deleteRun(RUN, { trash: true })
       const state = yield* (yield* TestFiles).state

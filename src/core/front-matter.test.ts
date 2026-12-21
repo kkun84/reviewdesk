@@ -42,7 +42,7 @@ describe("front-matter", () => {
     ).toStrictEqual(Result.succeed({ shortDescription: "命名", fullDescription: "名前を見る。", helpUri: "https://example.com/naming" }))
   })
 
-  it("説明は1024文字まで受け付け、文字はUTF-16の符号単位で数える", () => {
+  it("説明は1024文字まで受け付け、文字はUTF-16コード単位で数える", () => {
     const long = "😀".repeat(512)
     expect(readFrontMatter({ shortDescription: long, fullDescription: long }, "a.md")).toStrictEqual(
       Result.succeed({ shortDescription: long, fullDescription: long })

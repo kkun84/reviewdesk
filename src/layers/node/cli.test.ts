@@ -179,12 +179,12 @@ describe("mainの差分", () => {
 })
 
 describe("mainの絶対パス", () => {
-  it("beginはワークスペースの中の絶対パスを相対パスに直し、外の絶対パスは拒む", async () => {
+  it("beginはワークスペース内の絶対パスを相対パスに直し、外の絶対パスは拒む", async () => {
     const started = await begun("--criteria", "rc", join(root, "src"))
     expect(started.output).toMatchObject({ ok: true, kind: "paths", targets: ["src"] })
     const outside = await cli("begin", "--criteria", "rc", tmpdir())
     expect(outside).toMatchObject({ exitCode: 1, output: { ok: false } })
-    expect(JSON.stringify(outside.output)).toContain("ワークスペースの中を相対パスで指定してください")
+    expect(JSON.stringify(outside.output)).toContain("ワークスペース内の相対パスで指定してください")
   })
 
   it("finishはフォルダへの指摘を場所とともに挙げ、直すまで作業フォルダを残す", async () => {
@@ -192,7 +192,7 @@ describe("mainの絶対パス", () => {
     await writeFile(started.findings, `${JSON.stringify({ file: "src", startLine: 1, message: "m" })}\n`)
     const rejected = await cli("finish", started.workDirectory)
     expect(rejected).toMatchObject({ exitCode: 1, output: { ok: false } })
-    expect(JSON.stringify(rejected.output)).toContain("findings/naming.jsonl: 1行目: ワークスペースのsrcをファイルとして読めません")
+    expect(JSON.stringify(rejected.output)).toContain("findings/naming.jsonl: 1行目: ワークスペースのsrcをファイルとして読み込めません")
     await writeFile(started.findings, `${JSON.stringify({ file: "src/a.c", startLine: 1, message: "m" })}\n`)
     expect(await cli("finish", started.workDirectory)).toMatchObject({ exitCode: 0, output: { ok: true, findings: 1 } })
   })
@@ -298,9 +298,9 @@ describe("mainのfindingsとreply", () => {
 
     expect(results.map(({ exitCode }) => exitCode)).toStrictEqual([1, 1])
     expect(JSON.stringify(results[0].output)).toBe(
-      JSON.stringify({ ok: false, error: `${HISTORY}に返信を書けません: guid: 結果ファイルにこの指摘がありません(${findingGuid(3)})` })
+      JSON.stringify({ ok: false, error: `${HISTORY}に返信を書き込めません: guid: 結果ファイルにこの指摘がありません(${findingGuid(3)})` })
     )
-    expect(JSON.stringify(results[1].output)).toContain("broken.sarifを結果ファイルとして読めません: ")
+    expect(JSON.stringify(results[1].output)).toContain("broken.sarifを結果ファイルとして読み込めません: ")
   })
 })
 
@@ -337,7 +337,7 @@ describe("mainのreplyと指摘への対応の許可の表", () => {
 
     expect(replied).toStrictEqual({
       exitCode: 1,
-      output: { ok: false, error: `${RESPONSE_HISTORY}に返信を書けません: ${responseErrorMessage(responseCase.expected)}` }
+      output: { ok: false, error: `${RESPONSE_HISTORY}に返信を書き込めません: ${responseErrorMessage(responseCase.expected)}` }
     })
     expect(await readFile(join(root, RESPONSE_HISTORY), "utf8")).toBe(sarifInState(responseCase.state))
   })

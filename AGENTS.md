@@ -26,7 +26,7 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 
 `src/core`か`src/services`かそのテストを変えたら、`pnpm mutation:diff`の結果も見直します。テストが検出できないミュータントがあっても失敗にはなりません。
 
-- 検出できないミュータントは、テストが足りないのか、コードが要らないのかを判断します
+- 検出できないミュータントは、テストが足りないのか、コードが不要なのかを判断します
 - テストを足す時は、呼び出す側から見える振る舞いを確かめます。ミュータントを落とすためだけに実装をなぞるテストは書きません
 - テストのアサーションを弱めたり、テストを消したりする時は、同じ振る舞いを確かめるテストが他にあるかを確かめます
 - 等価ミュータントだけを`pnpm exec mutator accept <key> --reason <理由>`で`mutator.accepted.json`に記録します。キーは`pnpm exec mutator --reporter agent`の`gaps[].key`にあります
@@ -62,7 +62,7 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 - 変更する時は、今の作りに継ぎ足さず、目的に合う形へ根本から作り直します。古い作りとの互換のためのコードや、移行のための分岐は残しません
 - 作りを変えたら、古い作りのためだけにあったコード、テスト、文書、設定を同じ変更で消します
 - コードは、今ある機能と今起きている問題のためだけに書きます
-- 拡張機能の利用者に関わる変更(機能、設定、結果ファイルの形、表示、直した不具合)をしたら、同じ変更で`CHANGELOG.md`の`## [Unreleased]`の節に1行の項目を足します。種類はAdded、Changed、Deprecated、Removed、Fixed、Securityのどれかにし、項目は日本語で、何ができるようになったか、何が変わったかを利用者の言葉で書き、末尾にプルリクエストへのリンクを付けます。依存関係の更新、テスト、CI、lint、文書だけの変更は書きません。コミットの一覧を貼りません。互換の無い変更は項目の先頭に`**Breaking:**`を付けます
+- 拡張機能の利用者に関わる変更(機能、設定、結果ファイルの形、表示、直した不具合)をしたら、同じ変更で`CHANGELOG.md`の`## [Unreleased]`の節に1行の項目を足します。種類はAdded、Changed、Deprecated、Removed、Fixed、Securityのどれかにし、項目は日本語で、何ができるようになったか、何が変わったかを利用者の言葉で書き、末尾にプルリクエストへのリンクを付けます。依存関係の更新、テスト、CI、lint、文書だけの変更は書きません。コミットの一覧を貼りません。互換性の無い変更は項目の先頭に`**Breaking:**`を付けます
 - 結果ファイル(`<実行ID>.reviewdesk.sarif`)の形を変えたら、`docs/review-run-format.md`も同じ変更で直します
 - スキルの指摘ファイル(`findings/<観点>.jsonl`)、変更の一覧(`changes.json`)、差分(`diff.patch`)の形と読み方を変えたら、`skills/swarm-review/SKILL.md`も直します
 - 書き出しスクリプトの`findings`と`reply`の入出力を変えたら、`skills/reviewdesk-respond/SKILL.md`も直します

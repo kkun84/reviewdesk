@@ -38,7 +38,7 @@ docs-runbook/
 | `procedure`   | `docs/runbook.md` | 11     | `./deploy.sh`を、どのディレクトリで実行するかが書いていない            |
 | `procedure`   | `docs/runbook.md` | 15〜17 | 前のバージョンに戻す手順が書いていない                                 |
 
-`docs/runbook.md`の3〜6行に対して、作業に要る権限が書いていないという`procedure`の指摘が出ることもあります。`procedure`の観点は手順書だけを見るので、`design.md`と`faq.md`には出ないはずです。
+`docs/runbook.md`の3〜6行に対して、作業に必要な権限が書いていないという`procedure`の指摘が出ることもあります。`procedure`の観点は手順書だけを見るので、`design.md`と`faq.md`には出ないはずです。
 
 ## 確かめやすいこと
 

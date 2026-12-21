@@ -358,11 +358,11 @@ describe("mergeReplies", () => {
     expect([target.replies, stateOf(target)]).toStrictEqual([[completed, again], "completed"])
   })
 
-  it("同じidで中身の違う返信は、競合として合わせない", () => {
+  it("同じidで内容が異なる返信は、競合として合わせない", () => {
     const changed = replyFrom({ ...commenting, text: "書き換えた返信" })
 
     expect(mergeReplies(answeredSample([comment]), answeredSample([changed]))).toStrictEqual(
-      Result.fail(`runs[0].results[0].properties.reviewRun.replies: 同じidで中身の違う返信があります(${commenting.id})`)
+      Result.fail(`runs[0].results[0].properties.reviewRun.replies: 同じidで内容が異なる返信があります(${commenting.id})`)
     )
   })
 })
@@ -472,7 +472,7 @@ describe("findingViews", () => {
     findings: [finding("error"), { ...finding("note"), startLine: 3, lines: 2 }]
   })
 
-  it("指摘ごとに、ファイル、行の範囲、観点、重さ、文、状態、返信を並べる", () => {
+  it("指摘ごとに、ファイル、行の範囲、観点、重大度、文、状態、返信を並べる", () => {
     const answered = read(added(added(renderSarif(spanning), findingGuid(0), commenting), findingGuid(0), dismissing))
 
     expect(findingViews(answered)).toStrictEqual([

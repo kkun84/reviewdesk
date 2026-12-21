@@ -60,10 +60,10 @@ describe("parseDiffSpec", () => {
         "changes[0]: addedにはafterだけを書きます",
         "changes[1]: deletedにはbeforeだけを書きます",
         "changes[2]: copiedにはbeforeとafterの両方を書きます",
-        "changes[3].before: 状態のフォルダの中のファイルを相対パスで書いてください(/x.c)",
+        "changes[3].before: 状態のフォルダ内のファイルを相対パスで書いてください(/x.c)",
         expect.stringMatching(/^changes\[4\]\.status: /u),
         "changes[5]: deletedにはbeforeだけを書きます",
-        "changes[6].after: 状態のフォルダの中のファイルを相対パスで書いてください(./)"
+        "changes[6].after: 状態のフォルダ内のファイルを相対パスで書いてください(./)"
       ]
     })
   })
@@ -132,13 +132,13 @@ describe("parseDiffSpecの変更前と変更後", () => {
     ])
   })
 
-  it("変更後の作業ツリーはワークスペースの中のフォルダに限り、リビジョンと一緒には書けない", () => {
+  it("変更後の作業ツリーはワークスペース内のフォルダに限り、リビジョンと一緒には書けない", () => {
     expect([
       parse(spec([], BEFORE, { workingTree: "../app" })),
       parse(spec([], BEFORE, { workingTree: 1 })),
       parse(spec([], BEFORE, { workingTree: ".", repositoryUri: REPOSITORY, revisionId: "e5f6a7b" }))
     ]).toStrictEqual([
-      { ok: false, errors: ["after.workingTree: ワークスペースの中のフォルダを相対パスで書いてください(../app)"] },
+      { ok: false, errors: ["after.workingTree: ワークスペース内のフォルダを相対パスで書いてください(../app)"] },
       { ok: false, errors: ["after.workingTree: 文字列ではありません"] },
       { ok: false, errors: ["after: workingTreeとrevisionIdは、どちらか一方だけを書きます"] }
     ])

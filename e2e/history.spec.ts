@@ -208,7 +208,7 @@ test.describe("クローズした指摘", () => {
 
   test.use({ files: closed })
 
-  test("クローズした指摘のスレッドは畳んで開き、実行の行は対応が要らないことを示す", async ({ workbench }) => {
+  test("クローズした指摘のスレッドは畳んで開き、実行の行は対応が不要であることを示す", async ({ workbench }) => {
     const view = await workbench.openHistory()
     await workbench.openRunFile(view, /0 need action · src · 1 finding in 1 file/u, /^main\.c/u)
 

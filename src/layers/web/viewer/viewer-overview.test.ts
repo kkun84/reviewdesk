@@ -54,7 +54,7 @@ describe("Viewerでレビューの概要を見る", () => {
     })
   )
 
-  it.effect("終えたレビューには、止まった知らせを出さない", () =>
+  it.effect("終えたレビューには、中断の通知を出さない", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
@@ -103,7 +103,7 @@ describe("Viewerでレビューの概要を見る", () => {
 })
 
 describe("Viewerでファイルの一覧を見る", () => {
-  it.effect("ファイルの一覧は、フォルダだけの階層を1行にまとめ、一覧の最初のファイルを開き、対応の要らないファイルに印を付ける", () =>
+  it.effect("ファイルの一覧は、フォルダだけの階層を1行にまとめ、一覧の最初のファイルを開き、対応不要なファイルに印を付ける", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 

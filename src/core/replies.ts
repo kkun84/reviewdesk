@@ -191,7 +191,7 @@ const mergedFindings = (local: ReviewRun, incoming: ReviewRun): Read<ReadonlyArr
     local.findings.map((finding, at) =>
       Result.mapError(
         mergeReplyLists(finding.replies, incoming.findings[at]?.replies ?? []),
-        ({ id }) => `${RUN}.results[${at}].properties.reviewRun.replies: 同じidで中身の違う返信があります(${id})`
+        ({ id }) => `${RUN}.results[${at}].properties.reviewRun.replies: 同じidで内容が異なる返信があります(${id})`
       )
     )
   )

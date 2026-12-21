@@ -1,9 +1,9 @@
-# プルリクエストの変更をswarm-reviewのスキルでレビューし、指摘をプルリクエストの変更行へのレビューコメントとして投稿する。
+# プルリクエストの変更をswarm-reviewのスキルでレビューし、指摘をプルリクエストの変更された行へのレビューコメントとして投稿する。
 #
 # Copilot CLIを非対話で動かしてスキルを呼び、結果ファイルをreviewdogで投稿する。結果ファイルとCopilot CLIのセッションの記録を成果物に残す。
-# 使い方と要る権限はREADME.mdの「GitHubのプルリクエストでレビューする」にある。
+# 使い方と必要な権限はREADME.mdの「GitHubのプルリクエストでレビューする」にある。
 name: Reviewdesk
-description: レビュー観点のMarkdownファイルでプルリクエストの変更を並列にレビューし、変更行にレビューコメントを付ける
+description: レビュー観点のMarkdownファイルでプルリクエストの変更を並列にレビューし、変更された行にレビューコメントを付ける
 author: kkun84
 
 inputs:
@@ -14,7 +14,7 @@ inputs:
     description: マージ先のコミット。このコミットとHEADの分岐点からHEADまでの変更をレビューする
     default: ${{ github.event.pull_request.base.sha }}
   copilot-token:
-    description: Copilot CLIが使うトークン。Copilotの利用分はこのトークンの持ち主か、リポジトリの持ち主に請求される
+    description: Copilot CLIが使うトークン。Copilotの利用分はこのトークンの所有者か、リポジトリの所有者に請求される
     default: ${{ github.token }}
   github-token:
     description: reviewdogがレビューコメントを投稿するトークン

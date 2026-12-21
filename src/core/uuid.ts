@@ -25,9 +25,9 @@ const GUID = /^[0-9a-f]{8}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{4}-[0-9a-f]{12}$/u
 
 const UUID_V4 = /^[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/u
 
-export const GUID_EXPECTED = "小文字の16進数のUUID(8-4-4-4-12の形)ではありません"
+export const GUID_EXPECTED = "小文字の16進数のUUID(8-4-4-4-12の形式)ではありません"
 
-export const UUID_V4_EXPECTED = "小文字の16進数のUUID v4(8-4-4-4-12の形で、3つ目の区切りが4で始まるもの)ではありません"
+export const UUID_V4_EXPECTED = "小文字の16進数のUUID v4(8-4-4-4-12の形式で、3つ目のグループが4で始まるもの)ではありません"
 
 export const isGuid = (text: string): boolean => GUID.test(text)
 

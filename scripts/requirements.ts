@@ -48,13 +48,13 @@ export const REQUIREMENTS = [
   {
     id: "NEED-PERSIST-REVIEW",
     category: "need",
-    statement: "レビューの結果を、実行1回につき1つのファイルとして履歴に保存し、後から読み取り専用で見たい",
+    statement: "レビュー結果を、実行1回につき1つのファイルとして履歴に保存し、後から読み取り専用で見たい",
     verifications: [purpose]
   },
   {
     id: "NEED-STABLE-VIEW",
     category: "need",
-    statement: "元のファイルを編集しても、レビュー時点の指摘の位置がずれずに見たい",
+    statement: "元のファイルを編集しても、位置ずれなくレビュー時点の指摘を見たい",
     verifications: [purpose]
   },
   {
@@ -102,7 +102,7 @@ export const REQUIREMENTS = [
   {
     id: "FUNC-REVIEW-RUN",
     category: "functional",
-    statement: "beginからcheckとfinish(--partialを含む)で、レビューの結果を作業フォルダを経て結果ファイルにまとめる",
+    statement: "beginからcheckとfinish(--partialを含む)で、レビュー結果を作業フォルダを経て結果ファイルにまとめる",
     useCases: ["review.run"],
     verifications: [
       { kind: "test", file: "src/services/run-lifecycle-contract.test.ts" },
@@ -247,7 +247,7 @@ export const REQUIREMENTS = [
   {
     id: "NFR-SEC-PATH",
     category: "non-functional",
-    statement: "レビューの対象と結果のパスは、ワークスペースの中の相対パスに限り、書き込むのは作業フォルダと履歴フォルダの中だけにする",
+    statement: "レビューの対象と結果のパスは、ワークスペース内の相対パスに限り、書き込むのは作業フォルダと履歴フォルダ内だけにする",
     verifications: [
       { kind: "type", module: "src/core/paths.ts" },
       { kind: "test", file: "src/core/paths.test.ts" },

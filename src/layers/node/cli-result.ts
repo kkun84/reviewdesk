@@ -21,11 +21,11 @@ const explain = Match.type<CommandFailure>().pipe(
   Match.tagsExhaustive({
     NoWorkspaceFolder: () => "作業ディレクトリがありません",
     FileAccessFailed: (error) => `${error.path}を読み書きできません: ${error.detail}`,
-    NoCriteria: (error) => `${error.folder}に観点ファイル(*.md)がありません。--criteriaで観点のフォルダを指定してください`,
+    NoCriteria: (error) => `${error.folder}に観点ファイル(*.md)がありません。--criteriaで観点フォルダを指定してください`,
     InvalidCriteria: (error) => ["観点ファイルに誤りがあります。直してからもう一度beginを実行してください:", ...error.errors].join("\n"),
     InvalidTarget: (error) => error.detail,
     InvalidManifest: (error) =>
-      `${error.workDirectory}の作業状態を読めません。beginが出力したworkDirectoryを指定してください: ${error.detail}`,
+      `${error.workDirectory}の作業状態を読み込めません。beginが出力したworkDirectoryを指定してください: ${error.detail}`,
     InvalidFindings: (error) =>
       [
         "誤りがあります。直してから、もう一度同じコマンドを実行してください:",
@@ -35,8 +35,8 @@ const explain = Match.type<CommandFailure>().pipe(
     UnknownFindingsFile: (error) => `${error.findings}は、${error.workDirectory}のどの観点の指摘ファイルでもありません`,
     MissingFindings: (error) =>
       `指摘ファイルが無い観点があります。その観点のレビューを終えるか、--partialで未完了として保存してください: ${error.criteria.join(", ")}`,
-    InvalidResultFile: (error) => `${error.file}を結果ファイルとして読めません: ${error.detail}`,
-    ReplyRejected: (error) => `${error.file}に返信を書けません: ${error.detail}`,
+    InvalidResultFile: (error) => `${error.file}を結果ファイルとして読み込めません: ${error.detail}`,
+    ReplyRejected: (error) => `${error.file}に返信を書き込めません: ${error.detail}`,
     MissingReplyText: (error) =>
       error.notPlanned ? "--messageに予定なしとしてクローズする理由を書いてください" : "--messageに返信の文を書いてください",
     ReviewBoardRequestFailed: (error) => `Review Boardへの${error.request}が失敗しました: ${error.detail}`,

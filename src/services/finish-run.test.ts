@@ -292,7 +292,7 @@ describe("finishRunの修正案", () => {
       expect(failureOf(finished)).toStrictEqual(
         new InvalidFindings({
           errors: [
-            "findings/naming.jsonl: 1行目: src/app/main.cに、指摘の位置(5〜6行目)がありません。行と列は、ファイルの行数と各行の長さの中に収めてください"
+            "findings/naming.jsonl: 1行目: src/app/main.cに指摘の位置(5〜6行目)がありません。行と列は、ファイルの行数と各行の長さの範囲内に収めてください"
           ],
           missing: []
         })
@@ -557,7 +557,7 @@ describe("finishRunの作業状態", () => {
     }).pipe(Effect.provide(testLayer({ files: workspace })))
   )
 
-  it.effect("書き換えられた観点の控えは、誤りを全部挙げて拒む", () =>
+  it.effect("書き換えられた観点のコピーは、誤りを全部挙げて拒む", () =>
     Effect.gen(function* () {
       yield* TestClock.setTime(START)
 

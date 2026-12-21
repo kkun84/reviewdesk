@@ -33,7 +33,7 @@ const loadNeed = Effect.fn("loadNeed")(function* (need: ArtifactNeed) {
           })
     ),
     Effect.catchTag("FileAccessFailed", (error) =>
-      Effect.succeed(problemAt(`${where}をファイルとして読めません(${need.file}): ${error.detail}`))
+      Effect.succeed(problemAt(`${where}をファイルとして読み込めません(${need.file}): ${error.detail}`))
     )
   )
 })

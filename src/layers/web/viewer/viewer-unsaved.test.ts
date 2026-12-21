@@ -10,11 +10,11 @@ import { CopyTarget, CopyText, ExpireCopyNotice, LEAVE_GUARD, ReadResultFile, St
 
 const guid = findingGuid(0)
 const time = "2026-12-13T01:00:00.000Z"
-const notSaved = text("返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして持ち帰ってください。")
+const notSaved = text("返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして保存してください。")
 const question = text(`ダウンロードもコピーもしていない返信と、書きかけの返信は消えます。${OTHER_NAME}を開きますか?`)
 
-describe("Viewerで持ち帰っていない返信を守る", () => {
-  it.effect("書きかけの返信か、コピーしていない返信がある間だけ、ページを離れる前に確かめる", () =>
+describe("Viewerで未保存の返信を守る", () => {
+  it.effect("書きかけの返信か、コピーしていない返信がある間だけ、ページを離れる前に確認する", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
@@ -82,7 +82,7 @@ describe("Viewerで持ち帰っていない返信を守る", () => {
       })
   )
 
-  it.effect("書きかけの返信がある時も、別のレビュー結果を開く前に確かめ、確かめる間は今の表示を残す", () =>
+  it.effect("書きかけの返信がある時も、別のレビュー結果を開く前に確認し、確認する間は今の表示を残す", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 

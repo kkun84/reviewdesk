@@ -285,7 +285,7 @@ export const runProblemMessage = (problem: RunProblem): string => {
 
   if (problem.kind === "DuplicateRuleId") return `前の観点と同じidです(${problem.id})`
 
-  if (problem.kind === "CriterionRuleId") return `観点フォルダの中を指す相対パスではありません(${problem.id})`
+  if (problem.kind === "CriterionRuleId") return `観点フォルダ内を指す相対パスではありません(${problem.id})`
 
   if (problem.kind === "NotHttpUri") return `httpかhttpsのURIではありません(${problem.uri})`
 
