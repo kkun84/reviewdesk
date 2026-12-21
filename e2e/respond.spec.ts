@@ -174,9 +174,12 @@ test.describe("システムのクリップボードを使う", { lock: "clipboar
     await writeClipboard(editor, answered)
     await workbench.contextMenu(runItem, "Import Replies from Clipboard")
 
-    await expect(workbench.notification(/Imported 1 reply\. 0 findings still need action\./u)).toBeVisible()
+    await expect(workbench.notification(/Imported 1 reply\. No findings need action\./u)).toBeVisible()
     await expect(workbench.treeItem(view, /0 need action ·/u)).toBeVisible()
     expect(await savedResult(workspace)).toStrictEqual({ reasons: ["対象外。"], replies: [{ state: "not_planned" }] })
+
+    await workbench.contextMenu(runItem, "Import Replies from Clipboard")
+    await expect(workbench.notification(/No new replies to import\. No findings need action\./u)).toBeVisible()
   })
 
   test("返信を書いてすぐに別の結果ファイルの返信を取り込むと、どちらの返信も結果ファイルに残る", async ({
@@ -193,7 +196,7 @@ test.describe("システムのクリップボードを使う", { lock: "clipboar
     await thread.getByRole("button", { name: "Close as Completed" }).click()
     await workbench.contextMenu(runItem, "Import Replies from Clipboard")
 
-    await expect(workbench.notification(/Imported 1 reply\. 0 findings still need action\./u)).toBeVisible()
+    await expect(workbench.notification(/Imported 1 reply\. No findings need action\./u)).toBeVisible()
     await expect(workbench.commentThread(MESSAGE).getByText("取り込む返信。")).toBeVisible()
     await expect(workbench.commentThread(MESSAGE).getByText("名前を直した。")).toBeVisible()
     expect(await savedResult(workspace)).toStrictEqual({ reasons: [], replies: [{}, { state: "completed" }] })

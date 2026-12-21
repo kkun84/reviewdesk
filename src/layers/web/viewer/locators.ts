@@ -3,11 +3,11 @@ import { Locator } from "effect/ui/testing"
 
 export const button = (name: string | RegExp): Locator.Locator => HtmlLocator.role("button", { name })
 
-export const pasteBox = HtmlLocator.role("textbox", { name: "レビュー結果を貼り付ける" })
+export const pasteBox = HtmlLocator.role("textbox", { name: "または、レビュー結果を貼り付ける" })
 
-export const show = button("表示する")
+export const show = button("開く")
 
-export const nameBox = HtmlLocator.role("textbox", { name: "あなたの名前" })
+export const nameBox = HtmlLocator.role("textbox", { name: "返信者名" })
 
 export const replyBox = HtmlLocator.role("textbox", { name: "返信" })
 
@@ -18,9 +18,9 @@ export const focused = { found: true }
 export const nth = (locator: Locator.Locator, at: number): Locator.Locator =>
   Locator.make(`${locator.description} [${at}]`, (root) => locator.all(root).slice(at, at + 1))
 
-export const chooseFile = HtmlLocator.label("結果ファイルを選んで開く")
+export const chooseFile = HtmlLocator.label("結果ファイルを開く")
 
-export const importFile = HtmlLocator.label("別の結果ファイルから返信を取り込む")
+export const importFile = HtmlLocator.label("ファイルから返信を取り込む")
 
 export const title = HtmlLocator.role("heading", { level: 1 })
 

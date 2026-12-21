@@ -156,7 +156,7 @@ describe("parseFindingsの誤り", () => {
   it("JSONとして読めない行は、行番号を挙げて拒み、他の行も検査する", () => {
     expect(parseFindings(paths, criterion, `{\n${JSON.stringify({ file: "src/a.c", startLine: 0, message: "m" })}\n`)).toMatchObject({
       ok: false,
-      errors: [expect.stringMatching(/^1行目: JSONとして読めません/u), "2行目.startLine: 1以上の整数ではありません"]
+      errors: [expect.stringMatching(/^1行目: JSONとして読み込めません/u), "2行目.startLine: 1以上の整数ではありません"]
     })
   })
 

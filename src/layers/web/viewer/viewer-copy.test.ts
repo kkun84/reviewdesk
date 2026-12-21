@@ -80,7 +80,7 @@ describe("Viewerで修正案を見る", () => {
 
   const fixSarif = renderSarif(fixRun)
   const target = CopyTarget.Fix({ guid: fixRun.findings[0]?.guid ?? "" })
-  const copyFix = HtmlLocator.role("button", { name: "修正案の行をコピー" })
+  const copyFix = HtmlLocator.role("button", { name: "修正後のコードをコピー" })
 
   it.effect("指摘の下に修正案の説明と、レビュー時点の行を置き換える差分を出す", () =>
     Effect.gen(function* () {
@@ -118,7 +118,7 @@ describe("Viewerで修正案を見る", () => {
         .toHaveText("")
         .click(copyFix)
         .resolve(CopyText, ViewerMessage.FailedCopy({ target }))
-        .expect(HtmlLocator.role("textbox", { name: "修正案の行" }))
+        .expect(HtmlLocator.role("textbox", { name: "修正後のコード" }))
         .toHaveValue("  return count {0};")
     })
   )

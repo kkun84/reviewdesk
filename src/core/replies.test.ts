@@ -320,9 +320,10 @@ describe("addReplyの書かない返信", () => {
   it("読めない結果ファイルには返信を足さず、結果ファイルのどこが読めないかを返す", () => {
     const notJson = Result.getOrThrow(Result.flip(parseJson("{", "結果ファイル")))
 
-    expect([addReply("{", guid, completing), addReply("1", guid, completing)]).toStrictEqual([
+    expect([addReply("{", guid, completing), addReply("1", guid, completing), addReply("{}", guid, completing)]).toStrictEqual([
       Result.fail({ kind: "InvalidResult", reason: notJson }),
-      Result.fail({ kind: "InvalidResult", reason: "結果ファイル: オブジェクトではありません" })
+      Result.fail({ kind: "InvalidResult", reason: "結果ファイル: オブジェクトではありません" }),
+      Result.fail({ kind: "InvalidResult", reason: "version: 2.1.0ではありません" })
     ])
   })
 })
@@ -402,24 +403,24 @@ describe("mergeRepliesの独自の項目と、合わせない結果ファイル"
 
     expect(changes.map((other) => mergeReplies(sample, other))).toStrictEqual(
       changes.map(() =>
-        Result.fail("取り込む結果ファイル: 返信と状態のほかに、指摘、位置、文、スナップショットのどれかが手元の結果ファイルと違います")
+        Result.fail("取り込む結果ファイル: 返信と状態以外の内容(指摘、位置、本文、スナップショットなど)が手元の結果ファイルと一致しません")
       )
     )
   })
 
-  it("読めない結果ファイルは、手元と取り込む側のどちらかを書いて合わせない", () => {
+  it("読めない結果ファイルは、手元と取り込む側のどちらかを重複なく書いて合わせない", () => {
     expect([mergeReplies("{", sample), mergeReplies(sample, "{")].map((merged) => Result.flip(merged))).toStrictEqual([
-      Result.succeed(expect.stringMatching(/^手元の結果ファイル: /u)),
-      Result.succeed(expect.stringMatching(/^取り込む結果ファイル: /u))
+      Result.succeed(expect.stringMatching(/^手元の結果ファイル: JSONとして読み込めません/u)),
+      Result.succeed(expect.stringMatching(/^取り込む結果ファイル: JSONとして読み込めません/u))
     ])
   })
 
   it("対応していないformatVersionの結果ファイルは、手元でも取り込む側でも合わせない", () => {
     const future = sample.replace('"formatVersion": 2', '"formatVersion": 3')
 
-    expect([mergeReplies(future, sample), mergeReplies(sample, future)].map((merged) => Result.isFailure(merged))).toStrictEqual([
-      true,
-      true
+    expect([mergeReplies(future, sample), mergeReplies(sample, future)].map((merged) => Result.flip(merged))).toStrictEqual([
+      Result.succeed(expect.stringMatching(/^手元の結果ファイル: properties\.reviewRun\.formatVersion:/u)),
+      Result.succeed(expect.stringMatching(/^取り込む結果ファイル: properties\.reviewRun\.formatVersion:/u))
     ])
   })
 })

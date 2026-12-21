@@ -8,7 +8,7 @@ import { focused, pasteBox, show } from "./locators.ts"
 import { Viewer } from "./viewer.ts"
 import { ReadClipboard, ViewerMessage } from "./viewer-model.ts"
 
-const readClipboard = HtmlLocator.role("button", { name: "クリップボードから読み込んで表示" })
+const readClipboard = HtmlLocator.role("button", { name: "クリップボードから開く" })
 
 describe("Viewerで結果を読み込む", () => {
   it.effect("貼り付けたレビュー結果の題と最初のファイルの指摘を見せる", () =>
@@ -39,7 +39,7 @@ describe("Viewerで結果を読み込む", () => {
         .click(show)
         .resolve(HtmlCommand.Focus, focused)
         .expect(HtmlLocator.role("alert"))
-        .toHaveText(/^Reviewdeskの結果として読み込めません: /u)
+        .toHaveText(/^Reviewdeskの結果ファイルとして読み込めません: /u)
         .expect(HtmlLocator.role("alert"))
         .toHaveAttribute("id", "paste-invalid")
         .expect(pasteBox)

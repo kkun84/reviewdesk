@@ -151,7 +151,7 @@ describe("readResultText", () => {
   it.effect("UTF-8として読めない結果ファイルは、理由を返す", () =>
     Effect.gen(function* () {
       expect(yield* Effect.flip(readResultText(RESULT))).toStrictEqual(
-        new InvalidResultFile({ file: RESULT, detail: "UTF-8として読めないバイト列があります" })
+        new InvalidResultFile({ file: RESULT, detail: "UTF-8として読み込めないバイト列が含まれています" })
       )
     }).pipe(Effect.provide(testLayer({ files: { [RESULT]: new Uint8Array([0x7b, 0x82, 0xa0]) } })))
   )
@@ -195,7 +195,7 @@ describe("importReplies", () => {
       expect(error).toStrictEqual(
         new ImportRejected({
           file: RESULT,
-          detail: "取り込む結果ファイル: 返信と状態のほかに、指摘、位置、文、スナップショットのどれかが手元の結果ファイルと違います"
+          detail: "取り込む結果ファイル: 返信と状態以外の内容(指摘、位置、本文、スナップショットなど)が手元の結果ファイルと一致しません"
         })
       )
       expect(new TextDecoder().decode(files.get(RESULT))).toBe(renderSarif(sampleRun))

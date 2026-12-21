@@ -23,7 +23,7 @@ import {
 import { Viewer } from "./viewer.ts"
 import { DownloadResult, ReadResultFile, ViewerMessage } from "./viewer-model.ts"
 
-const question = text(`ダウンロードもコピーもしていない返信と、書きかけの返信は消えます。${OTHER_NAME}を開きますか?`)
+const question = text(`未保存の返信や入力中の内容は失われます。「${OTHER_NAME}」を開きますか?`)
 
 const opened = (s: HtmlScene.Steps<typeof Viewer>, shown: string = CHOSEN_TEXT) =>
   s
@@ -46,7 +46,7 @@ describe("Viewerで結果ファイルを開く", () => {
         .expectExact(DownloadResult.make({ text: CHOSEN_TEXT, name: CHOSEN_NAME }))
         .resolve(DownloadResult, Component.noop)
         .expect(headerStatus)
-        .toHaveText(`${CHOSEN_NAME}のダウンロードを開始しました。`)
+        .toHaveText(`「${CHOSEN_NAME}」のダウンロードを開始しました。`)
     })
   )
 
@@ -92,11 +92,11 @@ describe("Viewerで結果ファイルを開く", () => {
       s.drop(HtmlLocator.role("main"), { files: [pickedFile, pickedFile] })
         .expectNone()
         .expect(alert)
-        .toHaveText("2個のファイルが渡されました。結果ファイルは1つずつ開いてください。")
+        .toHaveText("複数のファイル(2件)は同時に開けません。結果ファイルは1つずつ開いてください。")
         .change(chooseFile, { files: [large] })
         .expectNone()
         .expect(alert)
-        .toHaveText("large.reviewdesk.sarifは大きすぎるので読み込みません。32MiBまでのファイルを開けます。")
+        .toHaveText("「large.reviewdesk.sarif」はサイズ上限(32MiB)を超えているため開けません。")
     })
   )
 })
@@ -111,11 +111,11 @@ describe("Viewerで開けないファイルから今の表示を守る", () => {
         .drop(title, { files: [pickedFile] })
         .resolve(ReadResultFile, ViewerMessage.FailedReadFile({ problem: FileProblem.NotUtf8({ name: "a.sarif" }), purpose: "open" }))
         .expect(alert)
-        .toHaveText("a.sarifはUTF-8のテキストとして読み込めません。")
+        .toHaveText("「a.sarif」はUTF-8のテキストとして読み込めませんでした。")
         .change(openAnotherFile, { files: [pickedFile] })
         .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: "b.json", text: "{}", purpose: "open" }))
         .expect(alert)
-        .toHaveText(/^b\.jsonはReviewdeskの結果として読み込めません: ./u)
+        .toHaveText(/^「b\.json」はReviewdeskの結果ファイルとして読み込めません: ./u)
         .expect(title)
         .toHaveText("src")
         .expect(replyBox)
@@ -141,7 +141,7 @@ describe("Viewerで開けないファイルから今の表示を守る", () => {
         .drop(title, { files: [pickedFile] })
         .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: otherSarif, purpose: "open" }))
         .resolve(HtmlCommand.Focus, focused)
-        .click(button("消して開く"))
+        .click(button("破棄して開く"))
         .resolve(HtmlCommand.Focus, focused)
         .expect(title)
         .toHaveText("lib/util.c, src")
@@ -166,10 +166,10 @@ describe("Viewerで開けないファイルから今の表示を守る", () => {
         .resolve(ReadResultFile, ViewerMessage.FailedReadFile({ problem: FileProblem.NotUtf8({ name: "a.sarif" }), purpose: "open" }))
         .expect(question)
         .toBeAbsent()
-        .expect(button("消して開く"))
+        .expect(button("破棄して開く"))
         .toBeAbsent()
         .expect(alert)
-        .toHaveText("a.sarifはUTF-8のテキストとして読み込めません。")
+        .toHaveText("「a.sarif」はUTF-8のテキストとして読み込めませんでした。")
         .expect(replyBox)
         .toHaveValue("書きかけ")
     })

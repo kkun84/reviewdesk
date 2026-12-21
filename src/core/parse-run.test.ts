@@ -741,7 +741,7 @@ const REJECTED: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown, str
     "状態を変えない空の返信",
     [...RESULT, "properties"],
     { reviewRun: { replies: [{ ...REPLY, message: { text: "" } }] } },
-    "runs[0].results[0].properties.reviewRun.replies[0].message.text: 状態を変えない返信の文が空です"
+    "runs[0].results[0].properties.reviewRun.replies[0].message.text: 返信内容が空です"
   ],
   [
     "理由の無い予定なしとしてのクローズ",
@@ -1337,7 +1337,7 @@ describe("parseSarifの返信の誤りの場所", () => {
       "空白だけの名前",
       [...RESULT, "properties", "reviewRun", "replies", 0, "author", "name"],
       "　",
-      `${REPLY_AT}.author.name: 書いた人の名前が空です`
+      `${REPLY_AT}.author.name: 返信者名が空です`
     ]
   ] as const)("%sを持つ実行を拒む", (_name, path, replacement, reason) => {
     expect(edited(REPLIED, path, replacement)).toStrictEqual({ ok: false, reason })
