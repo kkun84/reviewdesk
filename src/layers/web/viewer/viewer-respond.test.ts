@@ -21,9 +21,9 @@ const guid = findingGuid(0)
 const time = "2026-12-13T01:00:00.000Z"
 
 const replyId = "00000105-0000-4000-8000-000000000000"
-const needName = text("返信するには名前を入力してください。 名前を入力")
+const needName = text("返信するには返信者名を入力してください。 入力欄へ移動")
 const needReason = text("「予定なしとしてクローズ」する場合は理由を入力してください。")
-const notSaved = text("返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして保存してください。")
+const notSaved = text("未保存の返信があります。ページを閉じる前に、レビュー結果をダウンロードするかコピーして保存してください。")
 
 describe("Viewerで指摘に対応する", () => {
   it.effect("名前を入力するまでは返信も状態の変更もできず、予定なしとしてクローズする時は理由を書くまで押せない", () =>
@@ -56,14 +56,14 @@ describe("Viewerで指摘に対応する", () => {
     })
   )
 
-  it.effect("名前が無い時の案内の「名前を入力」で、名前の欄に移る", () =>
+  it.effect("返信者名が無い時の案内の「入力欄へ移動」で、返信者名の欄に移る", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
       s.type(pasteBox, sampleSarif)
         .click(show)
         .resolve(HtmlCommand.Focus, focused)
-        .click(button("名前を入力"))
+        .click(button("入力欄へ移動"))
         .expectExact(HtmlCommand.Focus)
         .resolve(HtmlCommand.Focus, focused)
 

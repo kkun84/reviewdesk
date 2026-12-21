@@ -109,7 +109,7 @@ describe("Review Boardの応答を読む", () => {
   })
 
   it("応答が想定と違えば、どの項目が違うかを示す", () => {
-    expect(Option.getOrUndefined(diffsFailure("<html>"))).toMatch(/^応答: JSONとして読めません/u)
+    expect(Option.getOrUndefined(diffsFailure("<html>"))).toMatch(/^応答: JSONとして読み込めません/u)
     expect([
       diffsFailure("[]"),
       diffsFailure(JSON.stringify({ diffs: [] })),

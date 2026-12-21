@@ -18,7 +18,7 @@ export const Start = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model:
     .children(
       h.main.class("start").children(
         h.h1(texts.title),
-        h.div.attr("id", INTRO).children(h.p(texts.intro), h.p.class("hint").children(texts.dropHint, " ", texts.howToCopy)),
+        h.div.attr("id", INTRO).children(h.p(texts.intro), h.p.class("hint").children(texts.howToCopy)),
         h.div
           .class("actions")
           .children(

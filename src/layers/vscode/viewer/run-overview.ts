@@ -8,7 +8,7 @@ import type { RunEntry } from "../../../services/history.ts"
 import { filesLabel, findingsInFilesLabel, levelsLabel, needActionLabel } from "./counts.ts"
 import { artifactLocation } from "./document-uri.ts"
 
-const kindLabel = (kind: ReviewKind): string => ({ paths: vscode.l10n.t("Files"), diff: vscode.l10n.t("Diff") })[kind]
+const kindLabel = (kind: ReviewKind): string => ({ paths: vscode.l10n.t("File review"), diff: vscode.l10n.t("Diff review") })[kind]
 
 const escapeHtml = (text: string): string =>
   text.replaceAll("&", "&amp;").replaceAll("<", "&lt;").replaceAll(">", "&gt;").replaceAll('"', "&quot;").replaceAll("'", "&#39;")

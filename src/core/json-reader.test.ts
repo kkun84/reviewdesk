@@ -20,7 +20,7 @@ const failure = (read: Read<unknown>): string | undefined => (Result.isFailure(r
 
 describe("json-reader", () => {
   it("場所の分かるエラーを値で返す", () => {
-    expect(failure(parseJson("{", "f"))).toMatch(/^f: JSONとして読めません/u)
+    expect(failure(parseJson("{", "f"))).toMatch(/^f: JSONとして読み込めません/u)
     expect(failure(object([], "a"))).toBe("a: オブジェクトではありません")
     expect(failure(object(null, "a"))).toBe("a: オブジェクトではありません")
     expect(failure(array({}, "a"))).toBe("a: 配列ではありません")

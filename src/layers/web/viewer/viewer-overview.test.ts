@@ -41,7 +41,7 @@ describe("Viewerでレビューの概要を見る", () => {
         .toExist()
         .expect(Locator.text("要対応の指摘3件"))
         .toExist()
-        .expect(Locator.text("4件 / 3ファイル"))
+        .expect(Locator.text("計4件 / 3ファイル"))
         .toExist()
         .expect(Locator.text("エラー1件、警告2件、情報1件"))
         .toExist()
@@ -87,8 +87,8 @@ describe("Viewerでレビューの概要を見る", () => {
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "en" })
 
-      s.type(HtmlLocator.role("textbox", { name: "Paste Review Result" }), sampleSarif)
-        .click(HtmlLocator.role("button", { name: "Show" }))
+      s.type(HtmlLocator.role("textbox", { name: "Or paste a review result" }), sampleSarif)
+        .click(HtmlLocator.role("button", { name: "Open" }))
         .resolve(HtmlCommand.Focus, focused)
         .expect(Locator.text("1 finding needs action"))
         .toExist()

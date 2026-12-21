@@ -10,8 +10,8 @@ import { CopyTarget, CopyText, ExpireCopyNotice, LEAVE_GUARD, ReadResultFile, St
 
 const guid = findingGuid(0)
 const time = "2026-12-13T01:00:00.000Z"
-const notSaved = text("返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして保存してください。")
-const question = text(`ダウンロードもコピーもしていない返信と、書きかけの返信は消えます。${OTHER_NAME}を開きますか?`)
+const notSaved = text("未保存の返信があります。ページを閉じる前に、レビュー結果をダウンロードするかコピーして保存してください。")
+const question = text(`未保存の返信や入力中の内容は失われます。「${OTHER_NAME}」を開きますか?`)
 
 describe("Viewerで未保存の返信を守る", () => {
   it.effect("書きかけの返信か、コピーしていない返信がある間だけ、ページを離れる前に確認する", () =>
@@ -75,7 +75,7 @@ describe("Viewerで未保存の返信を守る", () => {
           .change(openAnotherFile, { files: [pickedFile] })
           .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: otherSarif, purpose: "open" }))
           .resolve(HtmlCommand.Focus, focused)
-          .click(button("消して開く"))
+          .click(button("破棄して開く"))
           .resolve(HtmlCommand.Focus, focused)
           .expect(title)
           .toHaveText("lib/util.c, src")

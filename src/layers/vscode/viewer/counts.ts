@@ -15,11 +15,21 @@ export const needActionLabel = (run: ReviewRun): string => {
   return count === 1 ? vscode.l10n.t("{0} needs action", count) : vscode.l10n.t("{0} need action", count)
 }
 
-export const stillNeedActionLabel = (count: number): string =>
-  count === 1 ? vscode.l10n.t("{0} finding still needs action.", count) : vscode.l10n.t("{0} findings still need action.", count)
+const stillNeedActionLabel = (count: number): string => {
+  if (count === 0) return vscode.l10n.t("No findings need action.")
 
-export const repliesLabel = (count: number): string =>
-  count === 1 ? vscode.l10n.t("{0} reply", count) : vscode.l10n.t("{0} replies", count)
+  return count === 1 ? vscode.l10n.t("{0} finding still needs action.", count) : vscode.l10n.t("{0} findings still need action.", count)
+}
+
+export const importedRepliesLabel = (added: number, open: number): string => {
+  const remaining = stillNeedActionLabel(open)
+
+  if (added === 0) return vscode.l10n.t("No new replies to import. {0}", remaining)
+
+  return added === 1
+    ? vscode.l10n.t("Imported {0} reply. {1}", added, remaining)
+    : vscode.l10n.t("Imported {0} replies. {1}", added, remaining)
+}
 
 export const levelsLabel = (levels: Readonly<Record<Level, number>>): string =>
   vscode.l10n.t(

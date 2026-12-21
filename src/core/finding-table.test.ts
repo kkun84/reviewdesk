@@ -30,7 +30,7 @@ const comment = replyFrom(commented)
 describe("findingTable", () => {
   it("見出しの行の後に、指摘1件を1行にして並べる", () => {
     expect(findingTable([view({})])).toStrictEqual([
-      ["ファイル", "行", "観点", "重大度", "指摘の文", "状態", "理由", "対応した人", "日時"],
+      ["ファイル", "行", "観点", "重大度", "指摘内容", "状態", "理由", "対応者", "対応日時"],
       ["src/app/main.c", "12", "criteria/naming.md", "warning", "名前が分かりにくい。", "オープン", "", "", ""]
     ])
   })

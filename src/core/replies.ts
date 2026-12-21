@@ -36,15 +36,17 @@ export interface ParsedLog {
   readonly run: ReviewRun
 }
 
-export const parseRunLog = (text: string): Read<ParsedLog> =>
+const parseRunLogAs = (text: string, root: string): Read<ParsedLog> =>
   Result.gen(function* () {
-    const log = yield* object(yield* parseJson(text, "結果ファイル"), "結果ファイル")
-    const run = yield* readRun(log)
+    const log = yield* object(yield* parseJson(text, root), root)
+    const run = yield* Result.mapError(readRun(log), (reason) => (root === "結果ファイル" ? reason : `${root}: ${reason}`))
 
     return { log, run }
   })
 
-const parsedLog = (text: string, name: string): Read<ParsedLog> => Result.mapError(parseRunLog(text), (reason) => `${name}: ${reason}`)
+export const parseRunLog = (text: string): Read<ParsedLog> => parseRunLogAs(text, "結果ファイル")
+
+const parsedLog = (text: string, name: string): Read<ParsedLog> => parseRunLogAs(text, name)
 
 type RawReplies = ReadonlyMap<string, JsonObject>
 
@@ -183,7 +185,7 @@ const sameRun = (local: ReviewRun, incoming: ReviewRun): Read<void> => {
 
   return fixedData(local) === fixedData(incoming)
     ? Result.void
-    : fail("取り込む結果ファイル", "返信と状態のほかに、指摘、位置、文、スナップショットのどれかが手元の結果ファイルと違います")
+    : fail("取り込む結果ファイル", "返信と状態以外の内容(指摘、位置、本文、スナップショットなど)が手元の結果ファイルと一致しません")
 }
 
 const mergedFindings = (local: ReviewRun, incoming: ReviewRun): Read<ReadonlyArray<ReadonlyArray<Reply>>> =>

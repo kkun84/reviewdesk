@@ -222,18 +222,18 @@ export const responseErrorMessage = (error: ResponseError): string => {
 
   if (error.kind === "InvalidTime") return `${UTC_DATE_TIME_EXPECTED}(${error.time})`
 
-  if (error.kind === "EmptyAuthor") return "書いた人の名前が空です"
+  if (error.kind === "EmptyAuthor") return "返信者名が空です"
 
   if (error.kind === "AgentCannotDismiss") {
     return "エージェントの返信では、状態をnot_plannedにできません。予定なしとしてクローズすると決めるのは利用者だけです"
   }
 
   if (error.kind === "EmptyText") {
-    return error.action === "dismiss" ? "予定なしとしてクローズする理由が空です" : "状態を変えない返信の文が空です"
+    return error.action === "dismiss" ? "予定なしとしてクローズする理由が空です" : "返信内容が空です"
   }
 
   if (error.kind === "BeforeLastReply") {
-    return `返信の時刻(${error.time})が、この指摘の最後の返信の時刻(${error.last})より前です。時計が合っているかを確かめてください`
+    return `返信の時刻(${error.time})が、この指摘の最後の返信の時刻(${error.last})より前です。PCの時計が正しいか確認してください`
   }
 
   return transitionMessage(error)
