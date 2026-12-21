@@ -8,7 +8,7 @@
 # Gitのフック(lefthook)は手元でだけ入れる。CIでは設定が正しいかだけを確かめる。
 #
 # Nixのパッケージはcache.nixos.org(VS Code本体はMicrosoftのサーバー)から取る。
-# 開発環境はnixpkgsのパッケージを並べるだけで、自前でコンパイルする物が無いので、Actionsのキャッシュに置いても速くならない。
+# 開発環境はnixpkgsのパッケージを並べるだけで、自前でコンパイルするものが無いので、Actionsのキャッシュに置いても速くならない。
 #
 # マージの条件は、ミューテーションテストとプレリリース以外のジョブにする。ミューテーションテストは指標で、失敗にしないので、
 # 別のジョブにしてマージを待たせない。
@@ -45,7 +45,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # .vsixのバージョンのパッチは、mainのコミットの数にする。数えるのに全部の履歴が要る。
+          # .vsixのバージョンのパッチは、mainのコミットの数にする。数えるのに全ての履歴が必要。
           fetch-depth: 0
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Install
@@ -88,7 +88,7 @@ jobs:
   # 全件の実行は時間がかかるので、PRでは動かさず、mutation.ymlでmainへのpushと手動で動かす。
   # mizchi/mutatorのActionが、前回の結果(.mutator)をActionsのキャッシュから戻し、実行の後で残す。
   # 途中で止まっても、終わったミュータントの判定を残す。キャッシュのキーはActionが決め、mutation.ymlと共通である。
-  # mutatorは、コードと届くテストが変わっていないミュータントの判定を使い回す。
+  # mutatorは、コードと届くテストが変わっていないミュータントの判定を再利用する。
   # 同じPRの前回の実行の結果か、無ければmutation.ymlがmainで残した全件の結果から始める。
   # --include-test-changesは付けない。変えたテストが届くコードまで広げると、ほぼ全件が対象になり20分を超えていた。
   # テストだけを変えてアサーションを弱めた変更は、mainへのpushの全件の実行のジョブの概要で確認できる。
@@ -218,8 +218,8 @@ jobs:
 
   # mainに入ったコミットのプレリリース。検査を全部通った後で、check (Linux)が作った.vsixと
   # reviewdesk-viewer.htmlをそのまま添付する。
-  # VS Codeはバージョンにx.y.zの形しか受け付けないので、プレリリースの印は.vsixの中の
-  # Microsoft.VisualStudio.Code.PreReleaseと、GitHubのReleasesのプレリリースの印で付ける。
+  # VS Codeはバージョンにx.y.zの形しか受け付けないので、プレリリースであることは.vsix内の
+  # Microsoft.VisualStudio.Code.PreReleaseと、GitHubのReleasesのプレリリースフラグで表す。
   # リリースノートには、CHANGELOG.mdのUnreleasedのうち前のプレリリースに無かった項目と、
   # GitHubが作るプルリクエストの一覧を載せる。
   # タグはコミットごとに違うので、続けてマージしても並べて待たせずに出せる。
@@ -241,7 +241,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # バージョンを数えるのと、前のプレリリースのタグを探すのに、全部の履歴とタグが要る。
+          # バージョンを数えるのと、前のプレリリースのタグを探すのに、全ての履歴とタグが必要。
           fetch-depth: 0
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
       - name: Install

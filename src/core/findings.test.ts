@@ -58,7 +58,7 @@ describe("parseFindings", () => {
     expect(result.findings[0]?.location.path).toBe("src/a.c")
   })
 
-  it("列の付いた位置と重要度を読む", () => {
+  it("列の付いた位置と重大度を読む", () => {
     const result = parse(paths, [{ file: "src/a.c", startLine: 3, startColumn: 2, endLine: 4, endColumn: 1, level: "error", message: "m" }])
     assert(result.ok)
     expect(result.findings[0]).toMatchObject({
@@ -86,7 +86,7 @@ describe("parseFindingsの修正案", () => {
       ok: false,
       errors: [
         "1行目.fix.description: 文字列ではありません",
-        "2行目.fix.lines[0]: 1つの要素に改行があります。1行を1つの要素に書いてください",
+        "2行目.fix.lines[0]: 1つの要素に改行を含められません。1行を1つの要素として書いてください",
         "3行目.fix.lines: 配列ではありません"
       ]
     })
@@ -114,15 +114,15 @@ describe("outsideSnapshot", () => {
       outside({ startLine: 1, startColumn: 3 }),
       outside({ startLine: 4, endLine: 5 }, ["x"])
     ]).toStrictEqual([
-      ["findings/naming.jsonl: 1行目: a.cに、指摘の位置(4行目)がありません。行と列は、ファイルの行数と各行の長さの中に収めてください"],
-      ["findings/naming.jsonl: 1行目: a.cに、指摘の位置(1行目)がありません。行と列は、ファイルの行数と各行の長さの中に収めてください"],
-      ["findings/naming.jsonl: 1行目: a.cに、指摘の位置(4〜5行目)がありません。行と列は、ファイルの行数と各行の長さの中に収めてください"]
+      ["findings/naming.jsonl: 1行目: a.cに指摘の位置(4行目)がありません。行と列は、ファイルの行数と各行の長さの範囲内に収めてください"],
+      ["findings/naming.jsonl: 1行目: a.cに指摘の位置(1行目)がありません。行と列は、ファイルの行数と各行の長さの範囲内に収めてください"],
+      ["findings/naming.jsonl: 1行目: a.cに指摘の位置(4〜5行目)がありません。行と列は、ファイルの行数と各行の長さの範囲内に収めてください"]
     ])
   })
 
   it("終わりの行がとても大きい範囲も、行を並べずに拒む", () => {
     expect(outside({ startLine: 2, endLine: 4_294_967_297 }, ["x"])).toStrictEqual([
-      "findings/naming.jsonl: 1行目: a.cに、指摘の位置(2〜4294967297行目)がありません。行と列は、ファイルの行数と各行の長さの中に収めてください"
+      "findings/naming.jsonl: 1行目: a.cに指摘の位置(2〜4294967297行目)がありません。行と列は、ファイルの行数と各行の長さの範囲内に収めてください"
     ])
   })
 })

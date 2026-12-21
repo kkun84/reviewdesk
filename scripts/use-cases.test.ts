@@ -79,7 +79,7 @@ describe("VS Codeのコマンドとユースケース", () => {
     }
   )
 
-  it("文の要る対応のコマンドだけを、返信の欄が空なら押せなくし、他に押せなくする条件は付けない", () => {
+  it("文が必要な対応のコマンドだけを、返信の欄が空なら押せなくし、他に押せなくする条件は付けない", () => {
     expect(ENABLEMENTS).toStrictEqual(
       Object.fromEntries(TEXT_REQUIRED_ACTIONS.map((action) => [RESPONSE_COMMANDS[action], "!commentIsEmpty"]))
     )
@@ -180,7 +180,7 @@ describe("ユースケースと、それを実装する画面やツール", () =
     expect(bodies.get("Post review comments")).toContain("reviewdog ")
   })
 
-  it.each(useCaseIds)("%sの行為者は、そのユースケースを実装する画面やツールを使える", (id) => {
+  it.each(useCaseIds)("%sのアクターは、そのユースケースを実装する画面やツールを使える", (id) => {
     const { actors, surfaces } = USE_CASES[id]
     const reachable = new Set(surfaces.flatMap((surface) => SURFACE_ACTORS[surface]))
 

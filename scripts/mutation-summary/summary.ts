@@ -11,7 +11,7 @@ type Kind = "検出" | "未検出" | "対象外"
 const statusMeanings: Record<Status, { readonly kind: Kind; readonly meaning: string }> = {
   Killed: { kind: "検出", meaning: "テストが落ちた" },
   Timeout: { kind: "検出", meaning: "時間切れになった" },
-  RuntimeError: { kind: "検出", meaning: "テストの外で実行が壊れた" },
+  RuntimeError: { kind: "検出", meaning: "テスト外で実行時エラーが発生した" },
   Survived: { kind: "未検出", meaning: "テストが全部通った" },
   NoCoverage: { kind: "未検出", meaning: "どのテストも実行しない" },
   CompileError: { kind: "対象外", meaning: "型検査を通らない" },
@@ -186,7 +186,7 @@ const runTableOf = (run: RunStats | undefined): ReadonlyArray<string> =>
         ...(run.inDiff === undefined ? [] : [`| 差分の対象 | ${run.inDiff} |`]),
         `| 全体 | ${run.total} |`,
         `| 実行した | ${run.executed} |`,
-        `| 前回の判定を使い回した | ${run.reused} |`,
+        `| 前回の判定を再利用した | ${run.reused} |`,
         `| 時間の上限で実行していない | ${run.overBudget} |`
       ]
 

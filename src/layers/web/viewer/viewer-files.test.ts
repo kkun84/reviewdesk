@@ -111,11 +111,11 @@ describe("Viewerで開けないファイルから今の表示を守る", () => {
         .drop(title, { files: [pickedFile] })
         .resolve(ReadResultFile, ViewerMessage.FailedReadFile({ problem: FileProblem.NotUtf8({ name: "a.sarif" }), purpose: "open" }))
         .expect(alert)
-        .toHaveText("a.sarifは、UTF-8のテキストとして読めません。")
+        .toHaveText("a.sarifはUTF-8のテキストとして読み込めません。")
         .change(openAnotherFile, { files: [pickedFile] })
         .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: "b.json", text: "{}", purpose: "open" }))
         .expect(alert)
-        .toHaveText(/^b\.jsonは、Reviewdeskの結果として読めません: ./u)
+        .toHaveText(/^b\.jsonはReviewdeskの結果として読み込めません: ./u)
         .expect(title)
         .toHaveText("src")
         .expect(replyBox)
@@ -123,7 +123,7 @@ describe("Viewerで開けないファイルから今の表示を守る", () => {
     })
   )
 
-  it.effect("持ち帰っていない返信がある時は、ドロップしたファイルを開く前に確かめ、続けるか消して開くかを選べる", () =>
+  it.effect("未保存の返信がある時は、ドロップしたファイルを開く前に確認し、続けるか消して開くかを選べる", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
@@ -151,7 +151,7 @@ describe("Viewerで開けないファイルから今の表示を守る", () => {
     })
   )
 
-  it.effect("確かめている間に読めないファイルを渡した時は、古い確かめを消して理由だけを出し、返信を残す", () =>
+  it.effect("確認を表示している間に読めないファイルを渡した時は、古い確認を消して理由だけを出し、返信を残す", () =>
     Effect.gen(function* () {
       const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
@@ -169,7 +169,7 @@ describe("Viewerで開けないファイルから今の表示を守る", () => {
         .expect(button("消して開く"))
         .toBeAbsent()
         .expect(alert)
-        .toHaveText("a.sarifは、UTF-8のテキストとして読めません。")
+        .toHaveText("a.sarifはUTF-8のテキストとして読み込めません。")
         .expect(replyBox)
         .toHaveValue("書きかけ")
     })

@@ -2,7 +2,7 @@ import { localTimeLabel } from "./local-time.ts"
 import type { FindingView } from "./replies.ts"
 import { replyState, type FindingState } from "./finding-response.ts"
 
-const HEADER = ["ファイル", "行", "観点", "重さ", "指摘の文", "状態", "理由", "対応した人", "日時"]
+const HEADER = ["ファイル", "行", "観点", "重大度", "指摘の文", "状態", "理由", "対応した人", "日時"]
 
 const STATE_LABELS: Readonly<Record<FindingState, string>> = {
   open: "オープン",

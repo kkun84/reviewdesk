@@ -21,7 +21,7 @@ describe("Viewerで表をコピーする", () => {
         .click(button("表をコピー"))
         .expectExact(CopyText.make({ text: table, target: CopyTarget.Table() }))
         .resolve(CopyText, ViewerMessage.FailedCopy({ target: CopyTarget.Table() }))
-        .expect(HtmlLocator.role("textbox", { name: "表の中身" }))
+        .expect(HtmlLocator.role("textbox", { name: "表の内容" }))
         .toHaveValue(table)
     })
   )

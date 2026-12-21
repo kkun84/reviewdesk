@@ -13,7 +13,7 @@ disable-model-invocation: true
 
 - 結果ファイル: swarm-reviewが履歴フォルダ(既定は`.review-history`)に保存した`<実行ID>.reviewdesk.sarif`
 - ワークスペース: 結果ファイルの履歴フォルダがあるフォルダ。スクリプトはここを作業ディレクトリにして動かす
-- 書き出しスクリプト: このSKILL.mdと同じフォルダの`scripts/reviewdesk.mjs`。Node.jsで動き、依存パッケージは要らない
+- 書き出しスクリプト: このSKILL.mdと同じフォルダの`scripts/reviewdesk.mjs`。Node.jsで動き、依存パッケージは不要
 - 状態: 指摘ごとの`open`(オープン)、`completed`(完了としてクローズ)、`not_planned`(予定なしとしてクローズ)。GitHubのissueと同じ。`not_planned`には理由が付く
 
 ## 手順
@@ -38,7 +38,7 @@ node <このスキルのフォルダ>/scripts/reviewdesk.mjs findings <結果フ
   - `workspaceFile`: ワークスペースの中で直すファイルのパス。無い時は下の「直すファイル」に従う
   - `startLine`、`endLine`: レビューした時の行。`endLine`は指摘が覆う最後の行
   - `criterion`: 指摘を付けた観点の識別子
-  - `level`: 重さ。`error`、`warning`、`note`
+  - `level`: 重大度。`error`、`warning`、`note`
   - `message`: 指摘の文
   - `fix`: 修正案。無い指摘もある。下の「修正案」を参照
   - `state`: 状態
@@ -83,7 +83,7 @@ node <このスキルのフォルダ>/scripts/reviewdesk.mjs findings <結果フ
 指摘1件ごとに、直すか、直さずに残すかを決める。
 
 - 直した: 何をどう直したかを1〜2文で返信し、状態を`completed`にする
-- 直せない、または直すと危ない(動きが大きく変わる、他の所への影響を確かめられない、利用者の判断が要るなど): 直さず、その理由を返信する。状態は変えず`open`のまま残す
+- 直せない、または直すと危ない(動きが大きく変わる、他の所への影響を確かめられない、利用者の判断が必要など): 直さず、その理由を返信する。状態は変えず`open`のまま残す
 - 今のコードに指摘の内容が見当たらない: 直さず、今のコードを読んで分かったことを返信する。状態は変えない
 
 返信は次のとおり書く。`--agent`を必ず付ける。
@@ -105,7 +105,7 @@ node <このスキルのフォルダ>/scripts/reviewdesk.mjs reply --finding <gu
   - `message`: 文。`text`を持つ
   - `state`: 状態を変えた返信だけが持つ、変えた先の状態
 
-`--state not_planned`は使わない。予定なしとしてクローズすると決めるのは利用者だけ。付けると返信は書かれず、出力の`ok`が`false`になる。現在の状態から遷移できない状態に変更しようとした時(`completed`の指摘をもう一度`completed`にするなど)と、今の時刻がその指摘の最後の返信の時刻より前の時も同じ。`ok`が`false`の時は`error`の理由を読み、`findings`で今の状態を確かめ直す
+`--state not_planned`は使わない。予定なしとしてクローズすると決めるのは利用者だけ。付けると返信は書かれず、出力の`ok`が`false`になる。現在の状態から遷移できない状態に変更しようとした時(`completed`の指摘をもう一度`completed`にするなど)と、今の時刻がその指摘の最後の返信の時刻より前の時も同じ。`ok`が`false`の時は`error`の理由を読み、`findings`で今の状態を確かめ直す。
 
 ### 終える
 

@@ -18,7 +18,7 @@ export const parseCriterionFile = (text: string, file: string): Result.Result<Cr
 
   const read = Result.try({
     try: () => readFrontMatter(parse(frontMatter), file),
-    catch: (error) => [`${file}: フロントマターをYAMLとして読めません(${String(error)})`]
+    catch: (error) => [`${file}: フロントマターをYAMLとして読み込めません(${String(error)})`]
   })
 
   return Result.map(

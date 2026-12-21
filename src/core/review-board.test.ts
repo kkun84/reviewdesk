@@ -181,7 +181,7 @@ describe("commentTargets", () => {
     })
   })
 
-  it("パスのレビューの結果は投稿しない", () => {
+  it("パスのレビュー結果は投稿しない", () => {
     expect(commentTargets(checkedRun({ ...record, findings: [], kind: "paths", targets: [], files: [] }), SVN, FILES)).toStrictEqual({
       ok: false,
       errors: ["差分のレビュー結果ではありません。Review Boardには差分のレビュー結果だけを投稿できます"]

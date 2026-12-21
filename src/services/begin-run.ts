@@ -43,7 +43,7 @@ const checkedTargets = Effect.fn("checkedTargets")(function* (targets: ReadonlyA
   const outside = normalized.filter((path) => !isWorkspacePath(path))
 
   if (outside.length > 0) {
-    return yield* new InvalidTarget({ detail: `ワークスペースの中を相対パスで指定してください: ${outside.join(", ")}` })
+    return yield* new InvalidTarget({ detail: `ワークスペース内の相対パスで指定してください: ${outside.join(", ")}` })
   }
 
   const found = yield* Effect.forEach(normalized, (path) => Effect.map(entryType(path), (type) => ({ path, type })))
@@ -80,7 +80,7 @@ const checkedFolder = (path: string, option: string): Effect.Effect<string, Inva
 
   return isSafeRelativePath(normalized)
     ? Effect.succeed(normalized)
-    : Effect.fail(new InvalidTarget({ detail: `${option}には、ワークスペースの中のフォルダを相対パスで指定してください(${path})` }))
+    : Effect.fail(new InvalidTarget({ detail: `${option}にはワークスペース内のフォルダを相対パスで指定してください(${path})` }))
 }
 
 export const beginRun = Effect.fn("beginRun")(function* (options: BeginOptions) {

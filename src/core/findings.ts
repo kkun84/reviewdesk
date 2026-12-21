@@ -41,7 +41,7 @@ const locationOf = (manifest: Manifest, file: unknown, path: string): Read<FileL
 
 const readFixLine = (value: unknown, path: string): Read<string> =>
   Result.flatMap(string(value, path), (line) =>
-    hasLineBreak(line) ? fail(path, "1つの要素に改行があります。1行を1つの要素に書いてください") : Result.succeed(line)
+    hasLineBreak(line) ? fail(path, "1つの要素に改行を含められません。1行を1つの要素として書いてください") : Result.succeed(line)
   )
 
 const readFix = (value: unknown, path: string): Read<Fix> =>
@@ -103,6 +103,6 @@ export const outsideChangedLines = (changed: ChangedLines, finding: FindingDraft
 export const outsideSnapshot = (finding: FindingDraft, contents: string): ReadonlyArray<string> =>
   offsetsOf(contents, finding.region) === undefined
     ? [
-        `${finding.source}: ${finding.location.path}に、指摘の位置(${describeRanges([lineSpan(finding.region)])}行目)がありません。行と列は、ファイルの行数と各行の長さの中に収めてください`
+        `${finding.source}: ${finding.location.path}に指摘の位置(${describeRanges([lineSpan(finding.region)])}行目)がありません。行と列は、ファイルの行数と各行の長さの範囲内に収めてください`
       ]
     : []

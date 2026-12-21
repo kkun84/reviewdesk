@@ -1,6 +1,6 @@
 {
   "displayName": "Reviewdesk",
-  "description": "エージェントのスキルで多数の観点のコードレビューを並列に行い、保存した結果を読み取り専用で見る。",
+  "description": "エージェントのスキルで多数の観点から並列にコードレビューし、保存した結果を読み取り専用で閲覧します。",
   "command.category": "Reviewdesk",
   "command.openSettings.title": "設定を開く",
   "command.open.title": "レビュー結果を開く",
@@ -16,7 +16,7 @@
   "command.applyFix.title": "修正案を適用",
   "command.openCurrent.title": "現在のファイルを開く",
   "command.openCriterion.title": "観点を開く",
-  "command.copyRun.title": "結果をコピー",
+  "command.copyRun.title": "レビュー結果をコピー",
   "command.importRun.title": "クリップボードから返信を取り込む",
   "customEditor.overview.displayName": "レビューの概要",
   "viewContainer.title": "Reviewdesk",
@@ -24,5 +24,5 @@
   "view.history.welcome.noFolder": "レビュー履歴を見るには、フォルダを開いてください。\n[フォルダを開く](command:vscode.openFolder)",
   "view.history.welcome": "まだレビューがありません。\nチャットで/swarm-reviewを送ると、全ての観点で並列にレビューします。結果は履歴フォルダに保存され、ここに表示されます。",
   "config.title": "Reviewdesk",
-  "config.historyFolder.description": "レビュー結果を保存するフォルダ。ワークスペースフォルダの中の相対パスで書きます。swarm-reviewスキルの`--history`と同じフォルダにします。"
+  "config.historyFolder.description": "レビュー結果を保存するフォルダ。ワークスペースフォルダ内の相対パスで指定します。swarm-reviewスキルの`--history`と同じフォルダにします。"
 }

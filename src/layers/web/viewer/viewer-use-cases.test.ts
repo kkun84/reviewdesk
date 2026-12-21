@@ -55,7 +55,7 @@ describe("HTMLのビューアのユースケース", () => {
     ])
   })
 
-  it("コピーする物ごとに、結果の共有、表の書き出し、修正案の適用のユースケースにする", () => {
+  it("コピーするものごとに、結果の共有、表の書き出し、修正案の適用のユースケースにする", () => {
     expect(TARGETS.map((target) => viewerUseCase(ViewerMessage.ClickedCopy({ target })))).toStrictEqual([
       "run.share",
       "findings.export-table",

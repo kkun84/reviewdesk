@@ -64,8 +64,8 @@ oracleProperty(
   {
     id: "fix/apply",
     law: {
-      statement: "修正案の置き換えをSARIFの規則どおりに当てると、指摘の行だけが修正案の行に変わる",
-      authority: "SARIF 2.1.0 §3.57 replacement と §3.30 region、docs/review-run-format.md「修正案」",
+      statement: "修正案の置き換えをSARIFの規則どおりに適用すると、指摘の行だけが修正案の行に変わる",
+      authority: "SARIF 2.1.0 §3.57 replacementと§3.30 region、docs/review-run-format.md「修正案」",
       limits: "改行は1つのファイルで1種類だけの場合を確かめる。改行の無いファイルでは、修正案の行をLFでつなぐ"
     },
     owns: ["src/core/fix.ts#replaceLines", "src/core/fix.ts#applyReplacement"],
@@ -103,7 +103,7 @@ oracleProperty(
       const applied = observations.find((entry) => entry.checkpoint === "applied")?.value
 
       if (applied === undefined) {
-        return violation("applied", "当てた結果がありません", "apply")
+        return violation("applied", "適用した結果がありません", "apply")
       }
 
       return differs("applied", "apply", applied, expected) ?? pass
@@ -216,7 +216,7 @@ describe("offsetsOf", () => {
     expect(offsetsOf("🙂x\n", { startLine: 1, startColumn: 3, endColumn: 4 })).toStrictEqual({ start: 2, end: 3 })
   })
 
-  it("ファイルに無い行や、行の長さを越える列は位置にならない", () => {
+  it("ファイルに無い行や、行の長さを超える列は位置にならない", () => {
     expect(offsetsOf("a\nb", { startLine: 3 })).toBeUndefined()
     expect(offsetsOf("a\nb", { startLine: 5, endLine: 1 })).toBeUndefined()
     expect(offsetsOf("a\nb", { startLine: 1, startColumn: 3 })).toBeUndefined()
@@ -230,7 +230,7 @@ describe("offsetsOf", () => {
 })
 
 describe("applyReplacement", () => {
-  it("ファイルに無い範囲の置き換えは当てられない", () => {
+  it("ファイルに無い範囲の置き換えは適用できない", () => {
     expect(applyReplacement("a\nb", { deletedRegion: { startLine: 3 }, insertedContent: "x" })).toBeUndefined()
   })
 })
@@ -298,13 +298,13 @@ describe("fixAnchor", () => {
     expect(currentReplacement(SNAPSHOT, { startLine: 2, endLine: 2 }, GUARD, APPLIED)).toBeUndefined()
   })
 
-  it("修正案の後ろの行に指摘の行がある形で当てた後も、古い指摘にする", () => {
+  it("修正案の後ろの行に指摘の行がある形で適用した後も、古い指摘にする", () => {
     const after = { description: "d", lines: ["  foo();", "  bar();"] }
 
     expect(fixAnchor(SNAPSHOT, "f() {\n  foo();\n  bar();\n}\n", { startLine: 2, endLine: 2 }, after)).toStrictEqual({ kind: "outdated" })
   })
 
-  it("当てる前は今の行の位置を返す", () => {
+  it("適用する前は今の行の位置を返す", () => {
     expect(fixAnchor(SNAPSHOT, `// x\n${SNAPSHOT}`, { startLine: 2, endLine: 2 }, GUARD)).toStrictEqual({
       kind: "current",
       startLine: 3,
@@ -312,7 +312,7 @@ describe("fixAnchor", () => {
     })
   })
 
-  it("修正案の行が指摘の行と同じなら、当てた後とは見なさない", () => {
+  it("修正案の行が指摘の行と同じなら、適用した後とはみなさない", () => {
     expect(fixAnchor(SNAPSHOT, SNAPSHOT, { startLine: 2, endLine: 2 }, { description: "d", lines: ["  foo();"] })).toStrictEqual({
       kind: "current",
       startLine: 2,

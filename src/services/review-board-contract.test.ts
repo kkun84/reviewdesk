@@ -99,7 +99,7 @@ const SECOND_COMMENT_FAILS = [
 
 const ABORTS = [
   {
-    label: "APIトークンのユーザーの下書きのレビューが既にある",
+    label: "APIトークンのユーザーの下書きレビューが既にある",
     routes: { ...server, [draft]: ok(JSON.stringify({ review: { id: 30 } })) },
     tag: "DraftReviewExists",
     writes: []
@@ -143,7 +143,7 @@ const ABORTS = [
 
 describe("Review Boardへの投稿の契約: 中断と原子性", () => {
   it.effect.each(ABORTS.map((abort) => [abort.label, abort] as const))(
-    "%s時は、決めた失敗で止まり、作った下書きのレビューを全て消す",
+    "%s時は、決めた失敗で止まり、作った下書きレビューを全て消す",
     ([, { routes, tag, writes }]) =>
       Effect.gen(function* () {
         const result = yield* post(THREE, routes)
@@ -154,7 +154,7 @@ describe("Review Boardへの投稿の契約: 中断と原子性", () => {
       })
   )
 
-  it.effect("既にある下書きのレビューには、どの要求も送らない", () =>
+  it.effect("既にある下書きレビューには、どの要求も送らない", () =>
     Effect.gen(function* () {
       const result = yield* post(THREE, { ...server, [draft]: ok(JSON.stringify({ review: { id: 30 } })) })
 
@@ -185,7 +185,7 @@ describe("Review Boardへの投稿の契約: 中断と原子性", () => {
 })
 
 describe("Review Boardへの投稿の契約: 成功", () => {
-  it.effect("全ての指摘を、1つの下書きのレビューにコメントとして付け、公開する", () =>
+  it.effect("全ての指摘を、1つの下書きレビューにコメントとして付け、公開する", () =>
     Effect.gen(function* () {
       const result = yield* post(THREE)
 

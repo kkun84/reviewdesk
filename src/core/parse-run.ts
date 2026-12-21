@@ -113,7 +113,7 @@ export const readRegion = (value: unknown, path: string): Read<Region> =>
   })
 
 const OUTSIDE_SNAPSHOT =
-  "スナップショットの範囲の外です。行と列は、スナップショットの行数と各行のUTF-16のコード単位の数の中に収めてください"
+  "スナップショットの範囲外です。行と列は、スナップショットの行数と各行の長さ(UTF-16コード単位)の範囲内に収めてください"
 
 const readRegionIn = (value: unknown, path: string, contents: string): Read<Region> =>
   Result.flatMap(readRegion(value, path), (region) =>
@@ -133,7 +133,7 @@ const readMessage = (value: unknown, path: string, format: "text" | "markdown" =
     const missing = [...text.matchAll(PLACEHOLDER)].find(([, at]) => at !== undefined && Number(at) >= values.length)
 
     if (missing !== undefined) {
-      return yield* fail(`${path}.arguments`, `${missing[0]}に当てる要素がありません`)
+      return yield* fail(`${path}.arguments`, `${missing[0]}に対応する要素がありません`)
     }
 
     return text.replaceAll(PLACEHOLDER, (match, at: string | undefined) =>
@@ -203,7 +203,7 @@ const readUnfinished = (invocation: JsonObject, rules: ReadonlyArray<Rule>, crit
     (unfinished = []) =>
       criteria || unfinished.length === 0
         ? Result.succeed(unfinished)
-        : fail(NOTIFICATIONS, `originalUriBaseIds.${CRITERIA_BASE}の無い実行に、終えていない観点の知らせがあります`)
+        : fail(NOTIFICATIONS, `originalUriBaseIds.${CRITERIA_BASE}の無い実行に、未完了の観点の通知があります`)
   )
 
 interface Previous {
@@ -237,7 +237,7 @@ const readPreviousLocation = (value: unknown, path: string): Read<Previous> =>
     const file = yield* uriToPath(yield* nonEmptyString(location["uri"], `${path}.uri`), `${path}.uri`)
 
     if (!isSafeRelativePath(file)) {
-      return yield* fail(`${path}.uri`, `${base}の中を指す相対パスではありません(${file})`)
+      return yield* fail(`${path}.uri`, `${base}内を指す相対パスではありません(${file})`)
     }
 
     return { path: file, index: yield* optional(location["index"], (v) => index(v, `${path}.index`)) }
@@ -290,7 +290,7 @@ const readEntry = (value: unknown, path: string, diff: boolean): Read<Entry> =>
     const contents = yield* readEntryContents(json["contents"], path)
 
     if (contents === undefined ? !isWorkspacePath(file) : !isSafeRelativePath(file)) {
-      return yield* fail(`${path}.location.uri`, `${base}の中を指す相対パスではありません(${file})`)
+      return yield* fail(`${path}.location.uri`, `${base}内を指す相対パスではありません(${file})`)
     }
 
     return {
@@ -331,7 +331,7 @@ const snapshotAt = (artifacts: Artifacts, value: unknown, path: string): Read<Sn
   Result.flatMap(index(value, path), (at) => {
     const internal = artifacts.internal[at]
 
-    if (at >= artifacts.entries.length) return fail(path, "artifactsの範囲の外です")
+    if (at >= artifacts.entries.length) return fail(path, "artifactsの範囲外です")
 
     return internal === undefined ? fail(path, `artifacts[${at}]にcontents.textがありません`) : Result.succeed(internal)
   })
@@ -362,7 +362,7 @@ const resolveReference = (artifacts: Artifacts, { file, base, at }: Reference, p
 
   const entry = artifacts.entries[at]
 
-  if (entry === undefined) return fail(`${path}.index`, "artifactsの範囲の外です")
+  if (entry === undefined) return fail(`${path}.index`, "artifactsの範囲外です")
 
   return entryMatches(entry, file, base)
     ? Result.succeed(at)
@@ -605,7 +605,7 @@ const readLabel = (json: JsonObject, path: string): Read<{ readonly label?: stri
 
 const readFolder = (uri: string, path: string): Read<string> =>
   Result.flatMap(uriToPath(uri === "./" ? uri : uri.replace(/\/$/u, ""), path), (folder) =>
-    isWorkspacePath(folder) ? Result.succeed(folder) : fail(path, `ワークスペースの中のフォルダを指す相対パスではありません(${folder})`)
+    isWorkspacePath(folder) ? Result.succeed(folder) : fail(path, `ワークスペース内のフォルダを指す相対パスではありません(${folder})`)
   )
 
 const readState = (bases: JsonObject, name: string): Read<{ readonly label?: string; readonly workingTree?: string }> =>
@@ -741,7 +741,10 @@ const readFormatVersion = (log: JsonObject): Read<void> =>
 
     return version === FORMAT_VERSION
       ? undefined
-      : yield* fail(FORMAT_VERSION_PATH, `このReviewdeskが読めない形式のバージョンです(${version})。読めるのは${FORMAT_VERSION}だけです`)
+      : yield* fail(
+          FORMAT_VERSION_PATH,
+          `このReviewdeskで対応していない形式のバージョンです(${version})。対応しているのは${FORMAT_VERSION}だけです`
+        )
   })
 
 const readRunGuid = (run: JsonObject): Read<string> =>
@@ -770,7 +773,7 @@ const readTimes = (invocation: JsonObject) =>
     const endTime = yield* utcDateTime(invocation["endTimeUtc"], `${INVOCATION}.endTimeUtc`)
 
     if (Date.parse(endTime) < Date.parse(startTime)) {
-      return yield* fail(`${INVOCATION}.endTimeUtc`, "開始の時刻(startTimeUtc)より前です")
+      return yield* fail(`${INVOCATION}.endTimeUtc`, "開始時刻(startTimeUtc)より前です")
     }
 
     return {

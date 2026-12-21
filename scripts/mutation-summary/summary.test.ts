@@ -83,7 +83,7 @@ describe("formatSummary", () => {
     )
   })
 
-  it("知らない理由はそのまま書き、ミュータントを指さない知らせは表の後に挙げる", () => {
+  it("知らない理由はそのまま書き、ミュータントを指さない通知は表の後に挙げる", () => {
     const summary = formatSummary(
       report([gap("or", "somethingNew"), { kind: "newTestNoKills", severity: "info", message: "A new test kills nothing." }])
     )
@@ -126,14 +126,14 @@ describe("formatSummary", () => {
 })
 
 describe("formatSummaryのスコアと状態ごとの数", () => {
-  it("スコアは、時間切れと実行の破壊を検出に数え、型検査を通らないものと検査から外したものと実行していないものを除く", () => {
+  it("スコアは、時間切れと実行時エラーを検出に数え、型検査を通らないものと検査から外したものと実行していないものを除く", () => {
     const summary = formatSummary(
       withStatuses(["Killed", "Timeout", "RuntimeError", "Survived", "CompileError", "Ignored", "Pending", "Pending"])
     )
 
     expect(summary.startsWith("スコアは75.0%です(検出3個、未検出1個)。\n")).toBe(true)
     expect(summary).toContain("| Timeout | 検出: 時間切れになった | 1 |")
-    expect(summary).toContain("| RuntimeError | 検出: テストの外で実行が壊れた | 1 |")
+    expect(summary).toContain("| RuntimeError | 検出: テスト外で実行時エラーが発生した | 1 |")
     expect(summary).toContain("| CompileError | 対象外: 型検査を通らない | 1 |")
     expect(summary).toContain("| Ignored | 対象外: 等価と記録したか、検査から外した | 1 |")
     expect(summary).toContain("| Pending | 対象外: 差分の外か、時間の上限を超えて実行していない | 2 |")
@@ -156,7 +156,7 @@ describe("formatSummaryのスコアと状態ごとの数", () => {
 })
 
 describe("parseRunLog", () => {
-  it("差分の実行の出力から、差分の対象と全体の数、実行した数、使い回した数、時間の上限で実行していない数を読む", () => {
+  it("差分の実行の出力から、差分の対象と全体の数、実行した数、再利用した数、時間の上限で実行していない数を読む", () => {
     const log = [
       "mutants: 37 in the diff, 2 rechecked (1234 in total; executed 30, reused 1190)",
       "Killed 30 · Survived 2 · Pending 5",
@@ -207,7 +207,7 @@ describe("formatSummaryの実行の内訳", () => {
         "| 差分の対象 | 2 |",
         "| 全体 | 10 |",
         "| 実行した | 1 |",
-        "| 前回の判定を使い回した | 8 |",
+        "| 前回の判定を再利用した | 8 |",
         "| 時間の上限で実行していない | 1 |",
         "",
         "| 状態 | 意味 | 数 |",

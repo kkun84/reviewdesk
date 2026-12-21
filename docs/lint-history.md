@@ -53,7 +53,7 @@ Effectのタグ付きの型は`_tag`で判別するので、この名前は避�
 
 ### `no-restricted-imports`: テストで`@tanstack/oracles`の`oracleProperty`を直接使うことを禁止
 
-法則には、わざと間違えた答えを拒むことを確かめる`calibrations`が要ります。`@tanstack/oracles`では省略できるので、`src/layers/test/oracles.ts`に`calibrations`を必須の引数にした`oracleProperty`を置き、テストはそちらを使うようにしました。
+法則には、わざと間違えた答えを拒むことを確かめる`calibrations`が必要です。`@tanstack/oracles`では省略できるので、`src/layers/test/oracles.ts`に`calibrations`を必須の引数にした`oracleProperty`を置き、テストはそちらを使うようにしました。
 
 ### `no-restricted-properties`: `src`で`JSON.parse`を禁止(`core/json-reader.ts`を除く)
 
@@ -129,7 +129,7 @@ oxlintの`ignorePatterns`の`examples`と同じ理由です。サンプルはど
 
 ### `boundaries`: 単体テストから`layers-node`を読むことを許す
 
-スキルの書き出しスクリプトは、`layers/node`の`FileStore`と引数の解析を通って動きます。作業ディレクトリの外を指すパスの拒否、シンボリックリンクの扱い、引数の誤りをJSONで返すことは、実際のファイルシステムとこの層の組み合わせでしか確かめられません。テストは対象の隣に置くので、`src/layers/node`のテストが同じ層を読めるようにしました。`layers-vscode`は本物のVS Codeが要るので、引き続きE2Eで確かめます。
+スキルの書き出しスクリプトは、`layers/node`の`FileStore`と引数の解析を通って動きます。作業ディレクトリの外を指すパスの拒否、シンボリックリンクの扱い、引数の誤りをJSONで返すことは、実際のファイルシステムとこの層の組み合わせでしか確かめられません。テストは対象の隣に置くので、`src/layers/node`のテストが同じ層を読めるようにしました。`layers-vscode`は本物のVS Codeが必要なので、引き続きE2Eで確かめます。
 
 同じ理由で、HTMLのビューアの`layers-web`も単体テストから読めるようにしました。`effect/ui`の`HtmlScene`は、ブラウザを使わずに画面の操作と表示を確かめられます。
 
@@ -147,8 +147,8 @@ oxlintの`ignorePatterns`の`examples`と同じ理由です。サンプルはど
 
 次の診断は有効にしていません。
 
-- `preferEffectArray`、`preferEffectString`、`preferEffectRecord`: 標準のメソッドで足りる所まで、Effectのものに変えさせるため
-- `globalJson`、`globalDate`、`nodeBuiltinImport`、`asyncFunction`、`processEnv`、`globalConsole`、`globalTimers`、`schemaSync`: `JSON.parse`は別の規則で禁じ、時刻はすでに`Clock`から取っています。残りは、Effectを使わない層とスクリプトでの書き方を禁じるためです
+- `preferEffectArray`、`preferEffectString`、`preferEffectRecord`: 標準のメソッドで十分な箇所までEffectのAPIに変えさせてしまうため
+- `globalJson`、`globalDate`、`nodeBuiltinImport`、`asyncFunction`、`processEnv`、`globalConsole`、`globalTimers`、`schemaSync`: `JSON.parse`は別の規則で禁じ、時刻はすでに`Clock`から取っています。残りは、Effectを使わない層やスクリプトの書き方まで禁じてしまうためです
 - `strictEffectProvide`、`newSchemaClass`、`missingPipeableSignature`、`yieldInCallArgument`、`missedPipeableOpportunity`: テストでの`Effect.provide`や、書き方の好みを禁じるため
 - `unstableApiUsage`、`experimentalApiUsage`: Effect v4の安定していないAPIを使っているため
 - `preferBarrelImport`、`preferNamespaceImport`: 対象のパッケージを設定しないと働かないため
@@ -159,12 +159,12 @@ oxlintの`ignorePatterns`の`examples`と同じ理由です。サンプルはど
 
 ### DOMの型を使うコードを`tsconfig.web.json`で検査する
 
-HTMLのビューアはブラウザで動くので、DOMの型が要ります。1つの設定の`lib`にDOMを足すと、拡張機能やスキルの書き出しスクリプトのコードからも`document`などの型が見え、Node.jsで動くコードがブラウザのAPIを使っても型の検査で止まりません。そこで、TypeScriptのプロジェクト参照で設定を分けました。Viteの雛形と同じ形です。
+HTMLのビューアはブラウザで動くので、DOMの型が必要です。1つの設定の`lib`にDOMを足すと、拡張機能やスキルの書き出しスクリプトのコードからも`document`などの型が見え、Node.jsで動くコードがブラウザのAPIを使っても型の検査で止まりません。そこで、TypeScriptのプロジェクト参照で設定を分けました。Viteの雛形と同じ形です。
 
 - `tsconfig.json`: ファイルを持たず、次の2つを参照するだけ
 - `tsconfig.node.json`: Node.jsで動くコード、テスト、スクリプト。DOMを含めない
 - `tsconfig.web.json`: `src/layers/web`と`src/entrypoints/web`。DOMを含め、Node.jsの型を含めない
-- `tsconfig.base.json`: 2つが共有するコンパイラーの設定と、Effectの診断の設定
+- `tsconfig.base.json`: 2つが共有するコンパイラの設定と、Effectの診断の設定
 
 `src/core`は、`tsconfig.node.json`では`include`から、`tsconfig.web.json`ではビューアの`import`から読まれ、両方の設定で検査されます。`src/core`でDOMを使えば`tsconfig.node.json`の検査で、Node.jsの型を使えば`tsconfig.web.json`の検査で止まります。
 

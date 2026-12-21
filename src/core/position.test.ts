@@ -30,7 +30,7 @@ oracleProperty(
     id: "position/round-trip",
     law: {
       statement: "エディタの範囲をSARIFのregionにして戻すと、元の範囲と同じになる",
-      authority: "docs/review-run-format.md「SARIFの各項目の使い方」のregionとRangeの変換",
+      authority: "docs/review-run-format.md「各項目」のregionとRangeの変換",
       limits: "regionからエディタの範囲への変換で、同じ範囲を表す別のregion(endLineを省いたもの)が同じに戻ることは確かめない"
     },
     owns: ["src/core/position.ts#rangeToRegion", "src/core/position.ts#regionToRange"],

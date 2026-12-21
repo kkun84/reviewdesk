@@ -23,7 +23,7 @@ const time = "2026-12-13T01:00:00.000Z"
 const replyId = "00000105-0000-4000-8000-000000000000"
 const needName = text("返信するには名前を入力してください。 名前を入力")
 const needReason = text("「予定なしとしてクローズ」する場合は理由を入力してください。")
-const notSaved = text("返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして持ち帰ってください。")
+const notSaved = text("返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして保存してください。")
 
 describe("Viewerで指摘に対応する", () => {
   it.effect("名前を入力するまでは返信も状態の変更もできず、予定なしとしてクローズする時は理由を書くまで押せない", () =>
@@ -104,7 +104,7 @@ describe("Viewerで指摘の状態を変える", () => {
         .toExist()
         .expect(text("仕様どおり。"))
         .toExist()
-        .expect(text("suzuki · 2026-12-13 10:00 · 予定なしとしてクローズした"))
+        .expect(text("suzuki · 2026-12-13 10:00 · 予定なしとしてクローズ"))
         .toExist()
         .expect(nth(HtmlLocator.role("time"), 1))
         .toHaveAttribute("datetime", time)

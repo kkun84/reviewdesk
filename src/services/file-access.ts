@@ -9,4 +9,4 @@ export const accessFile = <A>(
 ): Effect.Effect<A, FileAccessFailed> =>
   allowed(path)
     ? Effect.tryPromise({ try: () => Promise.resolve(run()), catch: (error) => new FileAccessFailed({ path, detail: String(error) }) })
-    : Effect.fail(new FileAccessFailed({ path, detail: "ワークスペースの中を指す相対パスではありません" }))
+    : Effect.fail(new FileAccessFailed({ path, detail: "ワークスペース内を指す相対パスではありません" }))

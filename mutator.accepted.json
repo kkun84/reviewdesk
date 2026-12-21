@@ -188,7 +188,7 @@
     "where": "src/core/replies.ts:55:89 \"id\" -> \"\""
   },
   "1wkwcuhdqyl": {
-    "reason": "今のファイルの表はワークスペースのファイルのパスだけを鍵に持つので、undefinedで引いても見つからず、判定は変わらない",
+    "reason": "今のファイルの表はワークスペースのファイルのパスだけをキーに持つので、undefinedで引いても見つからず、判定は変わらない",
     "where": "src/core/replies.ts:137:7 workspaceFile === undefined -> false"
   },
   "1ww1s6avc76": {
@@ -340,7 +340,7 @@
     "where": "src/core/replies.ts:204:10 results.filter((result) => isObject(result)) -> results"
   },
   "2nrw7puqdl": {
-    "reason": "keyOfの側が無いのはパスのレビューだけで、その実行では全てのキーが同じ前置きになるので、前置きの文字列を変えても重複の判定と並び順は変わらない",
+    "reason": "keyOfの側が無いのはパスのレビューだけで、その実行では全てのキーが同じ接頭辞になるので、接頭辞の文字列を変えても重複の判定と並び順は変わらない",
     "where": "src/core/assemble.ts:35:75 \"\" -> \"Stryker was here!\""
   },
   "47i8h1iqj9": {
@@ -504,7 +504,7 @@
     "where": "src/services/walk.ts:32:40 \"reviewedFiles\" -> \"\""
   },
   "z3tid02ny": {
-    "reason": "並べる鍵はパスと変更の種類をつないだもので、変更の一覧に同じ鍵の変更は2つ無いので、等しい鍵どうしは比べられず、未満と以下で順は変わらない",
+    "reason": "並べるキーはパスと変更の種類をつないだもので、変更の一覧に同じキーの変更は2つ無いので、等しいキーどうしは比べられず、未満と以下で順は変わらない",
     "where": "src/core/review-run.ts:127:38 changeKey(left) < changeKey(right) -> changeKey(left) <= changeKey(right)"
   },
   "zneyedkgip": {

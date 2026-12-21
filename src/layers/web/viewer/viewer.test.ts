@@ -39,7 +39,7 @@ describe("Viewerで結果を読み込む", () => {
         .click(show)
         .resolve(HtmlCommand.Focus, focused)
         .expect(HtmlLocator.role("alert"))
-        .toHaveText(/^Reviewdeskの結果として読めません: /u)
+        .toHaveText(/^Reviewdeskの結果として読み込めません: /u)
         .expect(HtmlLocator.role("alert"))
         .toHaveAttribute("id", "paste-invalid")
         .expect(pasteBox)

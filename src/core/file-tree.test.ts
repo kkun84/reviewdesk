@@ -40,7 +40,7 @@ oracleProperty(
     law: {
       statement:
         "階層にしても全てのファイルがちょうど1回ずつ現れ、同じ階層ではフォルダが先、それぞれ名前の順に並ぶ。フォルダを1つだけ持つフォルダは、その先と1つの節にまとまる",
-      authority: "履歴ツリーの表示の決まり(src/core/file-tree.tsのbuildTreeの説明)",
+      authority: "docs/design.md「ビューア」のフォルダのまとめ方",
       limits: "同じパスが2回ある時の並びは確かめない。実行の中でファイルのパスは重ならないため"
     },
     owns: ["src/core/file-tree.ts#buildTree"],

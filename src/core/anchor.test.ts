@@ -120,14 +120,14 @@ describe("anchorIn", () => {
     expect(anchorIn(before, afterEven, 8, 9)).toStrictEqual({ kind: "current", startLine: 7, endLine: 8 })
   })
 
-  it("同じ処理を含む関数が後ろに足されても、元の関数の行に対応づける", () => {
+  it("同じ処理を含む関数が後ろに足されても、元の関数の行に対応付ける", () => {
     const before = ["function f() {", "  work();", "}"].join("\n")
     const after = ["function f() {", "  prepare();", "  work();", "}", "function g() {", "  work();", "}"].join("\n")
 
     expect(anchorIn(before, after, 2, 2)).toStrictEqual({ kind: "current", startLine: 3, endLine: 3 })
   })
 
-  it("同じ行が何度も現れて位置が入れ替わっても、最長の共通行の数で対応づける", () => {
+  it("同じ行が何度も現れて位置が入れ替わっても、最長の共通行の数で対応付ける", () => {
     const linePool = fc.constantFrom("a", "b", "c", "d", "e", "f")
 
     fc.assert(
@@ -156,7 +156,7 @@ describe("createAnchor", () => {
     expect(deleted.anchor(1, 1)).toStrictEqual({ kind: "deleted" })
   })
 
-  it("途中の行を書き換えた後に下の行が入れ替わっても、変更していない先頭と途中の行に対応づける", () => {
+  it("途中の行を書き換えた後に下の行が入れ替わっても、変更していない先頭と途中の行に対応付ける", () => {
     const before = ["keep1", "old2", "mid1", "mid2", "x", "y"].join("\n")
     const after = ["keep1", "new2", "mid1", "mid2", "y", "x"].join("\n")
     const matcher = createAnchor(before, after)

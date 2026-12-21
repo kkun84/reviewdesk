@@ -47,7 +47,7 @@ const readWorkingTree = (value: unknown, path: string): Read<string> =>
   Result.flatMap(string(value, path), (text) => {
     const folder = normalizePath(text)
 
-    return isWorkspacePath(folder) ? Result.succeed(folder) : fail(path, `ワークスペースの中のフォルダを相対パスで書いてください(${text})`)
+    return isWorkspacePath(folder) ? Result.succeed(folder) : fail(path, `ワークスペース内のフォルダを相対パスで書いてください(${text})`)
   })
 
 const readBefore = (json: JsonObject): Read<DiffBaseline> =>
@@ -80,7 +80,7 @@ const filePath = (value: unknown, path: string): Read<string | null> =>
 
         return isSafeRelativePath(normalized)
           ? Result.succeed(normalized)
-          : fail(path, `状態のフォルダの中のファイルを相対パスで書いてください(${text})`)
+          : fail(path, `状態のフォルダ内のファイルを相対パスで書いてください(${text})`)
       })
 
 const readStatusPair = <A>(

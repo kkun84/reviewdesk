@@ -157,7 +157,7 @@ describe("postToReviewBoardが投稿しない時", () => {
     })
   )
 
-  it.effect("下書きのレビューを確かめられなければ、何も送らずに止める", () =>
+  it.effect("下書きレビューを確かめられなければ、何も送らずに止める", () =>
     Effect.gen(function* () {
       const { exit, sent } = yield* post([finding(2)], {
         ...SERVER,
@@ -180,7 +180,7 @@ describe("postToReviewBoardが投稿しない時", () => {
     })
   )
 
-  it.effect("APIトークンのユーザーの下書きのレビューがあれば、何も送らずに止める", () =>
+  it.effect("APIトークンのユーザーの下書きレビューがあれば、何も送らずに止める", () =>
     Effect.gen(function* () {
       const { exit, sent } = yield* post([finding(2)], {
         ...SERVER,
@@ -201,7 +201,7 @@ describe("postToReviewBoardが投稿しない時", () => {
     })
   )
 
-  it.effect("コメントを付けられなければ、作った下書きのレビューを消す", () =>
+  it.effect("コメントを付けられなければ、作った下書きレビューを消す", () =>
     Effect.gen(function* () {
       const { exit, sent } = yield* post([finding(2)], {
         ...SERVER,

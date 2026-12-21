@@ -74,7 +74,7 @@ describe("checkNpmrc", () => {
 })
 
 describe("checkCommands", () => {
-  it("設定を上書きするオプションを行番号つきで指摘する", () => {
+  it("設定を上書きするオプションを行番号付きで指摘する", () => {
     expect(checkCommands("ci.yml", "run: pnpm install\nrun: pnpm install --config.minimumReleaseAge=0")).toStrictEqual([
       "ci.yml:2: --config.minimumReleaseAge overrides the pnpm supply-chain policy"
     ])
