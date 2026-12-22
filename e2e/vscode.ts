@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { setTimeout as delay } from "node:timers/promises"
 import { dirname, join, resolve } from "node:path"
@@ -43,6 +43,7 @@ interface LaunchOptions {
   readonly settings: Readonly<Record<string, SettingValue>>
   readonly files: Readonly<Record<string, string>>
   readonly openFolder: boolean
+  readonly parallelIndex: number
 }
 
 export interface Editor {
@@ -72,6 +73,12 @@ export const writeFiles = async (root: string, files: Readonly<Record<string, st
   }
 }
 
+const linkCodeCache = async (link: string, parallelIndex: number): Promise<void> => {
+  const shared = join(repository, ".vscode-test/code-cache", String(parallelIndex))
+  await mkdir(shared, { recursive: true })
+  await symlink(shared, link, "junction")
+}
+
 export const launch = async (options: LaunchOptions): Promise<Editor> => {
   const profile = await mkdtemp(join(tmpdir(), "e2e-"))
   const workspace = join(profile, "w")
@@ -87,6 +94,7 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
       ...options.settings
     })
   })
+  await linkCodeCache(join(profile, "u/CachedData"), options.parallelIndex)
   await writeFiles(workspace, { ".keep": "", ...options.files })
 
   const env: Record<string, string> = {}
@@ -130,7 +138,7 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
         )
       }
 
-      await rm(profile, { recursive: true, force: true, maxRetries: 3 })
+      await rm(profile, { recursive: true, force: true, maxRetries: 10 })
     }
   }
 }

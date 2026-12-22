@@ -7,8 +7,8 @@
 # Linuxのcheck-envが、Nixのバージョンとこの2つが一致することを確かめている。
 # Gitのフック(lefthook)は手元でだけ入れる。CIでは設定が正しいかだけを確かめる。
 #
-# Nixのパッケージはcache.nixos.org(VS Code本体はMicrosoftのサーバー)から取る。
-# 開発環境はnixpkgsのパッケージを並べるだけで、自前でコンパイルするものが無いので、Actionsのキャッシュに置いても速くならない。
+# Nixのパッケージはcache.nixos.orgから取る。VS Codeだけはそこに無く、ランナーで作ると約40秒かかるので、
+# 出来上がったものをActionsのキャッシュに置く(.github/actions/setup-nix-e2e)。
 #
 # マージの条件は、ミューテーションテストとプレリリース以外のジョブにする。ミューテーションテストは指標で、失敗にしないので、
 # 別のジョブにしてマージを待たせない。
@@ -148,7 +148,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: ./.github/actions/setup-nix-e2e
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: E2E with the minimum supported VS Code
@@ -193,8 +193,25 @@ jobs:
         run: pnpm budget
       - name: Check the .vsix contents
         run: pnpm check:vsix
+      # @vscode/test-electronが最新の安定版を決める時と同じ一覧を読む。新しい版が出ればキーが変わり、その版をダウンロードする。
+      - name: Resolve the latest stable VS Code
+        id: vscode
+        shell: bash
+        run: |
+          version="$(curl -fsSL --retry 3 'https://update.code.visualstudio.com/api/releases/stable?released=true' | jq -er '.[0]')"
+          echo "version=$version" >> "$GITHUB_OUTPUT"
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: vscode-cache
+        with:
+          path: .vscode-test
+          key: vscode-test-${{ runner.os }}-${{ runner.arch }}-${{ steps.vscode.outputs.version }}
       - name: E2E with the latest stable VS Code
         run: pnpm test:e2e
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name != 'pull_request' && steps.vscode-cache.outputs.cache-hit != 'true'
+        with:
+          path: .vscode-test
+          key: ${{ steps.vscode-cache.outputs.cache-primary-key }}
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -210,11 +227,28 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: ./.github/actions/setup-nix-e2e
+        id: setup
       - name: nix flake check
         run: nix flake check --print-build-logs
       - name: shellcheck and actionlint
         run: nix develop --command sh -c 'shellcheck scripts/*.sh && actionlint'
+      # VS Codeを、動くのに必要なパッケージと一緒に書き出す。NixはVS Codeだけの書き出しを、参照先が無いとして拒む。
+      # PRのキャッシュは他のPRから読めないので、mainでだけ保存する。
+      - name: Export VS Code from the Nix store
+        if: github.event_name != 'pull_request' && steps.setup.outputs.cache-hit != 'true'
+        env:
+          CLOSURE: ${{ runner.temp }}/nix-vscode
+        run: |
+          executable="$(nix develop .#e2e --command printenv VSCODE_EXECUTABLE)"
+          store_path="${executable%/lib/vscode/code}"
+          nix copy --to "file://$CLOSURE?compression=zstd" "$store_path"
+          echo "$store_path" > "$CLOSURE/store-path"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name != 'pull_request' && steps.setup.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/nix-vscode
+          key: ${{ steps.setup.outputs.cache-key }}
 
   # mainに入ったコミットのプレリリース。検査を全部通った後で、check (Linux)が作った.vsixと
   # reviewdesk-viewer.htmlをそのまま添付する。

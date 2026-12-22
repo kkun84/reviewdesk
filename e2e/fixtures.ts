@@ -18,8 +18,8 @@ export const test = base.extend<Options & Fixtures>({
   settings: [{}, { option: true }],
   files: [{}, { option: true }],
   openFolder: [true, { option: true }],
-  editor: async ({ settings, files, openFolder }, use) => {
-    const editor = await launch({ settings, files, openFolder })
+  editor: async ({ settings, files, openFolder }, use, { parallelIndex }) => {
+    const editor = await launch({ settings, files, openFolder, parallelIndex })
     await use(editor)
     await editor.close()
   },

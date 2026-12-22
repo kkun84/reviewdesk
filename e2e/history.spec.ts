@@ -390,7 +390,7 @@ test.describe("結果ファイルの変化", () => {
     await rm(join(workspace, ".review-history/20261214-010000-0001.reviewdesk.sarif"))
     await expect(workbench.treeItem(view, run)).toHaveCount(1)
 
-    await rm(join(workspace, ".review-history"), { recursive: true })
+    await rm(join(workspace, ".review-history"), { recursive: true, maxRetries: 5 })
     await expect(view.getByText(welcome)).toBeVisible()
   })
 })
