@@ -125,3 +125,13 @@ export const reviewedWorkspace = async (input: ReviewInput): Promise<Readonly<Re
     await rm(root, { recursive: true, force: true })
   }
 }
+
+export const singleFindingWorkspace = (message: string): ReturnType<typeof reviewedWorkspace> =>
+  reviewedWorkspace({
+    files: {
+      "review-criteria/naming.md": "---\nshortDescription: 命名規則\nfullDescription: 変数名が役割を表すかを見る。\n---\n# 命名規則\n",
+      "src/main.c": "int main() {\n  int tmp2 = 0;\n  return tmp2;\n}\n"
+    },
+    begin: ["--criteria", "review-criteria", "src"],
+    findings: { naming: [{ file: "src/main.c", startLine: 2, startColumn: 7, endColumn: 11, message }] }
+  })

@@ -49,6 +49,7 @@ export interface Editor {
   readonly app: ElectronApplication
   readonly window: Page
   readonly workspace: string
+  readonly userSettings: string
   readonly close: () => Promise<void>
 }
 
@@ -74,6 +75,7 @@ export const writeFiles = async (root: string, files: Readonly<Record<string, st
 export const launch = async (options: LaunchOptions): Promise<Editor> => {
   const profile = await mkdtemp(join(tmpdir(), "e2e-"))
   const workspace = join(profile, "w")
+  const userSettings = join(profile, "u/User/settings.json")
   await writeFiles(profile, {
     "u/User/settings.json": JSON.stringify({
       "workbench.startupEditor": "none",
@@ -120,6 +122,7 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
     app,
     window: await app.firstWindow(),
     workspace,
+    userSettings,
     close: async () => {
       if (!(await closeWithin(app, CLOSE_TIMEOUT_MS))) {
         process.stderr.write(
