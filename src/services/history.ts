@@ -35,6 +35,11 @@ export const sortRunEntries = (runs: ReadonlyArray<RunEntry>): ReadonlyArray<Run
 const listing = (folders: ReadonlyArray<FolderHistory>): string =>
   JSON.stringify(folders.map(({ folder, runs }) => [folder.key, folder.name, runs.map((entry) => entry.file)]))
 
+const sameContent = (before: RunEntry, after: RunEntry): boolean =>
+  before.status === "complete" && after.status === "complete"
+    ? Equal.equals(before.run, after.run)
+    : before.status === "invalid" && after.status === "invalid" && before.reason === after.reason
+
 export const historyUpdate = (shown: ReadonlyArray<FolderHistory>, latest: ReadonlyArray<FolderHistory>): HistoryUpdate => {
   if (listing(shown) !== listing(latest)) return { kind: "list" }
 
@@ -42,7 +47,7 @@ export const historyUpdate = (shown: ReadonlyArray<FolderHistory>, latest: Reado
     kind: "runs",
     runs: latest.flatMap(({ folder, runs }, group) =>
       Arr.zip(shown[group]?.runs ?? [], runs)
-        .filter(([before, after]) => !Equal.equals(before, after))
+        .filter(([before, after]) => !sameContent(before, after))
         .map(([, entry]) => ({ folder: folder.key, entry }))
     )
   }

@@ -155,10 +155,8 @@ export class RunCache {
 
     if (this.history.has(source)) {
       this.history.set(source, entry)
-      this.groups = this.groups.map((group) => ({
-        folder: group.folder,
-        runs: group.runs.map((listed) => (sourceOf(group.folder.key, listed.file) === source ? entry : listed))
-      }))
+
+      if (entry.status === "complete") this.replaceListed(source, entry.run)
     }
 
     if (this.loading.has(source)) {
@@ -168,6 +166,15 @@ export class RunCache {
     }
 
     this.notify()
+  }
+
+  private replaceListed(source: string, run: ReviewRun): void {
+    this.groups = this.groups.map((group) => ({
+      folder: group.folder,
+      runs: group.runs.map((listed) =>
+        sourceOf(group.folder.key, listed.file) === source ? toRunEntry(listed.id, listed.file, { status: "complete", run }) : listed
+      )
+    }))
   }
 
   entry(source: string): RunEntry | undefined {

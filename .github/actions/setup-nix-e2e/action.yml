@@ -2,7 +2,7 @@
 #
 # VS Codeはunfreeなのでcache.nixos.orgに無く、ランナーで作ると約40秒かかる(配布物の取得、展開、ELFの書き換え)。
 # キャッシュには、VS Codeと、それが動くのに必要なパッケージだけを置く。他はcache.nixos.orgから取る方が速い。
-# Nixはflake.lockから決まるストアのパスが一致した時だけ使う。無いか古い時は、これまでどおりランナーで作る。
+# Nixはflake.nixとflake.lockから決まるストアのパスが一致した時だけ使う。無いか古い時は、これまでどおりランナーで作る。
 name: Set up Nix for E2E
 description: Installs Nix and restores the VS Code closure that cache.nixos.org does not have
 
@@ -21,7 +21,7 @@ runs:
       id: vscode
       with:
         path: ${{ runner.temp }}/nix-vscode
-        key: nix-vscode-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.lock') }}
+        key: nix-vscode-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock') }}
     - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
     - name: Import VS Code into the Nix store
       if: steps.vscode.outputs.cache-hit == 'true'

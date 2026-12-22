@@ -21,7 +21,8 @@ updates:
       - dependency-name: "@types/vscode"
 
   - package-ecosystem: github-actions
-    directory: "/"
+    # "/"は.github/workflowsとルートのaction.ymlだけを読む。自前のアクションの中で使うアクションは、置き場所を挙げないと更新されない。
+    directories: ["/", "/.github/actions/*"]
     schedule:
       interval: weekly
     cooldown:

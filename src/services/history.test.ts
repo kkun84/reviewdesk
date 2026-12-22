@@ -216,6 +216,13 @@ describe("historyUpdate", () => {
     expect(historyUpdate(shown, latest)).toStrictEqual({ kind: "runs", runs: [{ folder: app.key, entry }] })
   })
 
+  it("読めていた実行が読めなくなった時に挙げる", () => {
+    const entry = invalid("2", "壊れている")
+    const latest = [...shown.slice(0, 1), { folder: lib, runs: [entry] }]
+
+    expect(historyUpdate(shown, latest)).toStrictEqual({ kind: "runs", runs: [{ folder: lib.key, entry }] })
+  })
+
   it.each<readonly [string, ReadonlyArray<FolderHistory>]>([
     ["実行が増えた", [{ folder: app, runs: [complete("3"), complete("2"), invalid("1", "壊れている")] }, ...shown.slice(1)]],
     ["実行が消えた", [{ folder: app, runs: [complete("2")] }, ...shown.slice(1)]],

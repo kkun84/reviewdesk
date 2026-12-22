@@ -198,7 +198,7 @@ jobs:
         id: vscode
         shell: bash
         run: |
-          version="$(curl -fsSL --retry 3 'https://update.code.visualstudio.com/api/releases/stable?released=true' | jq -er '.[0]')"
+          version="$(curl -fsSL --max-time 15 --retry 3 --retry-max-time 60 'https://update.code.visualstudio.com/api/releases/stable?released=true' | jq -er '.[0]')"
           echo "version=$version" >> "$GITHUB_OUTPUT"
       - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
         id: vscode-cache
