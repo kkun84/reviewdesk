@@ -94,16 +94,19 @@ jobs:
           fi
       # zipに包まずそのまま残し、実行の画面からそのままダウンロードできるようにする。
       # archive: falseでは1ステップ1ファイルで、成果物の名前はファイル名になる。
+      # 既定の90日残すと、非公開のリポジトリの無料の保存容量(500MB)を超えるので、14日で消す。mainのものはReleasesに残る。
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: "*.vsix"
           archive: false
           if-no-files-found: error
+          retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
           path: dist/reviewdesk-viewer.html
           archive: false
           if-no-files-found: error
+          retention-days: 14
 
   e2e:
     name: e2e (Linux)
@@ -132,6 +135,7 @@ jobs:
           name: e2e-linux
           path: test-results/
           if-no-files-found: ignore
+          retention-days: 14
 
   windows:
     name: check (Windows)
@@ -174,6 +178,7 @@ jobs:
           name: e2e-windows
           path: test-results/
           if-no-files-found: ignore
+          retention-days: 14
 
   nix:
     name: nix
