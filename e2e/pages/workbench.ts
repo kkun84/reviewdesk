@@ -26,6 +26,13 @@ export class Workbench {
     this.window = window
   }
 
+  private async fillQuickInput(key: string, text: string): Promise<void> {
+    await this.window.keyboard.press(key)
+    const input = this.window.locator(".quick-input-widget input.input")
+    await expect(input).toBeVisible()
+    await input.fill(text)
+  }
+
   async type(text: string): Promise<void> {
     await this.window.keyboard.type(text)
   }
@@ -99,10 +106,7 @@ export class Workbench {
 
   async openWorkspaceFile(path: string): Promise<void> {
     const modifier = process.platform === "darwin" ? "Meta" : "Control"
-    await this.window.keyboard.press(`${modifier}+P`)
-    const input = this.window.locator(".quick-input-widget input.input")
-    await expect(input).toBeVisible()
-    await input.fill(path)
+    await this.fillQuickInput(`${modifier}+P`, path)
     await expect(this.window.locator(".quick-input-list .monaco-list-row").first()).toBeVisible()
     await this.window.keyboard.press("Enter")
   }
@@ -121,6 +125,18 @@ export class Workbench {
 
   commentThread(text: string | RegExp): Locator {
     return this.window.locator(".review-widget").filter({ hasText: text })
+  }
+
+  get floatingCommentThreads(): Locator {
+    return this.window.locator(".comment-thread-floating-widget")
+  }
+
+  async reloadWindow(): Promise<void> {
+    await this.fillQuickInput("F1", ">Developer: Reload Window")
+    const reloaded = this.window.waitForEvent("domcontentloaded")
+    await this.window.locator(".quick-input-list").getByText("Developer: Reload Window", { exact: true }).click()
+    await reloaded
+    await this.window.locator(".monaco-workbench").waitFor()
   }
 
   async reply(thread: Locator, text: string): Promise<void> {
@@ -183,10 +199,7 @@ export class Workbench {
   }
 
   async reopenActiveEditorWith(editor: string): Promise<void> {
-    await this.window.keyboard.press("F1")
-    const input = this.window.locator(".quick-input-widget input.input")
-    await expect(input).toBeVisible()
-    await input.fill(">View: Reopen Editor With...")
+    await this.fillQuickInput("F1", ">View: Reopen Editor With...")
     const list = this.window.locator(".quick-input-list")
     await list.getByText("View: Reopen Editor With...", { exact: true }).click()
     await list.getByText(editor, { exact: true }).click()

@@ -6,20 +6,13 @@ import type { Locator } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
 import type { Workbench } from "./pages/workbench.ts"
 import type { Editor } from "./vscode.ts"
-import { reviewedWorkspace } from "./review-runs.ts"
+import { singleFindingWorkspace } from "./review-runs.ts"
 
 const WATCHER_SETTLE_MS = 1000
 
 const MESSAGE = "tmp2は役割が読み取れない。"
 
-const run = await reviewedWorkspace({
-  files: {
-    "review-criteria/naming.md": "---\nshortDescription: 命名規則\nfullDescription: 変数名が役割を表すかを見る。\n---\n# 命名規則\n",
-    "src/main.c": "int main() {\n  int tmp2 = 0;\n  return tmp2;\n}\n"
-  },
-  begin: ["--criteria", "review-criteria", "src"],
-  findings: { naming: [{ file: "src/main.c", startLine: 2, startColumn: 7, endColumn: 11, message: MESSAGE }] }
-})
+const run = await singleFindingWorkspace(MESSAGE)
 
 const Sarif = Schema.fromJsonString(
   Schema.Struct({

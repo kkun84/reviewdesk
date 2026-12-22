@@ -79,7 +79,7 @@
 - 返信の時刻が、その指摘の最後の返信の時刻より前の時は、返信を書かずに理由を出す([#114](https://github.com/kkun84/reviewdesk/pull/114))
 - HTMLのビューアの「別のレビュー結果を貼り付ける」を、別の結果ファイルを選んで開く「別のレビュー結果を開く」にし、返信を持ち帰る操作として「レビュー結果をダウンロード」を目立たせる([#115](https://github.com/kkun84/reviewdesk/pull/115))
 - 画面とCSV出力、書き出しスクリプトの日本語の文言を見直し、不自然な言い回しや用語の揺れ(「重さ」を「重大度」に、「結果をコピー」を「レビュー結果をコピー」になど)を統一する([#117](https://github.com/kkun84/reviewdesk/pull/117))
-- VS Codeのコメントの既定の表示をフローティング(`comments.thread.experimental.style`: `"floating"`)にし、コードの行を押し広げずに動かせるようにする(他の拡張機能のコメントにも効き、利用者が設定している場合はそちらを優先する)([#119](https://github.com/kkun84/reviewdesk/pull/119))
+- VS Codeのコメントをフローティングで表示し、コードの行を押し広げずに動かせるようにする。拡張機能の初回起動時に、設定`comments.thread.experimental.style`が未設定であればユーザー設定に`"floating"`を書き込む(他の拡張機能のコメントにも効き、後で設定を変えたり消したりしても書き戻さない)([#119](https://github.com/kkun84/reviewdesk/pull/119)、[#PRNUM](https://github.com/kkun84/reviewdesk/pull/PRNUM))
 
 ### Fixed
 
@@ -94,5 +94,6 @@
 - 書き出しスクリプトの`reply`で、空白だけの文の返信と、空白だけの理由で予定なしとしてクローズする返信を書けたのを直す([#105](https://github.com/kkun84/swarm-review/pull/105))
 - 返信と返信の取り込みが続いた時に、先に書いた返信が消えることがある不具合を直す。同じ結果ファイルへの書き込みを1つずつ行い、書く直前に読み直して合わせる([#114](https://github.com/kkun84/reviewdesk/pull/114))
 - 返信を書く時と取り込む時に、他のツールが書いた抑制(`suppressions`)と、返信の知らない項目を消してしまう不具合を直す([#114](https://github.com/kkun84/reviewdesk/pull/114))
+- レビュー時点のファイルを開いたままVS Codeを再起動するか、ウィンドウを再読み込みすると、復元されたタブがエラーになり、コードも指摘も表示されないのを直す([#PRNUM](https://github.com/kkun84/reviewdesk/pull/PRNUM))
 
 [Unreleased]: https://github.com/kkun84/reviewdesk/commits/main/

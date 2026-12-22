@@ -367,9 +367,6 @@
         }
       ]
     },
-    "configurationDefaults": {
-      "comments.thread.experimental.style": "floating"
-    },
     "configuration": {
       "title": "%config.title%",
       "properties": {
@@ -391,6 +388,7 @@
     ]
   },
   "activationEvents": [
+    "onFileSystem:reviewdesk",
     "onStartupFinished"
   ],
   "engines": {
