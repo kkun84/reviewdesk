@@ -210,7 +210,7 @@ pnpm oracle:gaps     # TanStack Oraclesの法則が見分けられない変異�
 pnpm package         # プレリリースの.vsixを作る。バージョンはmainのコミットの数から決まる
 ```
 
-開発はLinuxかWSLの上で、Nixの開発環境で行います。Windowsでは、WSLの中でリポジトリをWSLのファイルシステム(`~/`の下)に置き、VS CodeのWSL拡張機能で開きます。`/mnt/c`の下に置くと、ファイルの読み書きが遅くなります。Windowsの上で動くことは、CIの`check (Windows)`で確かめます。
+開発はLinuxかWSLの上で、Nixの開発環境で行います。Windowsでは、WSLの中でリポジトリをWSLのファイルシステム(`~/`の下)に置き、VS CodeのWSL拡張機能で開きます。`/mnt/c`の下に置くと、ファイルの読み書きが遅くなります。Windowsの上で動くことは、mainに入った後のCIの`check (Windows)`で確かめます。マージの前に確かめたい時は、`gh workflow run ci.yml --ref <ブランチ>`で動かします。
 
 `pnpm build`が、スキルの書き出しスクリプトを`skills/swarm-review/scripts/reviewdesk.mjs`と`skills/reviewdesk-respond/scripts/reviewdesk.mjs`に作ります。生成物なのでGitには入れません。
 
@@ -219,8 +219,8 @@ pnpm package         # プレリリースの.vsixを作る。バージョンはm
 [@mizchi/mutator](https://github.com/mizchi/mutator) で、テストが実装の変更を検出できるかを確かめます。対象は`src/core`と`src/services`です。結果はテストを見直すための指標で、テストが検出できないミュータント(生き残りと、どのテストも届かないもの)があっても失敗にはしません。
 
 - 全件は時間がかかるので、毎回は動かしません。手元では`pnpm mutation:diff`(`mutator --since origin/main --include-test-changes`)で、変えた行と、変えたテストが届くコードだけを動かします
-- PRでは、CIがPRのベースのコミットと比べて、変えた行だけを動かします。`--include-test-changes`は付けないので、テストだけを変えてアサーションを弱めた変更は、PRでは見つけにくくなります。テストを変えたら、手元の`pnpm mutation:diff`で見直します
-- 全件は`.github/workflows/mutation.yml`が、mainへのpushで動かします。手動でも動かせます。結果はキャッシュに残り、PRの実行が判定を再利用します
+- PRに`mutation`のラベルを付けると、CIがPRのベースのコミットと比べて、変えた行だけを動かします。もう一度動かす時は、ラベルを付け直します。`--include-test-changes`は付けないので、テストだけを変えてアサーションを弱めた変更は、PRでは見つけにくくなります。テストを変えたら、手元の`pnpm mutation:diff`で見直します
+- 全件は`.github/workflows/mutation.yml`が、週1回動かします。手動でも動かせます。結果はキャッシュに残り、PRの実行が判定を再利用します
 - PRでも全件でも、スコア、実行の内訳(差分の対象、実行した数、判定を再利用した数、時間の上限で実行していない数)、状態ごとの数、検出できなかったミュータントの一覧をジョブの概要に書きます
 - 検出できなかったミュータントの扱いは、[AGENTS.md](AGENTS.md)の完了の条件と[docs/design.md](docs/design.md)のミューテーションテストの節にあります
 

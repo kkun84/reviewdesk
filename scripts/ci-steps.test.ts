@@ -81,10 +81,9 @@ describe("CIのステップ", () => {
   })
 
   it("ミュータントのキャッシュを共有するため、PRと全件のミューテーションテストは、同じmizchi/mutatorのActionで、Nixの開発環境のmutatorを動かす", () => {
-    const mutators = [
-      ...mutatorSteps(workflow, "mutation"),
-      ...mutatorSteps(readFileSync(resolve(REPO_ROOT, ".github/workflows/mutation.yml"), "utf8"), "mutation")
-    ]
+    const mutationWorkflow = readFileSync(resolve(REPO_ROOT, ".github/workflows/mutation.yml"), "utf8")
+
+    const mutators = [...mutatorSteps(mutationWorkflow, "mutation-diff"), ...mutatorSteps(mutationWorkflow, "mutation")]
 
     expect(mutators.map((step) => step.with?.command)).toStrictEqual([
       "nix develop --command bash scripts/mutator-ci.sh",

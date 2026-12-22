@@ -1,6 +1,8 @@
 # CodeQLと、依存関係の検査。
 #
 # プルリクエストで増える依存はdependency-reviewが、既に入っている依存は週1回のauditが調べる。
+# CodeQLとdependency-reviewは、個人のアカウントでは公開のリポジトリでしか使えない。
+# 非公開の間は、失敗する実行に料金をかけないよう飛ばす。公開に戻せば、また動く。
 # auditをプルリクエストで動かすと、修正版の無い勧告が出た時に無関係な変更まで落ちる。
 name: Security
 
@@ -17,6 +19,7 @@ permissions:
 jobs:
   codeql:
     name: Analyze (${{ matrix.language }})
+    if: github.event.repository.private != true
     runs-on: ubuntu-24.04
     permissions:
       contents: read
@@ -40,7 +43,7 @@ jobs:
 
   dependency-review:
     name: dependency-review
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.repository.private != true
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,7 +56,7 @@ jobs:
   audit:
     name: audit (weekly)
     if: github.event_name == 'schedule'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
