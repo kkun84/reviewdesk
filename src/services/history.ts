@@ -1,4 +1,4 @@
-import { Array as Arr, Effect, Order, Result } from "effect"
+import { Array as Arr, Effect, Equal, Order, Result } from "effect"
 import { parseSarif } from "../core/parse-run.ts"
 import { baseName, isDirectChild, joinPath } from "../core/paths.ts"
 import { isResultFile, resultId, type ReviewRun } from "../core/review-run.ts"
@@ -11,6 +11,15 @@ export type RunEntry =
   | { readonly status: "complete"; readonly id: string; readonly file: string; readonly run: ReviewRun }
   | { readonly status: "invalid"; readonly id: string; readonly file: string; readonly reason: string }
 
+export interface FolderHistory {
+  readonly folder: { readonly key: string; readonly name: string }
+  readonly runs: ReadonlyArray<RunEntry>
+}
+
+type HistoryUpdate =
+  | { readonly kind: "list" }
+  | { readonly kind: "runs"; readonly runs: ReadonlyArray<{ readonly folder: string; readonly entry: RunEntry }> }
+
 const startedAt = (entry: RunEntry): number =>
   entry.status === "complete" ? Date.parse(entry.run.startTime) : (runIdTime(entry.id)?.getTime() ?? Number.NEGATIVE_INFINITY)
 
@@ -22,6 +31,22 @@ const newestFirst: Order.Order<RunEntry> = Order.flip(
 )
 
 export const sortRunEntries = (runs: ReadonlyArray<RunEntry>): ReadonlyArray<RunEntry> => Arr.sort(runs, newestFirst)
+
+const listing = (folders: ReadonlyArray<FolderHistory>): string =>
+  JSON.stringify(folders.map(({ folder, runs }) => [folder.key, folder.name, runs.map((entry) => entry.file)]))
+
+export const historyUpdate = (shown: ReadonlyArray<FolderHistory>, latest: ReadonlyArray<FolderHistory>): HistoryUpdate => {
+  if (listing(shown) !== listing(latest)) return { kind: "list" }
+
+  return {
+    kind: "runs",
+    runs: latest.flatMap(({ folder, runs }, group) =>
+      Arr.zip(shown[group]?.runs ?? [], runs)
+        .filter(([before, after]) => !Equal.equals(before, after))
+        .map(([, entry]) => ({ folder: folder.key, entry }))
+    )
+  }
+}
 
 export const loadRunEntry = Effect.fn("loadEntry")(function* (file: string) {
   const store = yield* FileStore

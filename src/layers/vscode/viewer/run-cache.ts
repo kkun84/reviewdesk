@@ -153,7 +153,13 @@ export class RunCache {
 
     this.opened.set(source, entry)
 
-    if (this.history.has(source)) this.history.set(source, entry)
+    if (this.history.has(source)) {
+      this.history.set(source, entry)
+      this.groups = this.groups.map((group) => ({
+        folder: group.folder,
+        runs: group.runs.map((listed) => (sourceOf(group.folder.key, listed.file) === source ? entry : listed))
+      }))
+    }
 
     if (this.loading.has(source)) {
       const next = this.allocateVersion()

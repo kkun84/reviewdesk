@@ -2,7 +2,7 @@ import * as vscode from "vscode"
 import { buildTree, type TreeNode } from "../../../core/file-tree.ts"
 import { requiresAction, type ReviewRun } from "../../../core/review-run.ts"
 import { fileDescription, filesWithFindings, subjectLabel, type FileFindings } from "../../../core/run-view.ts"
-import type { RunEntry } from "../../../services/history.ts"
+import { historyUpdate, type RunEntry } from "../../../services/history.ts"
 import { historyFolderWarning } from "../settings.ts"
 import { sourceOf, type FolderRef } from "../workspace.ts"
 import { findingsInFilesLabel, needActionLabel } from "./counts.ts"
@@ -15,9 +15,21 @@ interface FileTarget {
   readonly pair?: number
 }
 
+interface RunNode {
+  readonly kind: "run"
+  readonly folder: FolderRef
+  entry: RunEntry
+}
+
+interface WorkspaceNode {
+  readonly kind: "workspace"
+  readonly folder: FolderRef
+  readonly runs: ReadonlyArray<RunNode>
+}
+
 type HistoryNode =
-  | { readonly kind: "workspace"; readonly group: FolderRuns }
-  | { readonly kind: "run"; readonly folder: FolderRef; readonly entry: RunEntry }
+  | WorkspaceNode
+  | RunNode
   | { readonly kind: "folder"; readonly name: string; readonly children: ReadonlyArray<TreeNode<FileValue>> }
   | { readonly kind: "file"; readonly name: string; readonly value: FileValue }
 
@@ -97,19 +109,19 @@ const runItem = (folder: FolderRef, entry: RunEntry): vscode.TreeItem => {
   return item
 }
 
-const runNodes = (group: FolderRuns): ReadonlyArray<HistoryNode> =>
-  group.runs.map((entry) => ({ kind: "run", folder: group.folder, entry }))
+const workspaceNodes = (groups: ReadonlyArray<FolderRuns>): ReadonlyArray<WorkspaceNode> =>
+  groups.map(({ folder, runs }) => ({ kind: "workspace", folder, runs: runs.map((entry) => ({ kind: "run", folder, entry })) }))
 
-const childrenOf = (cache: RunCache, node: HistoryNode | undefined): ReadonlyArray<HistoryNode> => {
-  if (node === undefined) {
-    const [only, ...rest] = cache.all
+const rootsOf = (workspaces: ReadonlyArray<WorkspaceNode>): ReadonlyArray<HistoryNode> => {
+  const [only, ...rest] = workspaces
 
-    return only !== undefined && rest.length === 0 ? runNodes(only) : cache.all.map((group) => ({ kind: "workspace", group }))
-  }
+  return only !== undefined && rest.length === 0 ? only.runs : workspaces
+}
 
+const childrenOf = (node: HistoryNode): ReadonlyArray<HistoryNode> => {
   switch (node.kind) {
     case "workspace":
-      return runNodes(node.group)
+      return node.runs
     case "run":
       return node.entry.status === "complete" ? children(buildTree(fileValues(node.folder, node.entry.file, node.entry.run))) : []
     case "folder":
@@ -134,8 +146,8 @@ const fileItem = (node: Extract<HistoryNode, { kind: "file" }>): vscode.TreeItem
 const treeItem = (node: HistoryNode): vscode.TreeItem => {
   switch (node.kind) {
     case "workspace": {
-      const item = new vscode.TreeItem(node.group.folder.name, vscode.TreeItemCollapsibleState.Expanded)
-      item.id = node.group.folder.key
+      const item = new vscode.TreeItem(node.folder.name, vscode.TreeItemCollapsibleState.Expanded)
+      item.id = node.folder.key
       item.iconPath = new vscode.ThemeIcon("root-folder")
 
       return item
@@ -157,24 +169,55 @@ const treeItem = (node: HistoryNode): vscode.TreeItem => {
   return fileItem(node)
 }
 
-export const historyView = (cache: RunCache): vscode.Disposable => {
-  const changed = new vscode.EventEmitter<void>()
+const nodeKey = (folder: string, file: string): string => JSON.stringify([folder, file])
 
-  const subscription = cache.onDidChange(() => {
-    changed.fire()
-  })
+export const historyView = (cache: RunCache): vscode.Disposable => {
+  const changed = new vscode.EventEmitter<Array<HistoryNode> | null>()
+  let shown = cache.all
+  let workspaces = workspaceNodes(shown)
+  let nodes = new Map<string, RunNode>()
+
+  const showList = (): void => {
+    workspaces = workspaceNodes(cache.all)
+    nodes = new Map(workspaces.flatMap(({ folder, runs }) => runs.map((node) => [nodeKey(folder.key, node.entry.file), node])))
+    changed.fire(null)
+  }
+
+  const showRuns = (runs: ReadonlyArray<{ readonly folder: string; readonly entry: RunEntry }>): void => {
+    const updated = runs.flatMap(({ folder, entry }) => {
+      const node = nodes.get(nodeKey(folder, entry.file))
+
+      if (node === undefined) return []
+
+      node.entry = entry
+
+      return [node]
+    })
+
+    if (updated.length > 0) changed.fire(updated)
+  }
 
   const treeDataProvider: vscode.TreeDataProvider<HistoryNode> = {
     onDidChangeTreeData: changed.event,
-    getChildren: (node) => [...childrenOf(cache, node)],
+    getChildren: (node) => [...(node === undefined ? rootsOf(workspaces) : childrenOf(node))],
     getTreeItem: treeItem
   }
 
   const view = vscode.window.createTreeView("reviewdesk.history", { treeDataProvider, showCollapseAll: true })
 
-  const warned = cache.onDidChange(() => {
+  const subscription = cache.onDidChange(() => {
+    const update = historyUpdate(shown, cache.all)
+    shown = cache.all
     view.message = historyFolderWarning()
+
+    if (update.kind === "list") {
+      showList()
+
+      return
+    }
+
+    showRuns(update.runs)
   })
 
-  return vscode.Disposable.from(view, subscription, warned, changed)
+  return vscode.Disposable.from(view, subscription, changed)
 }

@@ -3,7 +3,7 @@ import { Cause, Effect, Exit, Option } from "effect"
 import { renderSarif } from "../core/review-run.ts"
 import { sampleRun } from "../layers/test/runs.ts"
 import { TestFiles, testLayer } from "../layers/test/index.ts"
-import { checkRun, deleteRun, listRuns } from "./history.ts"
+import { checkRun, deleteRun, historyUpdate, listRuns, type FolderHistory, type RunEntry } from "./history.ts"
 import { FileAccessFailed, NotARun } from "./errors.ts"
 
 const failureOf = <A, E>(exit: Exit.Exit<A, E>): E | undefined =>
@@ -168,4 +168,75 @@ describe("checkRun", () => {
       expect(failureOf(yield* Effect.exit(checkRun(file)))).toStrictEqual(new NotARun({ file }))
     }).pipe(Effect.provide(testLayer({ files })))
   )
+})
+
+const complete = (id: string, run = sampleRun): RunEntry => ({ status: "complete", id, file: `h/${id}`, run })
+const invalid = (id: string, reason: string): RunEntry => ({ status: "invalid", id, file: `h/${id}`, reason })
+
+describe("historyUpdate", () => {
+  const app = { key: "file:///app", name: "app" }
+  const lib = { key: "file:///lib", name: "lib" }
+
+  const shown: ReadonlyArray<FolderHistory> = [
+    { folder: app, runs: [complete("2"), invalid("1", "壊れている")] },
+    { folder: lib, runs: [complete("2")] }
+  ]
+
+  it("読み直しても中身が同じなら、変わった実行は無い", () => {
+    const reloaded = [
+      { folder: { ...app }, runs: [complete("2", structuredClone(sampleRun)), invalid("1", "壊れている")] },
+      { folder: { ...lib }, runs: [complete("2", structuredClone(sampleRun))] }
+    ]
+
+    expect(historyUpdate(shown, reloaded)).toStrictEqual({ kind: "runs", runs: [] })
+  })
+
+  it("中身が変わった実行だけを、フォルダと一緒に挙げる", () => {
+    const replied = complete("2", { ...sampleRun, successful: !sampleRun.successful })
+    const repaired = complete("1")
+
+    const latest = [
+      { folder: app, runs: [complete("2"), repaired] },
+      { folder: lib, runs: [replied] }
+    ]
+
+    expect(historyUpdate(shown, latest)).toStrictEqual({
+      kind: "runs",
+      runs: [
+        { folder: app.key, entry: repaired },
+        { folder: lib.key, entry: replied }
+      ]
+    })
+  })
+
+  it("読めない実行は、理由が変わった時に挙げる", () => {
+    const entry = invalid("1", "読み込めない")
+    const latest = [{ folder: app, runs: [complete("2"), entry] }, ...shown.slice(1)]
+
+    expect(historyUpdate(shown, latest)).toStrictEqual({ kind: "runs", runs: [{ folder: app.key, entry }] })
+  })
+
+  it.each<readonly [string, ReadonlyArray<FolderHistory>]>([
+    ["実行が増えた", [{ folder: app, runs: [complete("3"), complete("2"), invalid("1", "壊れている")] }, ...shown.slice(1)]],
+    ["実行が消えた", [{ folder: app, runs: [complete("2")] }, ...shown.slice(1)]],
+    ["実行の並びが変わった", [{ folder: app, runs: [invalid("1", "壊れている"), complete("2")] }, ...shown.slice(1)]],
+    [
+      "実行が別のフォルダに移った",
+      [
+        { folder: app, runs: [complete("2")] },
+        { folder: lib, runs: [invalid("1", "壊れている"), complete("2")] }
+      ]
+    ],
+    ["フォルダが減った", shown.slice(0, 1)],
+    [
+      "フォルダの名前が変わった",
+      [{ folder: { ...app, name: "renamed" }, runs: [complete("2"), invalid("1", "壊れている")] }, ...shown.slice(1)]
+    ]
+  ])("%s時は、一覧が変わったとみなす", (_, latest) => {
+    expect(historyUpdate(shown, latest)).toStrictEqual({ kind: "list" })
+  })
+
+  it("実行の無いフォルダを開いた時は、一覧が変わったとみなす", () => {
+    expect(historyUpdate([], [{ folder: app, runs: [] }])).toStrictEqual({ kind: "list" })
+  })
 })

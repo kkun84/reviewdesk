@@ -95,5 +95,6 @@
 - 返信と返信の取り込みが続いた時に、先に書いた返信が消えることがある不具合を直す。同じ結果ファイルへの書き込みを1つずつ行い、書く直前に読み直して合わせる([#114](https://github.com/kkun84/reviewdesk/pull/114))
 - 返信を書く時と取り込む時に、他のツールが書いた抑制(`suppressions`)と、返信の知らない項目を消してしまう不具合を直す([#114](https://github.com/kkun84/reviewdesk/pull/114))
 - レビュー時点のファイルを開いたままVS Codeを再起動するか、ウィンドウを再読み込みすると、復元されたタブがエラーになり、コードも指摘も表示されないのを直す([#123](https://github.com/kkun84/reviewdesk/pull/123))
+- 履歴の行をクリックしても概要が開かないことや、右クリックのメニューが「Invalid arguments for this command.」で失敗することがあるのを直す。結果ファイルの中身が変わっていない時は、履歴の行を作り直さない([#126](https://github.com/kkun84/reviewdesk/pull/126))
 
 [Unreleased]: https://github.com/kkun84/reviewdesk/commits/main/
