@@ -25,3 +25,28 @@ export const replyTo = (base: string, id: string, action: "comment" | "complete"
   Result.getOrThrow(addReply(base, FIRST_FINDING, { id, time: REPLY_TIME, author: { name, kind: "person" }, action, text: said })).text
 
 export const replied = replyTo(sampleSarif, "00000201-0000-4000-8000-000000000000", "comment", "sato", "直しました。")
+
+export const SECOND_FINDING = findingGuid(1)
+
+const findingIn = (file: number, startLine: number) => ({
+  criterion: 0,
+  file,
+  level: "warning" as const,
+  message: `${startLine}行目の指摘。`,
+  startLine,
+  lines: 0,
+  startColumn: undefined,
+  width: undefined,
+  fix: { description: "直す", lines: 2 }
+})
+
+export const severalSarif = renderSarif(
+  toRun({
+    kind: "diff",
+    successful: true,
+    criteria: ["naming"],
+    files: ["a.c", "b.c"],
+    statuses: ["modified", "modified"],
+    findings: [findingIn(0, 1), findingIn(0, 2), findingIn(1, 3)]
+  })
+)

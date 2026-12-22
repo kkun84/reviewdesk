@@ -1,6 +1,6 @@
 import type { TextRange } from "../../../core/run-view.ts"
 
-interface Segment {
+export interface Segment {
   readonly text: string
   readonly marked: boolean
 }

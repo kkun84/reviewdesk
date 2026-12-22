@@ -1,8 +1,9 @@
 import type { Html } from "effect/ui/html"
-import { fixDiff } from "../../../core/fix.ts"
+import { fixDiff, type Fix } from "../../../core/fix.ts"
 import { lineSpan, type Finding, type ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents } from "../../../core/run-view.ts"
 import type { Texts } from "./texts.ts"
+import { CopyTarget, ViewerMessage } from "./viewer-model.ts"
 
 const DiffLine = <M>(h: Html.H<M>, line: string, at: number) =>
   h.span
@@ -10,17 +11,8 @@ const DiffLine = <M>(h: Html.H<M>, line: string, at: number) =>
     .class(line.startsWith("+") ? "added" : "removed")
     .children(`${line}\n`)
 
-interface FixEvents<M> {
-  readonly copied: boolean
-  readonly copy: M
-}
-
-export const FixView = <M>(h: Html.H<M>, texts: Texts, run: ReviewRun, finding: Finding, events: FixEvents<M>) => {
-  const { fix } = finding
-
-  if (fix === undefined) return null
-
-  return h.section
+export const FixView = (h: Html.H<typeof ViewerMessage.Type>, fix: Fix, finding: Finding, run: ReviewRun, texts: Texts, copied: boolean) =>
+  h.section
     .class("fix")
     .attr("aria-label", texts.fix)
     .children(
@@ -31,11 +23,13 @@ export const FixView = <M>(h: Html.H<M>, texts: Texts, run: ReviewRun, finding: 
           fixDiff(artifactContents(run, finding.artifactIndex), lineSpan(finding.region), fix).map((line, at) => DiffLine(h, line, at))
         ),
       h.div.class("actions").children(
-        h.button.attrs({ type: "button" }).on("click", events.copy).children(texts.copyFix),
+        h.button
+          .attrs({ type: "button" })
+          .on("click", ViewerMessage.ClickedCopy({ target: CopyTarget.Fix({ guid: finding.guid }) }))
+          .children(texts.copyFix),
         h.span
           .class("status")
           .attr("role", "status")
-          .children(events.copied ? texts.copied : "")
+          .children(copied ? texts.copied : "")
       )
     )
-}
