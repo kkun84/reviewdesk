@@ -1,19 +1,9 @@
-import { diffArrays } from "diff"
 import * as fc from "fast-check"
 import { describe, expect, it } from "vitest"
+import { longestCommonCount } from "../layers/test/longest-common.ts"
 import { anchorIn, createAnchor } from "./anchor.ts"
 
 const SNAPSHOT = ["a", "b", "c", "d", "e"].join("\n")
-
-const keptCountByDiff = (before: ReadonlyArray<string>, after: ReadonlyArray<string>): number => {
-  let count = 0
-
-  for (const change of diffArrays([...before], [...after])) {
-    if (!change.added && !change.removed) count += change.value.length
-  }
-
-  return count
-}
 
 const matchedAfterLines = (before: ReadonlyArray<string>, after: ReadonlyArray<string>): ReadonlyArray<number> => {
   const matcher = createAnchor(before.join("\n"), after.join("\n"))
@@ -48,7 +38,7 @@ const isValidLcs = (before: ReadonlyArray<string>, after: ReadonlyArray<string>)
     count += 1
   }
 
-  return count === keptCountByDiff(before, after)
+  return count === longestCommonCount(before, after)
 }
 
 const MISSING_FILE: string | undefined = undefined
@@ -136,7 +126,7 @@ describe("anchorIn", () => {
         fc.array(linePool, { minLength: 1, maxLength: 14 }),
         (before, after) => {
           expect(isValidLcs(before, after)).toBe(true)
-          expect(matchedAfterLines(before, after)).toHaveLength(keptCountByDiff(before, after))
+          expect(matchedAfterLines(before, after)).toHaveLength(longestCommonCount(before, after))
         }
       ),
       { numRuns: 150, seed: 77 }
@@ -166,8 +156,8 @@ describe("createAnchor", () => {
     expect(matcher.anchor(6, 6)).toStrictEqual({ kind: "current", startLine: 5, endLine: 5 })
   })
 
-  it("同じ行が大きく入れ替わって探索の上限を超える時は、確定した先頭の行を残して残りを古い指摘にする", () => {
-    const lines = Array.from({ length: 600 }, (_, i) => `line_${i}`)
+  it("同じ行が大きく入れ替わって比較を打ち切る時は、確定した先頭の行を残して残りを古い指摘にする", () => {
+    const lines = Array.from({ length: 1500 }, (_, i) => `line_${i}`)
     const matcher = createAnchor(lines.join("\n"), lines.toReversed().join("\n"))
 
     expect(lines.every((_, i) => matcher.anchor(i + 1, i + 1).kind === "outdated")).toBe(true)

@@ -211,6 +211,10 @@
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/parse-run.ts:102:21 /\\{\\{|\\}\\}|\\{(\\d+)\\}/gu -> /\\{\\{|\\}\\}|\\{(\\d+)\\}/g"
   },
+  "1zxkxltn5lr": {
+    "reason": "変更前の最後まで進んだ後に両方の範囲の外を比べるのは、終点に着いた時だけで、着いた判定は1つ先に進んでも変わらず、打ち切りにも届かない",
+    "where": "src/core/line-match.ts:96:14 at < before.length -> at <= before.length"
+  },
   "1zzcatsetv0": {
     "reason": "書き換える前にparseRunLogで読めることを確かめているので、runsとresultsは必ず配列で、resultsの要素は必ずオブジェクトである",
     "where": "src/core/replies.ts:202:85 [] -> [\"Stryker was here!\"]"
@@ -430,6 +434,10 @@
   "lzc1vmd9a5": {
     "reason": "Effect.fnのspan名で、動作には効かない",
     "where": "src/services/result-file.ts:37:27 \"replace\" -> \"\""
+  },
+  "mitrjcx482": {
+    "reason": "同じ文から作った行の配列は中身が同じなので、行に分け直す手間が増えるだけで、返る行も対応も変わらない",
+    "where": "src/core/anchor.ts:37:41 current === snapshot -> false"
   },
   "n5k1ebuerk": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",

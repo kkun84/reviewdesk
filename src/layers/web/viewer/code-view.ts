@@ -136,6 +136,15 @@ const DiffLine = <M>(h: Html.H<M>, row: DiffRow, at: number, placed: ReadonlyArr
 
 export const PairCode = <M>(h: Html.H<M>, texts: Texts, run: ReviewRun, pair: DiffPair, discuss: Discuss<M>) => {
   const view = pairView(run, pair)
+  const rows = diffRows(linesOf(run, view.before.artifact), linesOf(run, view.after.artifact))
+
+  if (rows === undefined) {
+    return h.div.children(
+      h.p.class("notice skipped").children(texts.comparisonSkipped),
+      view.after.artifact === null ? null : FileCode(h, texts, run, view.after.artifact, discuss)
+    )
+  }
+
   const placed = placedOf(run, view.after.artifact)
   const flagged = flaggedLines(placed)
 
@@ -143,7 +152,7 @@ export const PairCode = <M>(h: Html.H<M>, texts: Texts, run: ReviewRun, pair: Di
     placed,
     discuss,
     columns: [texts.column.before, texts.column.after, texts.column.change, texts.column.code],
-    rows: diffRows(linesOf(run, view.before.artifact), linesOf(run, view.after.artifact)).flatMap((row, at) => [
+    rows: rows.flatMap((row, at) => [
       DiffLine(h, row, at, placed, row.after !== null && flagged.has(row.after)),
       row.after === null ? null : FindingRow(h, texts, endingOn(placed, row.after), discuss, `row-${at}`, 4)
     ])
