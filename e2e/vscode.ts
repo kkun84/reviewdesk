@@ -77,6 +77,7 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
   await writeFiles(profile, {
     "u/User/settings.json": JSON.stringify({
       "workbench.startupEditor": "none",
+      "workbench.secondarySideBar.defaultVisibility": "hidden",
       "workbench.tips.enabled": false,
       "telemetry.telemetryLevel": "off",
       "update.mode": "none",

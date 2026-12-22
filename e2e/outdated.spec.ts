@@ -63,7 +63,7 @@ test("エディタの右上の「Open Current File」で、ワークスペース
   workspace
 }) => {
   const thread = await openWithInsertedHeader(workbench, workspace)
-  await thread.getByRole("button", { name: "Collapse" }).click()
+  await thread.getByRole("button", { name: "Close", exact: true }).click()
   await workbench.activeEditorText.getByText("return tmp2;").click()
   await workbench.editorAction("Open Current File").click()
 
