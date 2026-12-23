@@ -4,7 +4,6 @@ import type { UseCaseId } from "../../core/use-cases.ts"
 export const COMMAND_USE_CASES = {
   "reviewdesk.openSettings": "settings.open",
   "reviewdesk.open": "snapshot.open",
-  "reviewdesk.openRun": "run.open",
   "reviewdesk.openFileOverview": "run.open",
   "reviewdesk.openWorkspaceFile": "workspace-file.open",
   "reviewdesk.deleteRun": "run.delete",

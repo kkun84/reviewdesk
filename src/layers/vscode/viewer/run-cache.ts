@@ -7,7 +7,7 @@ import type { FileStore, Settings } from "../../../services/ports.ts"
 import { resolveIn } from "../file-store.ts"
 import { folderLayer, folderRef, sourceOf, workspaceFolders, type FolderRef } from "../workspace.ts"
 
-export interface FolderRuns {
+interface FolderRuns {
   readonly folder: FolderRef
   readonly runs: ReadonlyArray<RunEntry>
 }
