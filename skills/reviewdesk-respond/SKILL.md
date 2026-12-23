@@ -11,7 +11,7 @@ disable-model-invocation: true
 
 ## 用語
 
-- 結果ファイル: swarm-reviewが履歴フォルダ(既定は`.review-history`)に保存した`<実行ID>.reviewdesk.sarif`
+- 結果ファイル: swarm-reviewが履歴フォルダ(既定は`.review-history`)に保存した`<実行ID>.reviewdesk.sarif`。名前を`<実行ID>.reviewdesk.json`に変えたものも同じように使える
 - ワークスペース: 結果ファイルの履歴フォルダがあるフォルダ。スクリプトはここを作業ディレクトリにして動かす
 - 書き出しスクリプト: このSKILL.mdと同じフォルダの`scripts/reviewdesk.mjs`。Node.jsで動き、依存パッケージは不要
 - 状態: 指摘ごとの`open`(オープン)、`completed`(完了としてクローズ)、`not_planned`(予定なしとしてクローズ)。GitHubのissueと同じ。`not_planned`には理由が付く
@@ -20,7 +20,7 @@ disable-model-invocation: true
 
 ### 結果ファイルを決める
 
-利用者が結果ファイルを指定したら、それを使う。指定が無ければ、ワークスペースの`.review-history`の中で最も新しい`.reviewdesk.sarif`を使い、どれを使うかを利用者に伝えてから始める。
+利用者が結果ファイルを指定したら、それを使う。指定が無ければ、ワークスペースの`.review-history`の中で最も新しい`.reviewdesk.sarif`か`.reviewdesk.json`を使い、どれを使うかを利用者に伝えてから始める。
 
 ### 指摘を読む
 

@@ -15,10 +15,11 @@ const startedAt = (entry: RunEntry): number =>
   entry.status === "complete" ? Date.parse(entry.run.startTime) : (runIdTime(entry.id)?.getTime() ?? Number.NEGATIVE_INFINITY)
 
 const newestFirst: Order.Order<RunEntry> = Order.flip(
-  Order.combine(
+  Order.combineAll([
     Order.mapInput(Order.Number, startedAt),
-    Order.mapInput(Order.String, (entry: RunEntry) => entry.id)
-  )
+    Order.mapInput(Order.String, (entry: RunEntry) => entry.id),
+    Order.mapInput(Order.String, (entry: RunEntry) => entry.file)
+  ])
 )
 
 export const sortRunEntries = (runs: ReadonlyArray<RunEntry>): ReadonlyArray<RunEntry> => Arr.sort(runs, newestFirst)

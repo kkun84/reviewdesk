@@ -40,7 +40,7 @@ export const confirmAndDeleteRun = (
 
       const deleted = yield* confirm(
         vscode.l10n.t("The review {0} could not be moved to the trash. Delete it permanently?", run.id),
-        vscode.l10n.t("You cannot undo this."),
+        vscode.l10n.t("The result file {0} is deleted. You cannot undo this.", run.file),
         vscode.l10n.t("Delete Permanently")
       )
 

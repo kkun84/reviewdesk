@@ -213,8 +213,11 @@ describe("resultId", () => {
   it.each([
     [".review-history/20261211-171300-0001.reviewdesk.sarif", "20261211-171300-0001"],
     ["pr-42.reviewdesk.sarif", "pr-42"],
+    [".review-history/20261211-171300-0001.reviewdesk.json", "20261211-171300-0001"],
     ["other/tool.sarif", "tool.sarif"],
-    [".review-history/.reviewdesk.sarif", ".reviewdesk.sarif"]
+    ["other/tool.json", "tool.json"],
+    [".review-history/.reviewdesk.sarif", ".reviewdesk.sarif"],
+    [".review-history/.reviewdesk.json", ".reviewdesk.json"]
   ])("%sから実行の識別子%sを取り出す", (path, expected) => {
     expect(resultId(path)).toBe(expected)
   })

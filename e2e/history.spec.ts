@@ -274,17 +274,25 @@ test.describe("結果ファイルを直接開く", () => {
     files: {
       "src/app/main.c": "int main() {\n  int tmp2 = 0;\n  return tmp2;\n}\n",
       "shared/pr-42.reviewdesk.sarif": sharedResult,
+      "shared/pr-43.reviewdesk.json": sharedResult,
       "other/eslint.sarif": '{\n  "version": "2.1.0",\n  "runs": []\n}\n'
     }
   })
 
-  test("通常の.sarifはJSONのまま開き、履歴フォルダの外にある.reviewdesk.sarifは概要が開いて、リンクから指摘を開いて返信できる", async ({
+  test("通常の.sarifはJSONのまま開き、履歴フォルダの外にある.reviewdesk.sarifと.reviewdesk.jsonは概要が開いて、リンクから指摘を開いて返信できる", async ({
     workbench
   }) => {
     await test.step("通常の.sarifを開いた時はそのままJSONのテキストエディタで開く", async () => {
       await workbench.openWorkspaceFile("other/eslint.sarif")
       await expect(workbench.editorTab(/^eslint\.sarif/u)).toBeVisible()
       await expect(workbench.activeEditorText).toContainText('"version": "2.1.0"')
+    })
+
+    await test.step("履歴フォルダの外にある.reviewdesk.jsonを開いてもJSONではなく概要が開く", async () => {
+      await workbench.openWorkspaceFile("shared/pr-43.reviewdesk.json")
+      await expect(workbench.editorTab(/^pr-43\.reviewdesk\.json/u)).toBeVisible()
+      await expect(workbench.overviewFrame.getByText("shared/pr-43.reviewdesk.json")).toBeVisible()
+      await expectRows(workbench.overviewFrame, [/src\/app\/main\.c 1/u])
     })
 
     await test.step("履歴フォルダの外にある.reviewdesk.sarifを開いてもJSONではなく概要が開く", async () => {
@@ -370,9 +378,9 @@ const resultOf = (files: Readonly<Record<string, string>>): string => resultEntr
 
 const resultPathOf = (files: Readonly<Record<string, string>>): string => resultEntryOf(files)[0]
 
-const putResult = async (workspace: string, id: string, content: string): Promise<void> => {
-  await writeFiles(workspace, { [`.review-history/${id}.reviewdesk.sarif.tmp`]: content })
-  await rename(join(workspace, `.review-history/${id}.reviewdesk.sarif.tmp`), join(workspace, `.review-history/${id}.reviewdesk.sarif`))
+const putResult = async (workspace: string, name: string, content: string): Promise<void> => {
+  await writeFiles(workspace, { [`.review-history/${name}.tmp`]: content })
+  await rename(join(workspace, `.review-history/${name}.tmp`), join(workspace, `.review-history/${name}`))
 }
 
 test.describe("結果ファイルの変化", () => {
@@ -386,10 +394,10 @@ test.describe("結果ファイルの変化", () => {
     await expect(view.getByText(welcome)).toBeVisible()
     await expect(view.getByRole("button", { name: /Refresh/u })).toHaveCount(0)
 
-    await putResult(workspace, "20261214-010000-0001", resultOf(folderRun))
+    await putResult(workspace, "20261214-010000-0001.reviewdesk.sarif", resultOf(folderRun))
     await expect(workbench.treeItem(view, RUN)).toHaveCount(1)
 
-    await putResult(workspace, "20261214-020000-0002", resultOf(folderRun))
+    await putResult(workspace, "20261214-020000-0002.reviewdesk.json", resultOf(folderRun))
     await expect(workbench.treeItem(view, RUN)).toHaveCount(2)
 
     await rm(join(workspace, ".review-history/20261214-010000-0001.reviewdesk.sarif"))

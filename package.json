@@ -168,6 +168,9 @@
         "selector": [
           {
             "filenamePattern": "*.reviewdesk.sarif"
+          },
+          {
+            "filenamePattern": "*.reviewdesk.json"
           }
         ],
         "priority": "default"

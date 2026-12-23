@@ -46,8 +46,9 @@
 - 「レビュー履歴」の実行の行を右クリックしたメニューからも、「エクスプローラーで表示」と「レビューを削除」を選べる([#88](https://github.com/kkun84/swarm-review/pull/88))
 - 失敗の通知のうち、詳細がログにあるものに「ログを表示」のボタンを付ける([#89](https://github.com/kkun84/swarm-review/pull/89))
 - 観点フォルダ(`originalUriBaseIds.CRITERIA`)の無い結果ファイルも開き、指摘の表示、絞り込み、返信、表の書き出しをする。観点を開くボタンと、観点ごとに終えたかの表示は出さない。観点の短い説明が無ければ、観点のIDで示す([#114](https://github.com/kkun84/reviewdesk/pull/114))
-- HTMLのビューアで、結果ファイルを選ぶかページにドロップして開き、表示中のレビュー結果を結果ファイルとしてダウンロードする。ファイルから開いた時は元のファイル名で、`.reviewdesk.sarif`で終わらない名前はそう終わる名前に整えてダウンロードする([#115](https://github.com/kkun84/reviewdesk/pull/115))
+- HTMLのビューアで、結果ファイルを選ぶかページにドロップして開き、表示中のレビュー結果を結果ファイルとしてダウンロードする。ファイルから開いた時は元のファイル名で、`.reviewdesk.sarif`でも`.reviewdesk.json`でも終わらない名前は`.reviewdesk.sarif`で終わる名前に整えてダウンロードする([#115](https://github.com/kkun84/reviewdesk/pull/115))
 - HTMLのビューアで、同じ実行の別の結果ファイルを選んで、その返信を表示中のレビュー結果に取り込む([#115](https://github.com/kkun84/reviewdesk/pull/115))
+- 名前が`.reviewdesk.json`で終わる結果ファイルも、`.reviewdesk.sarif`と同じように、「レビュー履歴」に並べ、レビューの概要を開き、返信する。中身の形は同じで、レビューの結果は今までどおり`.reviewdesk.sarif`に保存する([#134](https://github.com/kkun84/reviewdesk/pull/134))
 
 ### Changed
 
