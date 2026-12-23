@@ -622,6 +622,36 @@ const PATCH_TEXTS: ContractCase = {
   ]
 }
 
+const UNDER_FILE = "rc/plain.md/deep"
+
+const UNDER_FILES: ContractCase = {
+  name: "途中がファイルのパス",
+  files: {
+    ...DIFF_FILES,
+    "rc/plain.md": "本文だけ\n",
+    "f.json": findings(),
+    "criterion.json": ruled({ file: UNDER_FILE }),
+    "absolute.json": ruled({ file: `${ROOT}/${UNDER_FILE}` }),
+    "changes.json": changes({ folder: "before" }, { folder: "after" }, [{ status: "modified", before: "main.c/deep", after: "main.c" }]),
+    "folders.json": changes({ folder: "before" }, { folder: "after" })
+  },
+  steps: [
+    [1, "validate", "--target", UNDER_FILE],
+    [1, "validate", "--target", `${UNDER_FILE}/er`],
+    [1, "validate", "--findings", UNDER_FILE],
+    [1, "validate", "--findings", `${ROOT}/${UNDER_FILE}/er`],
+    [1, "validate", "--findings", "criterion.json"],
+    [1, "validate", "--findings", "absolute.json"],
+    [1, "validate", "--unfinished-criterion", UNDER_FILE],
+    [1, "validate", "--diff", UNDER_FILE, "--changes", "folders.json"],
+    [1, "validate", ...diffArgs(UNDER_FILE)],
+    [1, "validate", ...diffArgs("changes.json")],
+    [1, "save", "--target", "rc", "--findings", "f.json", "--history", UNDER_FILE],
+    [1, "findings", "--result", UNDER_FILE],
+    [1, "reply", "--result", UNDER_FILE, "--finding", "g", "--author", "a", "--message", "m"]
+  ]
+}
+
 export const CASES: ReadonlyArray<ContractCase> = [
   ARGUMENTS,
   TARGETS,
@@ -632,5 +662,6 @@ export const CASES: ReadonlyArray<ContractCase> = [
   JSON_TEXTS,
   DIFFS,
   CHANGE_LISTS,
-  PATCH_TEXTS
+  PATCH_TEXTS,
+  UNDER_FILES
 ]

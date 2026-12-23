@@ -2532,6 +2532,8 @@ class Store {
         try {
             $attributes = [IO.File]::GetAttributes($full)
         } catch [IO.FileNotFoundException], [IO.DirectoryNotFoundException] {
+            # Windowsのほかでは、Node.jsと同じく、途中がファイルのパスを、無いパスと区別して誤りにする。
+            if (-not [Store]::IsWindows -and [IO.File]::Exists([IO.Path]::GetDirectoryName($full))) { throw [IO.IOException]::new('途中がフォルダではないパスです') }
             return $null
         }
         if (-not ($attributes -band [IO.FileAttributes]::ReparsePoint)) { return $null }
@@ -2644,19 +2646,21 @@ class Store {
     }
 
     # .NETのExistsは、リンクの先が無くても、リンクがあれば真を返す。リンクなら、たどった先に同じ種類の物があるかを見る。
+    # 途中がファイルのパスと、権限が無くて調べられないパスにも偽を返す。Windowsのほかでは、Node.jsと同じく、無いパスと区別して誤りにする。
     [bool] Exists([string]$path, [bool]$anywhere) {
         if (-not $this.Allows($path, $anywhere) -or -not [Store]::IsExactName($path)) { return $false }
         $full = $this.Absolute($path)
         $isDirectory = [IO.Directory]::Exists($full)
-        if (-not $isDirectory -and -not [IO.File]::Exists($full)) { return $false }
+        $isFound = $isDirectory -or [IO.File]::Exists($full)
+        if (-not $isFound -and [Store]::IsWindows) { return $false }
         try {
-            if ($null -eq [Store]::LinkTarget($full)) { return $true }
+            if ($isFound -and $null -eq [Store]::LinkTarget($full)) { return $true }
             $real = $this.RealPath($full, 0)
         } catch {
             $null = $this.Reader.Stop([AccessFailed]::new($path, [Store]::Detail($_)))
             return $false
         }
-        if ($isDirectory) { return [IO.Directory]::Exists($real) } else { return [IO.File]::Exists($real) }
+        if ($isDirectory) { return [IO.Directory]::Exists($real) } else { return $isFound -and [IO.File]::Exists($real) }
     }
 
     [object] ReadBytes([string]$path, [bool]$anywhere) {
@@ -2715,6 +2719,8 @@ class ResultLock {
     static [int]$DeniedAttempts = 20
     static [string]$TimedOut = '他のプロセスの返信が終わるのを待ちましたが、順番が来ませんでした。少し待ってから、もう一度実行してください'
     static [int]$SharingViolation = 0x80070020
+    # 他のプロセスがflockを取っている時のerrno。.NETは、LinuxとmacOSの誤りのHResultにerrnoを入れる。
+    static [int[]]$WouldBlock = @(11, 35)
     [string]$Path
     [IO.FileStream]$Stream
 
@@ -2755,7 +2761,7 @@ class ResultLock {
     [bool] IsHeld([Exception]$problem) {
         if ([Store]::IsWindows) { return $problem.HResult -eq [ResultLock]::SharingViolation }
         if ($problem -is [IO.FileNotFoundException]) { return [IO.Directory]::Exists([IO.Path]::GetDirectoryName($this.Path)) }
-        return $problem.GetType() -eq [IO.IOException]
+        return [ResultLock]::WouldBlock -contains $problem.HResult
     }
 
     # 他のプロセスが開けないように開く。Windowsでは閉じると消える。ほかのOSの.NETはflockを取る。

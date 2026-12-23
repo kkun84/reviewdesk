@@ -322,7 +322,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 - WindowsのほかのOSでは`flock`を使う。Node.jsには`flock`のAPIが無いので、Linuxでは`flock`コマンドに開いたファイルを渡し、macOSとBSDでは`O_EXLOCK`で開く。.NETの`FileShare.None`は、LinuxとmacOSでは`flock`を取る
 - `flock`の持ち主は、ファイルを消してから排他を外す。消えたファイルを待っていたプロセスは、取った後に、今のパスにあるファイルと同じかを確かめ、違えば開き直す。WSLから見たWindowsのドライブ(`/mnt/c`)では、消す瞬間と重なると、フォルダがあってもファイルが無いという誤り(`ENOENT`)が一時的に返るので、これも待つ
 - 30秒待っても順番が来なければ、何も書かずに失敗する。`flock`コマンドの無いLinuxのNode.jsでも、何も書かずに失敗する。`flock`コマンドの有無は、排他のファイルを作る前に確かめ、無いことを誤りの文に書く
-- Node.jsとPythonの実装は、排他を取る操作が誤りを返せば、何も書かずに失敗する。LinuxとmacOSのPowerShellの実装は、`flock`に対応しないファイルシステムと、環境変数`DOTNET_SYSTEM_IO_DISABLEFILELOCKING`を設定した時に、.NETが誤りを返さず、排他の無いまま書く可能性がある。どの実装も、`flock`に対応しないファイルシステムでは確かめていない。PowerShellの実装の排他は、Windows PowerShell 5.1でだけ確かめた
+- Node.jsとPythonの実装は、排他を取る操作が誤りを返せば、何も書かずに失敗する。LinuxとmacOSのPowerShellの実装は、`flock`に対応しないファイルシステムと、環境変数`DOTNET_SYSTEM_IO_DISABLEFILELOCKING`を設定した時に、.NETが誤りを返さず、排他の無いまま書く可能性がある。どの実装も、`flock`に対応しないファイルシステムでは確かめていない。PowerShellの実装の排他は、Windows PowerShell 5.1と、LinuxのPowerShell 7.6で確かめ、macOSでは確かめていない
 - 拡張機能の返信と取り込みは、この排他に加わらない。拡張機能がファイルに使う`vscode.workspace.fs`には、排他も、他に無い時だけ作る操作も無いためである。拡張機能と書き出しスクリプトが、互いの読み直しと置き換えの間に書いた返信は、失う可能性が残る
 
 `scripts/runtimes-reply-lock.test.ts`が、実装ごとと、実装を混ぜた組で、別々のプロセスから同時に返信して全て残ること、同じ結果ファイルを別の名前で指しても全て残って名前が変わらないこと、排他を取っている間に強制終了しても次の返信を書けること、順番が来なければ何も書かないことを確かめる。読み直しと置き換えの間が短い実装でも重なるように、大きな結果ファイルを使う。
