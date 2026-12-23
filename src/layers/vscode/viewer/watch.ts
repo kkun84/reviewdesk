@@ -1,6 +1,6 @@
 import * as vscode from "vscode"
 import { baseName } from "../../../core/paths.ts"
-import { RESULT_EXTENSION } from "../../../core/review-run.ts"
+import { RESULT_EXTENSIONS } from "../../../core/review-run.ts"
 import { historyFolderOf } from "../settings.ts"
 import { workspaceFolders } from "../workspace.ts"
 
@@ -14,8 +14,9 @@ const watchEvents = (pattern: vscode.GlobPattern, onChange: (uri: vscode.Uri) =>
 
 const watchFolder = (folder: vscode.WorkspaceFolder, onChange: (uri: vscode.Uri) => void): vscode.Disposable => {
   const history = historyFolderOf(folder)
+  const watched = [history, ...RESULT_EXTENSIONS.map((extension) => `${history}/*${extension}`)]
 
-  return watchEvents(new vscode.RelativePattern(folder, `{${history},${history}/*${RESULT_EXTENSION}}`), onChange)
+  return watchEvents(new vscode.RelativePattern(folder, `{${watched.join(",")}}`), onChange)
 }
 
 interface DebouncedUris {

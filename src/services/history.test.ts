@@ -11,6 +11,8 @@ const failureOf = <A, E>(exit: Exit.Exit<A, E>): E | undefined =>
 
 const RUN = ".review-history/20261210-090000-0001.reviewdesk.sarif"
 
+const JSON_RUN = ".review-history/20261210-090000-0001.reviewdesk.json"
+
 const files = {
   [RUN]: renderSarif(sampleRun),
   ".review-history/20261211-090000-0002.reviewdesk.sarif.tmp": "{",
@@ -23,6 +25,7 @@ const files = {
   }),
   ".review-history/20261206-090000-0006.reviewdesk.sarif/x.reviewdesk.sarif": renderSarif(sampleRun),
   ".review-history/20261205-090000-0007.sarif": renderSarif(sampleRun),
+  ".review-history/20261204-090000-0008.json": renderSarif(sampleRun),
   ".review-history/stray.txt": "not a run",
   "other/20261201-000000-0009.reviewdesk.sarif": renderSarif(sampleRun),
   "secret.txt": "outside"
@@ -105,6 +108,28 @@ describe("listRuns", () => {
   )
 })
 
+describe("listRunsの.reviewdesk.json", () => {
+  it.effect("履歴フォルダの直下の.reviewdesk.jsonも.reviewdesk.sarifと一緒に並べ、名前だけが同じ2つも両方挙げる", () =>
+    Effect.gen(function* () {
+      expect((yield* listRuns()).map((run) => [run.id, run.file, run.status])).toStrictEqual([
+        ["20261210-090000-0001", JSON_RUN, "complete"],
+        ["20261209-090000-0002", ".review-history/20261209-090000-0002.reviewdesk.sarif", "invalid"],
+        ["20261209-090000-0002", ".review-history/20261209-090000-0002.reviewdesk.json", "invalid"]
+      ])
+    }).pipe(
+      Effect.provide(
+        testLayer({
+          files: {
+            [JSON_RUN]: renderSarif(sampleRun),
+            ".review-history/20261209-090000-0002.reviewdesk.json": "{",
+            ".review-history/20261209-090000-0002.reviewdesk.sarif": "{"
+          }
+        })
+      )
+    )
+  )
+})
+
 describe("deleteRun", () => {
   it.effect("結果ファイルをごみ箱に移す", () =>
     Effect.gen(function* () {
@@ -114,6 +139,15 @@ describe("deleteRun", () => {
       expect(state.files.size).toBe(Object.keys(files).length - 1)
       expect(state.trashed).toStrictEqual([RUN])
     }).pipe(Effect.provide(testLayer({ files })))
+  )
+
+  it.effect(".reviewdesk.jsonの結果ファイルだけをごみ箱に移し、名前だけが同じ.reviewdesk.sarifは残す", () =>
+    Effect.gen(function* () {
+      yield* deleteRun(JSON_RUN, { trash: true })
+      const state = yield* (yield* TestFiles).state
+      expect([...state.files.keys()]).toStrictEqual([RUN])
+      expect(state.trashed).toStrictEqual([JSON_RUN])
+    }).pipe(Effect.provide(testLayer({ files: { [RUN]: renderSarif(sampleRun), [JSON_RUN]: renderSarif(sampleRun) } })))
   )
 
   it.effect("ごみ箱を使えなければ失敗し、完全に削除する指定なら消す", () =>
@@ -134,6 +168,7 @@ describe("deleteRun", () => {
         ".review-history",
         ".review-history/stray.txt",
         ".review-history/20261205-090000-0007.sarif",
+        ".review-history/20261204-090000-0008.json",
         "other/20261201-000000-0009.reviewdesk.sarif"
       ]) {
         expect(failureOf(yield* Effect.exit(deleteRun(file, { trash: false })))).toBeInstanceOf(NotARun)
@@ -162,6 +197,8 @@ describe("checkRun", () => {
     "other/20261201-000000-0009.reviewdesk.sarif",
     ".review-history/20261211-090000-0002.reviewdesk.sarif.tmp",
     ".review-history/.reviewdesk.sarif",
+    ".review-history/.reviewdesk.json",
+    ".review-history/20261204-090000-0008.json",
     ".review-history/20261206-090000-0006.reviewdesk.sarif/x.reviewdesk.sarif"
   ])("履歴フォルダの直下の結果でないもの(%s)は通さない", (file) =>
     Effect.gen(function* () {

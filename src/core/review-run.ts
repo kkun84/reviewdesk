@@ -6,16 +6,22 @@ import { baseName, folderUri, isSafeRelativePath, pathToUri } from "./paths.ts"
 
 export const RESULT_EXTENSION = ".reviewdesk.sarif"
 
+export const RESULT_EXTENSIONS: ReadonlyArray<string> = [RESULT_EXTENSION, ".reviewdesk.json"]
+
 export const FORMAT_VERSION = 2
 
 export const resultFile = (historyFolder: string, runId: string): string => `${historyFolder}/${runId}${RESULT_EXTENSION}`
 
-export const isResultFile = (name: string): boolean => name.length > RESULT_EXTENSION.length && name.endsWith(RESULT_EXTENSION)
+const resultExtension = (name: string): string | undefined =>
+  RESULT_EXTENSIONS.find((extension) => name.length > extension.length && name.endsWith(extension))
+
+export const isResultFile = (name: string): boolean => resultExtension(name) !== undefined
 
 export const resultId = (path: string): string => {
   const name = baseName(path)
+  const extension = resultExtension(name)
 
-  return isResultFile(name) ? name.slice(0, -RESULT_EXTENSION.length) : name
+  return extension === undefined ? name : name.slice(0, -extension.length)
 }
 
 export type ReviewKind = "paths" | "diff"

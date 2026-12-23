@@ -177,27 +177,30 @@ describe("Viewerで開けないファイルから今の表示を守る", () => {
 })
 
 describe("Viewerでダウンロードする結果ファイルの名前", () => {
-  it.effect("Reviewdeskの結果の名前でないファイルを開いた時は、名前を.reviewdesk.sarifで終わる名前に整えてダウンロードする", () =>
-    Effect.gen(function* () {
-      const cases = [
-        ["run1.sarif", "run1.reviewdesk.sarif"],
-        ["run1.JSON", "run1.reviewdesk.sarif"],
-        ["run1.reviewdesk.json", "run1.reviewdesk.sarif"],
-        ["run1.txt", "run1.txt.reviewdesk.sarif"],
-        [".sarif", DEFAULT_NAME],
-        [CHOSEN_NAME, CHOSEN_NAME]
-      ] as const
+  it.effect(
+    "Reviewdeskの結果の名前でないファイルを開いた時は、名前を.reviewdesk.sarifで終わる名前に整え、結果の名前ならそのままダウンロードする",
+    () =>
+      Effect.gen(function* () {
+        const cases = [
+          ["run1.sarif", "run1.reviewdesk.sarif"],
+          ["run1.JSON", "run1.reviewdesk.sarif"],
+          ["run1.reviewdesk.JSON", "run1.reviewdesk.sarif"],
+          ["run1.reviewdesk.json", "run1.reviewdesk.json"],
+          ["run1.txt", "run1.txt.reviewdesk.sarif"],
+          [".sarif", DEFAULT_NAME],
+          [CHOSEN_NAME, CHOSEN_NAME]
+        ] as const
 
-      for (const [chosen, downloaded] of cases) {
-        const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+        for (const [chosen, downloaded] of cases) {
+          const s = yield* HtmlScene.make(Viewer, { language: "ja" })
 
-        s.change(chooseFile, { files: [pickedFile] })
-          .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: chosen, text: CHOSEN_TEXT, purpose: "open" }))
-          .resolve(HtmlCommand.Focus, focused)
-          .click(downloadButton)
-          .expectExact(DownloadResult.make({ text: CHOSEN_TEXT, name: downloaded }))
-          .resolve(DownloadResult, Component.noop)
-      }
-    })
+          s.change(chooseFile, { files: [pickedFile] })
+            .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: chosen, text: CHOSEN_TEXT, purpose: "open" }))
+            .resolve(HtmlCommand.Focus, focused)
+            .click(downloadButton)
+            .expectExact(DownloadResult.make({ text: CHOSEN_TEXT, name: downloaded }))
+            .resolve(DownloadResult, Component.noop)
+        }
+      })
   )
 })
