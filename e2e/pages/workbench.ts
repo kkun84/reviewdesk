@@ -147,7 +147,7 @@ export class Workbench {
   }
 
   async rewriteReply(thread: Locator, text: string): Promise<void> {
-    await thread.locator(".review-thread-reply-button").click()
+    await thread.locator(".review-thread-reply-button").dispatchEvent("click")
     await this.window.keyboard.press("ControlOrMeta+A")
     await this.window.keyboard.type(text)
   }
