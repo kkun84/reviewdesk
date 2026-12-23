@@ -76,12 +76,6 @@ export const REQUIREMENTS = [
     verifications: [purpose]
   },
   {
-    id: "NEED-REVIEW-BOARD",
-    category: "need",
-    statement: "SVNとReview Boardを使う人も、プルリクエストと同じ形で指摘を受け取りたい",
-    verifications: [purpose]
-  },
-  {
     id: "NEED-NO-LANGUAGE-MODEL-API",
     category: "need",
     statement: "拡張機能はLanguage Model APIを使わず、特定のモデルやエージェント製品に依存したくない",
@@ -123,17 +117,6 @@ export const REQUIREMENTS = [
         kind: "unverified",
         reason: "action.ymlをActionsで動かして投稿まで確かめるテストは無い。ステップ名とユースケースの対応だけを確かめている"
       }
-    ]
-  },
-  {
-    id: "FUNC-POST-REVIEW-BOARD",
-    category: "functional",
-    statement: "差分のレビューの指摘を、Review Boardのレビュー依頼に、全件か1件も付けないかのどちらかで投稿する",
-    useCases: ["review.post-review-board"],
-    verifications: [
-      { kind: "test", file: "src/services/review-board-contract.test.ts" },
-      { kind: "test", file: "src/services/review-board.test.ts" },
-      { kind: "test", file: "src/layers/node/cli-review-board.test.ts" }
     ]
   },
   {
@@ -237,10 +220,9 @@ export const REQUIREMENTS = [
   {
     id: "NFR-SEC-NETWORK",
     category: "non-functional",
-    statement: "拡張機能は外と通信しない。通信するのは書き出しスクリプトのreview-boardだけで、HTTPは1か所にまとめる",
+    statement: "拡張機能も書き出しスクリプトも、外と通信しない",
     verifications: [
       { kind: "lint", source: "architecture", rule: "ARCH-NETWORK-001" },
-      { kind: "lint", source: "architecture", rule: "ARCH-NETWORK-002" },
       { kind: "lint", source: "oxlint", rule: "no-restricted-globals" }
     ]
   },

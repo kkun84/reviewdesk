@@ -6,8 +6,6 @@ export const CLI_OPTIONS = {
   criteria: { type: "string" },
   history: { type: "string", default: DEFAULT_HISTORY_FOLDER },
   partial: { type: "boolean", default: false },
-  server: { type: "string" },
-  "review-request": { type: "string" },
   finding: { type: "string" },
   author: { type: "string" },
   agent: { type: "boolean", default: false },

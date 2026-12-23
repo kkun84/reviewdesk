@@ -22,7 +22,6 @@
 - 履歴フォルダを設定`swarmReview.historyFolder`で変える([9512cb7](https://github.com/kkun84/swarm-review/commit/9512cb7))
 - レビュー結果を貼り付けてブラウザで見る、1つのHTMLのビューア(`dist/swarm-review-viewer.html`)を作る。名前を入力すると、指摘に返信し、状態を変えられる。終わったら「レビュー結果をコピー」で持ち帰る。「表をコピー」で指摘と対応の一覧をタブ区切りでコピーし、Excelに貼る([#45](https://github.com/kkun84/swarm-review/pull/45)、[#46](https://github.com/kkun84/swarm-review/pull/46)、[#56](https://github.com/kkun84/swarm-review/pull/56)、[#58](https://github.com/kkun84/swarm-review/pull/58))
 - GitHubのプルリクエストをGitHub Actionsでレビューし、変更された行にレビューコメントを付けるアクション(`action.yml`)([#40](https://github.com/kkun84/swarm-review/pull/40))
-- Review Boardのレビュー依頼に、差分のレビューの指摘をレビューコメントとして投稿する([#41](https://github.com/kkun84/swarm-review/pull/41))
 - 書き出しスクリプトの`findings`で結果ファイルの指摘を読み、`reply`で指摘に返信する。状態の名前はGitHubのissueに合わせ、完了としてクローズ(`completed`)、予定なしとしてクローズ(`not_planned`、理由が要る)、再オープン(`open`)をする([#50](https://github.com/kkun84/swarm-review/pull/50)、[#51](https://github.com/kkun84/swarm-review/pull/51)、[#57](https://github.com/kkun84/swarm-review/pull/57))
 - 書き出しスクリプトの`table`で、指摘と対応の一覧を、Excelでそのまま開けるBOM付きのCSVに書き出す([#54](https://github.com/kkun84/swarm-review/pull/54))
 - VS Codeの指摘のコメントから返信する。返信欄の下の「完了としてクローズ」「予定なしとしてクローズ」(理由を書く)でクローズし、見出しの「再オープン」で戻す。履歴の実行の行に、対応を求める指摘の数を出す。結果ファイルをコピーし、他の人が返信した結果をクリップボードから取り込む([#52](https://github.com/kkun84/swarm-review/pull/52)、[#57](https://github.com/kkun84/swarm-review/pull/57)、[#62](https://github.com/kkun84/swarm-review/pull/62))
@@ -73,7 +72,7 @@
 - **Breaking:** エージェントの返信では指摘を予定なしとしてクローズできないようにし、そのような返信のある結果ファイルは開かない。書き出しスクリプトの`reply`は、エージェントの`--state not_planned`と、今の状態から移れない状態への変更(完了した指摘をもう一度完了にするなど)を、理由と終了コード1で断る([#105](https://github.com/kkun84/swarm-review/pull/105))
 - **Breaking:** 書き出しスクリプトの`reply`の出力の`reply`と、`findings`の出力の`replies`を、結果ファイルと同じ返信の形(`timeUtc`、`author`、`message.text`、`state`)にする([#105](https://github.com/kkun84/swarm-review/pull/105))
 - 画面の文言を、「現在のファイルを開く」「修正案を適用」「要対応の指摘」「指摘があるファイル」のように、自然な日本語に直す。返信欄とレビュー中断の案内、スクリプトのエラーメッセージも、言い回しと表記(ブラウザ、エディタ、ビューア)を揃える([#107](https://github.com/kkun84/swarm-review/pull/107))
-- 返信欄の案内、クリップボードを読み込めなかった時の知らせ、Review Boardに投稿できない時のエラーなどの言い回しを、自然な日本語に直す([#111](https://github.com/kkun84/swarm-review/pull/111))
+- 返信欄の案内、クリップボードを読み込めなかった時の知らせなどの言い回しを、自然な日本語に直す([#111](https://github.com/kkun84/swarm-review/pull/111))
 - **Breaking:** 結果ファイルの形を版2にする。結果ファイルに形の版(`properties.reviewRun.formatVersion`)と実行のID(`automationDetails.guid`)を、返信にID(`id`)を書く。前の形の結果ファイルと、読めない版の結果ファイルは開かず、書き換えない([#114](https://github.com/kkun84/reviewdesk/pull/114))
 - **Breaking:** 指摘の位置がレビュー時点のファイルの外にあると、`finish`が誤りとして挙げ、そのような結果ファイルは開かない。前はファイルの先頭行に「位置がファイルの外」と添えて出した([#114](https://github.com/kkun84/reviewdesk/pull/114))
 - Reviewdeskの形に合わない修正案は、実行全体を開かないのではなく、修正案の無い指摘として出し、返信しても結果ファイルから消さない([#114](https://github.com/kkun84/reviewdesk/pull/114))
@@ -86,7 +85,7 @@
 ### Fixed
 
 - VS Codeで指摘に返信するか状態を変えるか、返信を取り込むと、結果ファイルを開いているタブが閉じ、エクスプローラーから結果ファイルが一度消えるのを直す([#94](https://github.com/kkun84/swarm-review/pull/94))
-- 指摘の終わりの行(`endLine`)がとても大きい時に、書き出しスクリプトの`check`、`finish`、`review-board`が長く止まるか、誤りの場所を示さずに失敗するのを直す。Review Boardの差分に無い行は、`5〜6行目`のように範囲で挙げる([#79](https://github.com/kkun84/swarm-review/pull/79))
+- 指摘の終わりの行(`endLine`)がとても大きい時に、書き出しスクリプトの`check`と`finish`が長く止まるか、誤りの場所を示さずに失敗するのを直す([#79](https://github.com/kkun84/swarm-review/pull/79))
 - HTMLのビューアの暗い配色で、選んだファイルの名前、エラーの文、指摘の状態が背景に近い色で読みにくいのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアで、対象の名前が長いか幅が狭くて上の帯が2行になる時に、ファイルの一覧の上が帯の下に隠れるのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアで、ファイルを切り替えても、前のファイルをスクロールした位置のままになるのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))

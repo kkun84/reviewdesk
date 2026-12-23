@@ -62,7 +62,7 @@ node <このスキルのフォルダ>/scripts/reviewdesk.mjs begin --criteria re
 - `diffFile`: 差分のレビューで、GitかSVNで作った差分を書くファイル
 - `changesFile`: 差分のレビューで、比べる2つの状態と変更の一覧を書くファイル
 
-`ok`が`false`なら、`error`の文に従って直し、実行し直す。終了コードは、成功が0、レビューの準備や指摘ファイルやReview Boardへの投稿の誤りが1、引数の誤りが2である。どの場合も、出力はJSONである。
+`ok`が`false`なら、`error`の文に従って直し、実行し直す。終了コードは、成功が0、レビューの準備や指摘ファイルの誤りが1、引数の誤りが2である。どの場合も、出力はJSONである。
 
 ### 差分のレビューでは、比べる状態と差分と変更の一覧を用意する
 
@@ -213,23 +213,3 @@ node <このスキルのフォルダ>/scripts/reviewdesk.mjs finish <workDirecto
 ### 利用者に報告する
 
 結果ファイル、観点の数、指摘の件数を報告する。指摘の中身は、Reviewdeskの「レビュー履歴」ビューで読み取り専用で見られると伝える。指摘を1件ずつ書き並べない。
-
-### Review Boardに投稿する
-
-利用者が差分のレビュー結果をReview Boardのレビュー依頼に投稿するよう頼んだ時だけ、書き出しスクリプトの`review-board`を実行する。Review BoardのURLとレビュー依頼の番号が依頼から決まらない時は、利用者に尋ねる。
-
-```sh
-node <このスキルのフォルダ>/scripts/reviewdesk.mjs review-board --server https://rb.example.com --review-request 42 .review-history/<実行ID>.reviewdesk.sarif
-```
-
-- ワークスペースの最上位のフォルダを作業ディレクトリにして、`finish`が出力した`resultFile`を渡す
-- APIトークンは環境変数`REVIEWBOARD_API_TOKEN`から読む。トークンをチャットで尋ねたり、コマンドに書いたりしない。設定が無いと言われたら、利用者に環境変数を設定してもらう
-- 成功すると、出力の`url`のレビュー依頼のページと、`comments`の付けたコメントの数を、利用者に報告する
-- `ok`が`false`なら、`error`の文を利用者に伝える。レビュー依頼の差分がレビューした差分と違う時は、レビューした差分でレビュー依頼を作り直してもらう。結果ファイルの指摘を書き換えて投稿し直さない
-
-`review-board`の出力は、`ok`が`true`なら次の値を持つ。
-
-- `reviewRequest`: レビュー依頼の番号
-- `diffRevision`: コメントを付けた差分のリビジョン
-- `comments`: 付けたコメントの数
-- `url`: レビュー依頼のページ

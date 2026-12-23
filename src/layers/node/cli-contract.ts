@@ -85,14 +85,6 @@ const Reply = Schema.Struct({
   reply: ReplyOutput
 })
 
-const ReviewBoard = Schema.Struct({
-  ok: Schema.Literal(true),
-  reviewRequest: Schema.Finite,
-  diffRevision: Schema.Finite,
-  comments: Schema.Finite,
-  url: Schema.String
-})
-
 export const FailureOutput = Schema.Struct({ ok: Schema.Literal(false), error: Schema.String })
 
 export const SUCCESS_OUTPUTS = {
@@ -101,8 +93,7 @@ export const SUCCESS_OUTPUTS = {
   finish: Finish,
   findings: Findings,
   table: Table,
-  reply: Reply,
-  "review-board": ReviewBoard
+  reply: Reply
 } as const satisfies Readonly<Record<CliCommand, Schema.Top>>
 
 export const SUCCESS_KEYS = {
@@ -111,8 +102,7 @@ export const SUCCESS_KEYS = {
   finish: Object.keys(Finish.fields),
   findings: Object.keys(Findings.fields),
   table: Object.keys(Table.fields),
-  reply: Object.keys(Reply.fields),
-  "review-board": Object.keys(ReviewBoard.fields)
+  reply: Object.keys(Reply.fields)
 } as const satisfies Readonly<Record<CliCommand, ReadonlyArray<string>>>
 
 export const NESTED_KEYS = {
