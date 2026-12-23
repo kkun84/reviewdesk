@@ -4,20 +4,20 @@ Reviewdeskのスキルは、レビューの実行1回分を、履歴ルートの
 
 結果ファイルの形は、SARIF 2.1.0の部分集合である(Reviewdeskプロファイル)。この文書は、Reviewdeskプロファイルの決まりを定める。関わる取り決めは次の3つで、この文書が定めるのは2つ目である。
 
-| 取り決め | 定めるもの                                                                    | 置き場                                                                          |
-| -------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------- |
-| 契約A    | スキルのレビュー担当が書く指摘ファイル(`findings/<観点>.jsonl`)と変更の一覧   | `skills/swarm-review/SKILL.md`                                                  |
-| 契約B    | 結果ファイル(Reviewdeskプロファイル)                                          | この文書                                                                        |
-| 契約C    | SARIF 2.1.0そのもの。MicrosoftのSARIF Viewerやreviewdogなど、他のツールが読む | [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html) |
+| 取り決め | 定めるもの                                                                    | 置き場                                                                                |
+| -------- | ----------------------------------------------------------------------------- | ------------------------------------------------------------------------------------- |
+| 契約A    | スキルのレビュー担当が書く指摘ファイルと変更の一覧(どちらも`.json`)           | `skills/reviewdesk-record/schemas/`のJSON Schemaと`skills/reviewdesk-record/SKILL.md` |
+| 契約B    | 結果ファイル(Reviewdeskプロファイル)                                          | この文書                                                                              |
+| 契約C    | SARIF 2.1.0そのもの。MicrosoftのSARIF Viewerやreviewdogなど、他のツールが読む | [SARIF 2.1.0](https://docs.oasis-open.org/sarif/sarif/v2.1.0/sarif-v2.1.0.html)       |
 
 結果ファイルは、契約Cのツールがそのまま読める。逆に、契約Cを満たすだけのSARIFのファイルは、この文書の決まりを満たさない限りReviewdeskでは開かない。
 
-書き出しは`src/core/review-run.ts`、読み込みは`src/core/parse-run.ts`にある。読み手は、この文書の決まりを満たすファイルだけを読む。
+書き出しは`src/core/review-run.ts`、読み込みは`src/core/parse-run.ts`にある。スキルに同梱するPythonとPowerShellの書き出しスクリプト(`scripts/runtimes`)も、同じ形を読み書きする。読み手は、この文書の決まりを満たすファイルだけを読む。
 
 情報はSARIFの標準の項目に置く。標準に置き場の無いものだけを、独自の項目`properties.reviewRun`に置く。独自の項目は次の4つである。
 
-- `properties.reviewRun.formatVersion`(SARIFのログの最上位): 結果ファイルの形式のバージョン。現在のバージョンは`2`。読み手は、自分が対応していないバージョンの結果ファイルを開かず、書き換えもしない
-- `runs[0].properties.reviewRun.baseRevision`: 差分のレビューで比べた変更前のリビジョン。SARIFの`versionControlProvenance`はレビューしたファイルのリビジョンを書く項目で、比べた先のリビジョンを書く項目が無い。形は`versionControlProvenance`の要素(versionControlDetails)から`mappedTo`を除いたもの
+- `properties.reviewRun.formatVersion`(SARIFのログの最上位): 結果ファイルの形式のバージョン。現在のバージョンは`3`。読み手は、自分が対応していないバージョンの結果ファイルを開かず、書き換えもしない
+- `runs[0].properties.reviewRun.baseRevision`: 差分のレビューで、変更前がリビジョンの時の、そのリビジョン。SARIFの`versionControlProvenance`はレビューしたファイルのリビジョンを書く項目で、比べた先のリビジョンを書く項目が無い。形は`versionControlProvenance`の要素(versionControlDetails)から`mappedTo`を除いたもの
 - `artifacts[].properties.reviewRun.previous`: 差分のレビューで、変更後のファイルと組になる変更前のファイル。SARIFの`roles`は`renamed`を表せるが、元のファイルを指す項目が無い
 - `results[].properties.reviewRun.replies`: 指摘への返信と状態の変更の記録。SARIFには、指摘への返信や、誰がいつ対応したかを並べる項目が無い
 
@@ -53,12 +53,15 @@ Reviewdeskのスキルは、レビューの実行1回分を、履歴ルートの
 - `uri`は相対参照で、区切りは`/`。区切りの間の各部分をパーセントエンコードする(`a b.c`は`a%20b.c`、`日本語`は`%E6%97%A5%E6%9C%AC%E8%AA%9E`)
 - ワークスペースそのものは`./`と書く
 - `%SRCROOT%`は`originalUriBaseIds`に宣言しない。読み手がワークスペースのフォルダとして解決する
-- 観点フォルダは、`originalUriBaseIds`の`CRITERIA`に、`uri`をワークスペースからの観点フォルダの相対パスに`/`を付けたもの、`uriBaseId`を`%SRCROOT%`として書く。観点ファイルは、`CRITERIA`を基準に`<観点ID>.md`の場所にある。ビューアは、これを使ってワークスペースの今の観点ファイルを開く
-- スキルは`CRITERIA`を必ず書く。`CRITERIA`の無い実行は、観点ファイルを持たない実行として読む。観点は`tool.driver.rules`から読み、指摘の表示、絞り込み、返信、書き出しはできる。観点ファイルを開くコマンドと、観点ごとに終えたかの表示は出さない
+- 観点ファイルを使った実行は、`originalUriBaseIds`に`CRITERIA`を書く。`CRITERIA`は、相対パスで書いた観点ファイルの基準のフォルダで、`uri`をワークスペースからの相対パスに`/`を付けたもの、`uriBaseId`を`%SRCROOT%`とする。スキルはワークスペースそのもの(`./`)を書く
+- 観点の`id`(`rules[].id`)は、観点ファイルのパスそのものである。ワークスペースの中の観点ファイルは`CRITERIA`からの相対パスで、外の観点ファイルは絶対パスで書く。Windowsの共有フォルダは`//server/share/rules/naming.md`の形で書く。区切りは`/`で、パーセントエンコードはしない。外の観点ファイルを使った結果ファイルには、レビューしたPCの絶対パスが残る
+- ビューアは、相対パスの観点の`id`から、ワークスペースの今の観点ファイルを開く。絶対パスの観点ファイルは、結果ファイルの中の本文だけを見せる
+- 観点ファイルを使わない実行は、`CRITERIA`を書かず、`tool.driver.rules`を空の配列にし、指摘に`ruleId`を書かない。ビューアは、観点ごとの表示と、終えたかの表示を出さない
+- 他のツールが書いた結果ファイルでは、`CRITERIA`が無くても`rules`に観点を書いてよい。観点ファイルを持たない観点として読み、指摘の表示、絞り込み、返信、書き出しはできる
 
 ## 結果ファイルの例
 
-`src/app`フォルダと`README.md`をレビューし、`security/input`の観点を終えずに保存した実行の例。`src/app`の中の`main.c`には指摘があり、`util.c`には指摘が無い。
+`src/app`フォルダと`README.md`をレビューし、`review-criteria/security/input.md`の観点を終えずに保存した実行の例。`src/app`の中の`main.c`には指摘があり、`util.c`には指摘が無い。
 
 ````json
 {
@@ -73,7 +76,7 @@ Reviewdeskのスキルは、レビューの実行1回分を、履歴ルートの
           "version": "0.1.0",
           "rules": [
             {
-              "id": "naming",
+              "id": "review-criteria/naming.md",
               "shortDescription": { "text": "命名規則" },
               "fullDescription": {
                 "text": "変数や関数の名前から、その役割が読み取れるかを見る。"
@@ -85,7 +88,7 @@ Reviewdeskのスキルは、レビューの実行1回分を、履歴ルートの
               }
             },
             {
-              "id": "security/input",
+              "id": "review-criteria/security/input.md",
               "shortDescription": { "text": "入力検証" },
               "fullDescription": {
                 "text": "外からの値を、使う前に検証しているかを見る。"
@@ -108,13 +111,13 @@ Reviewdeskのスキルは、レビューの実行1回分を、履歴ルートの
             {
               "level": "error",
               "message": { "text": "この観点のレビューを終えていません" },
-              "associatedRule": { "id": "security/input", "index": 1 }
+              "associatedRule": { "id": "review-criteria/security/input.md", "index": 1 }
             }
           ]
         }
       ],
       "originalUriBaseIds": {
-        "CRITERIA": { "uri": "review-criteria/", "uriBaseId": "%SRCROOT%" }
+        "CRITERIA": { "uri": "./", "uriBaseId": "%SRCROOT%" }
       },
       "columnKind": "utf16CodeUnits",
       "artifacts": [
@@ -141,7 +144,7 @@ Reviewdeskのスキルは、レビューの実行1回分を、履歴ルートの
       "results": [
         {
           "guid": "0f8fad5b-d9cb-469f-a165-70867728950e",
-          "ruleId": "naming",
+          "ruleId": "review-criteria/naming.md",
           "ruleIndex": 0,
           "level": "warning",
           "message": { "text": "変数名tmp2は役割が読み取れない。" },
@@ -162,37 +165,37 @@ Reviewdeskのスキルは、レビューの実行1回分を、履歴ルートの
       ]
     }
   ],
-  "properties": { "reviewRun": { "formatVersion": 2 } }
+  "properties": { "reviewRun": { "formatVersion": 3 } }
 }
 ````
 
 ## 各項目
 
-| 項目                                        | 決まり                                                                                                                                                                                                                                                                                                                                                                                                  |
-| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| `version`                                   | `2.1.0`                                                                                                                                                                                                                                                                                                                                                                                                 |
-| `properties.reviewRun.formatVersion`        | 結果ファイルの形式のバージョン。現在のバージョンは`2`                                                                                                                                                                                                                                                                                                                                                   |
-| `runs`                                      | 要素は1つだけ                                                                                                                                                                                                                                                                                                                                                                                           |
-| `tool.driver`                               | `name`は書いたツールの名前で、空にしない。`version`は省いてよく、書く時は`fullName`に名前とバージョンを空白でつないだものを書く(§3.19.9)。`informationUri`は省いてよく、書く時は`http`か`https`の絶対URI。スキルは`name`と`version`にスキルの名前とバージョンを書き、`informationUri`を書かない                                                                                                         |
-| `tool.driver.rules[]`                       | レビュー観点1件につき1要素。指摘の`ruleId`は全てここにある。`id`は空にせず、同じ`id`を2つ書かない。`shortDescription`、`fullDescription`、`helpUri`、`help`は省いてよい。`shortDescription`が無ければ、ビューアは観点の名前に`id`を使う。`helpUri`は、書く時は`http`か`https`の絶対URI。`help.markdown`は、`originalUriBaseIds`に`CRITERIA`がある時だけ観点ファイルの本文として読む(「ファイルの場所」) |
-| `automationDetails.guid`                    | 実行を特定するUUID v4(小文字の16進数、8-4-4-4-12の形)。2つの結果ファイルの返信を合わせる時に、同じ実行の結果ファイルかを確かめる                                                                                                                                                                                                                                                                        |
-| `invocations`                               | 要素は1つだけ                                                                                                                                                                                                                                                                                                                                                                                           |
-| `invocations[0]`                            | 開始(`startTimeUtc`)と終了(`endTimeUtc`)の時刻。SARIFの日時の形(§3.9、UTCのISO 8601で末尾が`Z`)で書き、終了を開始より前にしない。終了の時刻は、ビューアが指摘のコメントの日時に使う。全ての観点を終えていなければ`executionSuccessful: false`                                                                                                                                                           |
-| `invocations[0].toolExecutionNotifications` | 終えていない観点1件につき1要素。省くか空の配列なら、終えていない観点は無い。`level`は`error`、`associatedRule`はその観点の`id`と`index`。`CRITERIA`の無い実行では書かない                                                                                                                                                                                                                               |
-| `originalUriBaseIds`                        | `CRITERIA`(観点フォルダ)は観点ファイルのある実行だけが書く。差分のレビューでは`BEFORE`と`AFTER`(比べた2つの状態)も書く。「ファイルの場所」と「差分のレビュー」                                                                                                                                                                                                                                          |
-| `columnKind`                                | `utf16CodeUnits`。VS Codeの`Position.character`と同じ単位                                                                                                                                                                                                                                                                                                                                               |
-| `artifacts[]`                               | 指摘があるファイルのスナップショットと、レビューしたファイルと、パスのレビューの対象                                                                                                                                                                                                                                                                                                                    |
-| `artifacts[].roles`                         | `analysisTarget`はレビューを頼まれたもの。パスのレビューでは頼まれた対象とレビューしたファイル、差分のレビューでは変更したファイル(削除したファイルは変更前、それ以外は変更後)。`resultFile`は、それ以外で指摘があるファイル。パスのレビューで対象に頼まれたフォルダには`directory`も付ける(§3.24.6)                                                                                                    |
-| `artifacts[].contents.text`                 | 元のファイルの中身。書き手はUTF-8として読んで入れる。中身の無い要素は、指摘の無いレビューしたファイルか、パスのレビューの対象で、スナップショットではない                                                                                                                                                                                                                                               |
-| `results[].guid`                            | 指摘を特定するUUID(小文字の16進数、8-4-4-4-12の形)。空にしない。返信と状態の宛先になる。1つの実行の中で重ならない                                                                                                                                                                                                                                                                                       |
-| `results[].ruleId`                          | 指摘の観点の`id`。`tool.driver.rules`にある。`ruleIndex`は省いてよく、書く時はその`rules`の添字                                                                                                                                                                                                                                                                                                         |
-| `results[].level`                           | `error`、`warning`、`note`のどれか。意味は「指摘の重大度」                                                                                                                                                                                                                                                                                                                                              |
-| `results[].message`                         | `text`だけを書く                                                                                                                                                                                                                                                                                                                                                                                        |
-| `results[].locations`                       | 要素は1つだけ。`artifactLocation`の`index`は`artifacts`の添字で、指す要素には`contents.text`がある。`uri`と`uriBaseId`は、`index`の指す要素の`location`と同じ                                                                                                                                                                                                                                           |
-| `results[].suppressions`                    | Reviewdeskが管理する要素は、`kind`が`external`で`status`が`accepted`のもの。予定なしとしてクローズした指摘は、この要素を1つ持つ(`justification`は理由)。それ以外の指摘は、この要素を持たない。他のツールが書いた、それ以外の要素は読み飛ばし、書き換える時も残す。返信の無い指摘では、省くか空の配列でもよい。書き手は、Reviewdeskの要素が無ければ空の配列を書く                                        |
-| `results[].fixes`                           | 修正案がある時だけ書く。「修正案」                                                                                                                                                                                                                                                                                                                                                                      |
-| `results[].properties.reviewRun.replies`    | 返信がある時だけ書く。「返信と状態」                                                                                                                                                                                                                                                                                                                                                                    |
-| `region`                                    | 行と列は1始まり。`endColumn`は範囲の最後の文字の次の列。`startColumn`が無ければ行頭から、`endColumn`が無ければ終了行の末尾まで。`endLine`が無ければ`startLine`と同じ。範囲は、指すスナップショットの行数と、各行のUTF-16のコード単位の数の中にある                                                                                                                                                      |
+| 項目                                        | 決まり                                                                                                                                                                                                                                                                                                                                                                                                                                                        |
+| ------------------------------------------- | ------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `version`                                   | `2.1.0`                                                                                                                                                                                                                                                                                                                                                                                                                                                       |
+| `properties.reviewRun.formatVersion`        | 結果ファイルの形式のバージョン。現在のバージョンは`3`                                                                                                                                                                                                                                                                                                                                                                                                         |
+| `runs`                                      | 要素は1つだけ                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `tool.driver`                               | `name`は書いたツールの名前で、空にしない。`version`は省いてよく、書く時は`fullName`に名前とバージョンを空白でつないだものを書く(§3.19.9)。`informationUri`は省いてよく、書く時は`http`か`https`の絶対URI。スキルは`name`と`version`にスキルの名前とバージョンを書き、`informationUri`を書かない                                                                                                                                                               |
+| `tool.driver.rules[]`                       | レビュー観点1件につき1要素。観点を使わないレビューでは空の配列。`id`は空にせず、同じ`id`を2つ書かない。`CRITERIA`のある実行の`id`は、観点ファイルの相対パスか絶対パスである(「ファイルの場所」)。`shortDescription`、`fullDescription`、`helpUri`、`help`は省いてよい。`shortDescription`が無ければ、ビューアは観点の名前に`id`を使う。`helpUri`は、書く時は`http`か`https`の絶対URI。`help.markdown`は、`CRITERIA`のある実行だけ観点ファイルの中身として読む |
+| `automationDetails.guid`                    | 実行を特定するUUID v4(小文字の16進数、8-4-4-4-12の形)。2つの結果ファイルの返信を合わせる時に、同じ実行の結果ファイルかを確かめる                                                                                                                                                                                                                                                                                                                              |
+| `invocations`                               | 要素は1つだけ                                                                                                                                                                                                                                                                                                                                                                                                                                                 |
+| `invocations[0]`                            | 開始(`startTimeUtc`)と終了(`endTimeUtc`)の時刻。SARIFの日時の形(§3.9、UTCのISO 8601で末尾が`Z`)で書き、終了を開始より前にしない。終了の時刻は、ビューアが指摘のコメントの日時に使う。全ての観点を終えていなければ`executionSuccessful: false`                                                                                                                                                                                                                 |
+| `invocations[0].toolExecutionNotifications` | 終えていない観点1件につき1要素。省くか空の配列なら、終えていない観点は無い。`level`は`error`、`associatedRule`はその観点の`id`と`index`。`CRITERIA`の無い実行では書かない                                                                                                                                                                                                                                                                                     |
+| `originalUriBaseIds`                        | `CRITERIA`(観点ファイルの基準のフォルダ)は、観点ファイルを使った実行だけが書く。差分のレビューでは`BEFORE`と`AFTER`(比べた2つの状態)も書く。書くものが無ければ項目を省く。「ファイルの場所」と「差分のレビュー」                                                                                                                                                                                                                                              |
+| `columnKind`                                | `utf16CodeUnits`。VS Codeの`Position.character`と同じ単位                                                                                                                                                                                                                                                                                                                                                                                                     |
+| `artifacts[]`                               | 指摘があるファイルのスナップショットと、レビューしたファイルと、パスのレビューの対象                                                                                                                                                                                                                                                                                                                                                                          |
+| `artifacts[].roles`                         | `analysisTarget`はレビューを頼まれたもの。パスのレビューでは頼まれた対象とレビューしたファイル、差分のレビューでは変更したファイル(削除したファイルは変更前、それ以外は変更後)。`resultFile`は、それ以外で指摘があるファイル。パスのレビューで対象に頼まれたフォルダには`directory`も付ける(§3.24.6)                                                                                                                                                          |
+| `artifacts[].contents.text`                 | 元のファイルの中身。書き手はUTF-8として読んで入れる。中身の無い要素は、指摘の無いレビューしたファイルか、パスのレビューの対象で、スナップショットではない                                                                                                                                                                                                                                                                                                     |
+| `results[].guid`                            | 指摘を特定するUUID(小文字の16進数、8-4-4-4-12の形)。空にしない。返信と状態の宛先になる。1つの実行の中で重ならない                                                                                                                                                                                                                                                                                                                                             |
+| `results[].ruleId`                          | 指摘の観点の`id`。`rules`に要素があれば必ず書き、その`id`は`rules`にある。`rules`が空なら書かない。`ruleIndex`は省いてよく、書く時は`rules`の添字                                                                                                                                                                                                                                                                                                             |
+| `results[].level`                           | `error`、`warning`、`note`のどれか。意味は「指摘の重大度」                                                                                                                                                                                                                                                                                                                                                                                                    |
+| `results[].message`                         | `text`だけを書く                                                                                                                                                                                                                                                                                                                                                                                                                                              |
+| `results[].locations`                       | 要素は1つだけ。`artifactLocation`の`index`は`artifacts`の添字で、指す要素には`contents.text`がある。`uri`と`uriBaseId`は、`index`の指す要素の`location`と同じ                                                                                                                                                                                                                                                                                                 |
+| `results[].suppressions`                    | Reviewdeskが管理する要素は、`kind`が`external`で`status`が`accepted`のもの。予定なしとしてクローズした指摘は、この要素を1つ持つ(`justification`は理由)。それ以外の指摘は、この要素を持たない。他のツールが書いた、それ以外の要素は読み飛ばし、書き換える時も残す。返信の無い指摘では、省くか空の配列でもよい。書き手は、Reviewdeskの要素が無ければ空の配列を書く                                                                                              |
+| `results[].fixes`                           | 修正案がある時だけ書く。「修正案」                                                                                                                                                                                                                                                                                                                                                                                                                            |
+| `results[].properties.reviewRun.replies`    | 返信がある時だけ書く。「返信と状態」                                                                                                                                                                                                                                                                                                                                                                                                                          |
+| `region`                                    | 行と列は1始まり。`endColumn`は範囲の最後の文字の次の列。`startColumn`が無ければ行頭から、`endColumn`が無ければ終了行の末尾まで。`endLine`が無ければ`startLine`と同じ。範囲は、指すスナップショットの行数と、各行のUTF-16のコード単位の数の中にある                                                                                                                                                                                                            |
 
 パスのレビューの対象は、`analysisTarget`の要素のうち、他の`analysisTarget`の要素の中に無いものである。対象のファイルに指摘があれば、そのスナップショットの要素が対象も兼ねる。
 
@@ -225,7 +228,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 ```json
 {
   "guid": "0f8fad5b-d9cb-469f-a165-70867728950e",
-  "ruleId": "naming",
+  "ruleId": "review-criteria/naming.md",
   "ruleIndex": 0,
   "level": "warning",
   "message": { "text": "変数名tmp2は役割が読み取れない。" },
@@ -287,7 +290,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 ```json
 {
   "guid": "0f8fad5b-d9cb-469f-a165-70867728950e",
-  "ruleId": "naming",
+  "ruleId": "review-criteria/naming.md",
   "ruleIndex": 0,
   "level": "warning",
   "message": { "text": "変数名tmp2は役割が読み取れない。" },
@@ -358,7 +361,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 
 ## 差分のレビュー
 
-`originalUriBaseIds`に`BEFORE`があれば差分のレビュー、無ければパスのレビューである。次は、`main`ブランチの`src/old.c`を`src/new name.c`に名前を変え、`src/util.c`を変更したコミットを、`main`と比べた差分の例(`tool`と`invocations`は「結果ファイルの例」と同じ形なので一部を省く)。
+`originalUriBaseIds`に`BEFORE`があれば差分のレビュー、無ければパスのレビューである。変更前と変更後は、それぞれ独立に、バージョン管理のリビジョンかワークスペース内のフォルダのどちらかである。次は、`main`ブランチの`src/old.c`を`src/new name.c`に名前を変え、`src/util.c`を変更したコミットを、`main`と比べた差分の例(`tool`と`invocations`は「結果ファイルの例」と同じ形なので一部を省く)。
 
 ````json
 {
@@ -372,7 +375,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
           "version": "0.1.0",
           "rules": [
             {
-              "id": "naming",
+              "id": "review-criteria/naming.md",
               "shortDescription": { "text": "命名規則" },
               "fullDescription": {
                 "text": "変数や関数の名前から、その役割が読み取れるかを見る。"
@@ -395,7 +398,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
         }
       ],
       "originalUriBaseIds": {
-        "CRITERIA": { "uri": "review-criteria/", "uriBaseId": "%SRCROOT%" },
+        "CRITERIA": { "uri": "./", "uriBaseId": "%SRCROOT%" },
         "BEFORE": {
           "description": { "text": "main (a1b2c3d)" }
         },
@@ -461,7 +464,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
       "results": [
         {
           "guid": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
-          "ruleId": "naming",
+          "ruleId": "review-criteria/naming.md",
           "ruleIndex": 0,
           "level": "warning",
           "message": { "text": "bは役割が読み取れない。" },
@@ -491,15 +494,15 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
       }
     }
   ],
-  "properties": { "reviewRun": { "formatVersion": 2 } }
+  "properties": { "reviewRun": { "formatVersion": 3 } }
 }
 ````
 
-- `originalUriBaseIds`の`BEFORE`と`AFTER`は、比べた2つの状態。`CRITERIA`はパスのレビューと同じく観点フォルダ。`description.text`は人が読むための名前で(`main (a1b2c3d)`、`r1234`など)、省略できる
-- コミットかリビジョンの状態は、レビューの間だけ一時フォルダに取り出すので、`uri`と`uriBaseId`を書かない(§3.4.3は、`originalUriBaseIds`の要素の`uri`を省くことを認める)。作業ツリーの状態だけ、`uri`にそのフォルダのワークスペースからの相対パスに`/`を付けたものを、`uriBaseId`に`%SRCROOT%`を書く。ワークスペースそのものは`./`
-- 変更前(`BEFORE`)はGitのコミットかSVNのリビジョンで、そのリビジョンを`properties.reviewRun.baseRevision`に`repositoryUri`、`revisionId`、`branch`で書く。各項目の意味は`versionControlProvenance`と同じ。変更後のファイルの`roles`の`added`などは、このリビジョンの時点からの変化を表す(§3.24.6の基準の時点、baseline time)
-- 変更後(`AFTER`)はコミットかリビジョンか作業ツリー。コミットかリビジョンなら、`versionControlProvenance`にそのリビジョンを1要素だけ書き、`AFTER`に`uri`を書かない。作業ツリーなら、`versionControlProvenance`を書かず、`AFTER`の`uri`にそのフォルダを書く
-- `versionControlProvenance`は、SARIFではレビューしたファイルのリビジョンを表す(§3.14.13)。変更前は変更の種類を決める基準でレビューの対象ではないので、ここには書かない。`mappedTo.uriBaseId`は`AFTER`で、変更後の状態のフォルダがリポジトリのルートに当たる。`repositoryUri`はリポジトリの絶対URI、`revisionId`はコミットのIDやSVNのリビジョン番号、`branch`はブランチ名
+- `originalUriBaseIds`の`BEFORE`と`AFTER`は、比べた2つの状態。`CRITERIA`はパスのレビューと同じ。`description.text`は人が読むための名前で(`main (a1b2c3d)`、`r1234`など)、省略できる
+- 状態がフォルダなら、`uri`にそのフォルダのワークスペースからの相対パスに`/`を付けたものを、`uriBaseId`に`%SRCROOT%`を書く。ワークスペースそのものは`./`。今の作業ツリーや、バージョン管理を使わずに並べて置いた2つのフォルダがこれに当たる
+- 状態がリビジョンなら、レビューの間だけ一時フォルダに取り出すので、`uri`と`uriBaseId`を書かない(§3.4.3は、`originalUriBaseIds`の要素の`uri`を省くことを認める)。リビジョンは、変更前なら`properties.reviewRun.baseRevision`に、変更後なら`versionControlProvenance`の1要素に、`repositoryUri`、`revisionId`、`branch`で書く。`uri`のある状態には、リビジョンを書かない
+- `repositoryUri`はリポジトリの絶対URI、`revisionId`はコミットのIDやSVNのリビジョン番号、`branch`はブランチ名で、`branch`は省略できる。`versionControlProvenance`の要素には`mappedTo.uriBaseId`を`AFTER`として足す。変更後の状態のフォルダがリポジトリのルートに当たることを表す
+- `versionControlProvenance`は、SARIFではレビューしたファイルのリビジョンを表す(§3.14.13)。変更前は変更の種類を決める基準でレビューの対象ではないので、ここには書かない。変更後のファイルの`roles`の`added`などは、変更前の状態からの変化を表す(§3.24.6の基準の時点、baseline time)
 - 全ての`artifacts`の`uriBaseId`は`BEFORE`か`AFTER`である
 - 変更後のファイル(`AFTER`)の`roles`に、変更の種類を1つだけ書く。`added`は追加、`modified`は変更、`renamed`は名前変更、`unmodified`は変更していないファイル。コピーしたファイルは、SARIFに`copied`が無いので`added`と`previous`で表す。変更前のファイル(`BEFORE`)には、削除したファイルの`analysisTarget`と`deleted`のほかは`roles`を書かない
 - `properties.reviewRun.previous`は、変更前のファイルのある変更(`modified`、`renamed`、コピー)の全てで、変更前のファイルを`uri`と`uriBaseId`で指す。変更前のファイルのスナップショットがある時は、`index`でその`artifacts`の添字も指す。変更前の同じファイルは、コピーの元として複数の`previous`に現れてよい
@@ -516,15 +519,17 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 - この文書で書くと決めた項目が欠けているか、型が違う。`runs`、`invocations`、指摘の`locations`の要素が1つでない
 - `columnKind`が`utf16CodeUnits`でない
 - `automationDetails.guid`、指摘の`guid`、返信の`id`の形が違うか、重なる
-- 観点の`id`が空か重なる。指摘の`ruleId`が`tool.driver.rules`に無いか、`ruleIndex`が別の観点を指す
+- 観点の`id`が空か重なる。観点のある実行の指摘に`ruleId`が無い。指摘の`ruleId`が`tool.driver.rules`に無いか、`ruleIndex`が別の観点を指す
 - `informationUri`か`helpUri`が`http`か`https`の絶対URIでない
 - 終了の時刻が開始の時刻より前
-- `CRITERIA`の無い実行に、未完了の観点の通知がある
-- `help.markdown`が、書き手の規則で観点ファイルの本文を入れたコードブロックになっていない(`CRITERIA`のある実行だけ)
+- `CRITERIA`の無い実行に、未完了の観点の通知がある。`CRITERIA`のある実行に、観点が1つも無い
+- 状態の`uri`と、その状態のリビジョンの両方がある
+- `help.markdown`が、書き手の規則で観点ファイルの中身を入れたコードブロックになっていない(`CRITERIA`のある実行だけ)
 - Reviewdeskが管理する`suppressions`の要素が返信の状態と合わない
 - 書いた人の名前か文が空白だけの返信や、エージェントが`not_planned`にした返信がある
 - `index`が`artifacts`の範囲の外か、中身の無い要素を指すか、`uri`と`uriBaseId`が`index`の指す要素と違う
 - 指摘の`region`が、指すスナップショットの範囲の外にある
-- `artifacts[].location.uri`、作業ツリーの状態、観点フォルダの`uri`、観点ID(`rules[].id`)のどれかが、基準のフォルダの外を指す(`../`を含むパス、絶対パス、`\`を含むパス)
+- `artifacts[].location.uri`、状態のフォルダの`uri`、`CRITERIA`の`uri`のどれかが、基準のフォルダの外を指す(`../`を含むパス、絶対パス、`\`を含むパス)
+- `CRITERIA`のある実行の観点の`id`が、相対パスでも絶対パスでもない(`../`を含むパス、`\`を含むパス)
 
 理由は`runs[0].results[0].ruleId: tool.driver.rulesにありません(other)`のように、誤りの場所をJSONのパスで示す。誤りが2つ以上ある時は、1行に1つずつ挙げることがある。

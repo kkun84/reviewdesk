@@ -115,7 +115,7 @@ describe("runOverviewの件数", () => {
 
     expect(overview).toMatchObject({
       subject: "v1.0 → 作業ツリー",
-      scope: { kind: "diff", before: { label: "v1.0" }, after: { workingTree: "", label: "作業ツリー" } }
+      scope: { kind: "diff", before: { label: "v1.0" }, after: { folder: "", label: "作業ツリー" } }
     })
     expect(overview.files.map((file) => [file.path, file.status, file.from, file.findings.length])).toStrictEqual([
       ["a.c", "renamed", "old/a.c", 1],

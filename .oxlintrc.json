@@ -105,12 +105,8 @@
     {
       "files": [
         "src/core/json-reader.ts",
-        "src/core/front-matter.ts",
-        "src/core/front-matter.test.ts",
         "src/core/parse-run.ts",
         "src/core/parse-run.test.ts",
-        "src/core/manifest.ts",
-        "src/core/manifest.test.ts",
         "src/core/findings.ts",
         "src/core/diff-spec.ts",
         "src/core/diff-spec.test.ts",

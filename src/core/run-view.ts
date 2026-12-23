@@ -81,7 +81,7 @@ export const fileDescription = (file: FileFindings): string =>
 
 const pathLabel = (path: string): string => (path === "" ? "." : path)
 
-const stateLabel = (state: DiffState): string => state.label ?? state.revision?.revisionId ?? pathLabel(state.workingTree ?? "")
+const stateLabel = (state: DiffState): string => state.label ?? state.revision?.revisionId ?? pathLabel(state.folder ?? "")
 
 export const subjectLabel = (run: ReviewRun): string =>
   run.kind === "diff"
@@ -130,7 +130,7 @@ export interface TextRange {
 
 export interface PlacedFinding {
   readonly finding: Finding
-  readonly rule: string
+  readonly rule: string | undefined
   readonly range: TextRange
 }
 
@@ -145,7 +145,7 @@ export const placeFindings = (run: ReviewRun, artifact: number): ReadonlyArray<P
     return [
       {
         finding,
-        rule: ruleLabelOf(run, finding.ruleId),
+        rule: finding.ruleId === undefined ? undefined : ruleLabelOf(run, finding.ruleId),
         range: { ...range, endCharacter: range.endCharacter ?? lineLengths[range.endLine] ?? 0 }
       }
     ]

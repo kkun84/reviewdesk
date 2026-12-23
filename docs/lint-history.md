@@ -99,7 +99,7 @@ Playwrightは、fixtureの関数の1つ目の引数の分割代入を読んで�
 
 #### 型の無いJSONとYAMLを読む関数で、`unknown`と`typeof`の規則を外す
 
-`src/core/json-reader.ts`、`parse-run.ts`、`manifest.ts`、`findings.ts`と、そのテストの`parse-run.test.ts`と`manifest.test.ts`、`scripts/lint/pnpm-policy/rule.ts`で、`no-unknown-parameters`、`no-unknown-returns`、`no-runtime-typeof`、`no-unsafe-dictionary-type`を外しました。
+`src/core/json-reader.ts`、`parse-run.ts`、`findings.ts`と、`parse-run.ts`のテストの`parse-run.test.ts`、`scripts/lint/pnpm-policy/rule.ts`で、`no-unknown-parameters`、`no-unknown-returns`、`no-runtime-typeof`、`no-unsafe-dictionary-type`を外しました。
 
 差分のレビューで、スキルが書く変更の一覧(`changes.json`)を読む`src/core/diff-spec.ts`と、そのテストの`diff-spec.test.ts`も、同じ理由で外しています。
 

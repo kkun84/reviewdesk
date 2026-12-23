@@ -88,9 +88,9 @@ describe("VS Codeのコマンドとユースケース", () => {
 
 const surfacesOf = (id: UseCaseId): ReadonlyArray<Surface> => USE_CASES[id].surfaces
 
-const SKILLS = ["skills/swarm-review/SKILL.md", "skills/reviewdesk-respond/SKILL.md"]
+const SKILLS = ["skills/reviewdesk-record/SKILL.md", "skills/swarm-review/SKILL.md", "skills/reviewdesk-respond/SKILL.md"]
 
-const SCRIPT_CALL = /scripts\/reviewdesk\.mjs (\S+)(.*)$/
+const SCRIPT_CALL = /scripts\/reviewdesk\.(?:mjs|sh|ps1) (\S+)(.*)$/
 
 const skillLines = SKILLS.flatMap((path) => read(path).split("\n"))
 
@@ -123,7 +123,7 @@ describe("スキルの書き出しスクリプトの使い方とユースケー�
   it("スキルの例は、書き出しスクリプトにあるサブコマンドと引数だけを使う", () => {
     expect(skillCalls.length).toBeGreaterThan(0)
     expect(unknownSkillCommands).toStrictEqual([])
-    expect(skillOptions.filter((option) => !Object.hasOwn(CLI_OPTIONS, option))).toStrictEqual([])
+    expect(skillOptions.filter((option) => !CLI_OPTIONS.some((known) => known === option))).toStrictEqual([])
   })
 
   it("スキルの例は、スキルから使うユースケースのサブコマンドを全て示す", () => {
@@ -177,6 +177,7 @@ describe("ユースケースと、それを実装する画面やツール", () =
     const bodies = new Map(actionSteps().map(({ name, body }) => [name, body]))
 
     expect(bodies.get("Review")).toContain("skills/swarm-review")
+    expect(bodies.get("Review")).toContain("skills/reviewdesk-record")
     expect(bodies.get("Post review comments")).toContain("reviewdog ")
   })
 

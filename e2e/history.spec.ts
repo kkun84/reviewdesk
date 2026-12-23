@@ -15,21 +15,22 @@ const criteria = {
 
 const folderRun = await reviewedWorkspace({
   files: { ...criteria, "src/app/main.c": "int main() {\n  int tmp2 = 0;\n  return tmp2;\n}\n", "src/app/clean.c": "int ok;\n" },
-  begin: ["--criteria", "review-criteria", "src"],
+  targets: ["src"],
   findings: {
-    naming: [{ file: "src/app/main.c", startLine: 2, startColumn: 7, endColumn: 11, message: "tmp2は役割が読み取れない。" }],
-    "security/input": []
+    "review-criteria/naming.md": [
+      { file: "src/app/main.c", startLine: 2, startColumn: 7, endColumn: 11, message: "tmp2は役割が読み取れない。" }
+    ],
+    "review-criteria/security/input.md": []
   }
 })
 
 const diffRun = await reviewedWorkspace({
   files: { ...criteria, "v2/mod.c": "int renamed;\n", "v2/new.c": "int fresh;\n" },
-  begin: ["--criteria", "review-criteria", "--diff"],
   diff: {
     before: { "mod.c": "int old;\n" },
     changes: {
       before: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d", label: "main" },
-      after: { workingTree: "v2" },
+      after: { folder: "v2" },
       changes: [
         { status: "modified", before: "mod.c", after: "mod.c" },
         { status: "added", after: "new.c" }
@@ -38,8 +39,8 @@ const diffRun = await reviewedWorkspace({
     patch: "--- mod.c\n+++ mod.c\n@@ -1 +1 @@\n-int old;\n+int renamed;\n--- /dev/null\n+++ new.c\n@@ -0,0 +1 @@\n+int fresh;\n"
   },
   findings: {
-    naming: [{ file: "mod.c", startLine: 1, message: "renamedの意味が広い。" }],
-    "security/input": []
+    "review-criteria/naming.md": [{ file: "mod.c", startLine: 1, message: "renamedの意味が広い。" }],
+    "review-criteria/security/input.md": []
   }
 })
 
@@ -84,8 +85,8 @@ const expectFolderOverview = async (preview: FrameLocator): Promise<void> => {
   await expectRows(preview, [
     /src\/app\/clean\.c ✓ No findings/u,
     /src\/app\/main\.c 1/u,
-    /命名規則 naming 1 Finished/u,
-    /入力検証 security\/input 0 Finished/u
+    /命名規則 review-criteria\/naming\.md 1 Finished/u,
+    /入力検証 review-criteria\/security\/input\.md 0 Finished/u
   ])
   await expect(preview.getByRole("link", { name: "src/app/clean.c" })).toHaveCount(0)
   await expect(preview.getByText("1 needs action", { exact: true })).toBeVisible()
@@ -95,8 +96,8 @@ const expectFolderOverview = async (preview: FrameLocator): Promise<void> => {
 
 const expectReviewedCriterion = async (workbench: Workbench): Promise<void> => {
   await expect(workbench.editorTab(/^naming\.md/u)).toBeVisible()
-  await expect(workbench.activeEditorText).toContainText('shortDescription: "命名規則"')
-  await expect(workbench.activeEditorText).toContainText('fullDescription: "変数名が役割を表すかを見る。"')
+  await expect(workbench.activeEditorText).toContainText("shortDescription: 命名規則")
+  await expect(workbench.activeEditorText).toContainText("fullDescription: 変数名が役割を表すかを見る。")
   await expect(workbench.activeEditorText).toContainText("変数名は役割を表す。")
 }
 
@@ -118,7 +119,10 @@ const expectFindingComment = async (workbench: Workbench): Promise<void> => {
 test.describe("フォルダのレビュー", () => {
   test.use({ files: folderRun })
 
-  test("実行の行から概要を開き、概要のリンクから、レビュー時点のコードと観点ファイルを開ける", async ({ workbench }) => {
+  test("実行の行から概要を開き、概要のリンクから、レビュー時点のコードと観点ファイルを開ける", async ({
+    workbench,
+    workspace
+  }) => {
     const view = await workbench.openHistory()
     const run = workbench.treeItem(view, RUN)
 
@@ -130,6 +134,7 @@ test.describe("フォルダのレビュー", () => {
     })
 
     await test.step("概要の観点のリンクをクリックすると、レビュー時点の観点ファイルが読み取り専用で開く", async () => {
+      await writeFiles(workspace, { "review-criteria/naming.md": "# 書き直した命名規則\n" })
       await workbench.overviewFrame.getByRole("link", { name: "命名規則" }).click()
       await expectReviewedCriterion(workbench)
       await expect(workbench.commentThreads).toHaveCount(0)
@@ -151,8 +156,7 @@ test.describe("フォルダのレビュー", () => {
 
     await test.step("観点ファイルのエディタの右上の「Open Current File」で、ワークスペースの今の観点ファイルを開く", async () => {
       await workbench.editorAction("Open Current File").click()
-      await expect(workbench.activeEditorText).toContainText("shortDescription: 命名規則")
-      await expect(workbench.activeEditorText).not.toContainText('"命名規則"')
+      await expect(workbench.activeEditorText).toContainText("# 書き直した命名規則")
       await expectEditable(workbench)
     })
   })
@@ -236,7 +240,7 @@ test.describe("差分のレビュー", () => {
     await test.step("概要に、比べた2つの状態と、変更した全てのファイルの変更の種類と指摘の件数が出る", async () => {
       const preview = await workbench.openRunOverview(view, DIFF_RUN)
       await expect(compared).toBeVisible()
-      await expectRows(preview, [/Revision a1b2c3d/u, /Working tree +v2\//u, /mod\.c Modified 1/u, /new\.c Added ✓ No findings/u])
+      await expectRows(preview, [/Revision a1b2c3d/u, /Folder +v2\//u, /mod\.c Modified 1/u, /new\.c Added ✓ No findings/u])
     })
 
     await test.step("ファイルの行をクリックすると差分ビューになり、変更後の側に指摘が出る", async () => {

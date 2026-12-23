@@ -1,10 +1,13 @@
 import { Config, ConfigProvider, Effect, Layer, Redacted } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
-import { normalizePath } from "../../core/paths.ts"
 import { MissingApiToken, ReviewBoardRequestFailed } from "../../services/errors.ts"
 import { FileStore, ReviewBoardApi } from "../../services/ports.ts"
 import { postToReviewBoard, type ReviewBoardPosted } from "../../services/review-board.ts"
-import { fromCwd, run, usage, type CliResult } from "./cli-result.ts"
+import { valueOf, type CliOption, type CliOptions } from "./cli-args.ts"
+import { workspacePath } from "./cli-paths.ts"
+import { run, usage, type CliResult } from "./cli-result.ts"
+
+export const REVIEW_BOARD_OPTIONS: ReadonlyArray<CliOption> = ["server", "review-request", "result"]
 
 const TOKEN_VARIABLE = "REVIEWBOARD_API_TOKEN"
 const REVIEW_REQUEST = /^[1-9]\d*$/u
@@ -39,14 +42,10 @@ const reviewBoardApiLayer = (server: string, token: Redacted.Redacted): Layer.La
     })
   ).pipe(Layer.provide(FetchHttpClient.layer))
 
-export const reviewBoard = (
-  server: string | undefined,
-  reviewRequest: string | undefined,
-  positionals: ReadonlyArray<string>,
-  layer: Layer.Layer<FileStore>,
-  cwd: string
-): Promise<CliResult<ReviewBoardOutput>> => {
-  const [given, ...extra] = positionals
+export const reviewBoard = (options: CliOptions, layer: Layer.Layer<FileStore>, cwd: string): Promise<CliResult<ReviewBoardOutput>> => {
+  const server = valueOf(options, "server")
+  const reviewRequest = valueOf(options, "review-request")
+  const result = valueOf(options, "result")
 
   if (server === undefined || !HTTP_URL.test(server)) {
     return usage("--serverでReview BoardのURLをhttp://かhttps://で指定してください")
@@ -56,14 +55,14 @@ export const reviewBoard = (
     return usage("--review-requestでレビュー依頼の番号を指定してください")
   }
 
-  if (given === undefined || extra.length > 0) {
-    return usage("review-boardには結果ファイルを1つだけ指定してください")
+  if (result === undefined) {
+    return usage("--resultで結果ファイルを指定してください")
   }
 
   const effect = Effect.gen(function* () {
     const token = yield* Config.Redacted(TOKEN_VARIABLE).pipe(Effect.mapError(() => new MissingApiToken({ variable: TOKEN_VARIABLE })))
 
-    return yield* postToReviewBoard({ reviewRequest: Number(reviewRequest), resultFile: normalizePath(fromCwd(cwd, given)) }).pipe(
+    return yield* postToReviewBoard({ reviewRequest: Number(reviewRequest), resultFile: workspacePath(cwd, result) }).pipe(
       Effect.provide(reviewBoardApiLayer(server, token))
     )
   }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv()))

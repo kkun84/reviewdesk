@@ -28,8 +28,9 @@ export interface RawRun {
   readonly files: ReadonlyArray<string>
   readonly statuses?: ReadonlyArray<RawStatus>
   readonly listed?: ReadonlyArray<RawListed>
+  readonly beforeFolder?: boolean
   readonly afterRevision?: boolean
-  readonly workingTree?: string
+  readonly folder?: string
   readonly findings: ReadonlyArray<{
     readonly criterion: number
     readonly file: number
@@ -124,7 +125,7 @@ export const rawRun: fc.Arbitrary<RawRun> = fc.record({
   kind: fc.constantFrom<ReviewKind>("paths", "diff"),
   successful: fc.boolean(),
   withCriteria: fc.boolean(),
-  criteria: fc.uniqueArray(fc.constantFrom("naming", "security/input", "perf", "a-b_c"), { minLength: 1, maxLength: 3 }),
+  criteria: fc.uniqueArray(fc.constantFrom("naming.md", "security/input.md", "perf.md", "a-b_c.md"), { minLength: 0, maxLength: 3 }),
   files: fc.uniqueArray(fc.constantFrom(...PATHS), { minLength: 1, maxLength: 4 }),
   statuses: fc.array(fc.constantFrom<RawStatus>("added", "deleted", "modified", "renamed", "copied", "unchanged"), {
     minLength: 4,
@@ -137,6 +138,7 @@ export const rawRun: fc.Arbitrary<RawRun> = fc.record({
     }),
     { maxLength: 3, selector: (listed) => listed.path }
   ),
+  beforeFolder: fc.boolean(),
   afterRevision: fc.boolean(),
   findings: fc.array(
     fc.record(
@@ -245,33 +247,37 @@ const BEFORE = {
   revision: { repositoryUri: REPOSITORY, revisionId: "1111111111111111111111111111111111111111" }
 }
 
-const states = (afterRevision: boolean, workingTree: string): Omit<DiffInfo, "pairs" | "changes"> =>
-  afterRevision
+const states = (beforeFolder: boolean, afterRevision: boolean, folder: string): Omit<DiffInfo, "pairs" | "changes"> => {
+  const before = beforeFolder ? { folder: "before", label: "変更前" } : BEFORE
+
+  return afterRevision
     ? {
-        before: BEFORE,
+        before,
         after: {
           label: "main",
           revision: { repositoryUri: REPOSITORY, revisionId: "2222222222222222222222222222222222222222", branch: "main" }
         }
       }
-    : { before: BEFORE, after: { workingTree, label: "作業ツリー" } }
+    : { before, after: { folder, label: "作業ツリー" } }
+}
 
 const FENCE = "`".repeat(4)
 
 const ruleOf = (id: string, withCriteria: boolean): Rule =>
-  withCriteria || id === "naming"
+  withCriteria || id === "naming" || id === "naming.md"
     ? {
         id,
         shortDescription: `観点 ${id}`,
         fullDescription: `${id}の観点で問題を探す。{0}のような波括弧も文字のまま書く。`,
-        ...(id === "naming" ? { helpUri: "https://example.com/rules/naming" } : {})
+        ...(id === "naming" || id === "naming.md" ? { helpUri: "https://example.com/rules/naming" } : {})
       }
     : { id }
 
-const bodyOf = (id: string): string => (id === "naming" ? `# 観点 naming\n\n${FENCE}c\nif (a) { b }\n${FENCE}\n` : `# 観点 ${id}\n\n本文\n`)
+const bodyOf = (id: string): string =>
+  id === "naming" || id === "naming.md" ? `# 観点 naming\n\n${FENCE}c\nif (a) { b }\n${FENCE}\n` : `# 観点 ${id}\n\n本文\n`
 
 const criteriaOf = (raw: RawRun): { readonly criteria?: Criteria } =>
-  raw.withCriteria === false
+  raw.withCriteria === false || raw.criteria.length === 0
     ? {}
     : {
         criteria: {
@@ -300,21 +306,24 @@ const pathsRun = <R extends object>(record: R, raw: RawRun) => {
 export const toRun = (raw: RawRun): ReviewRun => {
   const { artifacts, pairs, changes } = layout(raw)
   const findable = artifacts.flatMap((artifact, at) => (artifact.side === "before" ? [] : [at]))
+  const hasRules = raw.criteria.length > 0
 
   const record = {
     guid: RUN_GUID,
     tool: { name: "reviewdesk", version: "0.1.0" },
     startTime: "2026-12-11T08:13:00.000Z",
     endTime: "2026-12-11T08:21:40.000Z",
-    successful: raw.successful,
+    successful: hasRules ? raw.successful : true,
     rules: raw.criteria.map((id) => ruleOf(id, raw.withCriteria !== false)),
     ...criteriaOf(raw),
     artifacts,
-    findings: (findable.length === 0 ? [] : raw.findings).map((finding, at) =>
-      Object.assign(
+    findings: (findable.length === 0 ? [] : raw.findings).map((finding, at) => {
+      const ruleId = hasRules ? (raw.criteria[finding.criterion % raw.criteria.length] ?? "") : undefined
+
+      return Object.assign(
         {
           guid: findingGuid(at),
-          ruleId: raw.criteria[finding.criterion % raw.criteria.length] ?? "",
+          ...(ruleId === undefined ? {} : { ruleId }),
           level: finding.level,
           message: finding.message,
           artifactIndex: findable[finding.file % findable.length] ?? 0,
@@ -323,12 +332,16 @@ export const toRun = (raw: RawRun): ReviewRun => {
         },
         finding.fix === undefined ? {} : { fix: fixOf(finding.fix) }
       )
-    )
+    })
   }
 
   return checkedRun(
     raw.kind === "diff"
-      ? { ...record, kind: raw.kind, diff: { ...states(raw.afterRevision === true, raw.workingTree ?? ""), changes, pairs } }
+      ? {
+          ...record,
+          kind: raw.kind,
+          diff: { ...states(raw.beforeFolder === true, raw.afterRevision === true, raw.folder ?? ""), changes, pairs }
+        }
       : pathsRun(record, raw)
   )
 }

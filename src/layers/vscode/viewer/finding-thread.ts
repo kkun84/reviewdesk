@@ -140,7 +140,7 @@ const criterionContext = (run: ReviewRun, finding: Finding): ReadonlyArray<strin
 
 const describeThread = (thread: vscode.CommentThread, run: ReviewRun, placed: PlacedFinding, anchor?: Anchor): void => {
   const state = stateOf(placed.finding)
-  const label = [placed.rule, ...anchorLabel(anchor)].join(" · ")
+  const label = [...(placed.rule === undefined ? [] : [placed.rule]), ...anchorLabel(anchor)].join(" · ")
   const contextValue = [state, ...anchorContext(placed.finding, anchor), ...criterionContext(run, placed.finding)].join(" ")
   const resolved = state === "open" ? vscode.CommentThreadState.Unresolved : vscode.CommentThreadState.Resolved
 

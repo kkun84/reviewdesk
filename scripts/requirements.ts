@@ -102,14 +102,13 @@ export const REQUIREMENTS = [
   {
     id: "FUNC-REVIEW-RUN",
     category: "functional",
-    statement: "beginからcheckとfinish(--partialを含む)で、レビュー結果を作業フォルダを経て結果ファイルにまとめる",
+    statement: "validateとsaveで、指摘JSONと差分を検証してスナップショット付きの結果ファイルに保存する",
     useCases: ["review.run"],
     verifications: [
-      { kind: "test", file: "src/services/run-lifecycle-contract.test.ts" },
-      { kind: "test", file: "src/services/begin-run.test.ts" },
-      { kind: "test", file: "src/services/finish-run.test.ts" },
+      { kind: "test", file: "src/services/record-run.test.ts" },
       { kind: "test", file: "src/layers/node/cli-contract.test.ts" },
-      { kind: "test", file: "scripts/cli-contract.test.ts" }
+      { kind: "test", file: "scripts/cli-contract.test.ts" },
+      { kind: "test", file: "scripts/runtimes-contract.test.ts" }
     ]
   },
   {
@@ -149,12 +148,11 @@ export const REQUIREMENTS = [
   {
     id: "FUNC-EXPORT-TABLE",
     category: "functional",
-    statement: "指摘の一覧を、表計算ソフトで開けるCSVに書き出す",
+    statement: "指摘の一覧を、表計算ソフトに貼り付けられるタブ区切りの表にする",
     useCases: ["findings.export-table"],
     verifications: [
       { kind: "test", file: "src/core/finding-table.test.ts" },
-      { kind: "test", file: "src/layers/web/viewer/viewer-table.test.ts" },
-      { kind: "test", file: "src/layers/node/cli.test.ts" }
+      { kind: "test", file: "src/layers/web/viewer/viewer-table.test.ts" }
     ]
   },
   {
@@ -247,12 +245,13 @@ export const REQUIREMENTS = [
   {
     id: "NFR-SEC-PATH",
     category: "non-functional",
-    statement: "レビューの対象と結果のパスは、ワークスペース内の相対パスに限り、書き込むのは作業フォルダと履歴フォルダ内だけにする",
+    statement:
+      "レビューの対象と結果のパスは、ワークスペース内の相対パスに限り、リンクをたどった先もワークスペースの中に限る。書き込むのは履歴フォルダの中と、返信する結果ファイルだけにする",
     verifications: [
       { kind: "type", module: "src/core/paths.ts" },
       { kind: "test", file: "src/core/paths.test.ts" },
-      { kind: "test", file: "src/services/begin-run.test.ts" },
-      { kind: "test", file: "src/services/run-lifecycle-contract.test.ts" }
+      { kind: "test", file: "src/services/record-run.test.ts" },
+      { kind: "test", file: "scripts/runtimes-contract.test.ts" }
     ]
   },
   {

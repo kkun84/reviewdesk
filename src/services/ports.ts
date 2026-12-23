@@ -25,12 +25,14 @@ export class FileStore extends Context.Service<
   }
 >()("reviewdesk/services/ports/FileStore") {}
 
-export class TempFolder extends Context.Service<
-  TempFolder,
+export class InputFiles extends Context.Service<
+  InputFiles,
   {
-    readonly make: Effect.Effect<string, FileAccessFailed>
+    readonly identify: (path: string) => Effect.Effect<string>
+    readonly read: (path: string) => Effect.Effect<Uint8Array, FileAccessFailed>
+    readonly exists: (path: string) => Effect.Effect<boolean, FileAccessFailed>
   }
->()("reviewdesk/services/ports/TempFolder") {}
+>()("reviewdesk/services/ports/InputFiles") {}
 
 export class Entropy extends Context.Service<
   Entropy,

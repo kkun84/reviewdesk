@@ -373,6 +373,9 @@
     },
     "chatSkills": [
       {
+        "path": "./skills/reviewdesk-record/SKILL.md"
+      },
+      {
         "path": "./skills/swarm-review/SKILL.md"
       },
       {

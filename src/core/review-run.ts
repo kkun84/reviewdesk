@@ -2,13 +2,14 @@ import { Result } from "effect"
 import { replaceLines, type Fix } from "./fix.ts"
 import { replyId, replyState, replyText, sortReplies, type FindingState, type Reply } from "./finding-response.ts"
 import { fencedBlock } from "./markdown.ts"
-import { baseName, folderUri, isSafeRelativePath, pathToUri } from "./paths.ts"
+import { baseName, folderUri, isAbsolutePath, isSafeRelativePath, pathToUri } from "./paths.ts"
+import { isHttpUri } from "./uri.ts"
 
 export const RESULT_EXTENSION = ".reviewdesk.sarif"
 
 export const RESULT_EXTENSIONS: ReadonlyArray<string> = [RESULT_EXTENSION, ".reviewdesk.json"]
 
-export const FORMAT_VERSION = 2
+export const FORMAT_VERSION = 3
 
 export const resultFile = (historyFolder: string, runId: string): string => `${historyFolder}/${runId}${RESULT_EXTENSION}`
 
@@ -87,7 +88,7 @@ export interface Artifact {
 
 export interface Finding {
   readonly guid: string
-  readonly ruleId: string
+  readonly ruleId?: string
   readonly level: Level
   readonly message: string
   readonly artifactIndex: number
@@ -150,17 +151,12 @@ export interface Revision {
   readonly branch?: string
 }
 
-export interface DiffBaseline {
-  readonly label?: string
-  readonly revision: Revision
-}
-
 export type DiffState =
-  | (DiffBaseline & { readonly workingTree?: never })
-  | { readonly label?: string; readonly workingTree: string; readonly revision?: never }
+  | { readonly label?: string; readonly revision: Revision; readonly folder?: never }
+  | { readonly label?: string; readonly folder: string; readonly revision?: never }
 
 export interface DiffInfo {
-  readonly before: DiffBaseline
+  readonly before: DiffState
   readonly after: DiffState
   readonly changes: ReadonlyArray<DiffChange>
   readonly pairs: ReadonlyArray<DiffPair>
@@ -200,12 +196,14 @@ export type RunProblem =
   | { readonly kind: "EmptyRuleId"; readonly rule: number }
   | { readonly kind: "DuplicateRuleId"; readonly rule: number; readonly id: string }
   | { readonly kind: "CriterionRuleId"; readonly rule: number; readonly id: string }
+  | { readonly kind: "EmptyCriteria" }
   | { readonly kind: "NotHttpUri"; readonly rule: number | undefined; readonly uri: string }
+  | { readonly kind: "MissingRule"; readonly finding: number }
   | { readonly kind: "UnknownRule"; readonly finding: number; readonly id: string }
   | { readonly kind: "DuplicateGuid"; readonly finding: number }
   | { readonly kind: "UnknownCriterion"; readonly where: "documents" | "unfinished"; readonly at: number; readonly id: string }
 
-export const isHttpUri = (text: string): boolean => URL.canParse(text) && /^https?:$/u.test(new URL(text).protocol)
+const isCriterionFile = (path: string): boolean => isSafeRelativePath(path) || isAbsolutePath(path)
 
 const repeatedAt = (values: ReadonlyArray<string>): ReadonlyArray<number> => {
   const seen = new Set<string>()
@@ -227,7 +225,7 @@ const ruleProblems = (run: RunInput): ReadonlyArray<RunProblem> => {
 
     if (duplicated.has(at)) return [{ kind: "DuplicateRuleId", rule: at, id: rule.id }]
 
-    if (run.criteria !== undefined && !isSafeRelativePath(rule.id)) return [{ kind: "CriterionRuleId", rule: at, id: rule.id }]
+    if (run.criteria !== undefined && !isCriterionFile(rule.id)) return [{ kind: "CriterionRuleId", rule: at, id: rule.id }]
 
     return rule.helpUri === undefined || isHttpUri(rule.helpUri) ? [] : [{ kind: "NotHttpUri", rule: at, uri: rule.helpUri }]
   })
@@ -249,24 +247,32 @@ const unknownRules = (
   return ids.flatMap((id, at) => (known.has(id) ? [] : [problem(id, at)]))
 }
 
-const findingProblems = (run: RunInput): ReadonlyArray<RunProblem> => {
-  const unknown = unknownRules(
-    run,
-    run.findings.map((finding) => finding.ruleId),
-    (id, at) => ({ kind: "UnknownRule", finding: at, id })
-  )
+const findingRuleProblems = (run: RunInput): ReadonlyArray<RunProblem> => {
+  const known = new Set(run.rules.map((rule) => rule.id))
 
+  return run.findings.flatMap((finding, at): ReadonlyArray<RunProblem> => {
+    if (finding.ruleId === undefined) {
+      return run.rules.length > 0 ? [{ kind: "MissingRule", finding: at }] : []
+    }
+
+    return known.has(finding.ruleId) ? [] : [{ kind: "UnknownRule", finding: at, id: finding.ruleId }]
+  })
+}
+
+const findingProblems = (run: RunInput): ReadonlyArray<RunProblem> => {
   const repeated = repeatedAt(run.findings.map((finding) => finding.guid)).map((at): RunProblem => ({ kind: "DuplicateGuid", finding: at }))
 
-  return [...unknown, ...repeated]
+  return [...findingRuleProblems(run), ...repeated]
 }
 
 const criteriaProblems = (run: RunInput): ReadonlyArray<RunProblem> => {
   if (run.criteria === undefined) return []
 
+  const empty: ReadonlyArray<RunProblem> = run.rules.length === 0 ? [{ kind: "EmptyCriteria" }] : []
   const documents = run.criteria.documents.map((document) => document.ruleId)
 
   return [
+    ...empty,
     ...unknownRules(run, documents, (id, at) => ({ kind: "UnknownCriterion", where: "documents", at, id })),
     ...unknownRules(run, run.criteria.unfinished, (id, at) => ({ kind: "UnknownCriterion", where: "unfinished", at, id }))
   ]
@@ -291,16 +297,20 @@ export const runProblemMessage = (problem: RunProblem): string => {
 
   if (problem.kind === "DuplicateRuleId") return `前の観点と同じidです(${problem.id})`
 
-  if (problem.kind === "CriterionRuleId") return `観点フォルダ内を指す相対パスではありません(${problem.id})`
+  if (problem.kind === "CriterionRuleId") return `観点ファイルを指す相対パスか絶対パスではありません(${problem.id})`
+
+  if (problem.kind === "EmptyCriteria") return "観点の無い実行に、観点フォルダの情報があります"
 
   if (problem.kind === "NotHttpUri") return `httpかhttpsのURIではありません(${problem.uri})`
+
+  if (problem.kind === "MissingRule") return "観点のある実行ですが、指摘にruleIdがありません"
 
   if (problem.kind === "DuplicateGuid") return "前の指摘と同じです"
 
   return `tool.driver.rulesにありません(${problem.id})`
 }
 
-export const ruleOf = (run: ReviewRun, ruleId: string): Rule | undefined => run.rules.find((rule) => rule.id === ruleId)
+export const ruleOf = (run: ReviewRun, ruleId: string | undefined): Rule | undefined => run.rules.find((rule) => rule.id === ruleId)
 
 const criterionDocument = (run: RunInput, ruleId: string): CriterionDocument | undefined =>
   run.criteria?.documents.find((document) => document.ruleId === ruleId)
@@ -317,7 +327,7 @@ export const criteriaOf = (run: ReviewRun): ReadonlyArray<Criterion> =>
     return document === undefined ? [] : [{ rule, document }]
   })
 
-export const criterionOf = (run: ReviewRun, ruleId: string): Criterion | undefined =>
+export const criterionOf = (run: ReviewRun, ruleId: string | undefined): Criterion | undefined =>
   criteriaOf(run).find((criterion) => criterion.rule.id === ruleId)
 
 const SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
@@ -349,7 +359,7 @@ const ruleJson = (rule: Rule, document: CriterionDocument | undefined) => {
 const locationOf = (side: DiffSide | undefined, path: string) => ({ uri: pathToUri(path), uriBaseId: baseIdOf(side) })
 
 const stateJson = (state: DiffState) => ({
-  ...(state.workingTree === undefined ? {} : { uri: folderUri(state.workingTree), uriBaseId: SOURCE_ROOT }),
+  ...(state.folder === undefined ? {} : { uri: folderUri(state.folder), uriBaseId: SOURCE_ROOT }),
   ...(state.label === undefined ? {} : { description: { text: state.label } })
 })
 
@@ -537,8 +547,7 @@ const resultJson = (run: ReviewRun, finding: Finding) => {
 
   return {
     guid: finding.guid,
-    ruleId: finding.ruleId,
-    ruleIndex: ruleIndexOf(run, finding.ruleId),
+    ...(finding.ruleId === undefined ? {} : { ruleId: finding.ruleId, ruleIndex: ruleIndexOf(run, finding.ruleId) }),
     level: finding.level,
     message: { text: escapeBraces(finding.message) },
     locations: [
@@ -567,7 +576,9 @@ export const toSarif = (run: ReviewRun) => ({
       columnKind: "utf16CodeUnits" as const,
       artifacts: [...run.artifacts.map((artifact, at) => artifactJson(run, artifact, at)), ...listedArtifacts(run)],
       results: run.findings.map((finding) => resultJson(run, finding)),
-      ...(run.kind === "diff" ? { properties: { reviewRun: { baseRevision: run.diff.before.revision } } } : {})
+      ...(run.kind === "diff" && run.diff.before.revision !== undefined
+        ? { properties: { reviewRun: { baseRevision: run.diff.before.revision } } }
+        : {})
     }
   ],
   properties: { reviewRun: { formatVersion: FORMAT_VERSION } }

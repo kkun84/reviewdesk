@@ -8,7 +8,7 @@ describe("mainのreview-board", () => {
     inWorkspace(async (workspace) => {
       await workspace.write({ [HISTORY]: REVIEW_BOARD_RESULT })
       const received = fakeReviewBoard()
-      const posted = await workspace.cli("review-board", "--server", `${SERVER}/`, "--review-request", "5", HISTORY)
+      const posted = await workspace.cli("review-board", "--server", `${SERVER}/`, "--review-request", "5", "--result", HISTORY)
 
       expect(posted).toStrictEqual({
         exitCode: 0,

@@ -17,6 +17,12 @@ export const isObject = (value: unknown): value is JsonObject => typeof value ==
 export const object = (value: unknown, path: string): Read<JsonObject> =>
   isObject(value) ? Result.succeed(value) : fail(path, "オブジェクトではありません")
 
+export const onlyKeys = (json: JsonObject, allowed: ReadonlyArray<string>, path: string): Read<void> => {
+  const unexpected = Object.keys(json).filter((key) => !allowed.includes(key))
+
+  return unexpected.length === 0 ? Result.void : fail(path, `知らない項目があります(${unexpected.join("、")})`)
+}
+
 export const array = (value: unknown, path: string): Read<ReadonlyArray<unknown>> =>
   Array.isArray(value) ? Result.succeed(value) : fail(path, "配列ではありません")
 
@@ -30,7 +36,13 @@ const UTC_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u
 
 export const UTC_DATE_TIME_EXPECTED = "UTCの日時(2026-12-13T07:35:03.000Zの形)ではありません"
 
-export const isUtcDateTime = (text: string): boolean => UTC_DATE_TIME.test(text) && !Number.isNaN(Date.parse(text))
+const SECONDS_END = "0000-00-00T00:00:00".length
+
+export const isUtcDateTime = (text: string): boolean => {
+  const time = UTC_DATE_TIME.test(text) ? Date.parse(text) : Number.NaN
+
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(text.slice(0, SECONDS_END))
+}
 
 export const utcDateTime = (value: unknown, path: string): Read<string> =>
   Result.flatMap(string(value, path), (text) => accept(isUtcDateTime(text), text, path, UTC_DATE_TIME_EXPECTED))

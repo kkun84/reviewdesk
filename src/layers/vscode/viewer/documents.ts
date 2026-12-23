@@ -1,7 +1,6 @@
 import * as vscode from "vscode"
 import { Effect } from "effect"
 import type { ReviewRun } from "../../../core/review-run.ts"
-import { criterionFileOf, criterionFileText } from "../../../core/front-matter.ts"
 import { artifactContents } from "../../../core/run-view.ts"
 import { parseDocumentUri, resolveCriterion, resolveLocation, runLocations, SCHEME, type DocumentRef } from "./document-uri.ts"
 import { findingComments, type FindingComments } from "./finding-comments.ts"
@@ -36,7 +35,7 @@ const runPaths = (run: ReviewRun): ReadonlyArray<string> => runLocations(run).ma
 const fileNode = (run: ReviewRun, ref: Extract<DocumentRef, { kind: "file" }>): Node | undefined => {
   const criterion = resolveCriterion(run, ref)
 
-  if (criterion !== undefined) return file(criterionFileText(criterionFileOf(criterion)))
+  if (criterion !== undefined) return file(criterion.document.body)
 
   const at = resolveLocation(run, ref)
 

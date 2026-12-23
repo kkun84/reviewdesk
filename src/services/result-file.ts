@@ -1,5 +1,4 @@
 import { DateTime, Effect, Result, Semaphore } from "effect"
-import { findingTable, toCsv } from "../core/finding-table.ts"
 import { parseSarif } from "../core/parse-run.ts"
 import type { AuthorInput, Reply, ResponseActionKind } from "../core/finding-response.ts"
 import {
@@ -35,7 +34,7 @@ interface FindingList {
   readonly findings: ReadonlyArray<FindingView>
 }
 
-interface ReplyRequest {
+export interface ReplyRequest {
   readonly resultFile: string
   readonly guid: string
   readonly author: AuthorInput
@@ -47,10 +46,6 @@ export interface Replied {
   readonly open: number
   readonly guid: string
   readonly reply: Reply
-}
-
-export interface Exported {
-  readonly rows: number
 }
 
 interface Imported {
@@ -101,14 +96,6 @@ export const listFindings = Effect.fn("listFindings")(function* (file: string) {
 
   return { open: openCount(run), findings: findingViews(run, yield* currentFiles(run)) } satisfies FindingList
 }) satisfies (file: string) => Effect.Effect<FindingList, ResultFileError, FileStore>
-
-export const exportTable = Effect.fn("exportTable")(function* (file: string, output: string) {
-  const table = findingTable(findingViews(yield* loadRun(file)))
-
-  yield* replace(output, toCsv(table))
-
-  return { rows: table.length - 1 } satisfies Exported
-})
 
 interface RepliedRun extends Replied {
   readonly run: ReviewRun

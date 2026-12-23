@@ -194,6 +194,8 @@ const unescapeHtml = (html: string): string => HTML_ENTITIES.reduce((text, [enti
 const snapshotLines = (contents: string): ReadonlyArray<string> => contents.split(/\r?\n/u)
 
 const commentText = (finding: Finding, rules: ReadonlyArray<Rule>): string => {
+  if (finding.ruleId === undefined) return finding.message
+
   const rule = rules.find((candidate) => candidate.id === finding.ruleId)
 
   return `${finding.message}\n\n観点: ${rule === undefined ? finding.ruleId : ruleLabel(rule)}`

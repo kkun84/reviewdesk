@@ -23,5 +23,5 @@
   "view.history.welcome.noFolder": "Open a folder to see its review history.\n[Open Folder](command:vscode.openFolder)",
   "view.history.welcome": "No reviews yet.\nType /swarm-review in the chat to review files with every viewpoint in parallel. The results are saved in the history folder and shown here.",
   "config.title": "Reviewdesk",
-  "config.historyFolder.description": "The folder where review results are saved, as a relative path inside the workspace folder. Use the same folder as the `--history` option of the swarm-review skill."
+  "config.historyFolder.description": "The folder where review results are saved, as a relative path inside the workspace folder. Use the same folder as the `--history` option of the reviewdesk-record skill."
 }

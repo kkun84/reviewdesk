@@ -50,7 +50,7 @@ const diffRun = (findings: ReadonlyArray<Finding>): ReviewRun =>
     kind: "diff",
     diff: {
       before: { revision: { repositoryUri: "svn://example/repo", revisionId: "10" } },
-      after: { workingTree: "" },
+      after: { folder: "" },
       changes: [
         { status: "modified", before: "src/a.c", after: "src/a.c" },
         { status: "added", before: null, after: "src/b.c" }
@@ -227,6 +227,13 @@ describe("commentsFor", () => {
       ok: true,
       value: [{ fileId: 7, firstLine: 3, numLines: 3, text: "名前が短い\n\n観点: 命名規則", issueOpened: true }]
     })
+  })
+
+  it("観点の無い指摘は、指摘の文だけを書く", () => {
+    const { ruleId: _ruleId, ...unruled } = finding()
+    const result = commentsFor(target([unruled]), rows(), [])
+    assert(result.ok)
+    expect(result.value.map(({ text }) => text)).toStrictEqual(["名前が短い"])
   })
 
   it("HTMLの文字参照を戻してから結果ファイルの行と比べ、noteは課題を開かない", () => {

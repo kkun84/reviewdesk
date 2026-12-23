@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest"
-import { baseName, folderUri, isDirectChild, isSafeRelativePath, isWorkspacePath, joinPath, normalizePath } from "./paths.ts"
+import {
+  baseName,
+  folderUri,
+  isAbsolutePath,
+  isDirectChild,
+  isSafeRelativePath,
+  isWorkspacePath,
+  joinPath,
+  normalizePath
+} from "./paths.ts"
 
 describe("paths", () => {
   it.each([
@@ -17,6 +26,13 @@ describe("paths", () => {
     expect(isSafeRelativePath(path)).toBe(false)
   })
 
+  it("絶対パスは、ルートかドライブから始まり、..や空の区間を含まない", () => {
+    expect(["/a", "C:/a/b.md", "z:/日本語 1.md"].filter((path) => !isAbsolutePath(path))).toStrictEqual([])
+    expect(["", "/", "a", "C:/", "C:a", "/a/../b", "C:/a//b", "//server/a", "ab:/a"].filter((path) => isAbsolutePath(path))).toStrictEqual(
+      []
+    )
+  })
+
   it("区切りを揃え、.の区間を落とす", () => {
     expect(normalizePath(".\\src\\app\\")).toBe("src/app")
     expect(normalizePath("././a/")).toBe("a")
@@ -29,6 +45,17 @@ describe("paths", () => {
     expect(normalizePath("../x/a.c")).toBe("../x/a.c")
     expect(normalizePath("/abs/a.c")).toBe("/abs/a.c")
     expect(normalizePath("C:\\abs")).toBe("C:/abs")
+  })
+
+  it("共有フォルダのパスは、先頭の//を残し、絶対パスとして扱う", () => {
+    expect(normalizePath("\\\\server\\share\\.\\rc\\\\r.md")).toBe("//server/share/rc/r.md")
+    expect(normalizePath("//server/share/")).toBe("//server/share")
+    expect(["//a", "///a/b/c", "//"].map((path) => normalizePath(path))).toStrictEqual(["/a", "/a/b/c", "/"])
+    expect(joinPath("//server/share/before/", "src//a.c")).toBe("//server/share/before/src/a.c")
+    expect(joinPath("/", "a/b/c")).toBe("/a/b/c")
+    expect(
+      ["//server/share/r.md", "//server/share/../r.md", "//server/share", "///a/b/c"].map((path) => isAbsolutePath(path))
+    ).toStrictEqual([true, false, false, false])
   })
 
   it("ワークスペースのパスは、ルートか安全な相対パス", () => {

@@ -64,7 +64,7 @@ const resultOf = (findings: ReadonlyArray<Finding>): string => {
     kind: "diff",
     diff: {
       before: { revision: { repositoryUri: "svn://example/repo", revisionId: "10" } },
-      after: { workingTree: "" },
+      after: { folder: "" },
       changes: [{ status: "added", before: null, after: "src/a.c" }],
       pairs: [{ status: "added", before: null, after: 0 }]
     }
