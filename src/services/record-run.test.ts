@@ -5,7 +5,7 @@ import type { JsonValue } from "fast-check"
 import { parseSarif } from "../core/parse-run.ts"
 import type { ReviewRun } from "../core/review-run.ts"
 import { parentsOf, TestFiles, testLayer, type TestOptions } from "../layers/test/index.ts"
-import { InvalidFindings, InvalidTarget } from "./errors.ts"
+import { FileAccessFailed, InvalidFindings, InvalidTarget } from "./errors.ts"
 import { saveRun, validateRun, type SaveOptions, type ValidateOptions } from "./record-run.ts"
 
 const NOW = Date.parse("2026-12-11T08:20:00.000Z")
@@ -350,6 +350,15 @@ describe("saveRunとワークスペースの外を指すリンク", () => {
         ["in/b.c", "link.c"]
       ])
       expect(rejected).toMatchObject({ path: "out", detail: "outside the workspace" })
+    })
+  )
+
+  it.effect("一覧する権限の無いフォルダを指すリンクの対象は、ファイルとして保存せずに拒む", () =>
+    Effect.gen(function* () {
+      const files = { ...SOURCES, "in/b.c": "x", [FINDINGS]: findingsFile([]) }
+      const rejected = yield* refused({ subject: { kind: "paths", targets: ["in"] } }, { files, others: ["in"], unlistablePaths: ["in"] })
+
+      expect(rejected).toStrictEqual(new FileAccessFailed({ path: "in", detail: "permission denied" }))
     })
   )
 

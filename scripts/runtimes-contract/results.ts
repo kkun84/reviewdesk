@@ -524,12 +524,15 @@ const linkCase = ({ fullResults }: Reference): ContractCase => {
       "repo/through-in.json": findingAt("in/a.c"),
       "repo/real.json": ruledBy(`${ROOT}/repo/naming.md`),
       "repo/entered.json": ruledBy(`${ROOT}/entrance/r.md`),
+      "repo/other-case.json": ruledBy(`${ROOT}/repo/RULES/R.md`),
+      "repo/entered-other-case.json": ruledBy(`${ROOT}/entrance/R.MD`),
       "repo/written.json": ruledBy("naming.md")
     },
     links: {
       "repo/out": "outside",
       "repo/in": "repo/src",
       "repo/gone": "outside/missing",
+      "repo/lost": "repo/missing",
       "repo/history": "repo/saved",
       linked: "repo",
       entrance: "repo/rules"
@@ -543,8 +546,13 @@ const linkCase = ({ fullResults }: Reference): ContractCase => {
       [1, "validate", "--target", "out/a.c"],
       [1, "validate", "--target", "out"],
       [1, "validate", "--target", "gone"],
+      [1, "validate", "--target", "lost"],
+      [1, "validate", "--target", "lost/a.c"],
+      [1, "validate", "--findings", "lost"],
       [1, "validate", "--findings", "real.json", "--findings", "written.json"],
-      [1, "validate", "--findings", "entered.json", "--unfinished-criterion", "rules/r.md"],
+      ...["entered", "other-case", "entered-other-case"].map(
+        (name) => [1, "validate", "--findings", `${name}.json`, "--unfinished-criterion", "rules/r.md"] as const
+      ),
       [1, "validate", ...diffedWith("changes-out.json")],
       [1, "findings", "--result", "out/r.sarif"],
       [1, "findings", "--result", "moved.sarif"],

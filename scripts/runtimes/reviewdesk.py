@@ -343,7 +343,7 @@ def utc_date_time(value, path):
 # パスとURI
 
 SCHEME = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:")
-PATH_ROOT = re.compile(r"//(?=[^/]+/[^/]+/)|/|[A-Za-z]:/")
+PATH_ROOT = re.compile(r"//(?=[^/]+/[^/])|/|[A-Za-z]:/")
 SHARED_FOLDER = re.compile(r"//[^/]+/[^/]")
 URI_CHARACTERS = "[!-~\u00a1-\U0010ffff]"
 ABSOLUTE_URI = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:" + URI_CHARACTERS + r"+\Z")
@@ -2369,7 +2369,7 @@ def add_reply(log, run, guid, new_reply):
 # ファイル。パスは、ワークスペースからの相対パスか絶対パスで渡す
 
 WINDOWS = os.name == "nt"
-ROOT = re.compile(r"(?://[^/]+/[^/]+|[A-Za-z]:)?/" if WINDOWS else "/")
+ROOT = re.compile(r"//[^/]+/[^/]+(?:/|\Z)|(?:[A-Za-z]:)?/" if WINDOWS else "/")
 RENAME_ATTEMPTS = 20
 RENAME_RETRY_SECONDS = 0.01
 # Windowsの、名前の形が正しくないという誤り。Node.jsと同じく、ファイルが無い時と同じに扱う
@@ -2389,7 +2389,7 @@ def slashed(path):
 
 def split_root(path):
     found = ROOT.match(path)
-    return found.group(), [segment for segment in path[found.end() :].split("/") if segment != ""]
+    return found.group().rstrip("/") + "/", [segment for segment in path[found.end() :].split("/") if segment != ""]
 
 
 def folded(text):

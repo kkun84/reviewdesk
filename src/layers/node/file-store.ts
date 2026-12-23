@@ -1,5 +1,5 @@
 import { randomBytes } from "node:crypto"
-import { mkdir, readdir, readFile, rm, writeFile } from "node:fs/promises"
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, resolve as resolvePath } from "node:path"
 import { Effect, Layer } from "effect"
 import { FileAccessFailed } from "../../services/errors.ts"
@@ -73,6 +73,7 @@ export const nodeFileStoreLayer = (root: string): Layer.Layer<FileStore | InputF
           }
         }),
       exists: (path) => attempt(path, pathExists),
+      isDirectory: (path) => attempt(path, async (absolute) => (await stat(absolute)).isDirectory()),
       makeDirectory: (path) =>
         attempt(path, async (absolute) => {
           await mkdir(absolute, { recursive: true })

@@ -9,6 +9,7 @@ export interface TestOptions {
   readonly others?: ReadonlyArray<string>
   readonly settings?: Partial<ViewerSettings>
   readonly failingPaths?: ReadonlyArray<string>
+  readonly unlistablePaths?: ReadonlyArray<string>
   readonly linksToOutside?: ReadonlyArray<string>
   readonly trashUnavailable?: boolean
   readonly entropy?: ReadonlyArray<number>
@@ -95,7 +96,7 @@ const inputFiles = (state: Ref.Ref<TestState>, options: TestOptions): typeof Inp
 const fileStore = (state: Ref.Ref<TestState>, options: TestOptions): typeof FileStore.Service => {
   const others = options.others ?? []
 
-  const { linksToOutside = [] } = options
+  const { linksToOutside = [], unlistablePaths = [] } = options
 
   const isInside = (path: string): boolean => isWorkspacePath(path) && !linksToOutside.some((link) => isUnder(path, link))
 
@@ -124,6 +125,10 @@ const fileStore = (state: Ref.Ref<TestState>, options: TestOptions): typeof File
     write,
     list: (path) =>
       inspect(path, (current) => current.files.has(path) || (others.includes(path) && !holds(current, path))).pipe(
+        Effect.filterOrFail(
+          () => !unlistablePaths.includes(path),
+          () => new FileAccessFailed({ path, detail: "permission denied" })
+        ),
         Effect.flatMap((file) =>
           file
             ? Effect.fail(new FileAccessFailed({ path, detail: "not a directory" }))
@@ -131,6 +136,7 @@ const fileStore = (state: Ref.Ref<TestState>, options: TestOptions): typeof File
         )
       ),
     exists: (path) => inspect(path, (current) => others.includes(path) || holds(current, path)),
+    isDirectory: (path) => inspect(path, (current) => holds(current, path) && !current.files.has(path)),
     makeDirectory: (path) =>
       update(path, (current) => ({ ...current, directories: new Set([...current.directories, ...parentsOf(`${path}/x`)]) })),
     replace: write,

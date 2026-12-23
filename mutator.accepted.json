@@ -27,10 +27,6 @@
     "reason": "読めない値は引用符の中をそのまま使うだけで、誤りの場所の文字列は使われない",
     "where": "src/core/front-matter.ts:39:37 \"scalar\" -> \"\""
   },
-  "13zda30ngfk": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/run-subject.ts:31:37 \"isLinkedDirectory\" -> \"\""
-  },
   "14rptfhtsrn": {
     "reason": "組は少なくとも片側を持ち、parseSarifが添字の範囲を確かめるので、どちらのパスも無いことは無く、既定値は使われない",
     "where": "src/core/run-view.ts:101:43 \"\" -> \"Stryker was here!\""
@@ -98,10 +94,6 @@
   "1bcyaa5bjhd": {
     "reason": "readFailureは読めなかった理由を捨て、読めたmsgの文だけを返すので、読む項目の名前は呼び出す側から見えない",
     "where": "src/core/review-board.ts:114:60 \"応答\" -> \"\""
-  },
-  "1c6kymrbcn5": {
-    "reason": "ASCIIの文字と、/以外の文字の1回以上の並びだけを見る正規表現なので、サロゲートペアを1文字で数えても2文字で数えても一致する範囲は変わらない",
-    "where": "src/core/paths.ts:6:19 /^(?:\\/\\/(?=[^/]+\\/[^/]+\\/)|\\/|[A-Za-z]:\\/)/u -> /^(?:\\/\\/(?=[^/]+\\/[^/]+\\/)|\\/|[A-Za-z]:\\/)/"
   },
   "1cq86xu48r2": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
@@ -434,6 +426,10 @@
   "9h10m63d5j": {
     "reason": "artifactsのパスは重複しないので、等しいパスを比べることは無く、<と<=で並びは変わらない",
     "where": "src/core/parse-run.ts:295:33 left.path < right.path -> left.path <= right.path"
+  },
+  "9ynnfb1nli": {
+    "reason": "ASCIIの文字と、/以外の文字の1回以上の並びだけを見る正規表現なので、サロゲートペアを1文字で数えても2文字で数えても一致する範囲は変わらない",
+    "where": "src/core/paths.ts:6:19 /^(?:\\/\\/(?=[^/]+\\/[^/])|\\/|[A-Za-z]:\\/)/u -> /^(?:\\/\\/(?=[^/]+\\/[^/])|\\/|[A-Za-z]:\\/)/"
   },
   "a9f9kqda25": {
     "reason": "項目の行でない時は、keyとrawのどちらかが空なので、既定値や条件を片方だけ変えても、項目として加えない",

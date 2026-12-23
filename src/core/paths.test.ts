@@ -28,9 +28,7 @@ describe("paths", () => {
 
   it("絶対パスは、ルートかドライブから始まり、..や空の区間を含まない", () => {
     expect(["/a", "C:/a/b.md", "z:/日本語 1.md"].filter((path) => !isAbsolutePath(path))).toStrictEqual([])
-    expect(["", "/", "a", "C:/", "C:a", "/a/../b", "C:/a//b", "//server/a", "ab:/a"].filter((path) => isAbsolutePath(path))).toStrictEqual(
-      []
-    )
+    expect(["", "/", "a", "C:/", "C:a", "/a/../b", "C:/a//b", "//server", "ab:/a"].filter((path) => isAbsolutePath(path))).toStrictEqual([])
   })
 
   it("区切りを揃え、.の区間を落とす", () => {
@@ -54,8 +52,8 @@ describe("paths", () => {
     expect(joinPath("//server/share/before/", "src//a.c")).toBe("//server/share/before/src/a.c")
     expect(joinPath("/", "a/b/c")).toBe("/a/b/c")
     expect(
-      ["//server/share/r.md", "//server/share/../r.md", "//server/share", "///a/b/c"].map((path) => isAbsolutePath(path))
-    ).toStrictEqual([true, false, false, false])
+      ["//server/share/r.md", "//server/share", "//server/share/../r.md", "//server/..", "///a/b/c"].map((path) => isAbsolutePath(path))
+    ).toStrictEqual([true, true, false, false, false])
   })
 
   it("ワークスペースのパスは、ルートか安全な相対パス", () => {

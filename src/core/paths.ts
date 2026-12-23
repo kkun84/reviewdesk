@@ -3,7 +3,7 @@ export const isSafeRelativePath = (path: string): boolean =>
   !/^[A-Za-z][A-Za-z0-9+.-]*:/u.test(path) &&
   path.split("/").every((segment) => segment !== "" && segment !== "." && segment !== "..")
 
-const PATH_ROOT = /^(?:\/\/(?=[^/]+\/[^/]+\/)|\/|[A-Za-z]:\/)/u
+const PATH_ROOT = /^(?:\/\/(?=[^/]+\/[^/])|\/|[A-Za-z]:\/)/u
 
 const SHARED_FOLDER = /^\/\/[^/]+\/[^/]/u
 

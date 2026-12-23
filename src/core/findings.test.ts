@@ -111,7 +111,8 @@ describe("parseFindingsFileの観点", () => {
     ["ワークスペースからの相対パス", "./.claude\\skills/sec/SKILL.md", ".claude/skills/sec/SKILL.md"],
     ["ドライブから始まる絶対パス", "C:\\work\\app2\\naming.md", "C:/work/app2/naming.md"],
     ["共有フォルダの絶対パス", "\\\\server\\share\\rules\\naming.md", "//server/share/rules/naming.md"],
-    ["ルートから始まる絶対パス", "/home/example/rules/naming.md", "/home/example/rules/naming.md"]
+    ["ルートから始まる絶対パス", "/home/example/rules/naming.md", "/home/example/rules/naming.md"],
+    ["//から始まる2区間の絶対パス", "//tmp/naming.md", "//tmp/naming.md"]
   ])("%sを読む", (_label, file, expected) => {
     expect(Result.getOrThrow(parseText(written([], { file }))).criterion).toStrictEqual({ file: expected })
   })

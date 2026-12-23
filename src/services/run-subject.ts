@@ -28,12 +28,6 @@ const SIDES = ["before", "after"] as const satisfies ReadonlyArray<DiffSide>
 
 export const STATE_NAMES = { before: "変更前の状態", after: "変更後の状態" } as const
 
-const isLinkedDirectory = Effect.fn("isLinkedDirectory")(function* (path: string) {
-  const store = yield* FileStore
-
-  return (yield* store.exists(path)) ? yield* Effect.isSuccess(store.list(path)) : undefined
-})
-
 const isDirectory = Effect.fn("isDirectory")(function* (path: string) {
   if (path === "") return true
 
@@ -41,7 +35,7 @@ const isDirectory = Effect.fn("isDirectory")(function* (path: string) {
   const entries = yield* store.list(path.slice(0, Math.max(0, path.lastIndexOf("/"))))
   const type = entries.find((entry) => entry.name === baseName(path))?.type
 
-  if (type === "other") return yield* isLinkedDirectory(path)
+  if (type === "other") return (yield* store.exists(path)) ? yield* store.isDirectory(path) : undefined
 
   return type === undefined ? undefined : type === "directory"
 })

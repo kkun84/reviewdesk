@@ -119,10 +119,7 @@ const expectFindingComment = async (workbench: Workbench): Promise<void> => {
 test.describe("フォルダのレビュー", () => {
   test.use({ files: folderRun })
 
-  test("実行の行から概要を開き、概要のリンクから、レビュー時点のコードと観点ファイルを開ける", async ({
-    workbench,
-    workspace
-  }) => {
+  test("実行の行から概要を開き、概要のリンクから、レビュー時点のコードと観点ファイルを開ける", async ({ workbench, workspace }) => {
     const view = await workbench.openHistory()
     const run = workbench.treeItem(view, RUN)
 

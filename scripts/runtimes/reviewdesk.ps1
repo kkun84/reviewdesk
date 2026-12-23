@@ -476,7 +476,7 @@ class Clock {
 
 class Paths {
     static [regex]$Scheme = [regex]::new('\A[A-Za-z][A-Za-z0-9+.-]*:')
-    static [regex]$RootHead = [regex]::new('\A(?://(?=[^/]+/[^/]+/)|/|[A-Za-z]:/)')
+    static [regex]$RootHead = [regex]::new('\A(?://(?=[^/]+/[^/])|/|[A-Za-z]:/)')
     static [regex]$SharedFolder = [regex]::new('\A//[^/]+/[^/]')
     static [regex]$AbsoluteUri = [regex]::new('\A[A-Za-z][A-Za-z0-9+.-]*:[!-~\u00A1-\uFFFF]+\z')
     static [regex]$HttpUri = [regex]::new('\A[Hh][Tt][Tt][Pp][Ss]?://(?![/?#])[!-~\u00A1-\uFFFF]+\z')
@@ -2459,7 +2459,7 @@ class FindingViews {
 # ファイル。パスは、ワークスペースからの相対パスか絶対パスで受け取る。
 class Store {
     static [bool]$IsWindows = [IO.Path]::DirectorySeparatorChar -eq '\'
-    static [regex]$Root = [regex]::new($(if ([IO.Path]::DirectorySeparatorChar -eq '\') { '\A(?://[^/]+/[^/]+|[A-Za-z]:)?/' } else { '\A/' }))
+    static [regex]$Root = [regex]::new($(if ([IO.Path]::DirectorySeparatorChar -eq '\') { '\A(?://[^/]+/[^/]+(?:/|\z)|(?:[A-Za-z]:)?/)' } else { '\A/' }))
     static [string[]]$SkippedFolders = @('.git', '.svn', '.hg', 'node_modules')
     [Reader]$Reader
     [string]$CurrentRoot
@@ -2500,7 +2500,7 @@ class Store {
         }
         $found = [Store]::Root.Match($text)
         if (-not $found.Success) { return @($this.CurrentRoot, [Store]::Names($this.CurrentNames, $text)) }
-        $start = if ([Text]::Same($found.Value, '/')) { $this.CurrentRoot } else { $found.Value }
+        $start = if ([Text]::Same($found.Value, '/')) { $this.CurrentRoot } else { $found.Value.TrimEnd('/') + '/' }
         return @($start, [Store]::Names([string[]]@(), $text.Substring($found.Length)))
     }
 
@@ -2581,7 +2581,31 @@ class Store {
             return $written
         }
         if ($null -eq $inside) { return $written }
-        return [Paths]::Normalize($inside)
+        return [Paths]::Normalize($this.OnDisk($inside))
+    }
+
+    # ワークスペースからの相対パスの大文字と小文字を、ディスク上の名前に合わせる。
+    [string] OnDisk([string]$inside) {
+        if (-not [Store]::IsWindows) { return $inside }
+        $folder = $this.ComparablePath('').TrimEnd('/')
+        $names = [Collections.Generic.List[string]]::new()
+        foreach ($segment in $inside.Split('/')) {
+            $names.Add([Store]::NameOnDisk("$folder/", $segment))
+            $folder = "$folder/$segment"
+        }
+        return $names -join '/'
+    }
+
+    # 無いファイルと、一覧できないフォルダの中の名前は、書いてあるとおりに返す。
+    static [string] NameOnDisk([string]$folder, [string]$name) {
+        try {
+            foreach ($entry in [IO.DirectoryInfo]::new($folder).GetFileSystemInfos($name)) {
+                if ([Store]::SameName($entry.Name, $name)) { return $entry.Name }
+            }
+        } catch {
+            return $name
+        }
+        return $name
     }
 
     [object] Refusal([string]$path, [bool]$anywhere) {
@@ -2613,10 +2637,20 @@ class Store {
         return -not [Store]::IsWindows -or -not [regex]::IsMatch($path, '[ .](?:/|\z)')
     }
 
+    # .NETのExistsは、リンクの先が無くても、リンクがあれば真を返す。リンクなら、たどった先に同じ種類の物があるかを見る。
     [bool] Exists([string]$path, [bool]$anywhere) {
-        if (-not $this.Allows($path, $anywhere)) { return $false }
+        if (-not $this.Allows($path, $anywhere) -or -not [Store]::IsExactName($path)) { return $false }
         $full = $this.Absolute($path)
-        return [Store]::IsExactName($path) -and ([IO.File]::Exists($full) -or [IO.Directory]::Exists($full))
+        $isDirectory = [IO.Directory]::Exists($full)
+        if (-not $isDirectory -and -not [IO.File]::Exists($full)) { return $false }
+        try {
+            if ($null -eq [Store]::LinkTarget($full)) { return $true }
+            $real = $this.RealPath($full, 0)
+        } catch {
+            $null = $this.Reader.Stop([AccessFailed]::new($path, [Store]::Detail($_)))
+            return $false
+        }
+        if ($isDirectory) { return [IO.Directory]::Exists($real) } else { return [IO.File]::Exists($real) }
     }
 
     [object] ReadBytes([string]$path, [bool]$anywhere) {
@@ -2631,11 +2665,9 @@ class Store {
     # フォルダの中の名前から種類への対応を返す。シンボリックリンクなどはotherにして、先をたどらない。
     [object] List([string]$path) {
         $entries = [Json]::Object()
-        if (-not $this.Allows($path, $false)) { return $entries }
-        $full = $this.Absolute($path)
-        if (-not [IO.Directory]::Exists($full) -and -not [IO.File]::Exists($full)) { return $entries }
+        if (-not $this.Exists($path, $false)) { return $entries }
         try {
-            foreach ($entry in [IO.DirectoryInfo]::new($full).GetFileSystemInfos()) {
+            foreach ($entry in [IO.DirectoryInfo]::new($this.Absolute($path)).GetFileSystemInfos()) {
                 $kind = if ($entry.Attributes -band [IO.FileAttributes]::ReparsePoint) { 'other' } elseif ($entry -is [IO.DirectoryInfo]) { 'directory' } else { 'file' }
                 $entries.Add($entry.Name, $kind)
             }
