@@ -1,4 +1,4 @@
-import { Config, Effect, Layer, Redacted } from "effect"
+import { Config, ConfigProvider, Effect, Layer, Redacted } from "effect"
 import { FetchHttpClient, HttpClient, HttpClientRequest } from "effect/http"
 import { normalizePath } from "../../core/paths.ts"
 import { MissingApiToken, ReviewBoardRequestFailed } from "../../services/errors.ts"
@@ -66,7 +66,7 @@ export const reviewBoard = (
     return yield* postToReviewBoard({ reviewRequest: Number(reviewRequest), resultFile: normalizePath(fromCwd(cwd, given)) }).pipe(
       Effect.provide(reviewBoardApiLayer(server, token))
     )
-  })
+  }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv()))
 
   return run(effect, layer, (posted) => ({ ok: true, ...posted, url: `${withoutTrailingSlash(server)}/r/${posted.reviewRequest}/` }))
 }
