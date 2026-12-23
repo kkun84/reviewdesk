@@ -2584,6 +2584,12 @@ class Store {
         return [Paths]::Normalize($this.OnDisk($inside))
     }
 
+    # リンク、短い名前、大文字と小文字の違いをなくした、ワークスペースからの相対パス。
+    [object] RealWorkspacePath([string]$path) {
+        if (-not $this.Allows($path, $false)) { return $null }
+        return [Paths]::Normalize($this.OnDisk($this.RealPathInside($path)))
+    }
+
     # ワークスペースからの相対パスの大文字と小文字を、ディスク上の名前に合わせる。
     [string] OnDisk([string]$inside) {
         if (-not [Store]::IsWindows) { return $inside }
@@ -2736,7 +2742,7 @@ class ResultLock {
                 $denials++
                 if ($denials -ge [ResultLock]::DeniedAttempts) { throw }
             } catch [IO.IOException] {
-                if (-not [ResultLock]::IsHeld($_.Exception.GetBaseException())) { throw }
+                if (-not $this.IsHeld($_.Exception.GetBaseException())) { throw }
                 $denials = 0
             }
             if ($clock.ElapsedMilliseconds -ge [ResultLock]::LockWaitMs) { return $false }
@@ -2745,8 +2751,10 @@ class ResultLock {
         return $false
     }
 
-    static [bool] IsHeld([Exception]$problem) {
+    # Windowsのほかでは、前の持ち主がファイルを消す瞬間と重なると、フォルダがあっても、ファイルが無いという誤りになることがある。
+    [bool] IsHeld([Exception]$problem) {
         if ([Store]::IsWindows) { return $problem.HResult -eq [ResultLock]::SharingViolation }
+        if ($problem -is [IO.FileNotFoundException]) { return [IO.Directory]::Exists([IO.Path]::GetDirectoryName($this.Path)) }
         return $problem.GetType() -eq [IO.IOException]
     }
 
@@ -3339,17 +3347,19 @@ class Commands {
         $file = $arguments.Result()
         $arguments.CheckReply()
         if (-not $this.Ready()) { return $null }
-        $lock = [ResultLock]::Take($this.Store, $file)
+        $real = $this.Store.RealWorkspacePath($file)
+        if ($this.Reader.Failed()) { return $null }
+        $lock = [ResultLock]::Take($this.Store, $real)
         if ($null -eq $lock) { return $null }
         try {
-            return $this.WriteReply($file, $arguments)
+            return $this.WriteReply($file, $real, $arguments)
         } finally {
             $lock.Release()
         }
     }
 
     # 返信を足して書く。書く前に他の返信が書き込まれていれば、読むところからやり直す。
-    [object] WriteReply([string]$file, [Arguments]$arguments) {
+    [object] WriteReply([string]$given, [string]$file, [Arguments]$arguments) {
         $id = [Text]::Uuid()
         $guid = $arguments.First('finding')
         $result = [ResultFile]::Read($this.Store, $file)
@@ -3365,7 +3375,7 @@ class Commands {
             if ($this.Reader.Failed()) { return $null }
             if ([Text]::Same($latest.Text, $result.Text)) {
                 $this.Store.Replace($file, $result.Render())
-                return [Json]::Defined(@('ok', $true, 'resultFile', $file, 'open', $result.Run.OpenCount(), 'guid', $guid, 'reply', $reply.ToJson()))
+                return [Json]::Defined(@('ok', $true, 'resultFile', $given, 'open', $result.Run.OpenCount(), 'guid', $guid, 'reply', $reply.ToJson()))
             }
             $result = $latest
         }

@@ -7,7 +7,7 @@ import { Effect } from "effect"
 import { afterAll, describe, expect, it } from "vitest"
 import { withResultLock } from "../src/layers/node/result-lock.ts"
 import { LARGE_RESULT, repliesIn, RESULT } from "./runtimes-contract/large-result.ts"
-import { implementations, outcomeOf, startNode, writeReplyScripts, type Start } from "./runtimes-contract/replies.ts"
+import { implementations, otherNames, outcomeOf, startNode, writeReplyScripts, type Start } from "./runtimes-contract/replies.ts"
 
 const TIMEOUT = { timeout: 120_000 }
 const REPLIES = 10
@@ -61,21 +61,40 @@ afterAll(() => rm(folder, { recursive: true, force: true }))
 describe("別々のプロセスからの返信", () => {
   it.each(groups)("%sで同時に返信しても、成功と返した返信が全て残り、排他のファイルは残らない", TIMEOUT, async (_name, group) => {
     const cwd = await newWorkspace()
-    const outcomes = await Promise.all(group.map((start, at) => outcomeOf(start(scripts, `返信${at}`, cwd))))
+    const outcomes = await Promise.all(group.map((start, at) => outcomeOf(start(scripts, { message: `返信${at}`, cwd }))))
 
     expect(outcomes.map(({ exitCode }) => exitCode)).toStrictEqual(group.map(() => 0))
     expect(await savedReplies(cwd)).toStrictEqual(group.map((_, at) => `返信${at}`).toSorted())
     expect(await readdir(cwd)).toStrictEqual([RESULT])
   })
 
+  it.each(runtimes)(
+    "%sで、同じ結果ファイルを別の名前でも指して同時に返信しても、全て残り、結果ファイルの名前は変わらない",
+    TIMEOUT,
+    async (name, start) => {
+      const cwd = await newWorkspace()
+      const names = [RESULT, ...(await otherNames(cwd))]
+      const before = await readdir(cwd, { withFileTypes: true })
+      const messages = Array.from({ length: repliesOf(name) }, (_, at) => `返信${at}`)
+
+      const outcomes = await Promise.all(
+        messages.map((message, at) => outcomeOf(start(scripts, { message, cwd, result: names[at % names.length] })))
+      )
+
+      expect(outcomes.map(({ exitCode }) => exitCode)).toStrictEqual(messages.map(() => 0))
+      expect(await savedReplies(cwd)).toStrictEqual(messages.toSorted())
+      expect(await readdir(cwd, { withFileTypes: true })).toStrictEqual(before)
+    }
+  )
+
   it.each(runtimes)("%sの返信を、排他を取っている間に強制終了しても、次の返信をどの実装でも書ける", TIMEOUT, async (_name, start) => {
     const cwd = await newWorkspace()
-    const killed = start(scripts, "強制終了", cwd)
+    const killed = start(scripts, { message: "強制終了", cwd })
     const closed = once(killed, "close")
     await untilLocked(cwd)
     killed.kill("SIGKILL")
     await closed
-    const outcomes = await Promise.all(starts.map((next, at) => outcomeOf(next(scripts, `次${at}`, cwd))))
+    const outcomes = await Promise.all(starts.map((next, at) => outcomeOf(next(scripts, { message: `次${at}`, cwd }))))
 
     expect(killed.signalCode).toBe("SIGKILL")
     expect(outcomes.map(({ exitCode }) => exitCode)).toStrictEqual(starts.map(() => 0))
@@ -87,11 +106,7 @@ describe("別々のプロセスからの返信", () => {
     const cwd = await newWorkspace()
 
     const outcome = await Effect.runPromise(
-      withResultLock(
-        cwd,
-        RESULT,
-        Effect.promise(() => outcomeOf(start(impatient, "待った返信", cwd)))
-      )
+      withResultLock(cwd, RESULT, () => Effect.promise(() => outcomeOf(start(impatient, { message: "待った返信", cwd }))))
     )
 
     expect(outcome.exitCode).toBe(1)
@@ -101,7 +116,7 @@ describe("別々のプロセスからの返信", () => {
   })
   it.runIf(process.platform === "linux")("LinuxのNode.jsは、flockコマンドが無ければ、何も書かずに理由を返す", async () => {
     const cwd = await newWorkspace()
-    const outcome = await outcomeOf(startNode(scripts, "書けない返信", cwd, { PATH: cwd }))
+    const outcome = await outcomeOf(startNode(scripts, { message: "書けない返信", cwd, env: { PATH: cwd } }))
 
     expect(outcome.exitCode).toBe(1)
     expect(JSON.parse(outcome.stdout)).toStrictEqual({ ok: false, error: NO_FLOCK })

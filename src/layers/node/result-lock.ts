@@ -2,10 +2,12 @@ import { spawn } from "node:child_process"
 import { once } from "node:events"
 import { constants } from "node:fs"
 import { open, rm, stat, type FileHandle } from "node:fs/promises"
+import { dirname } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { Effect, Schema } from "effect"
 import { FileAccessFailed } from "../../services/errors.ts"
-import { accessInside, isMissing } from "./real-path.ts"
+import { normalizePath } from "../../core/paths.ts"
+import { accessInside, insidePath, isMissing, pathExists } from "./real-path.ts"
 
 const LOCK_WAIT_MS = 30_000
 const RETRY_MS = 20
@@ -93,9 +95,10 @@ const acquire = async (path: string, deadline: number, denied = 0): Promise<File
 
     if (handle !== undefined) return handle
   } catch (error) {
+    const isRemovedWhileOpening = !IS_WINDOWS && isMissing(error) && (await pathExists(dirname(path)))
     denials = isDenied(error) ? denied + 1 : 0
 
-    if (denials >= DENIED_ATTEMPTS || (denials === 0 && !isHeld(error))) throw error
+    if (denials >= DENIED_ATTEMPTS || (denials === 0 && !isHeld(error) && !isRemovedWhileOpening)) throw error
   }
 
   if (performance.now() >= deadline) return undefined
@@ -113,25 +116,32 @@ const release = async (path: string, handle: FileHandle): Promise<void> => {
   }
 }
 
+const lockResult = (root: string, file: string) =>
+  accessInside(root, file, async (absolute) => {
+    if (!IS_WINDOWS && !IS_BSD) await requireFlock()
+
+    const path = `${absolute}${LOCK_SUFFIX}`
+    const handle = await acquire(path, performance.now() + LOCK_WAIT_MS)
+
+    return handle === undefined ? undefined : { path, handle }
+  }).pipe(
+    Effect.filterOrFail(
+      (lock) => lock !== undefined,
+      () => new FileAccessFailed({ path: file, detail: TIMED_OUT })
+    )
+  )
+
 export const withResultLock = <A, E, R>(
   root: string,
   file: string,
-  effect: Effect.Effect<A, E, R>
+  use: (realFile: string) => Effect.Effect<A, E, R>
 ): Effect.Effect<A, E | FileAccessFailed, R> =>
-  Effect.acquireUseRelease(
-    accessInside(root, file, async (absolute) => {
-      if (!IS_WINDOWS && !IS_BSD) await requireFlock()
+  Effect.gen(function* () {
+    const realFile = normalizePath(yield* insidePath(root, file))
 
-      const path = `${absolute}${LOCK_SUFFIX}`
-      const handle = await acquire(path, performance.now() + LOCK_WAIT_MS)
-
-      return handle === undefined ? undefined : { path, handle }
-    }).pipe(
-      Effect.filterOrFail(
-        (lock) => lock !== undefined,
-        () => new FileAccessFailed({ path: file, detail: TIMED_OUT })
-      )
-    ),
-    () => effect,
-    ({ path, handle }) => Effect.promise(() => release(path, handle))
-  )
+    return yield* Effect.acquireUseRelease(
+      lockResult(root, realFile),
+      () => use(realFile),
+      ({ path, handle }) => Effect.promise(() => release(path, handle))
+    )
+  })

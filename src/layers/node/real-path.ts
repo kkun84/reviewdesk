@@ -45,14 +45,13 @@ export const realPathInside = async (folder: string, path: string): Promise<stri
 
 const OUTSIDE = "ワークスペースの外を指すリンクを通るパスです"
 
-export const accessInside = <A>(root: string, path: string, run: (absolute: string) => Promise<A>): Effect.Effect<A, FileAccessFailed> => {
-  const absolute = resolve(root, path)
-
-  return accessFile(path, () => realPathInside(root, absolute)).pipe(
+export const insidePath = (root: string, path: string): Effect.Effect<string, FileAccessFailed> =>
+  accessFile(path, () => realPathInside(root, resolve(root, path))).pipe(
     Effect.filterOrFail(
       (inside) => inside !== undefined,
       () => new FileAccessFailed({ path, detail: OUTSIDE })
-    ),
-    Effect.andThen(accessFile(path, () => run(absolute)))
+    )
   )
-}
+
+export const accessInside = <A>(root: string, path: string, run: (absolute: string) => Promise<A>): Effect.Effect<A, FileAccessFailed> =>
+  insidePath(root, path).pipe(Effect.andThen(accessFile(path, () => run(resolve(root, path)))))

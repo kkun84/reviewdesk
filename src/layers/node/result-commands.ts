@@ -75,11 +75,15 @@ export const reply = (options: CliOptions, layer: Layer.Layer<FileStore | Entrop
 
   const { resultFile } = request.success
 
-  return run(withResultLock(cwd, resultFile, replyToFinding(request.success)), layer, (replied) => ({
-    ok: true,
-    resultFile,
-    open: replied.open,
-    guid: replied.guid,
-    reply: replyJson(replied.reply)
-  }))
+  return run(
+    withResultLock(cwd, resultFile, (realFile) => replyToFinding({ ...request.success, resultFile: realFile })),
+    layer,
+    (replied) => ({
+      ok: true,
+      resultFile,
+      open: replied.open,
+      guid: replied.guid,
+      reply: replyJson(replied.reply)
+    })
+  )
 }

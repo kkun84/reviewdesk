@@ -6,7 +6,6 @@ Node.jsが無い環境で動かすための、Python 3の標準ライブラリ�
 失敗は例外にせず、OkとErrの値で返す。ファイルを読み書きするのは、ファイルの節から後の関数だけである。
 """
 
-import ctypes
 import functools
 import json
 import math
@@ -2578,6 +2577,8 @@ def replace_file(cwd, path, data):
 
 def open_windows_lock(path):
     """他のプロセスが開けず、閉じると消えるファイルを開いて、閉じる関数を返す。"""
+    import ctypes
+
     kernel32 = ctypes.WinDLL("kernel32", use_last_error=True)
     kernel32.CreateFileW.restype = ctypes.c_void_p
     kernel32.CloseHandle.argtypes = [ctypes.c_void_p]
@@ -2630,6 +2631,11 @@ def acquire_lock(path):
             if release is not None:
                 return release
             denials = 0
+        except FileNotFoundError:
+            # 前の持ち主がファイルを消す瞬間と重なると、フォルダがあっても、作れずにファイルが無いという誤りになることがある。
+            if WINDOWS or not os.path.isdir(os.path.dirname(path)):
+                raise
+            denials = 0
         except OSError as error:
             is_denied = isinstance(error, PermissionError) and not is_lock_held(error)
             denials = denials + 1 if is_denied else 0
@@ -2640,18 +2646,20 @@ def acquire_lock(path):
         time.sleep(LOCK_RETRY_SECONDS)
 
 
-def with_result_lock(cwd, file, run):
+@steps
+def with_result_lock(cwd, given, run):
+    """結果ファイルの実体のパスをrunに渡す。リンクや短い名前のように、別の書き方で同じファイルを指しても、同じ排他になる。"""
+    file = yield access(cwd, given, in_workspace, lambda: normalize_path(real_path_inside(cwd, given)))
     suffix = ".reviewdesk-lock"
     path = native_path(cwd, file) + (suffix if WINDOWS else suffix.encode("ascii"))
-    release = access(cwd, file, in_workspace, lambda: acquire_lock(path))
-    if isinstance(release, Err):
-        return release
-    if release.value is None:
-        return Err(AccessFailed(file, LOCK_TIMED_OUT))
+    release = yield access(cwd, file, in_workspace, lambda: acquire_lock(path))
+    if release is None:
+        yield Err(AccessFailed(file, LOCK_TIMED_OUT))
     try:
-        return run()
+        result = run(file)
     finally:
-        release.value()
+        release()
+    return (yield result)
 
 
 class Unreadable(NamedTuple):
@@ -3041,9 +3049,8 @@ def list_findings(cwd, file):
 
 
 @steps
-def write_reply(cwd, request):
+def write_reply(cwd, request, file):
     """返信を足して書く。書く前に他の返信が書き込まれていれば、読むところからやり直す。"""
-    file = request.result
     reply_id = uuid_from_bytes(os.urandom(16))
     text, (log, run) = yield read_result(cwd, file)
     while True:
@@ -3061,7 +3068,7 @@ def write_reply(cwd, request):
     yield replace_file(cwd, file, written.encode("utf-8"))
     return {
         "ok": True,
-        "resultFile": file,
+        "resultFile": request.result,
         "open": open_count(updated),
         "guid": request.guid,
         "reply": reply_json(reply),
@@ -3069,7 +3076,7 @@ def write_reply(cwd, request):
 
 
 def reply_to_finding(cwd, request):
-    return with_result_lock(cwd, request.result, lambda: write_reply(cwd, request))
+    return with_result_lock(cwd, request.result, lambda file: write_reply(cwd, request, file))
 
 
 # コマンドの引数
