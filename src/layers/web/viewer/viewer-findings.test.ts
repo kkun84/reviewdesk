@@ -103,8 +103,50 @@ describe("Viewerで差分のレビューを見る", () => {
         .toHaveText("1-// before/a.c")
         .expect(HtmlLocator.role("columnheader"))
         .toHaveCount(4)
+        .expect(Locator.className("skipped"))
+        .toBeAbsent()
         .expect(Locator.text("名前が曖昧。"))
         .toExist()
+    })
+  )
+
+  it.effect("変更が大きすぎる時は、行ごとの比較を省いたことを知らせ、変更後のコードと指摘だけを見せる", () =>
+    Effect.gen(function* () {
+      const run = toRun({
+        kind: "diff",
+        successful: true,
+        criteria: ["naming"],
+        files: ["a.c"],
+        statuses: ["modified"],
+        findings: [finding(0, "error", 3)]
+      })
+
+      const after = Array.from({ length: 1500 }, (_, at) => `after ${at + 1}`)
+
+      const contents = { before: after.toReversed().join("\n"), after: after.join("\n") }
+
+      const rewritten = {
+        ...run,
+        artifacts: run.artifacts.map(({ side, path }) => ({ side, path, contents: contents[side ?? "after"] }))
+      }
+
+      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+
+      s.type(pasteBox, renderSarif(rewritten))
+        .click(show)
+        .resolve(HtmlCommand.Focus, focused)
+        .expect(Locator.className("skipped"))
+        .toHaveText("変更が大きいため、変更前との行ごとの比較を省き、変更後のコードだけを表示しています。")
+        .expect(HtmlLocator.role("columnheader"))
+        .toHaveCount(2)
+        .expect(Locator.className("num"))
+        .toHaveCount(1500)
+        .expect(Locator.className("flagged"))
+        .toHaveText("3after 3")
+        .expect(HtmlLocator.role("article"))
+        .toHaveText(/3行目の指摘。/u)
+        .expect(HtmlLocator.role("link", { name: "3行目 エラー" }))
+        .toHaveAttribute("href", `#finding-${findingGuid(0)}`)
     })
   )
 })

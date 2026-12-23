@@ -332,7 +332,10 @@ export const REQUIREMENTS = [
     id: "NFR-PERF-LIMITS",
     category: "non-functional",
     statement: "大きなファイルと大量の指摘でも、結果の読み込みと表示を、決めた時間に収める",
-    verifications: [{ kind: "test", file: "src/core/performance-contract.test.ts" }]
+    verifications: [
+      { kind: "test", file: "src/core/performance-contract.test.ts" },
+      { kind: "test", file: "src/core/line-match.test.ts" }
+    ]
   },
   {
     id: "NFR-CONC-FILES",
