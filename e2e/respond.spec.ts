@@ -64,41 +64,38 @@ const withReply = (text: string, reply: string): string =>
 
 test.use({ files: run, settings: { "comments.collapseOnResolve": false } })
 
-test("返信欄に理由を書いて「Close as Not Planned」を押すと、結果ファイルに理由が残り、スレッドが予定なしとしてクローズされる", async ({
+test("「Close as Not Planned」は、返信欄に理由を書くまで結果ファイルを変えず、理由を書くと、理由を残して予定なしとしてクローズする", async ({
   workbench,
   workspace
 }) => {
   const { view, thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
-
-  await workbench.reply(thread, "テスト用のコードなので対象外。")
-  await thread.getByRole("button", { name: "Close as Not Planned" }).click()
-
-  await expect(workbench.commentThread(MESSAGE).getByText("テスト用のコードなので対象外。")).toBeVisible()
-  await expect(workbench.commentThread(MESSAGE).getByText("Closed as not planned", { exact: true })).toBeVisible()
-  await expect(workbench.commentThread(MESSAGE).getByRole("button", { name: "Reopen" })).toBeVisible()
-  await expect(workbench.commentThread(MESSAGE).getByRole("button", { name: "Close as Not Planned" })).toHaveCount(0)
-  await expect(workbench.treeItem(view, /0 need action · src · 1 finding in 1 file/u)).toBeVisible()
-  expect(await savedResult(workspace)).toStrictEqual({ reasons: ["テスト用のコードなので対象外。"], replies: [{ state: "not_planned" }] })
-})
-
-test("返信欄が空の間は「Reply」と「Close as Not Planned」を押せず、空白だけの理由では理由を求め、結果ファイルを変えない", async ({
-  workbench,
-  workspace
-}) => {
-  const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
-  const before = await readFile(await resultFile(workspace), "utf8")
   const close = thread.getByRole("button", { name: "Close as Not Planned" })
 
-  await workbench.reply(thread, "")
-  await expect(close).toBeDisabled()
-  await expect(thread.getByRole("button", { name: /^Reply \(/u })).toBeDisabled()
-  await expect(thread.getByRole("button", { name: "Close as Completed" })).toBeEnabled()
+  await test.step("返信欄が空の間は押せず、空白だけの理由では理由を求める", async () => {
+    const before = await readFile(await resultFile(workspace), "utf8")
 
-  await workbench.type(" ")
-  await close.click()
+    await workbench.reply(thread, "")
+    await expect(close).toBeDisabled()
+    await expect(thread.getByRole("button", { name: /^Reply \(/u })).toBeDisabled()
+    await expect(thread.getByRole("button", { name: "Close as Completed" })).toBeEnabled()
 
-  await expect(workbench.notification(/Write the reason for closing as not planned in the reply box/u)).toBeVisible()
-  expect(await readFile(await resultFile(workspace), "utf8")).toBe(before)
+    await workbench.type(" ")
+    await close.click()
+    await expect(workbench.notification(/Write the reason for closing as not planned in the reply box/u)).toBeVisible()
+    expect(await readFile(await resultFile(workspace), "utf8")).toBe(before)
+  })
+
+  await test.step("理由を書いて押すと、結果ファイルに理由が残り、スレッドが予定なしとしてクローズされる", async () => {
+    await workbench.rewriteReply(thread, "テスト用のコードなので対象外。")
+    await close.click()
+
+    await expect(thread.getByText("テスト用のコードなので対象外。")).toBeVisible()
+    await expect(thread.getByText("Closed as not planned", { exact: true })).toBeVisible()
+    await expect(thread.getByRole("button", { name: "Reopen" })).toBeVisible()
+    await expect(close).toHaveCount(0)
+    await expect(workbench.treeItem(view, /0 need action · src · 1 finding in 1 file/u)).toBeVisible()
+    expect(await savedResult(workspace)).toStrictEqual({ reasons: ["テスト用のコードなので対象外。"], replies: [{ state: "not_planned" }] })
+  })
 })
 
 test("書きかけの返信があるうちに他の人の返信が結果ファイルに入っても、スレッドは1つのままで、書きかけの返信が消えない", async ({
@@ -116,36 +113,43 @@ test("書きかけの返信があるうちに他の人の返信が結果ファ�
   await expect(workbench.commentThreads).toHaveCount(1)
 })
 
-const expectState = async (workbench: Workbench, view: Locator, open: RegExp, change: string) => {
-  await expect(workbench.treeItem(view, open)).toBeVisible()
-  await expect(workbench.commentThread(MESSAGE).getByText(change, { exact: true })).toBeVisible()
-}
-
-const closeAsCompleted = async (workbench: Workbench, text: string) => {
-  const { view, thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
-
+const closeAsCompleted = async (workbench: Workbench, view: Locator, text: string): Promise<void> => {
+  const thread = workbench.commentThread(MESSAGE)
   await workbench.reply(thread, text)
   await thread.getByRole("button", { name: "Close as Completed" }).click()
-  await expectState(workbench, view, /0 need action ·/u, "Closed as completed")
-
-  return view
+  await expect(workbench.treeItem(view, /0 need action ·/u)).toBeVisible()
 }
 
-test("返信欄を空のまま「Close as Completed」を押すとクローズし、見出しの「Reopen」で再オープンできる", async ({ workbench, workspace }) => {
-  const view = await closeAsCompleted(workbench, "")
+test("返信欄が空でも「Close as Completed」でクローズでき、「Reopen」で再オープンでき、書いてクローズすると、その文が残る", async ({
+  workbench,
+  workspace
+}) => {
+  const { view, thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
+  const closed = thread.getByText("Closed as completed", { exact: true })
 
-  await workbench.commentThread(MESSAGE).getByRole("button", { name: "Reopen" }).dispatchEvent("click")
-  await expectState(workbench, view, /1 needs action ·/u, "Reopened")
+  await test.step("返信欄を空のまま「Close as Completed」を押すとクローズする", async () => {
+    await closeAsCompleted(workbench, view, "")
+    await expect(closed).toBeVisible()
+  })
 
-  expect((await savedResult(workspace)).replies).toStrictEqual([{ state: "completed" }, { state: "open" }])
-})
+  await test.step("見出しの「Reopen」で再オープンできる", async () => {
+    await thread.getByRole("button", { name: "Reopen" }).dispatchEvent("click")
+    await expect(workbench.treeItem(view, /1 needs action ·/u)).toBeVisible()
+    await expect(thread.getByText("Reopened", { exact: true })).toBeVisible()
+    expect(await savedResult(workspace)).toStrictEqual({ reasons: [], replies: [{ state: "completed" }, { state: "open" }] })
+  })
 
-test("返信欄に書いて「Close as Completed」を押すと、その文がクローズのコメントとして残る", async ({ workbench, workspace }) => {
-  await closeAsCompleted(workbench, "名前をcountに直した。")
-
-  await expect(workbench.commentThread(MESSAGE).getByText("名前をcountに直した。")).toBeVisible()
-  expect(await savedResult(workspace)).toStrictEqual({ reasons: [], replies: [{ state: "completed" }] })
-  expect(await readFile(await resultFile(workspace), "utf8")).toContain("名前をcountに直した。")
+  await test.step("返信欄に書いて「Close as Completed」を押すと、その文がクローズのコメントとして残る", async () => {
+    await closeAsCompleted(workbench, view, "名前をcountに直した。")
+    await expect(closed).toHaveCount(2)
+    await expect(closed.nth(1)).toBeVisible()
+    await expect(thread.getByText("名前をcountに直した。")).toBeVisible()
+    expect(await savedResult(workspace)).toStrictEqual({
+      reasons: [],
+      replies: [{ state: "completed" }, { state: "open" }, { state: "completed" }]
+    })
+    expect(await readFile(await resultFile(workspace), "utf8")).toContain("名前をcountに直した。")
+  })
 })
 
 test.describe("システムのクリップボードを使う", { lock: "clipboard" }, () => {

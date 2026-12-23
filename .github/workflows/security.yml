@@ -1,6 +1,8 @@
 # CodeQLと、依存関係の検査。
 #
 # プルリクエストで増える依存はdependency-reviewが、既に入っている依存は週1回のauditが調べる。
+# CodeQLとdependency-reviewは、個人のアカウントでは公開のリポジトリでしか使えない。
+# 非公開の間は、失敗する実行に料金をかけないよう飛ばす。公開に戻せば、また動く。
 # auditをプルリクエストで動かすと、修正版の無い勧告が出た時に無関係な変更まで落ちる。
 name: Security
 
@@ -15,32 +17,51 @@ permissions:
   contents: read
 
 jobs:
-  codeql:
-    name: Analyze (${{ matrix.language }})
+  # 言語ごとに別のジョブにし、matrixは使わない。ジョブのifはmatrixより先に評価されるので、
+  # 飛ばすと名前の言語が埋まらず、マージの条件の「Analyze (言語)」が報告されないままになる。
+  codeql-javascript-typescript:
+    name: Analyze (javascript-typescript)
+    if: github.event.repository.private != true
     runs-on: ubuntu-24.04
     permissions:
       contents: read
       security-events: write
       packages: read
-    strategy:
-      fail-fast: false
-      matrix:
-        language: [javascript-typescript, actions]
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
       - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          languages: ${{ matrix.language }}
+          languages: javascript-typescript
           build-mode: none
       - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
         with:
-          category: "/language:${{ matrix.language }}"
+          category: "/language:javascript-typescript"
+
+  codeql-actions:
+    name: Analyze (actions)
+    if: github.event.repository.private != true
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      security-events: write
+      packages: read
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      - uses: github/codeql-action/init@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          languages: actions
+          build-mode: none
+      - uses: github/codeql-action/analyze@915412ff23e8b7659517e607487dbeae018f2934 # v4.39.5
+        with:
+          category: "/language:actions"
 
   dependency-review:
     name: dependency-review
-    if: github.event_name == 'pull_request'
+    if: github.event_name == 'pull_request' && github.event.repository.private != true
     runs-on: ubuntu-24.04
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
@@ -53,7 +74,7 @@ jobs:
   audit:
     name: audit (weekly)
     if: github.event_name == 'schedule'
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-slim
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:

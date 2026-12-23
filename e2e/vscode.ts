@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { setTimeout as delay } from "node:timers/promises"
 import { dirname, join, resolve } from "node:path"
@@ -43,6 +43,7 @@ interface LaunchOptions {
   readonly settings: Readonly<Record<string, SettingValue>>
   readonly files: Readonly<Record<string, string>>
   readonly openFolder: boolean
+  readonly codeCache: string
 }
 
 export interface Editor {
@@ -89,6 +90,7 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
       ...options.settings
     })
   })
+  await symlink(options.codeCache, join(profile, "u/CachedData"), "junction")
   await writeFiles(workspace, { ".keep": "", ...options.files })
 
   const env: Record<string, string> = {}

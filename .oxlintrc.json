@@ -489,6 +489,12 @@
       "rules": {
         "import/no-default-export": "off"
       }
+    },
+    {
+      "files": ["e2e/fixtures.ts"],
+      "rules": {
+        "no-empty-pattern": ["error", { "allowObjectPatternsAsParameters": true }]
+      }
     }
   ]
 }

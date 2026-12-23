@@ -51,6 +51,10 @@ Effectのタグ付きの型は`_tag`で判別するので、この名前は避�
 - テストを飛ばす時にIssueの参照を求める規則: vitestの`no-disabled-tests`と`no-focused-tests`がテストを飛ばすこと自体を止めます。Playwrightの`test.fixme`には理由の文を必須の引数として書いています
 - 外部のクライアントの直接の生成を禁じて共通のラッパーに寄せる規則、並列数の上限、エラーの分類: 外と通信するのは`src/layers/node/review-board.ts`の1か所だけで、ARCH-NETWORK-002で守ります。並列数は`Effect.forEach`の`concurrency`で、エラーの分類はEffectの型付きのエラーで扱います
 
+### `no-empty-pattern`: `e2e/fixtures.ts`で、引数の空のオブジェクトの分割代入を許す
+
+Playwrightは、fixtureの関数の1つ目の引数の分割代入を読んで、依存するfixtureを決めます。何にも依存しないfixtureは`({}, use) => …`と書くしかなく、別の名前の引数にすると実行時にエラーになります。引数でない空の分割代入は、`e2e/fixtures.ts`でも止まります。
+
 ### `no-restricted-imports`: テストで`@tanstack/oracles`の`oracleProperty`を直接使うことを禁止
 
 法則には、わざと間違えた答えを拒むことを確かめる`calibrations`が必要です。`@tanstack/oracles`では省略できるので、`src/layers/test/oracles.ts`に`calibrations`を必須の引数にした`oracleProperty`を置き、テストはそちらを使うようにしました。

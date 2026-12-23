@@ -1,28 +1,29 @@
 # 全件のミューテーションテストと、TanStack Oraclesのgap。
 #
 # どちらも指標で、検出できなかったミュータントやgapがあっても失敗にしない。
-# 全件の実行は時間がかかるので、PRでは動かさない。PRでは、ci.ymlが変更した行だけを動かす。
-# 全件のミューテーションテストは、mainへのpushと手動で動かし、スコアと検出できなかったミュータントをジョブの概要に書く。
-# 定期実行では動かさない。同じコミットの2回目の実行は、Actionのキャッシュのキー(ref、コミット、試行回数)が前の実行と重なり、判定を残せない。
-# mizchi/mutatorのActionが、全件の結果(.mutator)をActionsのキャッシュに残し、PRのミューテーションテストが判定を再利用できるようにする。
-# mainへのpushのたびに動かし、PRが戻すmainの判定を新しく保つ。前回の結果から始めるので、変わっていないミュータントは動かし直さない。
-# gapは、mainへのpushでは動かさず、1日1回と手動で動かす。
+# 時間がかかり、非公開のリポジトリでは料金もかかるので、自動で動かす回数を絞り、PRでは動かさない。
+# PRの前は、手元のpnpm mutation:diffで、変えた行だけを確かめる。
+# - 全件のミューテーションテスト: 週1回と手動
+# - gap: 月1回と手動
+# mizchi/mutatorのActionが、全件の結果(.mutator)をActionsのキャッシュに残し、次の全件の実行が判定を再利用できるようにする。
+# 前回の結果から始めるので、変わっていないミュータントは動かし直さない。
+# 前の週からmainが変わっていなければ、Actionのキャッシュのキー(ref、コミット、試行回数)が前の実行と重なって判定を残せないが、残す新しい判定も少ない。
 # 2つのジョブに分け、gapを数える時間がミューテーションテストの時間の上限に食い込まないようにする。
 #
 # Actionsはタグではなくコミットのハッシュで固定する。更新はDependabotが行う。
 name: Mutation
 
 on:
-  push:
-    branches: [main]
   schedule:
-    - cron: "43 18 * * *"
+    - cron: "43 18 * * 6"
+    - cron: "43 19 1 * *"
   workflow_dispatch:
 
 # 実行中の全件を止めず、次の実行を待たせる。待つ実行は新しい1つだけが残る。
 # 次の実行は、キャッシュに残っている最も新しい判定から始める。
+# 月1回のgapは全件と別に分け、互いに待たせない。
 concurrency:
-  group: ${{ github.workflow }}
+  group: ${{ github.workflow }}-${{ github.event.schedule == '43 19 1 * *' && 'gaps' || 'all' }}
   cancel-in-progress: false
 
 permissions:
@@ -31,7 +32,7 @@ permissions:
 jobs:
   mutation:
     name: mutation (all)
-    if: github.event_name != 'schedule'
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '43 18 * * 6'
     runs-on: ubuntu-24.04
     timeout-minutes: 60
     defaults:
@@ -48,7 +49,7 @@ jobs:
       - name: Count the CPUs
         id: cpus
         run: echo "count=$(nproc)" >> "$GITHUB_OUTPUT"
-      # PRの外では、Actionはsinceを渡さず全件を動かす。
+      # sinceを渡さないので、全件を動かす。
       # ActionのステップはNixの開発環境の外で動くので、mutatorをNixの開発環境のNode.jsで動かすコマンドを渡す。
       # commandを渡すと、npxで別のバージョンのmutatorを取ってこない。
       # 2700秒を過ぎたら新しいミュータントを始めない。残りはPendingになり、この実行では判定しない。
@@ -69,9 +70,9 @@ jobs:
 
   oracle-gaps:
     name: oracle gaps
-    if: github.event_name != 'push'
+    if: github.event_name == 'workflow_dispatch' || github.event.schedule == '43 19 1 * *'
     runs-on: ubuntu-24.04
-    timeout-minutes: 30
+    timeout-minutes: 60
     defaults:
       run:
         shell: nix develop --command bash -euo pipefail {0}

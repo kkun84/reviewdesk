@@ -27,28 +27,33 @@ const run = await reviewedWorkspace({
 
 test.use({ files: run })
 
-test("指摘のコメントに、修正案の説明と、指摘の行を置き換える差分が出る", async ({ workbench }) => {
+test("指摘のコメントに修正案の差分が出て、指摘の行がレビューの後に変わっている間は適用のボタンが消え、元に戻すと今のファイルに適用できる", async ({
+  workbench,
+  workspace
+}) => {
   const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
+  const apply = thread.getByRole("button", { name: "Apply Suggested Change" })
+  const file = join(workspace, "src/main.c")
 
-  await expect(thread.getByText("Suggested change: 名前をcountにする")).toBeVisible()
-  await expect(thread.getByText("-  int tmp2 = 0;")).toBeVisible()
-  await expect(thread.getByText("+  return count;")).toBeVisible()
-})
+  await test.step("修正案の説明と、指摘の行を置き換える差分が出る", async () => {
+    await expect(thread.getByText("Suggested change: 名前をcountにする")).toBeVisible()
+    await expect(thread.getByText("-  int tmp2 = 0;")).toBeVisible()
+    await expect(thread.getByText("+  return count;")).toBeVisible()
+    await expect(apply).toBeVisible()
+  })
 
-test("「Apply Suggested Change」で今のファイルの指摘の行を置き換え、保存せずに開く", async ({ workbench, workspace }) => {
-  const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
+  await test.step("指摘の行がレビューの後に変わっている間は、修正案を適用するボタンを出さない", async () => {
+    await writeFile(file, SOURCE.replace("tmp2 = 0", "n = 0"))
+    await expect(apply).toHaveCount(0)
+    await expect(thread).toBeVisible()
+    await writeFile(file, SOURCE)
+    await expect(apply).toBeVisible()
+  })
 
-  await thread.getByRole("button", { name: "Apply Suggested Change" }).click()
-
-  await expect(workbench.activeEditorText).toContainText("return count;")
-  expect(await readFile(join(workspace, "src/main.c"), "utf8")).toBe(SOURCE)
-})
-
-test("指摘の行がレビューの後に変わっていれば、修正案を適用するボタンを出さない", async ({ workbench, workspace }) => {
-  const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
-  await expect(thread.getByRole("button", { name: "Apply Suggested Change" })).toBeVisible()
-
-  await writeFile(join(workspace, "src/main.c"), SOURCE.replace("tmp2 = 0", "n = 0"))
-
-  await expect(thread.getByRole("button", { name: "Apply Suggested Change" })).toHaveCount(0)
+  await test.step("「Apply Suggested Change」で今のファイルの指摘の行を置き換え、保存せずに開く", async () => {
+    await apply.click()
+    await expect(workbench.activeEditorText).toContainText("int count = 0;")
+    await expect(workbench.activeEditorText).toContainText("return count;")
+    expect(await readFile(file, "utf8")).toBe(SOURCE)
+  })
 })
