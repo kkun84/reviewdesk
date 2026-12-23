@@ -136,14 +136,14 @@ describe("formatSummaryのスコアと状態ごとの数", () => {
     expect(summary).toContain("| RuntimeError | 検出: テスト外で実行時エラーが発生した | 1 |")
     expect(summary).toContain("| CompileError | 対象外: 型検査を通らない | 1 |")
     expect(summary).toContain("| Ignored | 対象外: 等価と記録したか、検査から外した | 1 |")
-    expect(summary).toContain("| Pending | 対象外: 差分の外か、時間の上限を超えて実行していない | 2 |")
+    expect(summary).toContain("| Pending | 対象外: 時間の上限を超えて実行していない | 2 |")
   })
 
   it("スコアを付けるミュータントが無ければ、そう書き、実行していないものの数は表にする", () => {
     const summary = formatSummary(withStatuses(["Pending", "Pending"]))
 
     expect(summary.startsWith("スコアを付けるミュータントはありません。\n")).toBe(true)
-    expect(summary).toContain("| Pending | 対象外: 差分の外か、時間の上限を超えて実行していない | 2 |")
+    expect(summary).toContain("| Pending | 対象外: 時間の上限を超えて実行していない | 2 |")
   })
 
   it("ミュータントが無ければ、数の表を出さない", () => {
@@ -156,20 +156,19 @@ describe("formatSummaryのスコアと状態ごとの数", () => {
 })
 
 describe("parseRunLog", () => {
-  it("差分の実行の出力から、差分の対象と全体の数、実行した数、再利用した数、時間の上限で実行していない数を読む", () => {
+  it("全体の数、実行した数、再利用した数、時間の上限で実行していない数を読む", () => {
     const log = [
-      "mutants: 37 in the diff, 2 rechecked (1234 in total; executed 30, reused 1190)",
+      "mutants: 1234 (executed 30, reused 1199)",
       "Killed 30 · Survived 2 · Pending 5",
-      "score (changed code): 93.8% [high]  (812.4s)",
+      "score: 93.8% [high]  (812.4s)",
       "not run: 5 over the time budget (--time-budget)"
     ].join("\n")
 
-    expect(parseRunLog(log)).toStrictEqual({ inDiff: 37, total: 1234, executed: 30, reused: 1190, overBudget: 5 })
+    expect(parseRunLog(log)).toStrictEqual({ total: 1234, executed: 30, reused: 1199, overBudget: 5 })
   })
 
-  it("全件の実行の出力には差分の対象が無く、時間の上限の行が無ければ、実行していない数を0にする", () => {
+  it("時間の上限の行が無ければ、実行していない数を0にする", () => {
     expect(parseRunLog("mutants: 1234 (executed 12, reused 1222)\nKilled 1234\n")).toStrictEqual({
-      inDiff: undefined,
       total: 1234,
       executed: 12,
       reused: 1222,
@@ -193,7 +192,7 @@ describe("parseRunLog", () => {
 describe("formatSummaryの実行の内訳", () => {
   it("スコアの後に、時間の上限で実行していないミュータントがあることと、実行の内訳の表を書く", () => {
     const summary = formatSummary(withStatuses(["Killed", "Pending"]), {
-      run: { inDiff: 2, total: 10, executed: 1, reused: 8, overBudget: 1 }
+      run: { total: 10, executed: 1, reused: 8, overBudget: 1 }
     })
 
     expect(summary).toBe(
@@ -204,7 +203,6 @@ describe("formatSummaryの実行の内訳", () => {
         "",
         "| 実行の内訳 | 数 |",
         "| --- | --- |",
-        "| 差分の対象 | 2 |",
         "| 全体 | 10 |",
         "| 実行した | 1 |",
         "| 前回の判定を再利用した | 8 |",
@@ -213,7 +211,7 @@ describe("formatSummaryの実行の内訳", () => {
         "| 状態 | 意味 | 数 |",
         "| --- | --- | --- |",
         "| Killed | 検出: テストが落ちた | 1 |",
-        "| Pending | 対象外: 差分の外か、時間の上限を超えて実行していない | 1 |",
+        "| Pending | 対象外: 時間の上限を超えて実行していない | 1 |",
         "",
         "検出できなかったミュータントはありません。",
         ""
@@ -221,13 +219,12 @@ describe("formatSummaryの実行の内訳", () => {
     )
   })
 
-  it("全件の実行では差分の対象の行を出さず、時間の上限で実行していないものが無ければ、その文を出さない", () => {
+  it("時間の上限で実行していないものが無ければ、その文を出さない", () => {
     const summary = formatSummary(withStatuses(["Killed"]), {
-      run: { inDiff: undefined, total: 1, executed: 0, reused: 1, overBudget: 0 }
+      run: { total: 1, executed: 0, reused: 1, overBudget: 0 }
     })
 
     expect(summary).toContain("| 実行の内訳 | 数 |\n| --- | --- |\n| 全体 | 1 |")
-    expect(summary).not.toContain("差分の対象")
     expect(summary).not.toContain("実行していません")
   })
 })

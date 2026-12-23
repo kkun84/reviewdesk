@@ -16,7 +16,7 @@ const statusMeanings: Record<Status, { readonly kind: Kind; readonly meaning: st
   NoCoverage: { kind: "未検出", meaning: "どのテストも実行しない" },
   CompileError: { kind: "対象外", meaning: "型検査を通らない" },
   Ignored: { kind: "対象外", meaning: "等価と記録したか、検査から外した" },
-  Pending: { kind: "対象外", meaning: "差分の外か、時間の上限を超えて実行していない" }
+  Pending: { kind: "対象外", meaning: "時間の上限を超えて実行していない" }
 }
 
 const Mutant = Schema.Struct({
@@ -147,32 +147,28 @@ const countTableOf = (counts: ReadonlyArray<Count>): ReadonlyArray<string> => {
 }
 
 type RunStats = {
-  readonly inDiff: number | undefined
   readonly total: number
   readonly executed: number
   readonly reused: number
   readonly overBudget: number
 }
 
-const diffRunLine = /^mutants: (\d+) in the diff(?:, \d+ rechecked)? \((\d+) in total; executed (\d+), reused (\d+)\)$/mu
-const fullRunLine = /^mutants: (\d+) \(executed (\d+), reused (\d+)\)$/mu
+const runLine = /^mutants: (\d+) \(executed (\d+), reused (\d+)\)$/mu
 const overBudgetLine = /^not run: (?:.*, )?(\d+) over the time budget/mu
 
 export const parseRunLog = (log: string): RunStats => {
-  const overBudget = Number(overBudgetLine.exec(log)?.[1] ?? 0)
-  const diff = diffRunLine.exec(log)
+  const run = runLine.exec(log)
 
-  if (diff !== null) {
-    return { inDiff: Number(diff[1]), total: Number(diff[2]), executed: Number(diff[3]), reused: Number(diff[4]), overBudget }
-  }
-
-  const full = fullRunLine.exec(log)
-
-  if (full === null) {
+  if (run === null) {
     throw new Error("mutatorの出力に、ミュータントの数を書いた`mutants:`の行がありません。")
   }
 
-  return { inDiff: undefined, total: Number(full[1]), executed: Number(full[2]), reused: Number(full[3]), overBudget }
+  return {
+    total: Number(run[1]),
+    executed: Number(run[2]),
+    reused: Number(run[3]),
+    overBudget: Number(overBudgetLine.exec(log)?.[1] ?? 0)
+  }
 }
 
 const runTableOf = (run: RunStats | undefined): ReadonlyArray<string> =>
@@ -183,7 +179,6 @@ const runTableOf = (run: RunStats | undefined): ReadonlyArray<string> =>
         "",
         "| 実行の内訳 | 数 |",
         "| --- | --- |",
-        ...(run.inDiff === undefined ? [] : [`| 差分の対象 | ${run.inDiff} |`]),
         `| 全体 | ${run.total} |`,
         `| 実行した | ${run.executed} |`,
         `| 前回の判定を再利用した | ${run.reused} |`,

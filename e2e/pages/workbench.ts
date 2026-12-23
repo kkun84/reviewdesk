@@ -1,3 +1,4 @@
+import { basename } from "node:path"
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test"
 import { Schema } from "effect"
 
@@ -98,16 +99,10 @@ export class Workbench {
     return this.overviewFrame
   }
 
-  async openOverviewLink(run: RegExp, link: string): Promise<void> {
-    const view = await this.openHistory()
-    const preview = await this.openRunOverview(view, run)
-    await preview.getByRole("link", { name: link }).click()
-  }
-
   async openWorkspaceFile(path: string): Promise<void> {
     const modifier = process.platform === "darwin" ? "Meta" : "Control"
     await this.fillQuickInput(`${modifier}+P`, path)
-    await expect(this.window.locator(".quick-input-list .monaco-list-row").first()).toBeVisible()
+    await expect(this.window.locator(".quick-input-list .monaco-list-row").first()).toContainText(basename(path))
     await this.window.keyboard.press("Enter")
   }
 
@@ -151,6 +146,12 @@ export class Workbench {
     await this.window.keyboard.type(text)
   }
 
+  async rewriteReply(thread: Locator, text: string): Promise<void> {
+    await thread.locator(".review-thread-reply-button").click()
+    await this.window.keyboard.press("ControlOrMeta+A")
+    await this.window.keyboard.type(text)
+  }
+
   async recordRemovedTabsAndExplorerRows(): Promise<() => Promise<ReadonlyArray<string>>> {
     await this.window.evaluate(recordRemovedLabels(EDITOR_TABS_AND_EXPLORER_ROWS))
 
@@ -169,6 +170,11 @@ export class Workbench {
     await item.click({ button: "right" })
 
     return this.window.getByRole("menu")
+  }
+
+  async closeContextMenu(): Promise<void> {
+    await this.window.keyboard.press("Escape")
+    await expect(this.window.getByRole("menu")).toHaveCount(0)
   }
 
   async contextMenu(item: Locator, label: string): Promise<void> {

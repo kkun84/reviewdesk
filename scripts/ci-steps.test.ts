@@ -21,9 +21,35 @@ const Step = Schema.Struct({
   )
 })
 
+const Permissions = Schema.Record(Schema.String, Schema.String)
+
 const Workflow = Schema.Struct({
-  jobs: Schema.Record(Schema.String, Schema.Struct({ steps: Schema.Array(Step) }))
+  permissions: Permissions,
+  jobs: Schema.Record(
+    Schema.String,
+    Schema.Struct({ name: Schema.String, permissions: Schema.optional(Permissions), steps: Schema.Array(Step) })
+  )
 })
+
+const Ruleset = Schema.fromJsonString(
+  Schema.Struct({
+    rules: Schema.Array(
+      Schema.Struct({
+        parameters: Schema.optional(
+          Schema.Struct({ required_status_checks: Schema.optional(Schema.Array(Schema.Struct({ context: Schema.String }))) })
+        )
+      })
+    )
+  })
+)
+
+const requiredChecks = (ruleset: string): ReadonlyArray<string> =>
+  Schema.decodeSync(Ruleset)(ruleset).rules.flatMap((rule) => (rule.parameters?.required_status_checks ?? []).map((check) => check.context))
+
+const readWorkflow = (name: string): string => readFileSync(resolve(REPO_ROOT, `.github/workflows/${name}.yml`), "utf8")
+
+const jobNames = (workflow: string): ReadonlyArray<string> =>
+  Object.values(Schema.decodeUnknownSync(Workflow)(parse(workflow)).jobs).map((job) => job.name)
 
 const checkSteps = (packageJson: string): ReadonlyArray<string> =>
   Schema.decodeSync(PackageJson)(packageJson)
@@ -39,9 +65,18 @@ const jobRuns = (workflow: string, job: string): ReadonlyArray<string> =>
 const mutatorSteps = (workflow: string, job: string): ReadonlyArray<typeof Step.Type> =>
   jobSteps(workflow, job).filter((step) => step.uses?.startsWith("mizchi/mutator@") === true)
 
+const writtenScopes = (owner: string, permissions: typeof Permissions.Type = {}): ReadonlyArray<string> =>
+  Object.entries(permissions).flatMap(([scope, access]) => (access === "write" ? [`${owner}: ${scope}`] : []))
+
+const writePermissions = (workflow: string): ReadonlyArray<string> => {
+  const { permissions, jobs } = Schema.decodeUnknownSync(Workflow)(parse(workflow))
+
+  return [...writtenScopes("workflow", permissions), ...Object.entries(jobs).flatMap(([job, own]) => writtenScopes(job, own.permissions))]
+}
+
 describe("CIのステップ", () => {
   const steps = checkSteps(readFileSync(resolve(REPO_ROOT, "package.json"), "utf8"))
-  const workflow = readFileSync(resolve(REPO_ROOT, ".github/workflows/ci.yml"), "utf8")
+  const workflow = readWorkflow("ci")
 
   it("pnpm checkの検査を読み取れる", () => {
     expect(steps).toContain("pnpm lint")
@@ -49,6 +84,14 @@ describe("CIのステップ", () => {
 
   it.each(["check", "windows"])("%sのジョブは、pnpm checkの検査を全部、1つずつのステップで動かす", (job) => {
     expect(steps.filter((step) => !jobRuns(workflow, job).includes(step))).toStrictEqual([])
+  })
+
+  it("マージの条件のチェックは、ジョブを飛ばした時も同じ名前で報告されるよう、matrixで埋めないジョブの名前にある", () => {
+    const required = requiredChecks(readFileSync(resolve(REPO_ROOT, ".github/settings/ruleset-main.json"), "utf8"))
+    const names = new Set([...jobNames(workflow), ...jobNames(readWorkflow("security"))])
+
+    expect(required).toContain("check (Linux)")
+    expect(required.filter((check) => !names.has(check))).toStrictEqual([])
   })
 
   it("checkが.vsixとreviewdesk-viewer.htmlを成果物に残し、prereleaseが両方を受け取って添付する", () => {
@@ -80,16 +123,13 @@ describe("CIのステップ", () => {
     }
   })
 
-  it("ミュータントのキャッシュを共有するため、PRと全件のミューテーションテストは、同じmizchi/mutatorのActionで、Nixの開発環境のmutatorを動かす", () => {
-    const mutators = [
-      ...mutatorSteps(workflow, "mutation"),
-      ...mutatorSteps(readFileSync(resolve(REPO_ROOT, ".github/workflows/mutation.yml"), "utf8"), "mutation")
-    ]
+  it("全件のミューテーションテストは、mizchi/mutatorのActionで、Nixの開発環境のmutatorを動かす", () => {
+    const commands = mutatorSteps(readWorkflow("mutation"), "mutation").map((step) => step.with?.command)
 
-    expect(mutators.map((step) => step.with?.command)).toStrictEqual([
-      "nix develop --command bash scripts/mutator-ci.sh",
-      "nix develop --command bash scripts/mutator-ci.sh"
-    ])
-    expect(mutators[1]?.uses).toBe(mutators[0]?.uses)
+    expect(commands).toStrictEqual(["nix develop --command bash scripts/mutator-ci.sh"])
+  })
+
+  it("書き込みの権限を持つのは、prereleaseのcontentsだけ", () => {
+    expect(writePermissions(workflow)).toStrictEqual(["prerelease: contents"])
   })
 })
