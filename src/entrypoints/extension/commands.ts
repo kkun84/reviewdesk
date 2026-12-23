@@ -5,7 +5,6 @@ import { baseName } from "../../core/paths.ts"
 import { LogView } from "../../layers/vscode/logger.ts"
 import { errorMessage, hasLoggedDetail } from "../../layers/vscode/notifier.ts"
 import { openOverview, openTarget, openWorkspaceFile, overviewOf, runSourceOf, workspaceFileOf } from "../../layers/vscode/viewer/open.ts"
-import { runFileUri } from "../../layers/vscode/viewer/run-file.ts"
 import type { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
 import {
   FileAccessFailed,
@@ -94,12 +93,13 @@ const OpenArgs = Schema.Struct({
 
 const UriArg = Schema.declare((input): input is vscode.Uri => input instanceof vscode.Uri)
 
-const RunArgs = Schema.Struct({ folder: Schema.String, file: Schema.String })
-
 export const RunNodeArgs = Schema.Struct({
-  kind: Schema.Literal("run"),
-  folder: Schema.Struct({ key: Schema.String }),
-  entry: Schema.Struct({ file: Schema.String, id: Schema.String })
+  value: Schema.Struct({
+    kind: Schema.Literal("run"),
+    folder: Schema.Struct({ key: Schema.String }),
+    file: Schema.String,
+    id: Schema.String
+  })
 })
 
 export const commands = (cache: RunCache, extensionId: string) => [
@@ -119,14 +119,6 @@ export const commands = (cache: RunCache, extensionId: string) => [
         (opened) => opened,
         () => new InvalidCommandArguments({ command: "reviewdesk.open", detail: "no such file in the review" })
       )
-    )
-  ),
-  defineCommand("reviewdesk.openRun", "run.open", RunArgs, ({ folder, file }) =>
-    Effect.flatMap(runFileUri(folder, file), (uri) =>
-      Effect.tryPromise({
-        try: () => openOverview(uri),
-        catch: (error) => new FileAccessFailed({ path: file, detail: String(error) })
-      })
     )
   ),
   defineCommand("reviewdesk.openFileOverview", "run.open", UriArg, (uri) =>
