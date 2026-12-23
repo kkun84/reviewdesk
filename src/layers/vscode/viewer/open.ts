@@ -95,8 +95,16 @@ export const openCriterion = async (
   return true
 }
 
+const overviewArguments = (uri: vscode.Uri) => [uri, OVERVIEW_VIEW_TYPE, { preview: true }]
+
+export const overviewCommand = (uri: vscode.Uri): vscode.Command => ({
+  command: "vscode.openWith",
+  title: vscode.l10n.t("Open Review Overview"),
+  arguments: overviewArguments(uri)
+})
+
 export const openOverview = async (uri: vscode.Uri): Promise<void> => {
-  await vscode.commands.executeCommand("vscode.openWith", uri, OVERVIEW_VIEW_TYPE, { preview: true })
+  await vscode.commands.executeCommand("vscode.openWith", ...overviewArguments(uri))
 }
 
 export const runSourceOf = (uri: vscode.Uri): string | undefined => parseDocumentUri(uri)?.source

@@ -4,7 +4,7 @@ import type { FrameLocator } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
 import type { Workbench } from "./pages/workbench.ts"
 import { reviewedWorkspace } from "./review-runs.ts"
-import { writeFiles } from "./vscode.ts"
+import { removeFolder, writeFiles } from "./vscode.ts"
 
 const criteria = {
   "review-criteria/naming.md":
@@ -390,7 +390,7 @@ test.describe("結果ファイルの変化", () => {
     await rm(join(workspace, ".review-history/20261214-010000-0001.reviewdesk.sarif"))
     await expect(workbench.treeItem(view, run)).toHaveCount(1)
 
-    await rm(join(workspace, ".review-history"), { recursive: true })
+    await removeFolder(join(workspace, ".review-history"))
     await expect(view.getByText(welcome)).toBeVisible()
   })
 })

@@ -72,6 +72,8 @@ export const writeFiles = async (root: string, files: Readonly<Record<string, st
   }
 }
 
+export const removeFolder = (path: string): Promise<void> => rm(path, { recursive: true, maxRetries: 10 })
+
 export const launch = async (options: LaunchOptions): Promise<Editor> => {
   const profile = await mkdtemp(join(tmpdir(), "e2e-"))
   const workspace = join(profile, "w")
@@ -130,7 +132,7 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
         )
       }
 
-      await rm(profile, { recursive: true, force: true, maxRetries: 3 })
+      await removeFolder(profile)
     }
   }
 }
