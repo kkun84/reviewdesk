@@ -224,7 +224,7 @@ git push
 nix develop .#e2e --command pnpm signoff
 ```
 
-`pnpm signoff`は、`pnpm check`、shellcheck、actionlint、E2Eを動かし、全部通ったら、今のコミットに`signoff`のステータスを付けます。[GitHub CLI](https://cli.github.com/)(`gh`)でのログインが必要です。pushし直したら、もう一度動かします。Dependabotのプルリクエストは、`gh pr checkout <番号>`で手元に取ってきて、同じように動かします。
+`pnpm signoff`は、`pnpm check`、shellcheck、actionlint、E2Eを動かし、全部通ったら、今のコミットに`signoff`のステータスを付けます。[GitHub CLI](https://cli.github.com/)(`gh`)でのログインが必要です。今のmainを取り込んでいないブランチでは動きません。pushし直したら、もう一度動かします。Dependabotのプルリクエストは、`gh pr checkout <番号>`で手元に取ってきて、同じように動かします。
 
 Windowsの上で動くことは、週1回のCIの`check (Windows)`で確かめます。パス、改行、ファイルの監視、E2Eのように、Windowsで変わりうる所に触れた時は、マージの前に`gh workflow run ci.yml --ref <ブランチ>`で確かめます。
 

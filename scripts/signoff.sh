@@ -24,6 +24,13 @@ if ! gh api "repos/{owner}/{repo}/commits/${commit}" --silent; then
   exit 1
 fi
 
+# ブランチだけで検査が通っても、先にマージされた変更と合わせると落ちることがある。
+git fetch --quiet origin main
+if ! git merge-base --is-ancestor FETCH_HEAD "${commit}"; then
+  echo "error: 今のmainを取り込んでいません。git merge origin/mainで取り込み、pushしてから、やり直してください" >&2
+  exit 1
+fi
+
 pnpm install --frozen-lockfile
 pnpm check-env
 pnpm check
