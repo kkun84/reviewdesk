@@ -204,36 +204,50 @@ nix develop          # またはdirenvで自動に
 pnpm install         # Gitのフック(lefthook)も入る
 pnpm check           # lint、型検査、テスト、ビルド、サイズの上限、.vsixの中身
 pnpm test:e2e        # E2E。LinuxではNixの`.#e2e`シェルの中でxvfb-run -aを付ける
+pnpm signoff         # pushしたコミットを全部検査し、マージできるようにする。Nixの`.#e2e`シェルの中で動かす
 pnpm mutation:diff   # origin/mainから変えた行だけのミューテーションテスト
 pnpm mutation        # ミューテーションテストを全件。レポートは.mutator/report/index.html
 pnpm oracle:gaps     # TanStack Oraclesの法則が見分けられない変異を数える。レポートは.oracle-gaps/summary.md
 pnpm package         # プレリリースの.vsixを作る。バージョンはmainのコミットの数から決まる
 ```
 
-開発はLinuxかWSLの上で、Nixの開発環境で行います。Windowsでは、WSLの中でリポジトリをWSLのファイルシステム(`~/`の下)に置き、VS CodeのWSL拡張機能で開きます。`/mnt/c`の下に置くと、ファイルの読み書きが遅くなります。Windowsの上で動くことは、mainに入った後のCIの`check (Windows)`で確かめます。マージの前に確かめたい時は、`gh workflow run ci.yml --ref <ブランチ>`で動かします。
+開発はLinuxかWSLの上で、Nixの開発環境で行います。Windowsでは、WSLの中でリポジトリをWSLのファイルシステム(`~/`の下)に置き、VS CodeのWSL拡張機能で開きます。`/mnt/c`の下に置くと、ファイルの読み書きが遅くなります。
 
 `pnpm build`が、スキルの書き出しスクリプトを`skills/swarm-review/scripts/reviewdesk.mjs`と`skills/reviewdesk-respond/scripts/reviewdesk.mjs`に作ります。生成物なのでGitには入れません。
+
+### マージの前の検査
+
+プルリクエストではCIを動かしません。非公開のリポジトリではActionsの時間に料金がかかるためです。代わりに、手元で全部の検査を通したコミットに`signoff`を付け、mainへのマージの条件にしています。
+
+```sh
+git push
+nix develop .#e2e --command pnpm signoff
+```
+
+`pnpm signoff`は、`pnpm check`、shellcheck、actionlint、E2Eを動かし、全部通ったら、今のコミットに`signoff`のステータスを付けます。[GitHub CLI](https://cli.github.com/)(`gh`)でのログインが必要です。pushし直したら、もう一度動かします。Dependabotのプルリクエストは、`gh pr checkout <番号>`で手元に取ってきて、同じように動かします。
+
+Windowsの上で動くことは、週1回のCIの`check (Windows)`で確かめます。パス、改行、ファイルの監視、E2Eのように、Windowsで変わりうる所に触れた時は、マージの前に`gh workflow run ci.yml --ref <ブランチ>`で確かめます。
 
 ## ミューテーションテスト
 
 [@mizchi/mutator](https://github.com/mizchi/mutator) で、テストが実装の変更を検出できるかを確かめます。対象は`src/core`と`src/services`です。結果はテストを見直すための指標で、テストが検出できないミュータント(生き残りと、どのテストも届かないもの)があっても失敗にはしません。
 
 - 全件は時間がかかるので、毎回は動かしません。手元では`pnpm mutation:diff`(`mutator --since origin/main --include-test-changes`)で、変えた行と、変えたテストが届くコードだけを動かします
-- CIは、PRではミューテーションテストを動かしません。`src/core`か`src/services`かそのテストを変えたら、PRの前に手元の`pnpm mutation:diff`で見直します
-- 全件は`.github/workflows/mutation.yml`が、週1回動かします。手動でも動かせます。結果はキャッシュに残り、次の全件の実行が判定を再利用します
+- `src/core`か`src/services`かそのテストを変えたら、PRの前に手元の`pnpm mutation:diff`で見直します
+- 全件は、手元の`pnpm mutation`で動かします。ジョブの概要に結果を残したい時は、`gh workflow run mutation.yml`でCIでも動かせます。1回に30分前後の料金がかかります
 - CIの全件の実行は、スコア、実行の内訳(全体の数、実行した数、判定を再利用した数、時間の上限で実行していない数)、状態ごとの数、検出できなかったミュータントの一覧をジョブの概要に書きます
 - 検出できなかったミュータントの扱いは、[AGENTS.md](AGENTS.md)の完了の条件と[docs/design.md](docs/design.md)のミューテーションテストの節にあります
 
 ## リリース
 
-mainに変更が入るたびに、CIの検査を全部通った後で、[GitHubのReleases](https://github.com/kkun84/reviewdesk/releases)にプレリリース(`v0.1.<mainのコミットの数>`)を出し、`.vsix`と`reviewdesk-viewer.html`を添付します。Marketplaceには公開しません。安定版はまだ出していません。
+週1回(月曜の未明)、mainでCIの検査を全部通った後で、[GitHubのReleases](https://github.com/kkun84/reviewdesk/releases)にプレリリース(`v0.1.<mainのコミットの数>`)を出し、`.vsix`と`reviewdesk-viewer.html`を添付します。すぐに出したい時は、`gh workflow run ci.yml`で動かします。Marketplaceには公開しません。安定版はまだ出していません。
 
 1. Releasesから、使いたいプレリリースの`.vsix`をダウンロードします
 2. VS Codeの拡張機能のビューの「…」から「VSIXからのインストール」を選び、ダウンロードしたファイルを選びます
 
 変更の一覧は[CHANGELOG.md](CHANGELOG.md)にあり、VS Codeの拡張機能のページの「変更履歴」にも出ます。各プレリリースのリリースノートには、前のプレリリースから増えた項目と、入ったプルリクエストの一覧が載ります。
 
-プルリクエストのCIでも、`check (Linux)`のジョブが作った`.vsix`と`reviewdesk-viewer.html`がActionsの実行の成果物に14日間残ります。zipに包んでいないので、ダウンロードしたファイルをそのまま使えます。
+ブランチの`.vsix`は、手元の`pnpm package`で作れます。ブランチで`ci.yml`を手動で動かした時も、`.vsix`と`reviewdesk-viewer.html`がActionsの実行の成果物に14日間残ります。zipに包んでいないので、ダウンロードしたファイルをそのまま使えます。
 
 ## 文書
 

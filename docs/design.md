@@ -257,7 +257,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 - HTMLのビューアは、`src/entrypoints/web/viewer.ts`をブラウザ向けにバンドルし、`src/entrypoints/web/viewer.html`の`<script>`の所に埋め込んで、`dist/reviewdesk-viewer.html`に出力する。外のファイルを読まないので、このファイル1つを置けば動く。パッケージの`exports`と`imports`は`production`の条件で解決する。`effect/ui`は、この条件が無いと開発用の検査とホットリロードのコード(約24KB)を含める
 - `scripts/package.ts`が配布用の`.vsix`を作る。`scripts/check-vsix.ts`が、`.vsix`に`dist/extension.js`、各スキルのSKILL.mdと書き出しスクリプト、文言と説明書と`CHANGELOG.md`以外が入っていないことを検査する
 - `.vsix`は全てプレリリースとして作る。VS Codeは拡張機能のバージョンに`major.minor.patch`の形しか受け付けず、SemVerのプレリリース識別子(`-beta.1`など)を使えない。公式の文書は、プレリリースのマイナーを奇数、安定版を偶数にすることを勧めている。そこで`package.json`の`version`には奇数のマイナーとパッチの0(今は`0.1.0`)だけを書き、パッチはmainの最初の親をたどったコミットの数にする。mainはスカッシュのマージだけなので、この数はmainのコミットごとに1つずつ増え、同じコミットからはいつも同じバージョンになる。バージョンは`vsce`の`version`と`updatePackageJson: false`で`.vsix`の中にだけ書き、`package.json`は書き換えない。CIがmainにコミットを書き戻す必要が無い
-- `CHANGELOG.md`は[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)の形で、利用者に関わる変更を書く。`.vsix`に入れると、VS Codeの拡張機能のページの「変更履歴」に出る。安定版をまだ出していないので、変更は全部Unreleasedの節に書く。プレリリースのたびに節を作ると、プレリリースはmainのコミットと同じ数だけあるので、コミットの一覧と変わらなくなる。`scripts/release/changelog.ts`が形を検査し、テストでこのリポジトリの`CHANGELOG.md`を確かめる
+- `CHANGELOG.md`は[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)の形で、利用者に関わる変更を書く。`.vsix`に入れると、VS Codeの拡張機能のページの「変更履歴」に出る。安定版をまだ出していないので、変更は全部Unreleasedの節に書く。プレリリースごとの違いは、そのプレリリースのリリースノートに載るので、プレリリースのたびに節を作らない。`scripts/release/changelog.ts`が形を検査し、テストでこのリポジトリの`CHANGELOG.md`を確かめる
 - `budgets.json`に、バンドルの大きさの上限を書く
 
 最低のVS Codeは1.150とする。ESMの読み込みに1.100以降が必要で、Node.js 24を同梱している必要がある。そのうえで、CIのLinuxのE2Eが使うnixpkgsのVS Codeが1.150なので、実際に確かめているバージョンを最低のバージョンにした。`@types/vscode`は、1.150以下で公開から7日以上経っている最も新しい1.146に固定し、最低のバージョンより新しいAPIを型の段階で使えなくする。
@@ -308,8 +308,8 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 - 生き残りとスコアは指標として扱い、失敗にはしない。100%を強制すると、ミュータントを落とすためだけに実装をなぞるテストが増える。変えた行の生き残りは、作者がPRの前に手元の`pnpm mutation:diff`で見て、テストを足すか、等価として記録するかを決める。Googleも、変更した行の生き残りをコードレビューに出し、レビュアーが求めた時だけ直させている([Practical Mutation Testing at Scale](https://arxiv.org/pdf/2102.11378))
 - CIの全件の実行では、スコア、実行の内訳、状態ごとの数、検出できなかったミュータントの全部をジョブの概要に書く。検出できなかったミュータントは、場所、理由、書き換えの前後、キーの表にする。どれも`scripts/mutation-summary`が作る。スコアと状態ごとの数は各ミュータントの`status`から、表は`findings`から、どちらもmutatorのJSONのレポート(`.mutator/report/mutation.json`)から読む。スコアは、mutatorと同じく、検出(Killed、Timeout、RuntimeError)の数を、検出と未検出(Survived、NoCoverage)の数の和で割る。Pendingはスコアに入らない
 - 実行の内訳は、全体の数、実行した数、前回の判定を再利用した数、時間の上限で実行していない数である。JSONのレポートには無く、mutatorの文字の出力の`mutants:`と`not run:`の行にしか無い。CIは、`scripts/mutator-ci.sh`でこの出力をファイルにも残し、`scripts/mutation-summary`に渡す。時間の上限で実行していない数は、スコアの次に別の文でも書く
-- CIでは、PRで動かさず、全件を週1回と手動で動かす。結果は失敗にしない指標で、変えた行は手元の`pnpm mutation:diff`で確かめられるので、PRで料金をかけて同じことを繰り返さない
-- 手元の`pnpm mutation:diff`は、変えた行に加えて、変えたテストが届くコードも対象にする(`--include-test-changes`)。テストだけを変えてアサーションを弱めた変更も、作者がPRの前に見直せるようにするためである。手元で見落とした生き残りは、週1回の全件の実行のジョブの概要で確認できる。自動で知らせる仕組みは無い
+- 全件は、手元の`pnpm mutation`か、手動で動かすCI(`mutation.yml`)で見る。結果は失敗にしない指標で、変えた行は手元の`pnpm mutation:diff`で確かめられるので、CIで自動では動かさない
+- 手元の`pnpm mutation:diff`は、変えた行に加えて、変えたテストが届くコードも対象にする(`--include-test-changes`)。テストだけを変えてアサーションを弱めた変更も、作者がPRの前に見直せるようにするためである。手元で見落とした生き残りは、全件を動かした時に確認できる。自動で知らせる仕組みは無い
 - 時間の上限(`--time-budget`)は、CIの全件の実行で2700秒にする。上限を過ぎると新しいミュータントを始めず、残りはPendingになる。ジョブの時間切れ(60分)より前に区切りよく終え、終わった判定とジョブの概要を残すためである。残りのミュータントは、その実行では判定しない。後の実行で判定されるかは、その実行がキャッシュに判定を残せたかと、後の実行の対象に入るかによる
 - `src/services/ports.ts`は対象から外す。サービスの識別子の文字列だけで、空にしても観測できない
 - 等価ミュータントは、理由を付けて`mutator.accepted.json`に記録する
@@ -320,10 +320,11 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 - 操作は画面から行う。利用者と同じく、クリックと入力欄を使い、コマンドパレットは使わない
 - Nixの`xvfb-run`の画面は標準で640×480なので、ウィンドウが狭く、Reviewdeskのアイコンはアクティビティバーの「Additional Views」の中に入る。このメニューの項目は、描画から100ミリ秒はマウスのボタンを離す操作を受け付けない(VS Codeの実装で確認)。そのため、項目はボタンを押してから離すまでを空けてクリックする(`e2e/pages/workbench.ts`の`MENU_CLICK_DELAY_MS`)。空けないと、エディタが暇な時にはクリックが100ミリ秒以内に届き、ビューが開かない
 - 同じ画面では高さも足りず、返信欄が畳まれるとエディタが動き、返信欄を開くボタンがタブの裏に隠れることがある。畳まれた返信欄を開き直す時(`e2e/pages/workbench.ts`の`rewriteReply`)は、位置によらず押せるよう、ボタンに`click`のイベントを直に送る
+- フォントは、Nixの`e2e`シェルが`FONTCONFIG_FILE`でDejaVuだけに固定し、マシンに入っているフォントを使わない。狭い画面では、日本語のフォントの幅で行の折り返しが変わり、確かめたい行が画面の外に出て、同じコミットのE2Eがマシンによって通ったり落ちたりするためである。日本語は四角で表示されるが、合否は画面の要素の文字で決めるので影響しない
 - 合否は画面に出たもので決める。拡張機能が保存したファイルのように、利用者が後で開けば見られる結果は、直接読んでよい
 - 準備は、起動前に書くファイルで行う。ユーザー設定は`settings.json`に、開くファイルは一時的なワークスペースに書く。テストは`settings`、`files`、`openFolder`のオプションで指定する
 - 内部のデータで合否を決めたいテストは、E2Eではなく結合テストに書く
-- 起動のたびに一時的なユーザーデータを作る。パスは短くする。macOSではソケットのパスが約103文字までのためである。ただし、VS Codeのコードキャッシュ(`CachedData`)だけは、同じワーカーが順に起動するエディタで使い回す(`e2e/fixtures.ts`の`codeCache`)。中身はVS CodeのJavaScriptをV8がコンパイルした結果で、設定や履歴などの状態は入らない。使い回さないと、起動のたびに同じコードをコンパイルし直し、1回の起動に使うCPUの時間が2割ほど増える。置き場所は、ワーカーごとにOSの一時フォルダに作り、ワーカーの終わりに消す。他のワークツリーで同時に動くE2Eとは共有しない。CIがActionsのキャッシュに保存する`.vscode-test`には混ぜない
+- 起動のたびに一時的なユーザーデータを作る。パスは短くする。macOSではソケットのパスが約103文字までのためである。ただし、VS Codeのコードキャッシュ(`CachedData`)だけは、同じワーカーが順に起動するエディタで使い回す(`e2e/fixtures.ts`の`codeCache`)。中身はVS CodeのJavaScriptをV8がコンパイルした結果で、設定や履歴などの状態は入らない。使い回さないと、起動のたびに同じコードをコンパイルし直し、1回の起動に使うCPUの時間が2割ほど増える。置き場所は、ワーカーごとにOSの一時フォルダに作り、ワーカーの終わりに消す。他のワークツリーで同時に動くE2Eとは共有しない
 - 起動の回数を減らす。E2Eの時間の大部分は、VS Codeの起動と終了が占める。起動前の準備(`files`、`settings`、`openFolder`)が同じで、互いの結果を壊さない確認は、1つの`test`にまとめ、`test.step`で分ける。中身を変える操作は最後に置く。準備が違うテストと、前の操作の影響を受けると意味が変わるテスト(書きかけの返信がある時、クリップボードを使う時、タブが一度も消えないことを見る時など)は、起動を分ける
 - テストごとにVS Codeを起動するので、同じファイルのテストも並列に動かす(`fullyParallel`)。Playwrightはファイルの中のテストを既定では順に動かし、テストが1つのファイルにしか無いと、ワーカーを増やしても1つしか使わなかった。ワーカーの数は、手元ではPlaywrightの既定と同じCPUの数の半分、CIでは2にする。GitHubの標準のランナーは、公開のリポジトリでは4コア、非公開では2コアで、既定のままだと非公開では1つになる。起動が40回だった時に2コアに絞って測ると、Linuxではワーカー1つで約5分10秒、2つで約3分40秒だった。1つの`test`に全部をまとめると片方のワーカーだけが長く動くので、起動は2つのワーカーに分かれる大きさにする
 - システムのクリップボードを読み書きするテストは、Playwrightのロック`clipboard`を持つ`describe`に入れ、互いに同時に動かさない。クリップボードは、VS Codeを別々に起動してもOSに1つ(Linuxでは`xvfb-run`の画面に1つ)なので、並列のテストが書いた中身を読んでしまう。CIでは、取り込むテストが、並列に動いた別のテストの「Copy Review Result」の中身(別の実行の結果ファイル)を読んで失敗した
@@ -366,32 +367,32 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 - Nixのflakeが、Node.js 24、pnpm 12、shellcheck、actionlintを固定する。E2E用の`e2e`シェルは、VS Codeとxvfbも加える。nixpkgsは安定版のチャンネルにし、7日以上前のrevに固定する
 - `.envrc`に`use flake`を置く。direnvは補助で、無くても`nix develop`で同じ環境に入れる
 - pnpmは、公開から7日以上経ったバージョンだけを入れる。依存のインストールスクリプトは、`allowBuilds`で許可したものだけを動かす
-- 開発はLinuxかWSLの上で、Nixの開発環境で行う。開発のツールを入れる仕組みをNixとpnpmの2つに限るためである。Windowsの上で動くことは、mainへのpushと手動で動くCIの`check (Windows)`で確かめる
-- lefthookで、pre-commitに変更したファイルの整形とlint、pre-pushに`pnpm check`を動かす。設定は`lefthook.yml`にある
+- 開発はLinuxかWSLの上で、Nixの開発環境で行う。開発のツールを入れる仕組みをNixとpnpmの2つに限るためである。Windowsの上で動くことは、週1回と手動で動くCIの`check (Windows)`で確かめる
+- lefthookで、pre-commitに変更したファイルの整形とlint、pre-pushに`pnpm check`を動かす。設定は`lefthook.yml`にある。マージの条件は、フックではなく`pnpm signoff`で満たす。フックは`--no-verify`で飛ばせるうえ、E2Eを含まないためである
 - lefthookはnpmで入れ、バージョンを`package.json`で固定する。他のlintのツールと同じく、pnpmの供給網対策とDependabotの更新が効く。インストールスクリプトは動かさず(`allowBuilds`で`false`)、`pnpm install`の`prepare`が`lefthook install`を実行する
 
 ## CI
 
-- 非公開のリポジトリではActionsの時間に料金がかかり、Windowsの単価はLinuxの約1.7倍なので、PRとmainで同じ検査を2回動かさない。PRではLinuxの検査とE2Eを動かし、WindowsのテストとE2Eはmainへのpushと手動でだけ動かす。mainへのpushでは、PRで通ったLinuxのE2Eは動かし直さない。Windowsで落ちた変更はmainには入るが、プレリリースにはならない。Windowsに関わる変更は、マージの前にブランチで`ci.yml`を手動で動かして確かめる
-- 時間のかかるジョブ(LinuxのE2E、Windows、`nix`)は、`check (Linux)`が通った後に始める。lintや型検査で落ちるコミットに、E2Eや単価の高いWindowsの料金をかけない
-- PRのE2Eは、変更が製品かE2Eに届きうる時だけ動かす。届かないファイル(文書、単体テスト、自作のlintなど)の一覧を`ci.yml`に置き、一覧に無いファイルが1つでもあれば動かす
-- `nix`のジョブ(`nix flake check`)は、mainへのpushと手動の他に、PRが`flake.nix`、`flake.lock`、`.github/actions/`のどれかを変える時に動かす。Dependabotが毎週出す`flake.lock`の更新を、マージの前に確かめる
-- PRで動かさないジョブは、ワークフローから外さず、ジョブの`if`で飛ばす。飛ばしたジョブは成功と同じに扱われるので、マージの条件のチェックが待ち続けない。ジョブの`if`はmatrixより先に評価され、飛ばしたジョブの名前はmatrixの値で埋まらないので、マージの条件にするジョブにはmatrixを使わない。`scripts/ci-steps.test.ts`が、マージの条件の名前がジョブの名前にそのままあることを確かめる
-- 1分前後で終わり、Nixの要らないジョブは、単価がLinuxの3分の1の`ubuntu-slim`で動かす
+- 非公開のリポジトリではActionsの時間に料金がかかるので、CIはpushとプルリクエストでは動かさず、週1回と手動で動かす。プルリクエストとmainへのpushのたびに動かしていた2026年12月の12日間の実績は、7,711分で、公式の単価に直すと約53ドル(30日で約130ドル)だった。週1回なら30日で約60分、約0.4ドルで、300分の1になる。手動の実行は1回に約0.1ドルかかり、月に9回までなら、合わせても100分の1に収まる
+- マージの前の検査は、手元の`pnpm signoff`(`scripts/signoff.sh`)が引き受ける。`pnpm check`、shellcheck、actionlint、LinuxのE2Eを動かし、全部通ったら、今のコミットにGitHubのコミットのステータス`signoff`を付ける。mainのルールセットは`signoff`をマージの条件にするので、検査を通していないコミットはマージできない。ステータスはコミットごとに付くので、pushし直したら付け直す。作業ツリーがコミットと違う時は、検査した中身とマージする中身が食い違うので拒む。ステータスは書き込みの権限があれば誰でも付けられるので、検査を飛ばす人を防ぐ仕組みではなく、忘れを防ぐ仕組みである
+- 手元では確かめられないWindowsの問題は、週1回の実行で見つける。Windowsに関わる変更は、マージの前にブランチで`ci.yml`を手動で動かして確かめる。Windowsで落ちた変更はmainには入るが、プレリリースにはならない
+- Dependabotのプルリクエストも、手元に取ってきて`pnpm signoff`で確かめる
+- セルフホストランナーは使わない。料金はかからないが、常に動いているPCとその保守が必要で、手元で`pnpm signoff`を動かすのと確かめられることが変わらない
+- `scripts/ci-steps.test.ts`が、非公開の間にpushやプルリクエストのたびに料金のかかるジョブが無いことと、マージの条件の名前が`signoff`か`security.yml`のジョブの名前であることを確かめる。`security.yml`のジョブは、非公開の間はジョブの`if`で飛ばす。飛ばしたジョブには料金がかからず、成功と同じに扱われるので、マージの条件のチェックが待ち続けない。ジョブの`if`はmatrixより先に評価され、飛ばしたジョブの名前はmatrixの値で埋まらないので、マージの条件にするジョブにはmatrixを使わない
+- ジョブの時間は1分単位に切り上げて請求されるので、Linuxの検査、E2E、`nix flake check`、リリースノートを`check (Linux)`の1つのジョブにまとめる。Windowsは単価がLinuxの約1.7倍なので、`check (Linux)`が通った後に始める。`prerelease`は書き込みの権限を分けるために別のジョブにし、単価がLinuxの3分の1の`ubuntu-slim`で動かす
 - LinuxとWindowsで、lint、型検査、テスト、ビルド、E2Eを動かす。有名な拡張機能の多くがこの2つを使っている。WindowsではNixが動かないので、`pnpm/setup`でpnpmの単体の実行ファイルを入れ、そのpnpmでNode.jsを入れる。バージョンは`.node-version`と`package.json`の`packageManager`から読む。`pnpm/action-setup`と`actions/setup-node`の組み合わせは使わない。npmでpnpmを入れてから目的のバージョンに入れ替えるので、Windowsで20〜30秒かかっていた。`engines.node`は`^24.22.3`の範囲にする。完全に固定すると、Node.jsを自前で用意するDependabotがインストールで止まるため。Linuxでは`scripts/check-env.ts`が、Nixの入れたNode.jsとpnpmがこの2つと一致することを検査する。こうして、バージョンを書く場所を`flake.lock`、`.node-version`、`package.json`に限り、食い違えばCIで落とす
-- ミューテーションテストはPRでは動かさない。全件の実行では、ランナーのCPUの数だけ並列に動かす。mutatorの既定は半分である。mutatorは公式のAction(`mizchi/mutator`)で動かす。ActionのステップはNixの開発環境の外で動くので、`command`に`nix develop --command bash scripts/mutator-ci.sh`を渡す。このスクリプトは`node_modules/.bin/mutator`を動かすので、手元と同じNode.jsと、`package.json`で固定したバージョンのmutatorで動く。渡さないと、ActionはランナーのNode.jsを使い、`node_modules`に無ければnpxで別のバージョンを取ってくる
+- CIのミューテーションテストは、ランナーのCPUの数だけ並列に動かす。mutatorの既定は半分である。mutatorは公式のAction(`mizchi/mutator`)で動かす。ActionのステップはNixの開発環境の外で動くので、`command`に`nix develop --command bash scripts/mutator-ci.sh`を渡す。このスクリプトは`node_modules/.bin/mutator`を動かすので、手元と同じNode.jsと、`package.json`で固定したバージョンのmutatorで動く。渡さないと、ActionはランナーのNode.jsを使い、`node_modules`に無ければnpxで別のバージョンを取ってくる
 - ミューテーションテストの結果(`.mutator`)は、ActionがActionsのキャッシュから戻し、実行が失敗しても残す。mutatorは、コードと届くテストが変わっていないミュータントの判定を再利用する。Actionはレポート(`.mutator/report`)もキャッシュに含めるので、ジョブの概要はmutatorが成功した時だけ書き、前回のレポートを書かない
-- 全件のミューテーションテストは週1回、TanStack Oraclesのgapは月1回、`mutation.yml`で動かす。どちらも手動でも動かせる。mainへのpushのたびに全件を動かすと、1回に20〜35分かかり、CIの中で最も料金がかかるためである。全件は前回の判定から始めるので、変わっていないミュータントは動かし直さない。Actionsのキャッシュは7日使われないと消えるので、これより間を空けない。定期実行が遅れて消えた時は、全件を動かし直す。Actionのキャッシュのキーはref、コミット、試行回数(`GITHUB_RUN_ATTEMPT`)で決まり、実行IDを含まない。Actionsのキャッシュは同じキーで上書きできないので、前の全件からmainが変わっていない時の実行は、判定を進めても残せない。残したい時は、前の実行をやり直す。実行中の全件は止めず、次の実行を待たせる。2つのジョブに分け、gapを数える時間がミューテーションテストの時間の上限とジョブの時間切れに食い込まないようにする
-- Nixのパッケージはcache.nixos.orgから取り、Actionsのキャッシュには置かない。Actionsのキャッシュから戻すより速い。VS Codeだけはcache.nixos.orgに無く、ランナーで作ると約40秒かかるので、動くのに必要なパッケージと一緒にNixのバイナリキャッシュの形で書き出し、Actionsのキャッシュに置く(`.github/actions/setup-nix-e2e`)。キーは`flake.nix`と`flake.lock`から決め、`nix`のジョブがmainへのpushと手動の実行で保存する。PRのキャッシュは他のPRから読めないので、PRでは保存しない。Nixはストアのパスが一致した時だけ使うので、キャッシュが古くても違うVS Codeでは動かない。キャッシュが無い時と、中身が壊れていてNixのストアに戻せない時は、ランナーで作る。戻せない時は警告を出し、ジョブは失敗にしない。以前使っていた`magic-nix-cache-action`は、ストアのパスを1つずつActionsのキャッシュに上げる。2026年1月からのActionsのキャッシュの上限(リポジトリごとに1分200件)に当たり、後始末に最大12分かかったうえ、同じリポジトリの他のキャッシュも429で読めなくなっていた
-- Windowsでは、`@vscode/test-electron`がダウンロードしたVS Code(`.vscode-test`)をActionsのキャッシュに置く。キーは、その時の最新の安定版のバージョンにする。新しい版が出ればキーが変わり、その版をダウンロードするので、常に最新の安定版で確かめる
+- 全件のミューテーションテストとTanStack Oraclesのgapは、`mutation.yml`を手動で動かす時に、どちらか片方を選ぶ。1回に30分前後かかり、週1回でもCIの他の実行を全部合わせたより料金がかかるので、自動では動かさない。手元の`pnpm mutation`は判定が`.mutator`に残り、前回から変わっていないミュータントを動かし直さない。CIでは判定をActionsのキャッシュに置くので、7日使わないと消え、全件を動かし直す。実行中の全件は止めず、次の実行を待たせる
+- Actionsのキャッシュは、`mutation.yml`の他では使わない。7日使われないと消えるので、週1回の実行ではほとんど残らない。Nixのパッケージはcache.nixos.orgから取る。VS Codeだけはcache.nixos.orgに無いので、ランナーで作る(約40秒)
 - CIは、手元の`pnpm check`がまとめて動かす検査を、1つずつのステップに分けて動かす。どの検査で落ちたかが一覧で分かる。`scripts/ci-steps.test.ts`が、`pnpm check`の検査がLinuxとWindowsのジョブに全部あることを確かめる
 - CodeQLと、プルリクエストで増える依存関係のレビューを動かす。どちらも個人のアカウントでは公開のリポジトリでしか使えないので、非公開の間は飛ばす。既に入っている依存の`pnpm audit`は、週1回の定期実行で動かす。プルリクエストで動かすと、修正版の無い勧告が出た時に無関係な変更まで落ちる
-- 成果物は14日(リリースノートは7日)で消す。既定の90日残すと、GitHub Proの保存容量(1GB)を超える。mainの`.vsix`とHTMLのビューアはReleasesに残る
+- 成果物は14日で消す。既定の90日残すと、GitHub Proの保存容量(1GB)を超える。mainの`.vsix`とHTMLのビューアはReleasesに残る
 - Actionsは、タグではなくコミットのハッシュで固定する。リポジトリの設定(`.github/settings/`)でもハッシュでの固定を必須にする
 - 依存関係の更新はDependabotに任せる。npm、GitHub Actions、Nixのいずれも、公開から7日経つまで更新しない。Renovateは使わない。Dependabotは設定ファイルだけで動き、GitHubのアプリを入れる必要がないため
 - Linuxの検査のジョブが`.vsix`を作り、`dist/reviewdesk-viewer.html`と一緒にActionsの成果物に残す。`actions/upload-artifact`のv7からの`archive: false`で、1ファイルずつzipに包まずに上げる。実行の画面からそのままダウンロードして使える。この形では、成果物の名前がそれぞれのファイル名になる
-- `release notes`のジョブが、`.vsix`のバージョンからタグ(`v`とバージョン)を決め、`scripts/release-notes.ts`でリリースノートを作る。リリースノートには、前のプレリリースのタグの`CHANGELOG.md`と比べて新しく増えたUnreleasedの項目を載せる。このジョブはプルリクエストでも動かし、マージした時に出るリリースノートをジョブの概要に書く。プルリクエストのHEADはmainにマージしたコミットなので、マージした時と同じバージョンになる。mainで初めて動くジョブにすると、依存関係の入れ忘れのような誤りがマージの後まで分からない。#65 では、このジョブを分けていなかったので、マージの後で`effect`が見つからずに失敗した
-- mainへのpushでは、全部の検査を通った後で、`prerelease`のジョブが`check (Linux)`の作った`.vsix`と`reviewdesk-viewer.html`をそのまま添付して、GitHubのReleasesにプレリリースを出す。検査したものと出すものが同じになるよう、作り直さない。タグはmainのそのコミットに付け、リリースノートには`release notes`のジョブが作ったものと、GitHubが作るプルリクエストの一覧を載せる。このジョブだけが書き込みの権限を持つので、リポジトリをチェックアウトせず、リポジトリのコードを動かさない。`scripts/ci-steps.test.ts`が、`ci.yml`の他のジョブに書き込みの権限が無いことを確かめる。同じタグがあれば何もしないので、ジョブを再実行しても二重に出ない。mainの実行はコミットごとに別のconcurrencyのグループにし、続けてマージしても前の実行を止めない。Marketplaceには公開しない。安定版を出す仕組みはまだ無い
+- `check (Linux)`のジョブが、`.vsix`のバージョンからタグ(`v`とバージョン)を決め、`scripts/release-notes.ts`でリリースノートを作る。リリースノートには、前のプレリリースのタグの`CHANGELOG.md`と比べて新しく増えたUnreleasedの項目を載せる。ブランチで手動で動かした時も作り、ジョブの概要に書く
+- mainの実行では、全部の検査を通った後で、`prerelease`のジョブが`check (Linux)`の作った`.vsix`と`reviewdesk-viewer.html`をそのまま添付して、GitHubのReleasesにプレリリースを出す。検査したものと出すものが同じになるよう、作り直さない。タグはmainのそのコミットに付け、リリースノートには`check (Linux)`が作ったものと、GitHubが作るプルリクエストの一覧を載せる。次の週を待たずに出したい時は、mainで`ci.yml`を手動で動かす。このジョブだけが書き込みの権限を持つので、リポジトリをチェックアウトせず、リポジトリのコードを動かさない。`scripts/ci-steps.test.ts`が、`ci.yml`の他のジョブに書き込みの権限が無いことを確かめる。同じタグがあれば何もしないので、前の実行からmainが変わっていない時や、ジョブを再実行した時に、二重に出ない。mainの実行は、プレリリースを出す途中で止めないよう、次の実行を待たせる。Marketplaceには公開しない。安定版を出す仕組みはまだ無い
 - 添付ファイルのSHA-256は書き出さない。GitHubのReleasesが、添付したファイルごとにSHA-256を出す
 
 ## 採用しなかったもの

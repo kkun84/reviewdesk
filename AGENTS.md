@@ -24,6 +24,10 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 - `pnpm check`: lint、型検査、テストとカバレッジ、ビルド、サイズの上限、`.vsix`の中身
 - `pnpm test:e2e`: 実際のエディタを起動するE2Eテスト。Linuxでは`nix develop .#e2e`の中で`xvfb-run -a pnpm test:e2e`
 
+pushした後は、`nix develop .#e2e --command pnpm signoff`を実行します。上の2つとshellcheckとactionlintを動かし、全部通るとマージの条件の`signoff`をコミットに付けます。
+
+CIの実行(`gh workflow run`)には料金がかかるので、勝手に行いません。パス、改行、ファイルの監視、E2Eのように、Windowsで変わりうる所に触れた時は、`gh workflow run ci.yml --ref <ブランチ>`での確認を提案して指示を仰ぎます。
+
 `src/core`か`src/services`かそのテストを変えたら、`pnpm mutation:diff`の結果も見直します。テストが検出できないミュータントがあっても失敗にはなりません。
 
 - 検出できないミュータントは、テストが足りないのか、コードが不要なのかを判断します
@@ -45,6 +49,7 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 | 依存関係のバージョンを完全に固定し、`pnpm-workspace.yaml`の供給網対策を緩めない             | `scripts/lint/pnpm-policy`                                                                        |
 | Effectの診断を含めて型検査する                                                              | `pnpm typecheck`(`@effect/tsgo`)                                                                  |
 | `pnpm check`の検査を、CIでも1つずつのステップで動かす                                       | `scripts/ci-steps.test.ts`                                                                        |
+| 非公開の間、pushやプルリクエストのたびに料金のかかるCIのジョブを作らない                    | `scripts/ci-steps.test.ts`                                                                        |
 | `docs/review-run-format.md`と`SKILL.md`のJSONの例が、実装で読める                           | `scripts/docs-examples.test.ts`                                                                   |
 | 拡張機能の文言(`vscode.l10n.t`と`package.json`の`%キー%`)に、過不足なく翻訳がある           | `scripts/l10n.test.ts`                                                                            |
 | TanStack Oraclesの法則に`calibrations`を付ける                                              | `src/layers/test/oracles.ts`の`oracleProperty`の型と、oxlintの`no-restricted-imports`             |

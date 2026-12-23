@@ -2,7 +2,7 @@
 
 この拡張機能の利用者に関わる変更を書きます。書き方は[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)に従います。変更の種類の見出しは英語のまま、項目を日本語で書きます。
 
-安定版はまだリリースしていません。mainに変更が入るたびに、[GitHubのReleases](https://github.com/kkun84/reviewdesk/releases)にプレリリースを出し、`.vsix`と`reviewdesk-viewer.html`を添付します。プレリリースの変更はUnreleasedの節に書きます。
+安定版はまだリリースしていません。週1回、[GitHubのReleases](https://github.com/kkun84/reviewdesk/releases)にプレリリースを出し、`.vsix`と`reviewdesk-viewer.html`を添付します。プレリリースの変更はUnreleasedの節に書きます。
 
 ## [Unreleased]
 
@@ -31,7 +31,7 @@
 - レビューの担当者は、直し方が指摘の行の中だけで決まる指摘に、指摘の行を置き換える修正案を付ける。修正案は結果ファイルのSARIF標準の`fixes`に書き、書き出しスクリプトの`findings`で読める。`/swarm-review-respond`は修正案を確かめてから直しに使う([#66](https://github.com/kkun84/swarm-review/pull/66))
 - VS Codeの指摘のコメントに、修正案の説明と、指摘の行をどう置き換えるかの差分を出す。指摘の行がレビューの後に変わっていなければ、見出しの「修正案を適用」で、ワークスペースの今のファイルの指摘の行を修正案の行に置き換える。保存はしない([#67](https://github.com/kkun84/swarm-review/pull/67))
 - HTMLのビューアで、指摘の下に修正案の説明と差分を出す。「修正案の行をコピー」で置き換え後の行をコピーし、自分のエディタで指摘の行に貼る([#69](https://github.com/kkun84/swarm-review/pull/69))
-- mainに変更が入るたびに、`.vsix`を添付したプレリリースをGitHubのReleasesに出す。拡張機能のページの「変更履歴」に、この一覧を出す([#65](https://github.com/kkun84/swarm-review/pull/65))
+- 週1回、`.vsix`を添付したプレリリースをGitHubのReleasesに出す。拡張機能のページの「変更履歴」に、この一覧を出す([#65](https://github.com/kkun84/swarm-review/pull/65))
 - GitHubのReleasesのプレリリースに、ブラウザで見るHTMLのビューア(`swarm-review-viewer.html`)も添付する([#76](https://github.com/kkun84/swarm-review/pull/76))
 - レビューの概要に、レビューしたファイルを全て並べ、指摘の無かったファイルには「指摘なし」と出す。差分のレビューでは、指摘の無い変更や削除したファイルも変更の種類とともに出す([#81](https://github.com/kkun84/swarm-review/pull/81))
 - レビューの概要の観点の名前をクリックすると、レビュー時点の観点ファイルを読み取り専用で開く([#82](https://github.com/kkun84/swarm-review/pull/82))

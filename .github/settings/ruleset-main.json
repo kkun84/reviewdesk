@@ -35,11 +35,7 @@
         "strict_required_status_checks_policy": false,
         "do_not_enforce_on_create": false,
         "required_status_checks": [
-          { "context": "check (Linux)" },
-          { "context": "e2e (Linux)" },
-          { "context": "check (Windows)" },
-          { "context": "nix" },
-          { "context": "release notes" },
+          { "context": "signoff" },
           { "context": "Analyze (actions)" },
           { "context": "Analyze (javascript-typescript)" },
           { "context": "dependency-review" }

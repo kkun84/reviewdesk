@@ -38,6 +38,7 @@
     "test:e2e": "pnpm -s build && playwright test",
     "check-env": "node scripts/check-env.ts",
     "check:vsix": "node scripts/check-vsix.ts",
+    "signoff": "scripts/signoff.sh",
     "check": "pnpm -s lint && pnpm -s typecheck && pnpm -s test:coverage && pnpm -s build && pnpm -s budget && pnpm -s check:vsix",
     "prepare": "node scripts/install-hooks.ts"
   },

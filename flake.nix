@@ -42,6 +42,8 @@
         # VSCodiumは1.143で更新が止まっているため使わず、vscodeだけunfreeを許可する。
         # このバージョンが最低の対応バージョンでもある(package.jsonのengines.vscode)。
         # Linux以外では環境変数を渡さず、E2Eが最新のVS Codeをダウンロードする。
+        # フォントは、マシンの設定を読まずに、ここにあるものだけに固定する。画面が狭く、日本語のフォントの幅で
+        # 行の折り返しが変わると、確かめたい行が画面の外に出る。pkgs.makeFontsConfは/etc/fontsも読むので使わない。
         e2e = pkgs.mkShellNoCC {
           packages =
             basePackages pkgs
@@ -51,6 +53,14 @@
             ];
           env = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
             VSCODE_EXECUTABLE = "${pkgs.vscode}/lib/vscode/code";
+            FONTCONFIG_FILE = pkgs.writeText "fonts.conf" ''
+              <?xml version="1.0"?>
+              <!DOCTYPE fontconfig SYSTEM "urn:fontconfig:fonts.dtd">
+              <fontconfig>
+                <dir>${pkgs.dejavu_fonts}/share/fonts</dir>
+                <cachedir prefix="xdg">fontconfig</cachedir>
+              </fontconfig>
+            '';
           };
         };
       });

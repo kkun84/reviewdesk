@@ -1,4 +1,4 @@
-import { readFileSync } from "node:fs"
+import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
@@ -24,10 +24,16 @@ const Step = Schema.Struct({
 const Permissions = Schema.Record(Schema.String, Schema.String)
 
 const Workflow = Schema.Struct({
+  on: Schema.Record(Schema.String, Schema.Unknown),
   permissions: Permissions,
   jobs: Schema.Record(
     Schema.String,
-    Schema.Struct({ name: Schema.String, permissions: Schema.optional(Permissions), steps: Schema.Array(Step) })
+    Schema.Struct({
+      name: Schema.String,
+      if: Schema.optional(Schema.String),
+      permissions: Schema.optional(Permissions),
+      steps: Schema.Array(Step)
+    })
   )
 })
 
@@ -48,6 +54,20 @@ const requiredChecks = (ruleset: string): ReadonlyArray<string> =>
 
 const readWorkflow = (name: string): string => readFileSync(resolve(REPO_ROOT, `.github/workflows/${name}.yml`), "utf8")
 
+const workflowNames = readdirSync(resolve(REPO_ROOT, ".github/workflows")).map((file) => file.replace(/\.yml$/u, ""))
+
+const FREE_WHILE_PRIVATE = new Set(["github.event.repository.private != true", "github.event_name == 'schedule'"])
+
+const jobsBilledPerChange = (workflow: string): ReadonlyArray<string> => {
+  const { on, jobs } = Schema.decodeUnknownSync(Workflow)(parse(workflow))
+
+  if (Object.keys(on).every((event) => event === "schedule" || event === "workflow_dispatch")) return []
+
+  return Object.values(jobs)
+    .filter((job) => !(job.if ?? "").split("&&").some((condition) => FREE_WHILE_PRIVATE.has(condition.trim())))
+    .map((job) => job.name)
+}
+
 const jobNames = (workflow: string): ReadonlyArray<string> =>
   Object.values(Schema.decodeUnknownSync(Workflow)(parse(workflow)).jobs).map((job) => job.name)
 
@@ -64,6 +84,11 @@ const jobRuns = (workflow: string, job: string): ReadonlyArray<string> =>
 
 const mutatorSteps = (workflow: string, job: string): ReadonlyArray<typeof Step.Type> =>
   jobSteps(workflow, job).filter((step) => step.uses?.startsWith("mizchi/mutator@") === true)
+
+const unzippedUploads = (workflow: string, job: string): ReadonlyArray<string | undefined> =>
+  jobSteps(workflow, job)
+    .filter((step) => step.uses?.startsWith("actions/upload-artifact@") === true && step.with?.archive === false)
+    .map((step) => step.with?.path)
 
 const writtenScopes = (owner: string, permissions: typeof Permissions.Type = {}): ReadonlyArray<string> =>
   Object.entries(permissions).flatMap(([scope, access]) => (access === "write" ? [`${owner}: ${scope}`] : []))
@@ -86,23 +111,21 @@ describe("CIのステップ", () => {
     expect(steps.filter((step) => !jobRuns(workflow, job).includes(step))).toStrictEqual([])
   })
 
-  it("マージの条件のチェックは、ジョブを飛ばした時も同じ名前で報告されるよう、matrixで埋めないジョブの名前にある", () => {
-    const required = requiredChecks(readFileSync(resolve(REPO_ROOT, ".github/settings/ruleset-main.json"), "utf8"))
-    const names = new Set([...jobNames(workflow), ...jobNames(readWorkflow("security"))])
+  it.each(workflowNames)("%sは、非公開の間、pushやプルリクエストのたびに料金のかかるジョブを動かさない", (name) => {
+    expect(jobsBilledPerChange(readWorkflow(name))).toStrictEqual([])
+  })
 
-    expect(required).toContain("check (Linux)")
+  it("マージの条件は、pnpm signoffが付けるsignoffと、プルリクエストで動くジョブの名前だけ", () => {
+    const required = requiredChecks(readFileSync(resolve(REPO_ROOT, ".github/settings/ruleset-main.json"), "utf8"))
+    const names = new Set(["signoff", ...jobNames(readWorkflow("security"))])
+
+    expect(readFileSync(resolve(REPO_ROOT, "scripts/signoff.sh"), "utf8")).toContain("context=signoff ")
+    expect(required).toContain("signoff")
     expect(required.filter((check) => !names.has(check))).toStrictEqual([])
   })
 
   it("checkが.vsixとreviewdesk-viewer.htmlを成果物に残し、prereleaseが両方を受け取って添付する", () => {
-    const uploads = jobSteps(workflow, "check")
-      .filter((step) => step.uses?.startsWith("actions/upload-artifact@") === true)
-      .map((step) => ({ path: step.with?.path, archive: step.with?.archive }))
-
-    expect(uploads).toStrictEqual([
-      { path: "*.vsix", archive: false },
-      { path: "dist/reviewdesk-viewer.html", archive: false }
-    ])
+    expect(unzippedUploads(workflow, "check")).toStrictEqual(["*.vsix", "dist/reviewdesk-viewer.html"])
 
     const downloads = jobSteps(workflow, "prerelease")
       .filter((step) => step.uses?.startsWith("actions/download-artifact@") === true)
