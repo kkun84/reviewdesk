@@ -4,7 +4,6 @@ import { MissingApiToken, ReviewBoardRequestFailed } from "../../services/errors
 import { FileStore, ReviewBoardApi } from "../../services/ports.ts"
 import { postToReviewBoard, type ReviewBoardPosted } from "../../services/review-board.ts"
 import { valueOf, type CliOption, type CliOptions } from "./cli-args.ts"
-import { workspacePath } from "./cli-paths.ts"
 import { run, usage, type CliResult } from "./cli-result.ts"
 
 export const REVIEW_BOARD_OPTIONS: ReadonlyArray<CliOption> = ["server", "review-request", "result"]
@@ -42,10 +41,10 @@ const reviewBoardApiLayer = (server: string, token: Redacted.Redacted): Layer.La
     })
   ).pipe(Layer.provide(FetchHttpClient.layer))
 
-export const reviewBoard = (options: CliOptions, layer: Layer.Layer<FileStore>, cwd: string): Promise<CliResult<ReviewBoardOutput>> => {
+export const reviewBoard = (options: CliOptions, layer: Layer.Layer<FileStore>): Promise<CliResult<ReviewBoardOutput>> => {
   const server = valueOf(options, "server")
   const reviewRequest = valueOf(options, "review-request")
-  const result = valueOf(options, "result")
+  const resultFile = valueOf(options, "result")
 
   if (server === undefined || !HTTP_URL.test(server)) {
     return usage("--serverでReview BoardのURLをhttp://かhttps://で指定してください")
@@ -55,14 +54,14 @@ export const reviewBoard = (options: CliOptions, layer: Layer.Layer<FileStore>, 
     return usage("--review-requestでレビュー依頼の番号を指定してください")
   }
 
-  if (result === undefined) {
+  if (resultFile === undefined) {
     return usage("--resultで結果ファイルを指定してください")
   }
 
   const effect = Effect.gen(function* () {
     const token = yield* Config.Redacted(TOKEN_VARIABLE).pipe(Effect.mapError(() => new MissingApiToken({ variable: TOKEN_VARIABLE })))
 
-    return yield* postToReviewBoard({ reviewRequest: Number(reviewRequest), resultFile: workspacePath(cwd, result) }).pipe(
+    return yield* postToReviewBoard({ reviewRequest: Number(reviewRequest), resultFile }).pipe(
       Effect.provide(reviewBoardApiLayer(server, token))
     )
   }).pipe(Effect.provideService(ConfigProvider.ConfigProvider, ConfigProvider.fromEnv()))

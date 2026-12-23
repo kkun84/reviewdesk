@@ -7,6 +7,7 @@ import { assert } from "vitest"
 import { nodeScript, portScripts, writeScripts } from "../skill-scripts.ts"
 import { availableRuntimes, type Outcome } from "./drivers.ts"
 import { FINDING, RESULT } from "./large-result.ts"
+import { shortNameOf } from "./short-name.ts"
 
 interface Call {
   readonly message: string
@@ -52,16 +53,8 @@ export const outcomeOf = async (child: ChildProcess): Promise<Outcome> => {
 
 const LINK = "link.reviewdesk.sarif"
 
-const shortNameOf = async (cwd: string): Promise<string> => {
-  const command = `for %I in ("${RESULT}") do @echo %~snxI`
-  const child = spawn("cmd.exe", ["/d", "/c", command], { cwd, windowsVerbatimArguments: true, stdio: ["ignore", "pipe", "inherit"] })
-  const { stdout } = await outcomeOf(child)
-
-  return stdout.trim()
-}
-
 export const otherNames = async (cwd: string): Promise<ReadonlyArray<string>> => {
-  if (process.platform === "win32") return [await shortNameOf(cwd), RESULT.toUpperCase()]
+  if (process.platform === "win32") return [await shortNameOf(cwd, RESULT), RESULT.toUpperCase()]
 
   await symlink(RESULT, join(cwd, LINK))
 

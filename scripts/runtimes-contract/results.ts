@@ -500,7 +500,30 @@ const ruledBy = (file: string) => JSON.stringify({ criterion: { file }, findings
 
 const diffedWith = (changes: string): ReadonlyArray<string> => ["--diff", "added.patch", "--changes", changes, "--before-dir", "out/before"]
 
-const linkCase = ({ fullResults }: Reference): ContractCase => {
+const locatedSteps = (guid: string): ReadonlyArray<ExpectedStep> => [
+  [0, "validate", "--target", `${ROOT}/repo/src/a.c`, "--findings", `${ROOT}/repo/plain.json`],
+  [0, "validate", ...diffedWith("changes-in.json").map((value) => (/^[a-z]/u.test(value) ? `${ROOT}/repo/${value}` : value))],
+  [0, ...SAVE_TARGET, `${ROOT}/repo`, "--findings", "plain.json", "--history", `${ROOT}/repo/fresh/deep`],
+  [0, "findings", "--result", `${ROOT}/repo/seen.sarif`],
+  replyTo(0, `${ROOT}/repo/seen.sarif`, guid, ...REPLY),
+  [1, "validate", "--findings", `${ROOT}/repo/missing.json`, "--unfinished-criterion", `${ROOT}/entrance/missing.md`],
+  [1, "validate", "--findings", `${ROOT}/repo/naming.md/deep`],
+  [1, "validate", "--target", `${ROOT}/repo/naming.md/deep`],
+  ...["loop1", "loop1/x", "loop1/x/y", "looped", "looped/x"].flatMap((path): ReadonlyArray<ExpectedStep> => [
+    [1, "validate", "--target", path],
+    [1, "validate", "--target", `../repo/${path}`],
+    [1, "validate", "--findings", `${ROOT}/repo/${path}`]
+  ]),
+  [1, "validate", "--target", "../repo/src/a.c."],
+  [1, "validate", "--target", "../repo/out/a.c"],
+  [1, "validate", "--target", `${ROOT}/repo/lost`],
+  [1, "validate", "--target", "../repo/chained"],
+  [1, "validate", "--target", "chained"],
+  [1, ...SAVE, "--findings", "plain.json", "--history", "../repo/gone/new"],
+  [1, "findings", "--result", "../outside/r.sarif"]
+]
+
+export const linkCase = ({ fullResults }: Reference): ContractCase => {
   const [guid = ""] = guidsOf(fullResults.paths)
 
   return {
@@ -516,6 +539,7 @@ const linkCase = ({ fullResults }: Reference): ContractCase => {
       "repo/rules/r.md": "# 規則\n",
       "repo/saved/.keep": "",
       "repo/moved.sarif": fullResults.paths.replaceAll("src/app/", "out/app/"),
+      "repo/seen.sarif": fullResults.paths,
       "repo/added.patch": "--- /dev/null\n+++ a.c\n@@ -0,0 +1 @@\n+x\n",
       "repo/changes-out.json": revisionTo("out"),
       "repo/changes-in.json": revisionTo("in"),
@@ -533,6 +557,10 @@ const linkCase = ({ fullResults }: Reference): ContractCase => {
       "repo/in": "repo/src",
       "repo/gone": "outside/missing",
       "repo/lost": "repo/missing",
+      "repo/chained": "repo/out/missing",
+      "repo/loop1": "repo/loop2",
+      "repo/loop2": "repo/loop1",
+      "repo/looped": "repo/loop1/x",
       "repo/history": "repo/saved",
       linked: "repo",
       entrance: "repo/rules"
@@ -563,7 +591,8 @@ const linkCase = ({ fullResults }: Reference): ContractCase => {
       [0, ...SAVE_TARGET, "in", "--findings", "real.json", "--history", "saved"],
       [0, ...SAVE, "--unfinished-criterion", `${ROOT}/repo/naming.md`, "--history", "saved"],
       [0, ...SAVE, "--findings", "through-in.json", "--history", "history"],
-      [0, ...SAVE, "--findings", "plain.json", "--history", "saved/new"]
+      [0, ...SAVE, "--findings", "plain.json", "--history", "saved/new"],
+      ...locatedSteps(guid)
     ]
   }
 }
@@ -573,6 +602,5 @@ export const resultCases = (reference: Reference): ReadonlyArray<ContractCase> =
   editedCase(reference),
   movedCase(reference),
   responseCase(reference),
-  refusedCase(reference),
-  linkCase(reference)
+  refusedCase(reference)
 ]

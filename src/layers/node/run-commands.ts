@@ -13,7 +13,6 @@ import type { FindingsInput } from "../../services/run-findings.ts"
 import type { SubjectInput } from "../../services/run-subject.ts"
 import { DEFAULT_HISTORY_FOLDER } from "../../services/settings.ts"
 import { valueOf, valuesOf, type CliOption, type CliOptions } from "./cli-args.ts"
-import { inputPath, workspacePath } from "./cli-paths.ts"
 import { run, usage, type CliResult } from "./cli-result.ts"
 
 export type RunOutput = { readonly ok: true } & (ValidateResult | SaveResult)
@@ -28,52 +27,50 @@ const NO_SUBJECT = "レビューの対象を、--targetか、--diffと--changes�
 
 const NO_FINDINGS = "--findingsか--unfinished-criterionを1つ以上指定してください"
 
-const extractedFolders = (options: CliOptions, cwd: string): Partial<DiffFolders> => {
+const extractedFolders = (options: CliOptions): Partial<DiffFolders> => {
   const before = valueOf(options, "before-dir")
   const after = valueOf(options, "after-dir")
 
   return {
-    ...(before === undefined ? {} : { before: inputPath(cwd, before) }),
-    ...(after === undefined ? {} : { after: inputPath(cwd, after) })
+    ...(before === undefined ? {} : { before }),
+    ...(after === undefined ? {} : { after })
   }
 }
 
-const readSubject = (options: CliOptions, cwd: string): Result.Result<SubjectInput | undefined, string> => {
+const readSubject = (options: CliOptions): Result.Result<SubjectInput | undefined, string> => {
   const targets = valuesOf(options, "target")
 
   if (!DIFF_OPTIONS.some((option) => options.has(option))) {
-    return Result.succeed(
-      targets.length === 0 ? undefined : { kind: "paths", targets: targets.map((target) => workspacePath(cwd, target)) }
-    )
+    return Result.succeed(targets.length === 0 ? undefined : { kind: "paths", targets })
   }
 
   if (targets.length > 0) {
     return Result.fail("--targetと、差分のオプション(--diff、--changes、--before-dir、--after-dir)は同時に指定できません")
   }
 
-  const diff = valueOf(options, "diff")
-  const changes = valueOf(options, "changes")
+  const diffFile = valueOf(options, "diff")
+  const changesFile = valueOf(options, "changes")
 
-  return diff === undefined || changes === undefined
+  return diffFile === undefined || changesFile === undefined
     ? Result.fail("差分のレビューでは、--diffと--changesの両方を指定してください")
     : Result.succeed({
         kind: "diff",
-        diffFile: inputPath(cwd, diff),
-        changesFile: inputPath(cwd, changes),
-        extracted: extractedFolders(options, cwd)
+        diffFile,
+        changesFile,
+        extracted: extractedFolders(options)
       })
 }
 
-const readFindings = (options: CliOptions, cwd: string): FindingsInput | undefined => {
-  const files = valuesOf(options, "findings").map((file) => inputPath(cwd, file))
-  const unfinishedCriteria = valuesOf(options, "unfinished-criterion").map((file) => inputPath(cwd, file))
+const readFindings = (options: CliOptions): FindingsInput | undefined => {
+  const files = valuesOf(options, "findings")
+  const unfinishedCriteria = valuesOf(options, "unfinished-criterion")
 
   return files.length === 0 && unfinishedCriteria.length === 0 ? undefined : { files, unfinishedCriteria }
 }
 
-const validateOptions = (options: CliOptions, cwd: string): Result.Result<ValidateOptions, string> =>
-  Result.flatMap(readSubject(options, cwd), (subject): Result.Result<ValidateOptions, string> => {
-    const findings = readFindings(options, cwd)
+const validateOptions = (options: CliOptions): Result.Result<ValidateOptions, string> =>
+  Result.flatMap(readSubject(options), (subject): Result.Result<ValidateOptions, string> => {
+    const findings = readFindings(options)
 
     if (subject !== undefined) return Result.succeed({ subject, ...(findings === undefined ? {} : { findings }) })
 
@@ -82,10 +79,10 @@ const validateOptions = (options: CliOptions, cwd: string): Result.Result<Valida
       : Result.succeed({ findings })
   })
 
-const saveOptions = (options: CliOptions, cwd: string, version: string): Result.Result<SaveOptions, string> =>
-  Result.flatMap(readSubject(options, cwd), (subject): Result.Result<SaveOptions, string> => {
-    const findings = readFindings(options, cwd)
-    const history = valueOf(options, "history")
+const saveOptions = (options: CliOptions, version: string): Result.Result<SaveOptions, string> =>
+  Result.flatMap(readSubject(options), (subject): Result.Result<SaveOptions, string> => {
+    const findings = readFindings(options)
+    const historyFolder = valueOf(options, "history") ?? DEFAULT_HISTORY_FOLDER
     const startTime = valueOf(options, "start-time")
 
     if (subject === undefined) return Result.fail(NO_SUBJECT)
@@ -95,14 +92,14 @@ const saveOptions = (options: CliOptions, cwd: string, version: string): Result.
     return Result.succeed({
       subject,
       findings,
-      historyFolder: history === undefined ? DEFAULT_HISTORY_FOLDER : workspacePath(cwd, history),
+      historyFolder,
       ...(startTime === undefined ? {} : { startTime }),
       tool: { name: "reviewdesk", version }
     })
   })
 
-export const validate = (options: CliOptions, layer: Layer.Layer<FileStore | InputFiles>, cwd: string): Promise<CliResult<RunOutput>> => {
-  const request = validateOptions(options, cwd)
+export const validate = (options: CliOptions, layer: Layer.Layer<FileStore | InputFiles>): Promise<CliResult<RunOutput>> => {
+  const request = validateOptions(options)
 
   return Result.isSuccess(request)
     ? run(validateRun(request.success), layer, (result) => ({ ok: true, ...result }))
@@ -112,10 +109,9 @@ export const validate = (options: CliOptions, layer: Layer.Layer<FileStore | Inp
 export const save = (
   options: CliOptions,
   layer: Layer.Layer<FileStore | InputFiles | Entropy>,
-  cwd: string,
   version: string
 ): Promise<CliResult<RunOutput>> => {
-  const request = saveOptions(options, cwd, version)
+  const request = saveOptions(options, version)
 
   return Result.isSuccess(request) ? run(saveRun(request.success), layer, (result) => ({ ok: true, ...result })) : usage(request.failure)
 }

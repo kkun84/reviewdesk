@@ -2372,6 +2372,7 @@ WINDOWS = os.name == "nt"
 ROOT = re.compile(r"//[^/]+/[^/]+(?:/|\Z)|(?:[A-Za-z]:)?/" if WINDOWS else "/")
 RENAME_ATTEMPTS = 20
 RENAME_RETRY_SECONDS = 0.01
+MAX_LINKS = 40
 LOCK_WAIT_MS = 30000
 LOCK_RETRY_SECONDS = 0.02
 LOCK_DENIED_ATTEMPTS = 20
@@ -2450,9 +2451,38 @@ def native_path(cwd, path):
     return "\\\\?\\UNC" + backslashed[1:] if backslashed.startswith("\\\\") else "\\\\?\\" + backslashed
 
 
+def is_missing(error):
+    return isinstance(error, FileNotFoundError) or getattr(error, "winerror", None) in MISSING_CODES
+
+
+def path_exists(path):
+    try:
+        os.stat(path)
+        return True
+    except OSError as error:
+        if is_missing(error):
+            return False
+        raise
+
+
+def real_path(path):
+    """リンクを全てたどった後のパスを返す。調べられなければOSErrorを投げる。
+    Windowsのrealpathは、先の無いリンクの先を、リンクも短い名前も残したまま返すので、変わらなくなるまで繰り返す。
+    realpathは、循環するリンクや権限の無いフォルダでも誤りにしないので、存在する一番近い親までを調べる。Windowsは、循環するリンクの下のパスを、ただ無いとだけ返す。"""
+    for _ in range(MAX_LINKS):
+        real = os.path.realpath(path)
+        if real == path:
+            break
+        path = real
+    nearest = path
+    while not path_exists(nearest) and os.path.dirname(nearest) != nearest:
+        nearest = os.path.dirname(nearest)
+    return path
+
+
 def real_path_inside(cwd, path):
     """リンクをたどった先の、ワークスペースからの相対パスを返す。外ならNoneを返す。まだ無いパスは、存在する一番近い親の先で決まる。"""
-    root, real = (os.path.realpath(native_path(cwd, given)) for given in ("", path))
+    root, real = (real_path(native_path(cwd, given)) for given in ("", path))
     separator = os.sep if WINDOWS else os.fsencode(os.sep)
     folder = root.rstrip(separator) + separator
     if not os.path.normcase(real.rstrip(separator) + separator).startswith(os.path.normcase(folder)):
@@ -2461,16 +2491,17 @@ def real_path_inside(cwd, path):
     return inside if WINDOWS else inside.decode("utf-8", "replace")
 
 
-def identify_criterion(cwd, path):
-    """観点ファイルのパスを、ワークスペースの中なら相対パスに、外なら絶対パスにそろえる。"""
-    written = input_path(cwd, path)
-    if not is_absolute_path(written):
-        return written
+def locate_path(cwd, path, written):
+    """渡されたパスを、ワークスペースの中なら相対パスにする。書かれたパスで中でなければ、リンクと短い名前をたどった実際の場所で見る。
+    外か、実際の場所を調べられなければ、writtenの書き方で返す。"""
+    inside = workspace_path(cwd, path)
+    if is_workspace_path(inside):
+        return inside
     try:
-        inside = real_path_inside(cwd, written)
+        real = real_path_inside(cwd, path)
     except (OSError, ValueError):
-        return written
-    return written if inside is None else normalize_path(inside)
+        real = None
+    return written(cwd, path) if real is None else normalize_path(real)
 
 
 def in_workspace(cwd, path):
@@ -2492,21 +2523,8 @@ def access(cwd, path, refusal, run):
         return Err(AccessFailed(path, "{}: {}".format(type(error).__name__, error)))
 
 
-def is_missing(error):
-    return isinstance(error, FileNotFoundError) or getattr(error, "winerror", None) in MISSING_CODES
-
-
 def exists(cwd, path, refusal=in_workspace):
-    def run():
-        try:
-            os.stat(native_path(cwd, path))
-            return True
-        except OSError as error:
-            if is_missing(error):
-                return False
-            raise
-
-    return access(cwd, path, refusal, run)
+    return access(cwd, path, refusal, lambda: path_exists(native_path(cwd, path)))
 
 
 def read_bytes(cwd, path, refusal=in_workspace):
@@ -2844,7 +2862,7 @@ def load_criterion(cwd, criterion):
 
 def load_findings(cwd, findings):
     def identify(path):
-        return identify_criterion(cwd, path)
+        return locate_path(cwd, path, input_path)
 
     files = collect([load_findings_file(cwd, identify, file) for file in findings.files])
     if isinstance(files, Err):
@@ -3138,19 +3156,19 @@ def value_of(options, option):
 def read_subject(options, cwd):
     targets = options.get("target", [])
     if not any(option in options for option in DIFF_OPTIONS):
-        return [workspace_path(cwd, target) for target in targets] or None
+        return [locate_path(cwd, target, workspace_path) for target in targets] or None
     if targets:
         yield Err("--targetと、差分のオプション(--diff、--changes、--before-dir、--after-dir)は同時に指定できません")
     if "diff" not in options or "changes" not in options:
         yield Err("差分のレビューでは、--diffと--changesの両方を指定してください")
-    paths = {option: input_path(cwd, options[option][0]) for option in DIFF_OPTIONS if option in options}
+    paths = {option: locate_path(cwd, options[option][0], input_path) for option in DIFF_OPTIONS if option in options}
     extracted = {side: paths.get(side + "-dir") for side in SIDES}
     return DiffInput(paths["diff"], paths["changes"], extracted)
 
 
 def read_findings_input(options, cwd):
-    files = [input_path(cwd, file) for file in options.get("findings", [])]
-    unfinished = [input_path(cwd, file) for file in options.get("unfinished-criterion", [])]
+    files = [locate_path(cwd, file, input_path) for file in options.get("findings", [])]
+    unfinished = [locate_path(cwd, file, input_path) for file in options.get("unfinished-criterion", [])]
     return FindingsInput(files, unfinished) if files or unfinished else None
 
 
@@ -3172,13 +3190,13 @@ def save_request(options, cwd):
     if findings is None:
         yield Err("--findingsか--unfinished-criterionを1つ以上指定してください")
     history = value_of(options, "history")
-    folder = ".review-history" if history is None else workspace_path(cwd, history)
+    folder = ".review-history" if history is None else locate_path(cwd, history, workspace_path)
     return SaveRequest(subject, findings, folder, value_of(options, "start-time"))
 
 
 def findings_request(options, cwd):
     result = value_of(options, "result")
-    return Err(NO_RESULT) if result is None else Ok(workspace_path(cwd, result))
+    return Err(NO_RESULT) if result is None else Ok(locate_path(cwd, result, workspace_path))
 
 
 @steps
@@ -3194,7 +3212,7 @@ def reply_request(options, cwd):
         yield Err("--stateはopenかcompletedのどちらかです({})".format(state))
     if text is None:
         yield Err("--messageで返信の文を指定してください")
-    return ReplyRequest(workspace_path(cwd, result), guid, author, STATE_ACTIONS[state], text)
+    return ReplyRequest(locate_path(cwd, result, workspace_path), guid, author, STATE_ACTIONS[state], text)
 
 
 COMMANDS = {

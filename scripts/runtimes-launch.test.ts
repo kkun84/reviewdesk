@@ -6,6 +6,7 @@ import { delimiter, join } from "node:path"
 import { text as readText } from "node:stream/consumers"
 import { afterAll, describe, expect, it } from "vitest"
 import { availableRuntimes, isOnPath, type Outcome } from "./runtimes-contract/drivers.ts"
+import { shortNameOf } from "./runtimes-contract/short-name.ts"
 import { nodeScript, portScripts, writeScripts } from "./skill-scripts.ts"
 
 const folder = await mkdtemp(join(tmpdir(), "reviewdesk 起動-"))
@@ -40,22 +41,27 @@ const inheritedEnv = Object.fromEntries(
   Object.entries(process.env).filter(([name]) => name.toUpperCase() !== "PATH" && (name !== "TZ" || process.platform !== "win32"))
 )
 
-type Launch = (scripts: string, argv: ReadonlyArray<string>, path?: string) => Promise<Outcome>
+interface Place {
+  readonly path?: string
+  readonly cwd?: string
+}
 
-const launch = async (command: string, args: ReadonlyArray<string>, path = PATH): Promise<Outcome> => {
-  const child = spawn(command, [...args], { cwd: OLD_NODE, env: { ...inheritedEnv, PATH: path }, stdio: ["ignore", "pipe", "inherit"] })
+type Launch = (scripts: string, argv: ReadonlyArray<string>, place?: Place) => Promise<Outcome>
+
+const launch = async (command: string, args: ReadonlyArray<string>, { path = PATH, cwd = OLD_NODE }: Place = {}): Promise<Outcome> => {
+  const child = spawn(command, [...args], { cwd, env: { ...inheritedEnv, PATH: path }, stdio: ["ignore", "pipe", "inherit"] })
   const [stdout] = await Promise.all([readText(child.stdout), once(child, "close")])
 
   return { exitCode: child.exitCode ?? -1, stdout: stdout.trimEnd() }
 }
 
-const node: Launch = (scripts, argv) => launch("node", [join(scripts, "reviewdesk.mjs"), ...argv])
+const node: Launch = (scripts, argv, place) => launch("node", [join(scripts, "reviewdesk.mjs"), ...argv], place)
 
-const shell: Launch = (scripts, argv, path) => launch("sh", [join(scripts, "reviewdesk.sh"), ...argv], path)
+const shell: Launch = (scripts, argv, place) => launch("sh", [join(scripts, "reviewdesk.sh"), ...argv], place)
 
 const launchers: ReadonlyArray<readonly [string, Launch]> = [
   ...(await availableRuntimes()).map(({ name, command, script, argsFor }) => {
-    const run: Launch = (scripts, argv, path) => launch(command, argsFor(join(scripts, script), argv), path)
+    const run: Launch = (scripts, argv, place) => launch(command, argsFor(join(scripts, script), argv), place)
 
     return [name, run] as const
   }),
@@ -101,6 +107,29 @@ const saveAndReply = async (run: Launch, scripts: string) => {
 
 const expected = await saveAndReply(node, WITH_NODE)
 
+const LONG_NAME = "long-named-folder"
+
+const workspaces = [LONG_NAME, await writeScripts(join(folder, LONG_NAME), []).then(() => shortNameOf(folder, LONG_NAME))].map((name) =>
+  join(folder, name)
+)
+
+const pairs = workspaces.flatMap((cwd) => workspaces.map((given) => ({ cwd, given })))
+
+const routes: ReadonlyArray<readonly [name: string, run: Launch, scripts: string]> = [
+  ["node", node, WITH_NODE],
+  ...launchers.map(([name, run]) => [name, run, PORTS_ONLY] as const),
+  ...choosing.map(([name, run]) => [`${name}から渡したnode`, run, WITH_NODE] as const)
+]
+
+const MISSING_ONLY = {
+  exitCode: 1,
+  stdout: JSON.stringify(
+    { ok: false, error: "誤りがあります。直してから、もう一度同じコマンドを実行してください:\nmissing.json: 指摘ファイルがありません" },
+    undefined,
+    2
+  )
+}
+
 afterAll(() => rm(folder, { recursive: true, force: true }))
 
 describe("利用者と同じ起動のしかた", () => {
@@ -124,8 +153,20 @@ describe("利用者と同じ起動のしかた", () => {
     }
   )
 
+  it.runIf(new Set(workspaces).size > 1).each(routes)(
+    "%sで、作業フォルダと引数の片方か両方が短い名前でも、ワークスペースの中のパスとして扱う",
+    { timeout: 60_000 },
+    async (_name, run, scripts) => {
+      const launches = pairs.map(({ cwd, given }) =>
+        run(scripts, ["validate", "--target", given, "--findings", join(given, "missing.json")], { cwd })
+      )
+
+      expect(await Promise.all(launches)).toStrictEqual(pairs.map(() => MISSING_ONLY))
+    }
+  )
+
   it.each(choosing)("%sは、nodeが古ければ自分の実装で動く", { timeout: 60_000 }, async (_name, run) => {
-    const outcome = await run(WITH_STUB, ["validate", "--target", "."], `${OLD_NODE}${delimiter}${PATH}`)
+    const outcome = await run(WITH_STUB, ["validate", "--target", "."], { path: `${OLD_NODE}${delimiter}${PATH}` })
 
     expect(outcome).toStrictEqual({ exitCode: 0, stdout: '{\n  "ok": true,\n  "findings": 0\n}' })
   })

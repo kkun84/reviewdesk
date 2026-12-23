@@ -5,7 +5,6 @@ import { replyJson } from "../../core/review-run.ts"
 import type { Entropy, FileStore } from "../../services/ports.ts"
 import { listFindings, replyToFinding, type Replied, type ReplyRequest } from "../../services/result-file.ts"
 import { valueOf, type CliOption, type CliOptions } from "./cli-args.ts"
-import { workspacePath } from "./cli-paths.ts"
 import { run, usage, type CliResult } from "./cli-result.ts"
 import { withResultLock } from "./result-lock.ts"
 
@@ -27,12 +26,10 @@ const isState = (value: string): value is FindingState => FINDING_STATES.some((s
 
 const NO_RESULT = "--resultで結果ファイルを指定してください"
 
-export const findings = (options: CliOptions, layer: Layer.Layer<FileStore>, cwd: string): Promise<CliResult<ResultOutput>> => {
-  const result = valueOf(options, "result")
+export const findings = (options: CliOptions, layer: Layer.Layer<FileStore>): Promise<CliResult<ResultOutput>> => {
+  const resultFile = valueOf(options, "result")
 
-  if (result === undefined) return usage(NO_RESULT)
-
-  const resultFile = workspacePath(cwd, result)
+  if (resultFile === undefined) return usage(NO_RESULT)
 
   return run(listFindings(resultFile), layer, ({ open, findings: views }) => ({
     ok: true,
@@ -42,14 +39,14 @@ export const findings = (options: CliOptions, layer: Layer.Layer<FileStore>, cwd
   }))
 }
 
-const readReply = (options: CliOptions, cwd: string): Result.Result<ReplyRequest, string> => {
-  const result = valueOf(options, "result")
+const readReply = (options: CliOptions): Result.Result<ReplyRequest, string> => {
+  const resultFile = valueOf(options, "result")
   const guid = valueOf(options, "finding")
   const author = valueOf(options, "author")
   const state = valueOf(options, "state")
   const text = valueOf(options, "message")
 
-  if (result === undefined) return Result.fail(NO_RESULT)
+  if (resultFile === undefined) return Result.fail(NO_RESULT)
 
   if (guid === undefined) return Result.fail("--findingで返信する指摘のguidを指定してください")
 
@@ -60,7 +57,7 @@ const readReply = (options: CliOptions, cwd: string): Result.Result<ReplyRequest
   if (text === undefined) return Result.fail("--messageで返信の文を指定してください")
 
   return Result.succeed({
-    resultFile: workspacePath(cwd, result),
+    resultFile,
     guid,
     author: { name: author, kind: "agent" },
     action: actionOfState(state),
@@ -69,7 +66,7 @@ const readReply = (options: CliOptions, cwd: string): Result.Result<ReplyRequest
 }
 
 export const reply = (options: CliOptions, layer: Layer.Layer<FileStore | Entropy>, cwd: string): Promise<CliResult<ResultOutput>> => {
-  const request = readReply(options, cwd)
+  const request = readReply(options)
 
   if (Result.isFailure(request)) return usage(request.failure)
 

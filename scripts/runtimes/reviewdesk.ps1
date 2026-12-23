@@ -1203,7 +1203,7 @@ class CriterionRef {
         $text = $reader.NonEmpty($value, $path)
         if ($reader.Failed()) { return $null }
         $normalized = [Paths]::Normalize($text)
-        if ([Paths]::IsAbsolute($normalized)) { return $store.IdentifyCriterion($normalized) }
+        if ([Paths]::IsAbsolute($normalized)) { return $store.Locate($normalized, $true) }
         if ([Paths]::IsSafeRelative($normalized)) { return $normalized }
         return $reader.Fail($path, "観点ファイルを、ワークスペースからの相対パスか絶対パスで書いてください($text)")
     }
@@ -2559,10 +2559,21 @@ class Store {
     }
 
     # 8.3形式の短い名前は、元の名前と比べられるように展開する。
+    # .NET Frameworkは、まだ無いパスの途中の短い名前を残すことがあるので、存在する一番近い親までを展開する。
+    # 末尾の空白と点は展開で落ちるので、それらで終わる名前は無い物として扱い、書いたとおりに残す。
     [string] ComparablePath([string]$path) {
         $real = $this.RealPath($this.Absolute($path), 0)
         if (-not [Store]::IsWindows -or $real.IndexOf([char]'~') -lt 0) { return $real }
-        return [Store]::Slashed([IO.Path]::GetFullPath($real))
+        $start = [Store]::Root.Match($real).Length
+        $end = $real.Length
+        while ($end -gt $start) {
+            $parent = $real.Substring(0, $end)
+            if ([Store]::IsExactName($parent) -and ([IO.Directory]::Exists($parent) -or [IO.File]::Exists($parent))) { break }
+            $end = [math]::Max($start, $real.LastIndexOf([char]'/', $end - 1))
+        }
+        $found = [Store]::Slashed([IO.Path]::GetFullPath($real.Substring(0, $end)))
+        if ($end -eq $real.Length) { return $found }
+        return $found.TrimEnd('/') + '/' + $real.Substring($end).TrimStart('/')
     }
 
     # リンクをたどった先の、ワークスペースからの相対パス。外なら$nullを返す。まだ無いパスは、存在する一番近い親の先で決まる。
@@ -2573,17 +2584,18 @@ class Store {
         return $real.Substring($folder.Length).TrimEnd('/')
     }
 
-    # 観点ファイルのパスを、ワークスペースの中なら相対パスに、外なら絶対パスにそろえる。
-    [string] IdentifyCriterion([string]$path) {
-        $written = $this.InputPath($path)
-        if (-not [Paths]::IsAbsolute($written)) { return $written }
+    # 渡されたパスを、ワークスペースの中なら相対パスにする。書かれたパスで中でなければ、リンクと短い名前をたどった実際の場所で見る。
+    # 外か、実際の場所を調べられなければ、isInputなら絶対パスで、違えばワークスペースからのパスで返す。
+    [string] Locate([string]$path, [bool]$isInput) {
+        $inside = $this.WorkspacePath($path)
+        if ([Paths]::IsWorkspace($inside)) { return $inside }
         try {
-            $inside = $this.RealPathInside($written)
+            $real = $this.RealPathInside($path)
         } catch {
-            return $written
+            $real = $null
         }
-        if ($null -eq $inside) { return $written }
-        return [Paths]::Normalize($this.OnDisk($inside))
+        if ($null -ne $real) { return [Paths]::Normalize($this.OnDisk($real)) }
+        if ($isInput) { return $this.InputPath($path) } else { return $inside }
     }
 
     # リンク、短い名前、大文字と小文字の違いをなくした、ワークスペースからの相対パス。
@@ -3073,7 +3085,7 @@ class Arguments {
 
     [object] InputPaths([string]$option) {
         $paths = [Collections.Generic.List[string]]::new()
-        if ($this.Options.Contains($option)) { foreach ($path in $this.Options[$option]) { $paths.Add($this.Store.InputPath($path)) } }
+        if ($this.Options.Contains($option)) { foreach ($path in $this.Options[$option]) { $paths.Add($this.Store.Locate($path, $true)) } }
         return $paths.ToArray()
     }
 
@@ -3086,7 +3098,7 @@ class Arguments {
         if (-not $hasDiff) {
             if (-not $hasTarget) { return $null }
             $paths = [Collections.Generic.List[string]]::new()
-            foreach ($path in $this.Options['target']) { $paths.Add($this.Store.WorkspacePath($path)) }
+            foreach ($path in $this.Options['target']) { $paths.Add($this.Store.Locate($path, $false)) }
             return $paths.ToArray()
         }
         if ($hasTarget) { return $this.Reader.Stop('--targetと、差分のオプション(--diff、--changes、--before-dir、--after-dir)は同時に指定できません') }
@@ -3111,7 +3123,7 @@ class Arguments {
     [object] Result() {
         if ($this.Reader.Failed()) { return $null }
         if ($null -eq $this.First('result')) { return $this.Reader.Stop([Arguments]::NoResult) }
-        return $this.Store.WorkspacePath($this.First('result'))
+        return $this.Store.Locate($this.First('result'), $false)
     }
 
     [void] CheckReply() {
@@ -3226,7 +3238,7 @@ class Commands {
 
     [object] CheckedHistory([object]$text) {
         if ($null -eq $text) { return '.review-history' }
-        $path = $this.Store.WorkspacePath($text)
+        $path = $this.Store.Locate($text, $false)
         if ([Paths]::IsSafeRelative($path)) { return $path }
         return $this.Reader.Stop("--historyにはワークスペース内のフォルダを相対パスで指定してください($path)")
     }

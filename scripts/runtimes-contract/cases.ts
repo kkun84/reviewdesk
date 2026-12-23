@@ -6,17 +6,22 @@ export type Links = Readonly<Record<string, string>>
 
 export type ExpectedStep = readonly [exitCode: 0 | 1 | 2, ...argv: ReadonlyArray<string>]
 
+export type Naming = "short" | "long"
+
 export interface ContractCase {
   readonly name: string
   readonly files: Files
   readonly links?: Links
   readonly cwd?: string
+  readonly naming?: Naming
   readonly steps: ReadonlyArray<ExpectedStep>
 }
 
 export const ROOT = "{root}"
 
 export const OTHER_CASE_ROOT = "{rOOT}"
+
+export const OTHER_NAME_ROOT = "{other-name-root}"
 
 const START = "2026-12-13T07:35:03.250Z"
 
@@ -651,6 +656,48 @@ const UNDER_FILES: ContractCase = {
     [1, "reply", "--result", UNDER_FILE, "--finding", "g", "--author", "a", "--message", "m"]
   ]
 }
+
+const MIXED_NAMES = {
+  files: {
+    ...SOURCES,
+    "f.json": findings(at("src/a.c", 1)),
+    "criterion.json": ruled({ file: `${OTHER_NAME_ROOT}/rc/naming.md` }, at("src/a.c", 1))
+  },
+  steps: [
+    [0, "validate", "--target", OTHER_NAME_ROOT],
+    [0, "validate", "--target", `${OTHER_NAME_ROOT}/src/a.c`, "--findings", `${OTHER_NAME_ROOT}/f.json`],
+    [
+      0,
+      "save",
+      "--start-time",
+      START,
+      "--target",
+      `${OTHER_NAME_ROOT}/src`,
+      "--findings",
+      "criterion.json",
+      "--history",
+      `${OTHER_NAME_ROOT}/new/deep`
+    ],
+    [1, "validate", "--target", `${OTHER_NAME_ROOT}/missing`],
+    ...["src/a.c.", "src/a.c ", "src./a.c", "src /missing"].map(
+      (path) => [1, "validate", "--target", `${OTHER_NAME_ROOT}/${path}`] satisfies ExpectedStep
+    ),
+    [1, "validate", "--findings", `${OTHER_NAME_ROOT}/f.json.`, "--findings", `${OTHER_NAME_ROOT}/f.json `],
+    [1, "validate", "--findings", `${OTHER_NAME_ROOT}/missing.json`, "--unfinished-criterion", `${OTHER_NAME_ROOT}/rc/missing.md`],
+    [1, "validate", "--diff", `${OTHER_NAME_ROOT}/missing.patch`, "--changes", `${OTHER_NAME_ROOT}/missing.json`],
+    [1, "save", "--target", "src", "--findings", "f.json", "--history", OTHER_NAME_ROOT],
+    [1, "findings", "--result", `${OTHER_NAME_ROOT}/missing.sarif`],
+    [1, "reply", "--result", `${OTHER_NAME_ROOT}/f.json`, "--finding", "g", "--author", "a", "--message", "m"]
+  ]
+} satisfies Pick<ContractCase, "files" | "steps">
+
+export const shortNameCases = (linked: ContractCase): ReadonlyArray<ContractCase> => [
+  { ...TARGETS, name: `短い名前の作業フォルダと、${TARGETS.name}`, naming: "short" },
+  { ...UNDER_FILES, name: `短い名前の作業フォルダと、${UNDER_FILES.name}`, naming: "short" },
+  { ...linked, name: `短い名前の作業フォルダと、${linked.name}`, naming: "short" },
+  { ...MIXED_NAMES, name: "短い名前の作業フォルダと、長い名前の引数", naming: "short" },
+  { ...MIXED_NAMES, name: "長い名前の作業フォルダと、短い名前の引数", naming: "long" }
+]
 
 export const CASES: ReadonlyArray<ContractCase> = [
   ARGUMENTS,

@@ -5,8 +5,8 @@ import { pathToFileURL } from "node:url"
 import { afterAll, describe, expect, it } from "vitest"
 import { CASES, type ExpectedStep } from "./runtimes-contract/cases.ts"
 import { availableRuntimes } from "./runtimes-contract/drivers.ts"
-import { mutationsOf, preservationCase, REQUIRED_ITEMS, resultCases, type Reference } from "./runtimes-contract/results.ts"
-import { nodeRunner, portRunner, runWorkspaces, type Finished } from "./runtimes-contract/run.ts"
+import { linkCase, mutationsOf, preservationCase, REQUIRED_ITEMS, resultCases, type Reference } from "./runtimes-contract/results.ts"
+import { nodeRunner, portRunner, runWorkspaces, shortNameCasesIn, type Finished } from "./runtimes-contract/run.ts"
 import { bundleCode, portScripts, writeScripts } from "./skill-scripts.ts"
 
 const folder = await mkdtemp(join(tmpdir(), "reviewdesk-runtimes-"))
@@ -22,7 +22,8 @@ const scripts = join(folder, "scripts")
 await writeScripts(scripts, await portScripts())
 
 const preservation = preservationCase(reference)
-const cases = [preservation.contract, ...CASES, ...resultCases(reference)]
+const linked = linkCase(reference)
+const cases = [preservation.contract, ...CASES, ...resultCases(reference), linked, ...(await shortNameCasesIn(folder, linked))]
 const mutations = mutationsOf(Object.values(reference.fullResults))
 
 const workspaces = [

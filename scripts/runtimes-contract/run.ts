@@ -1,14 +1,16 @@
 import { mkdir, readdir, readFile, symlink, writeFile } from "node:fs/promises"
 import { dirname, join } from "node:path"
 import { Predicate } from "effect"
-import { OTHER_CASE_ROOT, ROOT, type Files, type Links } from "./cases.ts"
+import { OTHER_CASE_ROOT, OTHER_NAME_ROOT, ROOT, shortNameCases, type ContractCase, type Files, type Links, type Naming } from "./cases.ts"
 import { runSteps, type Outcome, type Runtime, type Step } from "./drivers.ts"
 import type { Reference } from "./results.ts"
+import { shortNameOf } from "./short-name.ts"
 
 interface Workspace {
   readonly files: Files
   readonly links?: Links
   readonly cwd?: string
+  readonly naming?: Naming
   readonly calls: ReadonlyArray<ReadonlyArray<string>>
 }
 
@@ -39,7 +41,12 @@ const NATIVE_DETAILS = [
 const withOtherCaseDrive = (path: string): string =>
   path.replace(/^[A-Za-z](?=:)/u, (drive) => (drive === drive.toLowerCase() ? drive.toUpperCase() : drive.toLowerCase()))
 
-const maskerFor = ({ files, calls }: Workspace, root: string): ((text: string) => string) => {
+interface Root {
+  readonly path: string
+  readonly otherName: string
+}
+
+const maskerFor = ({ files, calls }: Workspace, { path: root, otherName }: Root): ((text: string) => string) => {
   const given = [...Object.values(files).filter((contents) => Predicate.isString(contents)), ...calls.flat()].join("\n")
   const known = new Set([...given.matchAll(UUID), ...given.matchAll(TIME)].map(([text]) => text))
   const unlessKnown = (mask: string) => (text: string) => (known.has(text) ? text : mask)
@@ -51,22 +58,24 @@ const maskerFor = ({ files, calls }: Workspace, root: string): ((text: string) =
       .replaceAll(RUN_ID, "<run>")
       .replaceAll(root, ROOT)
       .replaceAll(withOtherCaseDrive(root), OTHER_CASE_ROOT)
+      .replaceAll(otherName, OTHER_NAME_ROOT)
 }
 
-const withRoot = (text: string, root: string): string => text.replaceAll(ROOT, root).replaceAll(OTHER_CASE_ROOT, withOtherCaseDrive(root))
+const withRoot = (text: string, { path, otherName }: Root): string =>
+  text.replaceAll(ROOT, path).replaceAll(OTHER_CASE_ROOT, withOtherCaseDrive(path)).replaceAll(OTHER_NAME_ROOT, otherName)
 
-const prepare = async ({ files, links = {}, cwd = "", calls }: Workspace, root: string): Promise<ReadonlyArray<Step>> => {
-  await mkdir(root, { recursive: true })
+const prepare = async ({ files, links = {}, cwd = "", calls }: Workspace, roots: Root): Promise<ReadonlyArray<Step>> => {
+  const { path: root } = roots
 
   await Promise.all(
     Object.entries(files).map(async ([path, contents]) => {
       await mkdir(dirname(join(root, path)), { recursive: true })
-      await writeFile(join(root, path), Predicate.isString(contents) ? withRoot(contents, root) : contents)
+      await writeFile(join(root, path), Predicate.isString(contents) ? withRoot(contents, roots) : contents)
     })
   )
   await Promise.all(Object.entries(links).map(([path, target]) => symlink(join(root, target), join(root, path), "junction")))
 
-  return calls.map((argv) => ({ cwd: join(root, cwd), argv: argv.map((arg) => withRoot(arg, root)) }))
+  return calls.map((argv) => ({ cwd: join(root, cwd), argv: argv.map((arg) => withRoot(arg, roots)) }))
 }
 
 const foldersIn = async (root: string): Promise<ReadonlyArray<string>> => {
@@ -109,20 +118,38 @@ export const portRunner =
   (steps) =>
     runSteps(runtime, scripts, steps)
 
+const NO_ROOT: Root = { path: "", otherName: "" }
+
+const newRoot = async ({ naming }: Workspace, folder: string, index: number): Promise<Root> => {
+  const name = naming === undefined ? String(index) : `${index}-long-name`
+  await mkdir(join(folder, name), { recursive: true })
+  const [long = "", short = ""] = [name, await shortNameOf(folder, name)].map((each) => join(folder, each).replaceAll("\\", "/"))
+
+  return naming === "short" ? { path: short, otherName: long } : { path: long, otherName: short }
+}
+
+export const shortNameCasesIn = async (folder: string, linked: ContractCase): Promise<ReadonlyArray<ContractCase>> => {
+  const name = "long-named-folder"
+  await mkdir(join(folder, name))
+
+  return (await shortNameOf(folder, name)) === name ? [] : shortNameCases(linked)
+}
+
 export const runWorkspaces = async (
   workspaces: ReadonlyArray<Workspace>,
   folder: string,
   runAll: RunAll
 ): Promise<ReadonlyArray<Finished>> => {
-  const roots = workspaces.map((_, index) => join(folder, String(index)).replaceAll("\\", "/"))
-  const steps = await Promise.all(workspaces.map((workspace, index) => prepare(workspace, roots[index] ?? "")))
+  const roots = await Promise.all(workspaces.map((workspace, index) => newRoot(workspace, folder, index)))
+  const steps = await Promise.all(workspaces.map((workspace, index) => prepare(workspace, roots[index] ?? NO_ROOT)))
   const outcomes = await runAll(steps.flat())
   let at = 0
 
   return Promise.all(
     workspaces.map(async (workspace, index) => {
-      const root = roots[index] ?? ""
-      const mask = maskerFor(workspace, root)
+      const names = roots[index] ?? NO_ROOT
+      const root = names.path
+      const mask = maskerFor(workspace, names)
       const own = outcomes.slice(at, at + workspace.calls.length)
       at += workspace.calls.length
       const files = await readFiles(root)

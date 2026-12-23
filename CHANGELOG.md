@@ -117,5 +117,6 @@
 - `.review-history`がシンボリックリンクのリポジトリで、GitHub Actionsのアクションが保存した結果を見つけられずに失敗するのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - 書き出しスクリプトの`reply`を同じ結果ファイルに同時に実行すると、成功と表示した返信が消えることがあるのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - 書き出しスクリプトの`reply`に、大文字と小文字の違う名前、Windowsの短い名前、シンボリックリンクで結果ファイルを渡すと、結果ファイルの名前が変わるか、リンクが普通のファイルに置き換わるのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- 書き出しスクリプトの引数に、Windowsの短い名前(`PROGRA~1`など)やシンボリックリンクを通る絶対パスでワークスペースの中を指すと、ワークスペースの外として拒まれることがあるのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
 
 [Unreleased]: https://github.com/kkun84/reviewdesk/commits/main/
