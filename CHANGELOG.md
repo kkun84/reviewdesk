@@ -49,10 +49,10 @@
 - HTMLのビューアで、結果ファイルを選ぶかページにドロップして開き、表示中のレビュー結果を結果ファイルとしてダウンロードする。ファイルから開いた時は元のファイル名で、`.reviewdesk.sarif`でも`.reviewdesk.json`でも終わらない名前は`.reviewdesk.sarif`で終わる名前に整えてダウンロードする([#115](https://github.com/kkun84/reviewdesk/pull/115))
 - HTMLのビューアで、同じ実行の別の結果ファイルを選んで、その返信を表示中のレビュー結果に取り込む([#115](https://github.com/kkun84/reviewdesk/pull/115))
 - 名前が`.reviewdesk.json`で終わる結果ファイルも、`.reviewdesk.sarif`と同じように、「レビュー履歴」に並べ、レビューの概要を開き、返信する。中身の形は同じで、レビューの結果は今までどおり`.reviewdesk.sarif`に保存する([#134](https://github.com/kkun84/reviewdesk/pull/134))
-- チャットで`/reviewdesk-record`を送ると、普段のコードレビューの結果を、`/swarm-review`と同じ結果ファイルに保存する。自分で用意したレビューのスキルからも、`reviewdesk-record`と名前で指定して使える
-- 観点ファイルを使わないレビューの結果を保存し、VS CodeとHTMLのビューアで見る
-- 差分のレビューで、バージョン管理を使わずに、ワークスペースの中の2つのフォルダを比べる
-- スキルの書き出しスクリプトを、Node.jsが無い環境でも、LinuxとmacOSではPython 3.8以降、WindowsではPowerShellで動かす
+- チャットで`/reviewdesk-record`を送ると、普段のコードレビューの結果を、`/swarm-review`と同じ結果ファイルに保存する。自分で用意したレビューのスキルからも、`reviewdesk-record`と名前で指定して使える([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- 観点ファイルを使わないレビューの結果を保存し、VS CodeとHTMLのビューアで見る([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- 差分のレビューで、バージョン管理を使わずに、ワークスペースの中の2つのフォルダを比べる([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- スキルの書き出しスクリプトを、Node.jsが無い環境でも、LinuxとmacOSではPython 3.8以降、WindowsではPowerShellで動かす([#132](https://github.com/kkun84/reviewdesk/pull/132))
 
 ### Changed
 
@@ -86,13 +86,13 @@
 - 画面とCSV出力、書き出しスクリプトの日本語の文言を見直し、不自然な言い回しや用語の揺れ(「重さ」を「重大度」に、「結果をコピー」を「レビュー結果をコピー」になど)を統一する([#117](https://github.com/kkun84/reviewdesk/pull/117))
 - VS Codeのコメントをフローティングで表示し、コードの行を押し広げずに動かせるようにする。拡張機能の初回起動時に、設定`comments.thread.experimental.style`が未設定であればユーザー設定に`"floating"`を書き込む(他の拡張機能のコメントにも効き、後で設定を変えたり消したりしても書き戻さない)([#119](https://github.com/kkun84/reviewdesk/pull/119)、[#123](https://github.com/kkun84/reviewdesk/pull/123))
 - VS Codeと書き出しスクリプトで、大きく変わったファイルの指摘を「古い指摘」と判定する条件を変える。行の並びが大きく変わったファイルでも、指摘の行が残っていれば、古い指摘にせずに今の行を示せることが増える。反対に、100万行ほどある極端に長いファイルでは、変更が少なくても、行が残っている指摘が古い指摘になることがある([#125](https://github.com/kkun84/reviewdesk/pull/125))
-- `/swarm-review`の観点に、フォルダのほか、複数のファイルとエージェントスキルを指定できるようにする。観点ファイルの置き場所と書き方の決まりを無くし、フロントマターが無ければ、先頭の見出しかファイル名を観点の題にする
-- **Breaking:** 結果ファイルの形式のバージョンを3にし、観点のIDを観点ファイルのパスにする。前のバージョンの結果ファイルは開けない
-- **Breaking:** 書き出しスクリプトの`begin`、`check`、`finish`を、`validate`と`save`に置き換える。引数を全て名前付きにし、指摘ファイルの形をJSONにする。結果ファイルは`--result`で渡す
+- `/swarm-review`の観点に、フォルダのほか、複数のファイルとエージェントスキルを指定できるようにする。観点ファイルの置き場所と書き方の決まりを無くし、フロントマターが無ければ、先頭の見出しかファイル名を観点の題にする([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- **Breaking:** 結果ファイルの形式のバージョンを3にし、観点のIDを観点ファイルのパスにする。前のバージョンの結果ファイルは開けない([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- **Breaking:** 書き出しスクリプトの`begin`、`check`、`finish`を、`validate`と`save`に置き換える。引数を全て名前付きにし、指摘ファイルの形をJSONにする。結果ファイルは`--result`で渡す([#132](https://github.com/kkun84/reviewdesk/pull/132))
 
 ### Removed
 
-- **Breaking:** 書き出しスクリプトの`table`(CSVの書き出し)と、人として返信する`reply`を無くす。指摘の一覧はHTMLのビューアの「表をコピー」で取り出し、人の返信はVS CodeかHTMLのビューアで書く
+- **Breaking:** 書き出しスクリプトの`table`(CSVの書き出し)と、人として返信する`reply`を無くす。指摘の一覧はHTMLのビューアの「表をコピー」で取り出し、人の返信はVS CodeかHTMLのビューアで書く([#132](https://github.com/kkun84/reviewdesk/pull/132))
 
 ### Fixed
 
@@ -111,9 +111,9 @@
 - HTMLのビューアで、ほとんどの行が変わった大きなファイルの差分を開くと、画面が数秒止まるのを直す。変更が大きすぎて行ごとに比べられない時は、比較を省いたことを知らせ、変更後のコードと指摘をすぐに表示する([#125](https://github.com/kkun84/reviewdesk/pull/125))
 - HTMLのビューアで、行の多いファイルを開いている時に返信や名前を入力すると、1文字ごとに画面全体を作り直して文字が遅れて出るのを直し、遅れを短くする([#125](https://github.com/kkun84/reviewdesk/pull/125))
 - 返信や取り込みで実行の表示が変わった直後に、「レビュー履歴」の実行の行のボタンか右クリックのメニューの操作(「エクスプローラーで表示」「レビュー結果をコピー」「クリップボードから返信を取り込む」「レビューを削除」)を選ぶと、「このコマンドの引数が正しくありません。」と出て失敗することがあるのを直す。実行が増えた、減った、並びが変わった直後は、まだ失敗することがある([#127](https://github.com/kkun84/reviewdesk/pull/127))
-- 書き出しスクリプトが、ワークスペースの外を指すシンボリックリンクやジャンクションを通して、ワークスペースの外のファイルを読み書きするのを直す
-- 書き出しスクリプトの`reply`で、ディスクの空きが足りないなどで書き込みが途中で失敗した時に、書きかけの一時ファイルが履歴フォルダに残るのを直す
-- 設定`reviewdesk.historyFolder`を変えているリポジトリで、GitHub Actionsのアクションが保存した結果を見つけられずに失敗するのを直す
-- `.review-history`がシンボリックリンクのリポジトリで、GitHub Actionsのアクションが保存した結果を見つけられずに失敗するのを直す
+- 書き出しスクリプトが、ワークスペースの外を指すシンボリックリンクやジャンクションを通して、ワークスペースの外のファイルを読み書きするのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- 書き出しスクリプトの`reply`で、ディスクの空きが足りないなどで書き込みが途中で失敗した時に、書きかけの一時ファイルが履歴フォルダに残るのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- 設定`reviewdesk.historyFolder`を変えているリポジトリで、GitHub Actionsのアクションが保存した結果を見つけられずに失敗するのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- `.review-history`がシンボリックリンクのリポジトリで、GitHub Actionsのアクションが保存した結果を見つけられずに失敗するのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
 
 [Unreleased]: https://github.com/kkun84/reviewdesk/commits/main/
