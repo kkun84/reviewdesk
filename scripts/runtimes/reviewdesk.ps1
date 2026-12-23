@@ -2701,6 +2701,80 @@ class Store {
     }
 }
 
+# 同じ結果ファイルへの返信を、プロセスをまたいで1つずつ行うための排他。
+# OSの排他なので、持ち主のプロセスが強制終了しても外れる。Node.jsとPythonの実装と同じファイルを使う。
+class ResultLock {
+    static [int]$LockWaitMs = 30000
+    static [int]$RetryMs = 20
+    static [int]$DeniedAttempts = 20
+    static [string]$TimedOut = '他のプロセスの返信が終わるのを待ちましたが、順番が来ませんでした。少し待ってから、もう一度実行してください'
+    static [int]$SharingViolation = 0x80070020
+    [string]$Path
+    [IO.FileStream]$Stream
+
+    # 順番が来なければ、store.Readerを失敗にして$nullを返す。
+    static [object] Take([Store]$store, [string]$file) {
+        if (-not $store.Allows($file, $false)) { return $null }
+        $lock = [ResultLock]@{ Path = "$($store.Absolute($file)).reviewdesk-lock" }
+        try {
+            if ($lock.Wait()) { return $lock }
+        } catch {
+            return $store.Reader.Stop([AccessFailed]::new($file, [Store]::Detail($_)))
+        }
+        return $store.Reader.Stop([AccessFailed]::new($file, [ResultLock]::TimedOut))
+    }
+
+    # Windowsは、他のプロセスが閉じている途中のファイルに、権限が無いという誤りを返す。
+    [bool] Wait() {
+        $clock = [Diagnostics.Stopwatch]::StartNew()
+        $denials = 0
+        while ($true) {
+            try {
+                if ($this.TryOpen()) { return $true }
+                $denials = 0
+            } catch [UnauthorizedAccessException] {
+                $denials++
+                if ($denials -ge [ResultLock]::DeniedAttempts) { throw }
+            } catch [IO.IOException] {
+                if (-not [ResultLock]::IsHeld($_.Exception.GetBaseException())) { throw }
+                $denials = 0
+            }
+            if ($clock.ElapsedMilliseconds -ge [ResultLock]::LockWaitMs) { return $false }
+            [Threading.Thread]::Sleep([ResultLock]::RetryMs)
+        }
+        return $false
+    }
+
+    static [bool] IsHeld([Exception]$problem) {
+        if ([Store]::IsWindows) { return $problem.HResult -eq [ResultLock]::SharingViolation }
+        return $problem.GetType() -eq [IO.IOException]
+    }
+
+    # 他のプロセスが開けないように開く。Windowsでは閉じると消える。ほかのOSの.NETはflockを取る。
+    [bool] TryOpen() {
+        $options = if ([Store]::IsWindows) { [IO.FileOptions]::DeleteOnClose } else { [IO.FileOptions]::None }
+        $this.Stream = [IO.FileStream]::new($this.Path, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None, 1, $options)
+        if ([Store]::IsWindows -or $this.IsCurrent()) { return $true }
+        $this.Stream.Dispose()
+        return $false
+    }
+
+    # 取る前に、前の持ち主がファイルを消していないか。自分のプロセスの番号を長さにして、パスから見えるファイルと比べる。
+    [bool] IsCurrent() {
+        $this.Stream.SetLength([Diagnostics.Process]::GetCurrentProcess().Id)
+        $found = [IO.FileInfo]::new($this.Path)
+        return $found.Exists -and $found.Length -eq $this.Stream.Length
+    }
+
+    [void] Release() {
+        try {
+            if (-not [Store]::IsWindows) { [IO.File]::Delete($this.Path) }
+        } finally {
+            $this.Stream.Dispose()
+        }
+    }
+}
+
 # ファイルの中身の文。読めなければTextが$nullで、Kindに理由の種類が入る。
 class FileText {
     [string]$Kind
@@ -3260,12 +3334,22 @@ class Commands {
         return $reply
     }
 
-    # 返信を足して書く。書く前に他の返信が書き込まれていれば、読むところからやり直す。
     [object] Reply([string[]]$given) {
         $arguments = [Arguments]::new($this.Store, $given, @('result', 'finding', 'author', 'state', 'message'))
         $file = $arguments.Result()
         $arguments.CheckReply()
         if (-not $this.Ready()) { return $null }
+        $lock = [ResultLock]::Take($this.Store, $file)
+        if ($null -eq $lock) { return $null }
+        try {
+            return $this.WriteReply($file, $arguments)
+        } finally {
+            $lock.Release()
+        }
+    }
+
+    # 返信を足して書く。書く前に他の返信が書き込まれていれば、読むところからやり直す。
+    [object] WriteReply([string]$file, [Arguments]$arguments) {
         $id = [Text]::Uuid()
         $guid = $arguments.First('finding')
         $result = [ResultFile]::Read($this.Store, $file)

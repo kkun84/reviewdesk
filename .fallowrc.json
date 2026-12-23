@@ -19,6 +19,8 @@
   // @effect/language-serviceはtsconfig.base.jsonのプラグインとして読み込むので、fallowからは使っているように見えない。
   // @oxlint/pluginsは.oxlintrc.jsonのjsPluginsが読む、tools/oxlint/anti-slopのルールが使う。
   "ignoreDependencies": ["@effect/language-service", "@oxlint/plugins"],
+  // flockはOSのコマンドで、npmのパッケージは提供しない。
+  "ignoreBinaries": ["flock"],
   "rulePacks": ["architecture.rules.json"],
   // テストは、準備、実行、確認が1か所で読めることを優先し、重複を許す。
   "duplicates": {

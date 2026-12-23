@@ -23,7 +23,7 @@
 - 観点ファイルを使わずにレビューした結果を保存する時は、チャットで`/reviewdesk-record`を送ります。例: `/reviewdesk-record 今のレビューの結果を保存して`。自分で用意したレビューのスキルからは、「結果は`reviewdesk-record`スキルで保存する」と書いて使えます
 - マルチルートのワークスペースでは、フォルダごとに履歴を表示します。スキルは、エージェントが作業するフォルダに保存します
 - 履歴フォルダは設定`reviewdesk.historyFolder`で変えられます。フォルダごとに設定できます。ワークスペースフォルダ内の相対パスで指定します。条件に合わない時は既定の`.review-history`を使い、「レビュー履歴」ビューの上部にその旨を表示します。バージョン管理には入れないでください(SVNは`svn:ignore`、gitは`.gitignore`)
-- スキルが使う書き出しスクリプトは、Node.js 20以降があればそれで動きます。無ければ、LinuxとmacOSではPython 3.8以降、WindowsではPowerShellで動きます
+- スキルが使う書き出しスクリプトは、Node.js 20以降があればそれで動きます。無ければ、LinuxとmacOSではPython 3.8以降、WindowsではPowerShellで動きます。LinuxのNode.jsで指摘に返信するには、`flock`コマンドも要ります。多くのLinuxには最初から入っています。無ければ、util-linuxかBusyBoxを入れてください
 
 ### 観点ファイルの書き方
 

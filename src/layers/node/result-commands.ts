@@ -7,6 +7,7 @@ import { listFindings, replyToFinding, type Replied, type ReplyRequest } from ".
 import { valueOf, type CliOption, type CliOptions } from "./cli-args.ts"
 import { workspacePath } from "./cli-paths.ts"
 import { run, usage, type CliResult } from "./cli-result.ts"
+import { withResultLock } from "./result-lock.ts"
 
 export const FINDINGS_OPTIONS: ReadonlyArray<CliOption> = ["result"]
 
@@ -72,9 +73,11 @@ export const reply = (options: CliOptions, layer: Layer.Layer<FileStore | Entrop
 
   if (Result.isFailure(request)) return usage(request.failure)
 
-  return run(replyToFinding(request.success), layer, (replied) => ({
+  const { resultFile } = request.success
+
+  return run(withResultLock(cwd, resultFile, replyToFinding(request.success)), layer, (replied) => ({
     ok: true,
-    resultFile: request.success.resultFile,
+    resultFile,
     open: replied.open,
     guid: replied.guid,
     reply: replyJson(replied.reply)

@@ -3,10 +3,9 @@ import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
 import { dirname, resolve as resolvePath } from "node:path"
 import { Effect, Layer } from "effect"
 import { FileAccessFailed } from "../../services/errors.ts"
-import { accessFile } from "../../services/file-access.ts"
 import { Entropy, FileStore, InputFiles, type EntryType } from "../../services/ports.ts"
 import { inputFiles } from "./input-files.ts"
-import { isMissing, pathExists, realPathInside } from "./real-path.ts"
+import { accessInside, isMissing, pathExists } from "./real-path.ts"
 import { replaceFile } from "./replace-file.ts"
 
 const typeOf = (entry: { isFile: () => boolean; isDirectory: () => boolean }): EntryType =>
@@ -34,20 +33,12 @@ const createTurns = (): ((key: string, run: () => Promise<void>) => Promise<void
   }
 }
 
-const OUTSIDE = "ワークスペースの外を指すリンクを通るパスです"
-
 export const nodeFileStoreLayer = (root: string): Layer.Layer<FileStore | InputFiles | Entropy> => {
   const resolve = (path: string): string => resolvePath(root, path)
   const inTurn = createTurns()
 
   const attempt = <A>(path: string, run: (absolute: string) => Promise<A>): Effect.Effect<A, FileAccessFailed> =>
-    accessFile(path, () => realPathInside(root, resolve(path))).pipe(
-      Effect.filterOrFail(
-        (inside) => inside !== undefined,
-        () => new FileAccessFailed({ path, detail: OUTSIDE })
-      ),
-      Effect.andThen(accessFile(path, () => run(resolve(path))))
-    )
+    accessInside(root, path, run)
 
   return Layer.mergeAll(
     Layer.succeed(FileStore, {

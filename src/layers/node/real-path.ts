@@ -1,6 +1,8 @@
 import { readlink, realpath, stat } from "node:fs/promises"
 import { basename, dirname, isAbsolute, relative, resolve, sep } from "node:path"
-import { Schema } from "effect"
+import { Effect, Schema } from "effect"
+import { FileAccessFailed } from "../../services/errors.ts"
+import { accessFile } from "../../services/file-access.ts"
 
 export const isMissing = Schema.is(Schema.Struct({ code: Schema.Literal("ENOENT") }))
 
@@ -39,4 +41,18 @@ export const realPathInside = async (folder: string, path: string): Promise<stri
   const inside = relative(from, to)
 
   return inside.split(sep)[0] === ".." || isAbsolute(inside) ? undefined : inside
+}
+
+const OUTSIDE = "ワークスペースの外を指すリンクを通るパスです"
+
+export const accessInside = <A>(root: string, path: string, run: (absolute: string) => Promise<A>): Effect.Effect<A, FileAccessFailed> => {
+  const absolute = resolve(root, path)
+
+  return accessFile(path, () => realPathInside(root, absolute)).pipe(
+    Effect.filterOrFail(
+      (inside) => inside !== undefined,
+      () => new FileAccessFailed({ path, detail: OUTSIDE })
+    ),
+    Effect.andThen(accessFile(path, () => run(absolute)))
+  )
 }

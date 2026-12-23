@@ -115,5 +115,6 @@
 - 書き出しスクリプトの`reply`で、ディスクの空きが足りないなどで書き込みが途中で失敗した時に、書きかけの一時ファイルが履歴フォルダに残るのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - 設定`reviewdesk.historyFolder`を変えているリポジトリで、GitHub Actionsのアクションが保存した結果を見つけられずに失敗するのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - `.review-history`がシンボリックリンクのリポジトリで、GitHub Actionsのアクションが保存した結果を見つけられずに失敗するのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- 書き出しスクリプトの`reply`を同じ結果ファイルに同時に実行すると、成功と表示した返信が消えることがあるのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
 
 [Unreleased]: https://github.com/kkun84/reviewdesk/commits/main/
