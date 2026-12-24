@@ -23,6 +23,7 @@ export const ViewerMessage = UiSchema.TaggedEnum({
   ReadClipboard: { text: Schema.String },
   FailedReadClipboard: {},
   SelectedFile: { index: Schema.Int },
+  ToggledFold: { fold: Schema.String },
   UpdatedAuthor: { name: Schema.String },
   ClickedEnterAuthor: {},
   UpdatedReply: { guid: Schema.String, text: Schema.String },
@@ -57,6 +58,7 @@ export const ViewerModel = UiSchema.TaggedEnum({
     revision: Schema.Int,
     fileName: Schema.NullOr(Schema.String),
     selected: Schema.NullOr(Schema.Int),
+    unfolded: Schema.Array(Schema.String),
     author: Schema.String,
     drafts: Schema.Record(Schema.String, Schema.String),
     unsaved: Schema.Boolean,
@@ -94,6 +96,7 @@ export const openShown = (model: Model, shown: Shown, fileName: string | null): 
     revision: isLoaded(model) ? model.revision + 1 : 0,
     fileName,
     selected: firstFile(shown.run),
+    unfolded: [],
     author: "",
     drafts: {},
     unsaved: false,
@@ -194,5 +197,10 @@ export const respond = (loaded: Loaded, guid: string, action: ResponseAction, st
     copy: null
   }
 }
+
+export const toggleFold = (loaded: Loaded, fold: string): Loaded => ({
+  ...loaded,
+  unfolded: loaded.unfolded.includes(fold) ? loaded.unfolded.filter((other) => other !== fold) : [...loaded.unfolded, fold]
+})
 
 export const onLoaded = (model: Model, change: (loaded: Loaded) => Model): Model => (isLoaded(model) ? change(model) : model)

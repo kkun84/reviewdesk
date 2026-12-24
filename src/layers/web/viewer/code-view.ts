@@ -1,7 +1,7 @@
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
 import type { PlacedFinding } from "../../../core/run-view.ts"
-import type { CodeRow, FileLayout } from "./code-layout.ts"
+import type { CodeBlock, CodeRow, FileLayout } from "./code-layout.ts"
 import type { Segment } from "./text-marks.ts"
 import type { Texts } from "./texts.ts"
 
@@ -24,11 +24,42 @@ const Line = <M>(h: Html.H<M>, row: CodeRow, marks: ReadonlyArray<Segment> | und
         .children(marks === undefined ? row.text : marks.map((segment) => (segment.marked ? h.mark(segment.text) : segment.text)))
     )
 
-export const CodeTable = <M>(h: Html.H<M>, texts: Texts, layout: FileLayout, finding: (placed: PlacedFinding) => View.Content<M>) => {
+interface CodeParts<M> {
+  readonly finding: (placed: PlacedFinding) => View.Content<M>
+  readonly fold: (name: string, lineCount: number) => { readonly opened: boolean; readonly toggle: View.Content<M> }
+}
+
+export const CodeTable = <M>(h: Html.H<M>, texts: Texts, layout: FileLayout, { finding, fold }: CodeParts<M>) => {
   const columns =
     layout.comparison === "shown"
       ? [texts.column.before, texts.column.after, texts.column.change, texts.column.code]
       : [texts.column.line, texts.column.code]
+
+  const wide = (key: string, name: string, content: View.Content<M>) =>
+    h.tr
+      .key(key)
+      .class(name)
+      .children(h.td.attr("colspan", String(columns.length)).children(content))
+
+  const codeRow = (row: CodeRow) => {
+    const flagged = row.after === null ? undefined : layout.flagged.get(row.after)
+    const line = h.lazy(Line, row, flagged?.segments)
+
+    return flagged === undefined || flagged.ending.length === 0
+      ? [line]
+      : [line, wide(`${rowKey(row)}-findings`, "finding-row", h.div.class("findings").children(flagged.ending.map(finding)))]
+  }
+
+  const block = ({ rows, foldable }: CodeBlock) => {
+    const [first] = rows
+
+    if (!foldable || first === undefined) return rows.flatMap((row) => codeRow(row))
+
+    const name = rowKey(first)
+    const { opened, toggle } = fold(name, rows.length)
+
+    return [wide(`${name}-fold`, "fold-row", toggle), ...(opened ? rows.flatMap((row) => codeRow(row)) : [])]
+  }
 
   return h.div.class("code-view").children(
     h.table
@@ -36,24 +67,7 @@ export const CodeTable = <M>(h: Html.H<M>, texts: Texts, layout: FileLayout, fin
       .attr("aria-label", texts.code)
       .children(
         h.thead(h.tr(columns.map((name) => h.th.key(name).attr("scope", "col").children(h.span.class("sr").children(name))))),
-        h.tbody.children(
-          layout.rows.flatMap((row) => {
-            const flagged = row.after === null ? undefined : layout.flagged.get(row.after)
-            const line = h.lazy(Line, row, flagged?.segments)
-
-            return flagged === undefined || flagged.ending.length === 0
-              ? [line]
-              : [
-                  line,
-                  h.tr
-                    .key(`${rowKey(row)}-findings`)
-                    .class("finding-row")
-                    .children(
-                      h.td.attr("colspan", String(columns.length)).children(h.div.class("findings").children(flagged.ending.map(finding)))
-                    )
-                ]
-          })
-        )
+        h.tbody.children(layout.blocks.flatMap((part) => block(part)))
       )
   )
 }

@@ -1,3 +1,4 @@
+import { foldedLines } from "../../../core/folding.ts"
 import { lineSpan, type ReviewRun } from "../../../core/review-run.ts"
 import {
   artifactContents,
@@ -19,10 +20,15 @@ interface FlaggedLine {
   readonly ending: ReadonlyArray<PlacedFinding>
 }
 
+export interface CodeBlock {
+  readonly rows: ReadonlyArray<CodeRow>
+  readonly foldable: boolean
+}
+
 export interface FileLayout {
   readonly file: FileFindings
   readonly comparison: "none" | "shown" | "skipped"
-  readonly rows: ReadonlyArray<CodeRow>
+  readonly blocks: ReadonlyArray<CodeBlock>
   readonly flagged: ReadonlyMap<number, FlaggedLine>
 }
 
@@ -50,6 +56,24 @@ const flaggedLines = (run: ReviewRun, artifact: number | null, lines: ReadonlyAr
   )
 }
 
+const blocksOf = (rows: ReadonlyArray<CodeRow>, flagged: ReadonlyMap<number, FlaggedLine>): ReadonlyArray<CodeBlock> => {
+  const shown = rows.flatMap((row, at) =>
+    row.kind === "added" || row.kind === "removed" || flagged.has(row.after) ? [{ startLine: at + 1, endLine: at + 1 }] : []
+  )
+
+  const blocks: Array<CodeBlock> = []
+  let next = 0
+
+  for (const { startLine, endLine } of foldedLines(rows.length, shown)) {
+    if (startLine - 1 > next) blocks.push({ rows: rows.slice(next, startLine - 1), foldable: false })
+
+    blocks.push({ rows: rows.slice(startLine - 1, endLine), foldable: true })
+    next = endLine
+  }
+
+  return next < rows.length ? [...blocks, { rows: rows.slice(next), foldable: false }] : blocks
+}
+
 const layOut = (run: ReviewRun, file: FileFindings): FileLayout => {
   const pair = file.pair === undefined || run.kind !== "diff" ? undefined : run.diff.pairs[file.pair]
   const sides = pair === undefined ? undefined : pairView(run, pair)
@@ -57,11 +81,14 @@ const layOut = (run: ReviewRun, file: FileFindings): FileLayout => {
   const lines = linesOf(run, artifact)
   const compared = sides === undefined ? undefined : diffRows(linesOf(run, sides.before.artifact), lines)
 
+  const rows = compared ?? lines.map((text, after) => ({ kind: "plain", before: null, after, text }) as const)
+  const flagged = flaggedLines(run, artifact, lines)
+
   return {
     file,
     comparison: sides === undefined ? "none" : compared === undefined ? "skipped" : "shown",
-    rows: compared ?? lines.map((text, after) => ({ kind: "plain", before: null, after, text })),
-    flagged: flaggedLines(run, artifact, lines)
+    blocks: blocksOf(rows, flagged),
+    flagged
   }
 }
 

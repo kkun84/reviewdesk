@@ -89,6 +89,7 @@
 - **Breaking:** 結果ファイルの形式のバージョンを3にし、観点のIDを観点ファイルのパスにする。前のバージョンの結果ファイルは開けない([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - **Breaking:** 書き出しスクリプトの`begin`、`check`、`finish`を、`validate`と`save`に置き換える。引数を全て名前付きにし、指摘ファイルの形をJSONにする。結果ファイルは`--result`で渡す([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - レビュー時点のコードを一覧から初めて開いた時は、指摘の行とその前後3行を残して、ほかの行を畳む。差分ビューでは畳まない([#156](https://github.com/kkun84/reviewdesk/pull/156))
+- HTMLのビューアで、指摘の行、変更された行と、それぞれの前後3行を残して、ほかの行を畳む([#PRNUM](https://github.com/kkun84/reviewdesk/pull/PRNUM))
 
 ### Removed
 

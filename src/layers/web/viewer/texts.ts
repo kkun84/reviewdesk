@@ -78,6 +78,7 @@ export interface Texts {
   readonly jump: string
   readonly code: string
   readonly comparisonSkipped: string
+  readonly folded: Count
   readonly column: Readonly<Record<Column, string>>
   readonly fix: string
   readonly fixDescription: (description: string) => string
@@ -153,6 +154,7 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     jump: "このファイルの指摘",
     code: "レビュー時点のコード",
     comparisonSkipped: "変更が大きいため、変更前との行ごとの比較を省き、変更後のコードだけを表示しています。",
+    folded: (count) => `指摘のない${count}行`,
     column: { line: "行", before: "変更前の行", after: "変更後の行", change: "変更(+は追加、-は削除)", code: "コード" },
     fix: "修正案",
     fixDescription: (description) => `修正案: ${description}`,
@@ -226,6 +228,7 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     jump: "Findings in this file",
     code: "Code at review time",
     comparisonSkipped: "This change is too large to compare line by line, so only the code after the change is shown.",
+    folded: (count) => `${plural(count, "line", "lines")} without findings`,
     column: { line: "Line", before: "Line before", after: "Line after", change: "Change (+ added, - removed)", code: "Code" },
     fix: "Suggested change",
     fixDescription: (description) => `Suggested change: ${description}`,

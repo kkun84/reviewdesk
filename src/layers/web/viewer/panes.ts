@@ -7,7 +7,7 @@ import { findingId, FindingView, linesLabel } from "./finding-view.ts"
 import { done } from "./parts.ts"
 import { Side } from "./side.ts"
 import type { Texts } from "./texts.ts"
-import type { Loaded, ViewerMessage } from "./viewer-model.ts"
+import { ViewerMessage, type Loaded } from "./viewer-model.ts"
 
 type H = Html.H<typeof ViewerMessage.Type>
 
@@ -33,6 +33,13 @@ const FileHead = (h: H, file: FileFindings, texts: Texts) =>
       )
   )
 
+const FoldToggle = (h: H, texts: Texts, fold: string, lineCount: number, opened: boolean) =>
+  h.button
+    .class("fold")
+    .attrs({ type: "button", "aria-expanded": opened ? "true" : "false" })
+    .on("click", ViewerMessage.ToggledFold({ fold }))
+    .children(texts.folded(lineCount))
+
 const CodePane = (h: H, texts: Texts, model: Loaded) => {
   const {
     selected,
@@ -43,7 +50,15 @@ const CodePane = (h: H, texts: Texts, model: Loaded) => {
 
   if (layout === undefined) return h.main.class("code-pane").children(h.p.class("empty").children(texts.noFindings))
 
-  const table = CodeTable(h, texts, layout, (placed) => FindingView(h, placed, texts, model))
+  const table = CodeTable(h, texts, layout, {
+    finding: (placed) => FindingView(h, placed, texts, model),
+    fold: (name, lineCount) => {
+      const fold = `${selected}-${name}`
+      const opened = model.unfolded.includes(fold)
+
+      return { opened, toggle: h.lazy(FoldToggle, texts, fold, lineCount, opened) }
+    }
+  })
 
   return h.main
     .key(`file-${run.guid}-${selected}`)

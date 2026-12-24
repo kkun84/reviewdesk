@@ -57,6 +57,24 @@ describe("Viewerの描き直し", () => {
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
   )
 
+  it.effect("開いた、指摘の無い部分は、ファイルを切り替えて戻っても、指摘をクローズしても、開いたまま", () =>
+    Effect.gen(function* () {
+      const play = yield* opened
+      const fold = button(/^指摘のない/u)
+
+      yield* play.expect(fold).toHaveAttribute("aria-expanded", "false")
+      yield* play.click(fold)
+      yield* play.click(button(/^b\.c/u))
+      yield* play.expect(fold).toHaveAttribute("aria-expanded", "false")
+      yield* play.click(button(/^a\.c/u))
+      yield* play.expect(fold).toHaveAttribute("aria-expanded", "true")
+      yield* play.type(nameBox, "suzuki")
+      yield* play.click(inFinding(0, close))
+      yield* play.expect(inFinding(0, Locator.className("state"))).toHaveText("クローズ(完了)")
+      yield* play.expect(fold).toHaveAttribute("aria-expanded", "true")
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
+  )
+
   it.effect("修正案をコピーした知らせは、コピーした指摘だけに出て、少し後に消える", () =>
     Effect.gen(function* () {
       const play = yield* opened

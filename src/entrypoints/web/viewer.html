@@ -423,6 +423,33 @@
       .lines .code {
         white-space: pre;
       }
+      .lines .fold-row td {
+        padding: 0;
+        background: var(--panel);
+      }
+      .fold {
+        position: sticky;
+        left: 0;
+        width: 100cqi;
+        min-height: 1.75rem;
+        padding: 0.125rem 1rem;
+        border: 0;
+        text-align: left;
+        font: 0.8125rem/1.5 var(--sans);
+        color: var(--muted);
+        background: none;
+      }
+      .fold::before {
+        display: inline-block;
+        width: 1rem;
+        content: "▸" / "";
+      }
+      .fold[aria-expanded="true"]::before {
+        content: "▾" / "";
+      }
+      .fold:hover {
+        color: var(--fg);
+      }
       .added {
         background: var(--added);
       }
