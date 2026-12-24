@@ -59,6 +59,10 @@
     "reason": "Effect.fnのspan名で、動作には効かない",
     "where": "src/services/result-file.ts:80:40 \"importReplies\" -> \"\""
   },
+  "18ybpcusfzz": {
+    "reason": "同時に読む数だけを変える指定なので、1つずつ読んでも、返す指摘の一覧は変わらない",
+    "where": "src/services/result-file.ts:93:53 { concurrency: 16 } -> {}"
+  },
   "19mzcqmsf84": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/run-id.ts:9:21 /(\\d{4})(\\d{2})(\\d{2})-(\\d{2})(\\d{2})(\\d{2})-/u -> /(\\d{4})(\\d{2})(\\d{2})-(\\d{2})(\\d{2})(\\d{2})-/"
@@ -122,10 +126,6 @@
   "1gdowlk69q8": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/front-matter.ts:13:22 /^([|>])[0-9+-]*$/u -> /^([|>])[0-9+-]*$/"
-  },
-  "1hvyecs9trn": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/result-file.ts:178:29 \"mergeInto\" -> \"\""
   },
   "1jsji5yx9kc": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
@@ -431,6 +431,10 @@
     "reason": "書き換える前にparseRunLogで読めることを確かめているので、runsとresultsは必ず配列で、resultsの要素は必ずオブジェクトである",
     "where": "src/core/replies.ts:200:59 [] -> [\"Stryker was here!\"]"
   },
+  "e8bbu10aun": {
+    "reason": "違いが出るのは先頭が/のパスだけで、その時は空の文字列を探すが、変化の一覧に空の文字列は入らないので結果は変わらない",
+    "where": "src/services/changes.ts:10:10 parent > 0 -> parent >= 0"
+  },
   "h0mub1z8gt": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/result-file.ts:28:34 \"loadRun\" -> \"\""
@@ -438,14 +442,6 @@
   "i1pegffc8k": {
     "reason": "行の頭と末尾の文字はASCIIで、.はサロゲートペアを1文字で数えても2文字で数えても同じ範囲に一致するので、uフラグの有無で結果は変わらない",
     "where": "src/core/front-matter.ts:9:17 /^ {0,3}#{1,6}[ \\t]+(.+?)(?:[ \\t]+#+)?[ \\t]*$/u -> /^ {0,3}#{1,6}[ \\t]+(.+?)(?:[ \\t]+#+)?[ \\t]*$/"
-  },
-  "i3tbmupsm8": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/result-file.ts:151:30 \"addReplyTo\" -> \"\""
-  },
-  "j27tlg4nfo": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/result-file.ts:168:37 \"writeReply\" -> \"\""
   },
   "j4x5bmsf36": {
     "reason": "ASCIIの文字と、/以外の文字の1回以上の並びだけを見る正規表現なので、サロゲートペアを1文字で数えても2文字で数えても一致する範囲は変わらない",
@@ -482,6 +478,10 @@
   "pxslfxx06x": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/run-snapshots.ts:30:40 \"takeSnapshots\" -> \"\""
+  },
+  "qobvhs9tn3": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/history.ts:42:39 \"listRunFiles\" -> \"\""
   },
   "v8cdz9qdik": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",

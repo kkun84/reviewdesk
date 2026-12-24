@@ -1,8 +1,7 @@
 import * as vscode from "vscode"
 import { requiresAction, type ReviewRun } from "../../../core/review-run.ts"
 import { fileDescription, filesWithFindings, subjectLabel } from "../../../core/run-view.ts"
-import type { RunEntry } from "../../../services/history.ts"
-import { sourceOf, type FolderRef } from "../workspace.ts"
+import type { FolderRef, HistoryRun } from "../../../services/run-store.ts"
 import { findingsInFilesLabel, needActionLabel } from "./counts.ts"
 import { startLabel } from "./run-overview.ts"
 
@@ -63,8 +62,8 @@ const runStatus = (run: ReviewRun): RunStatus => {
   return run.findings.some(requiresAction) ? "needs-action" : "done"
 }
 
-export const runView = (folder: FolderRef, entry: RunEntry): RunView => {
-  const source = sourceOf(folder.key, entry.file)
+export const runView = (folder: FolderRef, entry: HistoryRun): RunView => {
+  const { source } = entry
   const shared = { kind: "run", source, folder, id: entry.id, file: entry.file, label: startLabel(entry) } as const
 
   if (entry.status === "invalid") return { ...shared, status: "invalid", description: vscode.l10n.t("Could not load"), files: [] }

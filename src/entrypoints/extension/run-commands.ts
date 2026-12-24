@@ -5,6 +5,7 @@ import { confirmAndDeleteRun } from "../../layers/vscode/viewer/delete-run.ts"
 import { revealRun } from "../../layers/vscode/viewer/run-file.ts"
 import { inFolder } from "../../layers/vscode/workspace.ts"
 import { importReplies, readResultText } from "../../services/result-file.ts"
+import type { RunStore } from "../../services/run-store.ts"
 import { defineCommand, RunNodeArgs } from "./commands.ts"
 
 const notify = (message: string): Effect.Effect<void> =>
@@ -12,7 +13,7 @@ const notify = (message: string): Effect.Effect<void> =>
     void vscode.window.showInformationMessage(message)
   })
 
-export const runCommands = () => [
+export const runCommands = (store: RunStore) => [
   defineCommand("reviewdesk.deleteRun", "run.delete", RunNodeArgs, ({ value: run }) => confirmAndDeleteRun(run.folder.key, run)),
   defineCommand("reviewdesk.revealRun", "run.reveal", RunNodeArgs, ({ value: run }) => revealRun(run.folder.key, run.file)),
   defineCommand("reviewdesk.copyRun", "run.share", RunNodeArgs, ({ value: run }) =>
@@ -24,7 +25,7 @@ export const runCommands = () => [
   defineCommand("reviewdesk.importRun", "run.import-replies", RunNodeArgs, ({ value: run }) =>
     Effect.gen(function* () {
       const incoming = yield* Effect.promise(() => Promise.resolve(vscode.env.clipboard.readText()))
-      const imported = yield* inFolder(run.folder.key)(importReplies(run.file, incoming))
+      const imported = yield* store.write(run.source, inFolder(run.folder.key)(importReplies(run.file, incoming)))
       yield* notify(vscode.l10n.t("Imported {0}. {1}", repliesLabel(imported.added), stillNeedActionLabel(imported.open)))
     })
   )

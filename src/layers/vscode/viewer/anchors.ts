@@ -29,29 +29,24 @@ export const workspaceUriOf = (folder: string | undefined, run: ReviewRun, artif
   return file === undefined ? undefined : vscode.Uri.joinPath(vscode.Uri.parse(folder), file).toString()
 }
 
-export const anchorsOf = (folder: string | undefined, run: ReviewRun, artifact: number | null): Promise<Anchors> => {
-  if (folder === undefined || artifact === null) return Promise.resolve(new Map())
+export const anchorsOf = (folder: string | undefined, run: ReviewRun, artifact: number | null): Effect.Effect<Anchors> => {
+  if (folder === undefined || artifact === null) return unknown()
 
   const file = workspaceFileAt(run, artifact)
 
-  if (file === undefined) return Promise.resolve(new Map())
+  if (file === undefined) return unknown()
 
-  return Effect.runPromise(
-    inFolder(folder)(readCurrentFile(file)).pipe(
-      Effect.map((current): Anchors => {
-        const matcher = createAnchor(artifactContents(run, artifact), current)
-        const anchors = new Map<string, Anchor>()
+  return inFolder(folder)(readCurrentFile(file)).pipe(
+    Effect.map((current): Anchors => {
+      const matcher = createAnchor(artifactContents(run, artifact), current)
 
-        for (const finding of run.findings) {
-          if (finding.artifactIndex === artifact) {
-            anchors.set(finding.guid, fixAnchorWith(matcher, lineSpan(finding.region), finding.fix))
-          }
-        }
-
-        return anchors
-      }),
-      Effect.catchTags({ NoWorkspaceFolder: unknown, FileAccessFailed: unknown })
-    )
+      return new Map(
+        run.findings
+          .filter((finding) => finding.artifactIndex === artifact)
+          .map((finding) => [finding.guid, fixAnchorWith(matcher, lineSpan(finding.region), finding.fix)])
+      )
+    }),
+    Effect.catchTags({ NoWorkspaceFolder: unknown, FileAccessFailed: unknown })
   )
 }
 

@@ -152,8 +152,14 @@ test("返信欄が空でも「Close as Completed」でクローズでき、「Re
   })
 })
 
-test.describe("システムのクリップボードを使う", { lock: "clipboard" }, () => {
-  test("実行の右クリックで結果をクリップボードにコピーし、書き足した結果を取り込める", async ({ editor, workbench, workspace }) => {
+test.describe("履歴フォルダをファイルの監視から除外する", { lock: "clipboard" }, () => {
+  test.use({ settings: { "comments.collapseOnResolve": false, "files.watcherExclude": { "**/.review-history/**": true } } })
+
+  test("実行の右クリックで結果をクリップボードにコピーし、書き足した結果を取り込むと、すぐに一覧に出る", async ({
+    editor,
+    workbench,
+    workspace
+  }) => {
     const { view } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
     const runItem = workbench.treeItem(view, /1 finding in 1 file/u)
 
@@ -175,7 +181,9 @@ test.describe("システムのクリップボードを使う", { lock: "clipboar
     await expect(workbench.treeItem(view, /0 need action ·/u)).toBeVisible()
     expect(await savedResult(workspace)).toStrictEqual({ reasons: ["対象外。"], replies: [{ state: "not_planned" }] })
   })
+})
 
+test.describe("返信の直後に取り込む", { lock: "clipboard" }, () => {
   test("返信を書いてすぐに別の結果ファイルの返信を取り込むと、どちらの返信も結果ファイルに残る", async ({
     editor,
     workbench,

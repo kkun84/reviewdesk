@@ -1,5 +1,5 @@
 import * as vscode from "vscode"
-import { Effect, Schema } from "effect"
+import { Effect } from "effect"
 import { currentReplacement, offsetsOf } from "../../core/fix.ts"
 import { currentPlace, fixPlace, type CurrentPlace, type FixPlace } from "../../layers/vscode/viewer/anchors.ts"
 import type { FindingComments } from "../../layers/vscode/viewer/finding-comments.ts"
@@ -7,7 +7,7 @@ import type { FindingTarget } from "../../layers/vscode/viewer/finding-thread.ts
 import { openCriterion } from "../../layers/vscode/viewer/open.ts"
 import { FileAccessFailed, FixOutdated, InvalidCommandArguments, type CommandError } from "../../services/errors.ts"
 import type { COMMAND_USE_CASES } from "./command-use-cases.ts"
-import { defineCommand } from "./commands.ts"
+import { defineCommand, ThreadArg } from "./commands.ts"
 
 const OPEN_CURRENT = "reviewdesk.openCurrent"
 
@@ -28,8 +28,8 @@ const threadCommand = <Id extends ThreadCommandId>(
   comments: FindingComments,
   run: (target: FindingTarget) => Effect.Effect<unknown, CommandError>
 ) =>
-  defineCommand(id, useCase, Schema.Unknown, (thread) =>
-    Effect.fromNullishOr([...comments.targets].find(([known]) => known === thread)?.[1]).pipe(
+  defineCommand(id, useCase, ThreadArg, (thread) =>
+    Effect.fromNullishOr(comments.targetOf(thread)).pipe(
       Effect.mapError(() => new InvalidCommandArguments({ command: id, detail: "not a finding thread" })),
       Effect.flatMap(run)
     )

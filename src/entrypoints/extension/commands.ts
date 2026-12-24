@@ -1,11 +1,10 @@
 import * as vscode from "vscode"
-import { Cause, Effect, Option, Schema } from "effect"
+import { Cause, Effect, Option, Predicate, Schema } from "effect"
 import type { ManagedRuntime } from "effect"
 import { baseName } from "../../core/paths.ts"
 import { LogView } from "../../layers/vscode/logger.ts"
 import { errorMessage, hasLoggedDetail } from "../../layers/vscode/notifier.ts"
 import { openOverview, openTarget, openWorkspaceFile, overviewOf, runSourceOf, workspaceFileOf } from "../../layers/vscode/viewer/open.ts"
-import type { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
 import {
   FileAccessFailed,
   InvalidCommandArguments,
@@ -14,6 +13,7 @@ import {
   UnexpectedFailure,
   type CommandError
 } from "../../services/errors.ts"
+import type { RunStore } from "../../services/run-store.ts"
 import type { COMMAND_USE_CASES, CommandId } from "./command-use-cases.ts"
 
 export type AppRuntime = ManagedRuntime.ManagedRuntime<LogView, never>
@@ -93,21 +93,26 @@ const OpenArgs = Schema.Struct({
 
 const UriArg = Schema.declare((input): input is vscode.Uri => input instanceof vscode.Uri)
 
+export const ThreadArg = Schema.declare(
+  (input): input is vscode.CommentThread => Predicate.hasProperty(input, "comments") && Predicate.hasProperty(input, "uri")
+)
+
 export const RunNodeArgs = Schema.Struct({
   value: Schema.Struct({
     kind: Schema.Literal("run"),
+    source: Schema.String,
     folder: Schema.Struct({ key: Schema.String }),
     file: Schema.String,
     id: Schema.String
   })
 })
 
-export const commands = (cache: RunCache, extensionId: string) => [
+export const commands = (store: RunStore, extensionId: string) => [
   defineCommand("reviewdesk.openSettings", "settings.open", Schema.Unknown, () =>
     Effect.promise(() => Promise.resolve(vscode.commands.executeCommand("workbench.action.openSettings", `@ext:${extensionId}`)))
   ),
   defineCommand("reviewdesk.open", "snapshot.open", OpenArgs, (target) =>
-    Effect.fromNullishOr(cache.run(target.source)).pipe(
+    Effect.fromNullishOr(store.run(target.source)).pipe(
       Effect.mapError(() => new NotARun({ file: target.source })),
       Effect.flatMap((run) =>
         Effect.tryPromise({
@@ -136,7 +141,7 @@ export const commands = (cache: RunCache, extensionId: string) => [
   ),
   defineCommand("reviewdesk.openWorkspaceFile", "workspace-file.open", UriArg, (uri) =>
     Effect.gen(function* () {
-      const run = yield* Effect.fromNullishOr(cache.run(runSourceOf(uri) ?? "")).pipe(
+      const run = yield* Effect.fromNullishOr(store.run(runSourceOf(uri) ?? "")).pipe(
         Effect.mapError(() => new NotARun({ file: uri.toString() }))
       )
 
