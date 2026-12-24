@@ -35,6 +35,7 @@ outputs:
     description: 結果ファイル(SARIF 2.1.0の形式)のパス
     value: ${{ steps.review.outputs.result-file }}
 
+# 再利用ワークフローではなく複合アクションにし、トリガー、権限、checkoutは、使うリポジトリが決める。
 runs:
   using: composite
   steps:
@@ -45,6 +46,7 @@ runs:
     - uses: actions/setup-node@8fccf151e3ba8038c300f83b40c8fd1e94f9c5ce # v7.2.0
       with:
         node-version: ${{ steps.node.outputs.version }}
+    # pnpm/action-setupは使わない。package_json_fileがワークスペースからの相対パスなので、このアクションのpackage.jsonを指せない。
     - name: Build the skill
       shell: bash
       working-directory: ${{ github.action_path }}

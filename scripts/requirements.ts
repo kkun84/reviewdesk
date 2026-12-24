@@ -340,7 +340,7 @@ export const REQUIREMENTS = [
       {
         kind: "unverified",
         reason:
-          "拡張機能のwriteFileによるその場の書き換えと、FileSystemWatcherの読み直しが、実際のエディタで競合する場合は確かめていない。E2Eは1つずつ書いている"
+          "拡張機能の返信と取り込みは、vscode.workspace.fsに排他の手段が無いので、書き出しスクリプトの排他に入らない。書く直前に読み直して合わせるが、読み直しと書き込みの間に他のプロセスが書いた返信は失う可能性がある。writeFileによるその場の書き換えと、FileSystemWatcherの読み直しが、実際のエディタで競合する場合も確かめていない。E2Eは1つずつ書いている"
       }
     ]
   },

@@ -378,7 +378,7 @@ test.describe("結果ファイルの変化", () => {
   const welcome = /Type \/swarm-review in the chat/u
 
   const heldFolder =
-    "履歴フォルダごと消せないか、消しても一覧が空になりません。watch.tsのwatchFolderが履歴フォルダを基点に監視すると、Windowsではフォルダが開いたままになります。基点をワークスペースフォルダにします"
+    "履歴フォルダごと消せないか、消しても一覧が空になりません。watch.tsのwatchHistoryFolderが履歴フォルダを基点に監視すると、Windowsではフォルダが開いたままになります。基点をワークスペースフォルダにします"
 
   test("履歴フォルダが無い所に結果ファイルを置くと一覧に出て、増やすと増え、1つ消すと減り、フォルダごと消すと空になる。読み直しのボタンは無い", async ({
     userSettings,
@@ -388,7 +388,12 @@ test.describe("結果ファイルの変化", () => {
     const view = await workbench.openHistory()
     await expect(view.getByText(welcome)).toBeVisible()
     await expect(view.getByRole("button", { name: /Refresh/u })).toHaveCount(0)
-    await expect.poll(() => readFile(userSettings, "utf8")).toContain(SETTING_WRITTEN_AFTER_WATCHING)
+    await expect
+      .poll(
+        () => readFile(userSettings, "utf8"),
+        "監視が始まる前にファイルを置くと、監視が壊れていても、最初の読み込みで一覧に出てしまいます"
+      )
+      .toContain(SETTING_WRITTEN_AFTER_WATCHING)
 
     await putResult(workspace, "20261214-010000-0001.reviewdesk.sarif", resultOf(folderRun))
     await expect(workbench.treeItem(view, RUN)).toHaveCount(1)

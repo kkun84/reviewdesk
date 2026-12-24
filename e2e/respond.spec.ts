@@ -203,7 +203,10 @@ const replyAndExpectNothingRemoved = async (workbench: Workbench, thread: Locato
   await expect(workbench.commentThread(MESSAGE).getByText("Closed as completed", { exact: true })).toBeVisible()
   await expect(tab).toBeVisible()
   await delay(WATCHER_SETTLE_MS)
-  expect(await removed()).toStrictEqual([])
+  expect(
+    await removed(),
+    "開いているタブかエクスプローラーの行が、返信の間に一度消えました。src/layers/vscode/file-store.tsは、結果ファイルをrenameで置き換えず、writeFileでその場に書きます"
+  ).toStrictEqual([])
 }
 
 test.describe("結果ファイルを開いたまま返信する", () => {

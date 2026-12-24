@@ -3,6 +3,7 @@
 # VS Codeはunfreeなのでcache.nixos.orgに無く、ランナーで作ると約40秒かかる(配布物の取得、展開、ELFの書き換え)。
 # キャッシュには、VS Codeと、それが動くのに必要なパッケージだけを置く。他はcache.nixos.orgから取る方が速い。
 # Nixは、flake.nixとflake.lockから決まるストアのパスが一致した時だけ使う。無い時、古い時、戻せない時は、ランナーで作る。
+# magic-nix-cache-actionは使わない。ストアのパスを1つずつActionsのキャッシュに上げるので、リポジトリごとに1分200件の上限に当たり、他のキャッシュも読めなくなる。
 # キーが同じキャッシュは上書きできない。戻せない中身が残った時は、そのキャッシュを消すか、キーのv1を上げる。
 name: Set up Nix for E2E
 description: Installs Nix and restores the VS Code closure that cache.nixos.org does not have

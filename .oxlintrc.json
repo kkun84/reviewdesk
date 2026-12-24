@@ -149,7 +149,6 @@
             "assertionStyle": "never"
           }
         ],
-        "node/no-process-env": "error",
         "node/no-sync": "error",
         "no-restricted-globals": [
           "error",
@@ -180,11 +179,19 @@
           {
             "name": "global",
             "message": "グローバルはglobalを通さず名前で使う。通すと、fetchなどを禁じる検査を抜けてしまう。テストで差し替える時はvi.stubGlobalを使う。テストのワーカーはファイルの間で使い回すので、直に書き換えると他のテストに残る"
+          },
+          {
+            "name": "window",
+            "message": "グローバルはwindowを通さず名前で使う。通すと、fetchなどを禁じる検査を抜けてしまう"
+          },
+          {
+            "name": "self",
+            "message": "グローバルはselfを通さず名前で使う。通すと、fetchなどを禁じる検査を抜けてしまう"
           }
         ]
       }
     },
-    // coreは、時刻や乱数や外とのやりとりを引数で受ける、純粋な関数だけにする。
+    // coreは、時刻や乱数や外とのやりとりを引数で受ける、純粋な関数だけにする。Schemaも使わず、json-reader.tsの関数で手で読む。誤りを「JSONのパス: 日本語の理由」で返し、PythonとPowerShellの実装と同じ文にするためである。
     {
       "files": ["src/core/**"],
       "rules": {
@@ -202,7 +209,7 @@
             ],
             "patterns": [
               {
-                "group": ["*", "!effect", "!./**", "!../**"],
+                "group": ["*", "!effect", "effect/*", "!./**", "!../**"],
                 "message": "coreは純粋な関数だけにするので、effectと相対パスのほかは、型だけでも読み込まない。時刻や乱数やファイルの中身は引数で受け、Effectで組む手順や別のパッケージを使う処理はservicesに、Node.jsやVS Codeを使う処理はlayersに置く"
               }
             ]
@@ -217,7 +224,7 @@
         "reviewdesk/no-language-model-api": "error"
       }
     },
-    // 画面に出す文を、VS Codeの表示言語に合わせて訳す。見つけるのは直に書いた文だけで、変数で渡した文や、coreとservicesが返した文は見つからない。
+    // 画面に出す文を、VS Codeの表示言語に合わせて訳す。見つけるのは直に書いた文だけで、変数で渡した文や、coreとservicesが返した文は見つからない。拡張機能が利用者に見せる文は、coreとservicesではタグ付きの値で返し、layers/vscodeが訳す。結果ファイルを読めない理由と書き出しスクリプトの誤りは、エージェントが読んで直すための文なので、日本語のままcoreとservicesに持つ。
     {
       "files": ["src/layers/vscode/**", "src/entrypoints/extension/**"],
       "excludeFiles": ["**/*.test.ts"],
@@ -284,7 +291,7 @@
             ],
             "patterns": [
               {
-                "group": ["*", "!effect", "!vitest", "!fast-check", "!@tanstack/oracles", "!sarif", "!./**", "!../**"],
+                "group": ["*", "!effect", "effect/*", "!vitest", "!fast-check", "!@tanstack/oracles", "!sarif", "!./**", "!../**"],
                 "message": "coreのテストは、手元のファイルやOSに左右されないように、引数で値を渡すだけにする。Node.jsやVS Codeを使う確認は、layersのテストに書く"
               }
             ]
@@ -299,6 +306,11 @@
         "no-restricted-properties": [
           "error",
           {
+            "object": "process",
+            "property": "env",
+            "message": "設定はVS Codeの設定か引数から読む。環境変数は、利用者に見えない所で動きを変える"
+          },
+          {
             "object": "JSON",
             "property": "parse",
             "message": "外から入るJSONは、使う前に解析して型の付いた値にする。coreとservicesでは、json-reader.tsのparseJsonと読み取り関数で読む。layersとentrypointsでは、EffectのSchema.fromJsonStringでdecodeする"
@@ -307,6 +319,18 @@
             "object": "Date",
             "property": "now",
             "message": "時刻はEffectのClockから取る。テストで固定できるように、coreとservicesではDate.nowを使わない"
+          },
+          {
+            "property": "toLocaleString",
+            "message": "日時は、src/core/local-time.tsのlocalTimeLabelで、閲覧しているPCのローカル時刻にする。地域ごとの書式は、月と日の並びが変わる"
+          },
+          {
+            "property": "toLocaleDateString",
+            "message": "日時は、src/core/local-time.tsのlocalTimeLabelで、閲覧しているPCのローカル時刻にする。地域ごとの書式は、月と日の並びが変わる"
+          },
+          {
+            "property": "toLocaleTimeString",
+            "message": "日時は、src/core/local-time.tsのlocalTimeLabelで、閲覧しているPCのローカル時刻にする。地域ごとの書式は、月と日の並びが変わる"
           },
           {
             "object": "Math",
@@ -373,6 +397,11 @@
         "no-restricted-properties": [
           "error",
           {
+            "object": "process",
+            "property": "env",
+            "message": "設定はVS Codeの設定か引数から読む。環境変数は、利用者に見えない所で動きを変える"
+          },
+          {
             "object": "JSON",
             "property": "parse",
             "message": "外から入るJSONは、使う前に解析して型の付いた値にする。coreとservicesでは、json-reader.tsのparseJsonと読み取り関数で読む。layersとentrypointsでは、EffectのSchema.fromJsonStringでdecodeする"
@@ -444,6 +473,10 @@
             "message": "人に見せる日時は、src/core/local-time.tsのlocalTimeLabelで、閲覧しているPCのローカル時刻にする。toLocaleStringなどは月と日の並びが地域で変わり、toISOStringはUTCになる"
           },
           {
+            "property": "rename",
+            "message": "結果ファイルはvscode.workspace.fs.writeFileでその場に書く。上書きのrenameは移す先を先に消すので、開いているタブが閉じ、エクスプローラーの行が一度消える"
+          },
+          {
             "property": "tooltip",
             "message": "情報をツールチップに入れない。マウスを使わない人やタッチの画面では見られない。行のlabelかdescriptionか、レビューの概要に出す"
           },
@@ -472,6 +505,11 @@
         ],
         "no-restricted-properties": [
           "error",
+          {
+            "object": "process",
+            "property": "env",
+            "message": "設定はVS Codeの設定か引数から読む。環境変数は、利用者に見えない所で動きを変える"
+          },
           {
             "object": "JSON",
             "property": "parse",
@@ -539,6 +577,10 @@
             "message": "人に見せる日時は、src/core/local-time.tsのlocalTimeLabelで、閲覧しているPCのローカル時刻にする。toLocaleStringなどは月と日の並びが地域で変わり、toISOStringはUTCになる"
           },
           {
+            "property": "rename",
+            "message": "結果ファイルはvscode.workspace.fs.writeFileでその場に書く。上書きのrenameは移す先を先に消すので、開いているタブが閉じ、エクスプローラーの行が一度消える"
+          },
+          {
             "property": "tooltip",
             "message": "情報をツールチップに入れない。マウスを使わない人やタッチの画面では見られない。行のlabelかdescriptionか、レビューの概要に出す"
           }
@@ -552,9 +594,26 @@
         "no-restricted-properties": [
           "error",
           {
+            "object": "process",
+            "property": "env",
+            "message": "設定はVS Codeの設定か引数から読む。環境変数は、利用者に見えない所で動きを変える"
+          },
+          {
             "object": "Date",
             "property": "now",
             "message": "時刻はEffectのClockから取る。テストで固定できるように、coreとservicesではDate.nowを使わない"
+          },
+          {
+            "property": "toLocaleString",
+            "message": "日時は、src/core/local-time.tsのlocalTimeLabelで、閲覧しているPCのローカル時刻にする。地域ごとの書式は、月と日の並びが変わる"
+          },
+          {
+            "property": "toLocaleDateString",
+            "message": "日時は、src/core/local-time.tsのlocalTimeLabelで、閲覧しているPCのローカル時刻にする。地域ごとの書式は、月と日の並びが変わる"
+          },
+          {
+            "property": "toLocaleTimeString",
+            "message": "日時は、src/core/local-time.tsのlocalTimeLabelで、閲覧しているPCのローカル時刻にする。地域ごとの書式は、月と日の並びが変わる"
           },
           {
             "object": "Math",
@@ -668,6 +727,27 @@
             "object": "process",
             "property": "env",
             "message": "環境変数を直に書き換えず、vi.stubEnvを使う。テストのワーカーはファイルの間で使い回すので、直に書き換えると他のテストに残る"
+          }
+        ]
+      }
+    },
+    // 飛ばしたE2Eは、落ちないまま、確かめていない振る舞いを増やす。onlyは、playwright.config.tsのforbidOnlyがCIで止める。
+    {
+      "files": ["e2e/**"],
+      "rules": {
+        "no-restricted-properties": [
+          "error",
+          {
+            "property": "skip",
+            "message": "E2Eを飛ばさない。落ちるなら直し、要らないなら消す"
+          },
+          {
+            "property": "fixme",
+            "message": "E2Eを飛ばさない。落ちるなら直し、要らないなら消す"
+          },
+          {
+            "property": "fail",
+            "message": "落ちるE2Eを成功として数えない。直すか、要らないなら消す"
           }
         ]
       }

@@ -133,6 +133,10 @@ describe.skipIf(process.platform === "win32")("action.ymlのレビュー", () =>
       "スキルを読めないエージェントが、結果ファイルを手で作ったことがあります。後の検査は、ファイルが1つ増えたかだけを見て、中身を見ません。プロンプトで、手で作らずに止まるように伝えます"
     ).toContain("結果ファイルを手で作らずに")
     expect(
+      prompt,
+      "ツールの名前を伝えないと、サブエージェントを使わずに、1観点ずつ自分でレビューした実行がありました。プロンプトに、taskツールでサブエージェントを起動できることを残します"
+    ).toContain("taskツールでサブエージェントを起動できます")
+    expect(
       argumentsAfter("--deny-tool"),
       "エージェントはプルリクエストの中身を読み、他のツールを確認なしで使います。copilotの引数に--deny-toolを付け、git pushを拒みます"
     ).toStrictEqual(["shell(git push)"])
@@ -164,6 +168,15 @@ const documentedDefault = (value: string): string => (value === "" ? "空" : `\`
 
 const documentedInputs = (): ReadonlyArray<ReadonlyArray<string>> =>
   [...readFileSync(resolve(REPO_ROOT, "README.md"), "utf8").matchAll(/^\| `([a-z-]+)` +\| (`\S+`|空).*\|$/gmu)].map(([, ...cells]) => cells)
+
+describe("action.ymlの投稿", () => {
+  it("差分で追加か変更をした行の指摘だけを投稿する", () => {
+    expect(
+      runs.steps.flatMap(({ run = "" }) => Array.from(run.matchAll(/^reviewdog .*-filter-mode=(\S+)/gu), ([, mode]) => mode)),
+      "saveは、差分で追加か変更をした行にだけ指摘を付けられます。-filter-modeをaddedから変えると、コメントと結果ファイルの指摘が食い違います"
+    ).toStrictEqual(["added"])
+  })
+})
 
 describe("action.ymlの入力", () => {
   it.each([

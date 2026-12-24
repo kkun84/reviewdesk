@@ -56,6 +56,7 @@ helpUri: https://example.com/review-guide/naming
 
 - 拡張機能から配布したスキルが同梱のスクリプトを実行できるかは、エージェント製品がスキルのフォルダの場所をエージェントに渡すかによります。VS CodeのCopilotで動くことは、実機で確かめていません
 - VS Codeで返信するか返信を取り込むのと、エージェントがスキルで返信するのが、同じ結果ファイルに同時に起きると、片方の返信が消えることがあります。エージェントが返信を終えてから操作してください
+- 設定`files.watcherExclude`で履歴フォルダを監視から除外していると、エージェントが保存した結果や返信は、「レビュー履歴」ビューに自動では出ません。VS Codeでした返信と取り込みは、すぐに出ます
 
 ## GitHubのプルリクエストでレビューする
 
@@ -208,5 +209,6 @@ mainに変更が入るたびに、CIの検査を全部通った後で、[GitHub�
 
 - [src/core/samples](src/core/samples): 結果ファイルの標本。形はSARIF 2.1.0の部分集合で、書き手と読み手がこの標本と同じ形を扱うことをテストが確かめる
 - [CHANGELOG.md](CHANGELOG.md): 利用者に関わる変更の一覧
+- [docs/decisions.md](docs/decisions.md): コードと検査から読み取れない、作りの理由
 - [AGENTS.md](AGENTS.md): AIエージェント向けの指示
 - [examples/README.md](examples/README.md): 動作確認用のサンプル。Python、C言語、TypeScript、Markdownの文書の4種類

@@ -3,7 +3,7 @@ import { resolve } from "node:path"
 import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { parse } from "yaml"
-import { nodeScript } from "./skill-scripts.ts"
+import { nodeScript, portScripts } from "./skill-scripts.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
 
@@ -19,13 +19,29 @@ const readSkill = (folder: string): string => readFileSync(skillFile(folder), "u
 
 const frontMatterOf = (folder: string): string => /^---\n(.*?)\n---\n/su.exec(readSkill(folder))?.[1] ?? ""
 
-const FrontMatter = Schema.Struct({ name: Schema.String, "disable-model-invocation": Schema.optional(Schema.Boolean) })
+const FrontMatter = Schema.Struct({
+  name: Schema.String,
+  description: Schema.String,
+  "disable-model-invocation": Schema.optional(Schema.Boolean)
+})
+
+const MAX_DESCRIPTION = 1024
+
+const REFERENCE = /<([a-z-]+)のSKILL\.mdのパス>の「([^」]+)」/gu
 
 const readFrontMatter = (folder: string): typeof FrontMatter.Type => Schema.decodeUnknownSync(FrontMatter)(parse(frontMatterOf(folder)))
 
 const PRODUCTS = /\b(?:anthropic|claude|cline|codex|copilot|cursor|gemini|gpt|openai|windsurf)\b/giu
 
 const PRODUCT_TOOLS = /\b(?:AskUserQuestion|runSubagent|SendMessage|TodoWrite)\b|\b(?:agent|task)`?ツール/giu
+
+const headingsOf = (folder: string): ReadonlySet<string> =>
+  new Set(Array.from(readSkill(folder).matchAll(/^#+ (.+)$/gmu), ([, heading = ""]) => heading))
+
+const brokenReferences = (folder: string): ReadonlyArray<string> =>
+  [...readSkill(folder).matchAll(REFERENCE)].flatMap(([reference, target = "", heading = ""]) =>
+    headingsOf(target).has(heading) ? [] : [reference]
+  )
 
 describe("スキル", () => {
   it("skillsの全てのスキルを、拡張機能が配る", () => {
@@ -39,6 +55,17 @@ describe("スキル", () => {
 
   it.each(folders)("%sのフロントマターのnameは、フォルダと同じ名前にする", (folder) => {
     expect(readFrontMatter(folder).name).toBe(folder)
+  })
+
+  it.each(folders)("%sのdescriptionは、空でなく、Agent Skillsの上限の1024文字に収める", (folder) => {
+    const { description } = readFrontMatter(folder)
+
+    expect(description.trim(), "エージェントは、descriptionだけを見てスキルを使うかを決めます").not.toBe("")
+    expect(description.length).toBeLessThanOrEqual(MAX_DESCRIPTION)
+  })
+
+  it.each(folders)("%sが指す他のスキルの見出しは、そのスキルにある", (folder) => {
+    expect(brokenReferences(folder)).toStrictEqual([])
   })
 
   it("サブエージェントを動かすかコードを直すスキルは、利用者が頼んだ時だけ動かし、他のスキルが名前で呼ぶスキルは、エージェントも読み込める", () => {
@@ -57,6 +84,15 @@ describe("スキル", () => {
       contents,
       "scripts/skill-scripts.tsのnodeScriptのminifyは、falseのままにします。動かす前に、エージェントや利用者が、中身を読んで何をするかを確かめます"
     ).toContain("const parseFindingsFile = ")
+  })
+
+  it("PowerShellの書き出しスクリプトだけは、BOMを付けて配る", async () => {
+    const scripts = await portScripts()
+
+    expect(
+      scripts.filter(({ contents }) => contents.startsWith("\u{FEFF}")).map(({ name }) => name),
+      "Windows PowerShell 5.1は、BOMの無いファイルをその国の文字コードで読むので、日本語の文が壊れます。PythonとシェルはBOMがあると動きません"
+    ).toStrictEqual(["reviewdesk.ps1"])
   })
 
   it.each(folders)("%sは、特定のエージェント製品の名前や、製品に固有のツールの名前を書かない", (folder) => {

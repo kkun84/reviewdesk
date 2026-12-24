@@ -59,10 +59,6 @@
     "reason": "Effect.fnのspan名で、動作には効かない",
     "where": "src/services/result-file.ts:80:40 \"importReplies\" -> \"\""
   },
-  "18rqgvupr1b": {
-    "reason": "スキームがASCIIの絶対URIだけを受け取るので、uフラグの有無で一致する範囲は変わらない",
-    "where": "src/core/uri.ts:5:19 /^(https?:\\/\\/)[^/?#]*@/iu -> /^(https?:\\/\\/)[^/?#]*@/i"
-  },
   "18ybpcusfzz": {
     "reason": "同時に読む数だけを変える指定なので、1つずつ読んでも、返す指摘の一覧は変わらない",
     "where": "src/services/result-file.ts:93:53 { concurrency: 16 } -> {}"
@@ -107,6 +103,10 @@
     "reason": "行の頭の文字はASCIIで、.はサロゲートペアを1文字で数えても2文字で数えても同じ範囲に一致するので、uフラグの有無で結果は変わらない",
     "where": "src/core/front-matter.ts:11:15 /^ {0,3}(`{3,}(?!.*`)|~{3,})[ \\t]*(.*)/u -> /^ {0,3}(`{3,}(?!.*`)|~{3,})[ \\t]*(.*)/"
   },
+  "1dhk6566360": {
+    "reason": "パターンはASCIIの/と行末だけなので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/parse-run.ts:625:70 /\\/$/u -> /\\/$/"
+  },
   "1dra4xopsh": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/record-run.ts:50:34 \"saveRun\" -> \"\""
@@ -134,10 +134,6 @@
   "1isnvkbhd5x": {
     "reason": "観点の文書はrulesの要素から作るので、rulesに無い観点の文書は読み込みでは現れず、この場所には届かない",
     "where": "src/core/parse-run.ts:858:99 `${DRIVER}.rules` -> ``"
-  },
-  "1jpzjevikfq": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/history.ts:27:39 \"loadEntry\" -> \"\""
   },
   "1jsji5yx9kc": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
@@ -178,10 +174,6 @@
   "1pv523pr8v9": {
     "reason": "読めない値を捨てて既定値にするだけで、誤りの場所の文字列は使われない",
     "where": "src/core/replies.ts:53:48 \"replies\" -> \"\""
-  },
-  "1qdfxamg1j6": {
-    "reason": "スキームがASCIIの絶対URIだけを受け取るので、uフラグの有無で一致する範囲は変わらない",
-    "where": "src/core/uri.ts:9:23 /^file:(?:[^/]*\\/)+(?=[^/])/iu -> /^file:(?:[^/]*\\/)+(?=[^/])/i"
   },
   "1qttbopv2dy": {
     "reason": "項目の行でない時は、keyとrawのどちらかが空なので、既定値や条件を片方だけ変えても、項目として加えない",
@@ -279,6 +271,10 @@
     "reason": "artifactIndexは解析の時にartifactsの範囲内と確かめているので、artifactはundefinedにならない",
     "where": "src/core/replies.ts:126:24 ?. -> ."
   },
+  "21tsizhflbw": {
+    "reason": "値がundefinedの項目はJSONに書かれないので、出力は変わらない",
+    "where": "src/core/review-run.ts:370:9 description === undefined -> false"
+  },
   "23keatqu0ir": {
     "reason": "項目があることを確かめてから引くので、空の文字列の既定値には届かない",
     "where": "src/core/front-matter.ts:74:68 \"\" -> \"Stryker was here!\""
@@ -294,6 +290,10 @@
   "24721mf2saf": {
     "reason": "既定値の要素はオブジェクトでないので次のflatMapで捨てられ、空の配列と同じ結果になる",
     "where": "src/core/replies.ts:53:66 [] -> [\"Stryker was here!\"]"
+  },
+  "2541sh39qk2": {
+    "reason": "パターンはASCIIの文字とクラスだけで、.を使わないので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/uri.ts:9:23 /^(?:file:|(?=[a-z]:[\\\\/]))(?:[^\\\\/]*[\\\\/])+(?=[^\\\\/])/iu -> /^(?:file:|(?=[a-z]:[\\\\/]))(?:[^\\\\/]*[\\\\/])+(?=[^\\\\/])/i"
   },
   "25k5q2vcdr6": {
     "reason": "ASCIIの文字と、/以外の文字の1回以上の並びだけを見る正規表現なので、サロゲートペアを1文字で数えても2文字で数えても一致する範囲は変わらない",
@@ -515,10 +515,6 @@
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/fix.ts:39:58 /\\r\\n|\\r|\\n/u -> /\\r\\n|\\r|\\n/"
   },
-  "w1rayx93il": {
-    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
-    "where": "src/core/parse-run.ts:624:61 /\\/$/u -> /\\/$/"
-  },
   "xljaxco238": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/patch.ts:157:30 /\\r?\\n$/u -> /\\r?\\n$/"
@@ -534,6 +530,10 @@
   "z3tid02ny": {
     "reason": "並べるキーはパスと変更の種類をつないだもので、変更の一覧に同じキーの変更は2つ無いので、等しいキーどうしは比べられず、未満と以下で順は変わらない",
     "where": "src/core/review-run.ts:127:38 changeKey(left) < changeKey(right) -> changeKey(left) <= changeKey(right)"
+  },
+  "z4nnvksdam": {
+    "reason": "パターンはASCIIの文字とクラスだけで、.を使わないので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/uri.ts:5:26 /^((?!(?:[a-z0-9+.-]*\\+)?ssh:)[a-z][a-z0-9+.-]*:\\/\\/)[^/?#]… -> /^((?!(?:[a-z0-9+.-]*\\+)?ssh:)[a-z][a-z0-9+.-]*:\\/\\/)[^/?#]…"
   },
   "zcgnqytdvc": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",

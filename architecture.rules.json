@@ -5,6 +5,22 @@
   "description": "Which external modules each directory may import. When a rule has to be relaxed, write the reason in its message.",
   "rules": [
     {
+      "id": "ARCH-EFFECT-001",
+      "kind": "banned-import",
+      "files": ["src/**"],
+      "specifiers": ["effect/Effect"],
+      "severity": "error",
+      "message": "effectからEffectを読み、Effect.catchTagのように書く。effect/Effectから関数を直に読むと、エラーを握りつぶす関数を禁じるoxlintのno-restricted-propertiesが効かない"
+    },
+    {
+      "id": "ARCH-ENV-001",
+      "kind": "banned-import",
+      "files": ["src/**"],
+      "specifiers": ["process", "node:process"],
+      "severity": "error",
+      "message": "processは、読み込まずグローバルの名前で使う。読み込むと、環境変数を禁じるoxlintのno-restricted-propertiesが効かない"
+    },
+    {
       "id": "ARCH-LAYER-002",
       "kind": "banned-import",
       "files": ["src/services/**"],

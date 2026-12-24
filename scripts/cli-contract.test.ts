@@ -1,9 +1,10 @@
 import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
+import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { USE_CASES } from "../src/core/use-cases.ts"
 import { CLI_USE_CASES } from "../src/layers/node/cli.ts"
-import { NESTED_KEYS, SUCCESS_KEYS } from "../src/layers/node/cli-contract.ts"
+import { FailureOutput, NESTED_KEYS, SUCCESS_KEYS, SUCCESS_OUTPUTS } from "../src/layers/node/cli-contract.ts"
 import { SCENARIOS } from "../src/layers/node/cli-scenarios.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
@@ -93,7 +94,32 @@ const EXIT_SENTENCE = /成功が(\d)、.+?が(\d)、引数の誤りが(\d)であ
 
 const writtenExitCodes = (path: string): ReadonlyArray<number> => (EXIT_SENTENCE.exec(read(path)) ?? []).slice(1).map(Number)
 
+const wordsOf = (output: Schema.Top): ReadonlyArray<string> => {
+  const text = JSON.stringify(Schema.toJsonSchemaDocument(output).schema)
+  const names = text.matchAll(/"(?!items"|properties")([A-Za-z_]+)":\{/gu)
+  const values = Array.from(text.matchAll(/"enum":\[([^\]]*)\]/gu), ([, listed = ""]) => listed).join(",")
+
+  return [...names, ...values.matchAll(/"([^"]*)"/gu)].map(([, word = ""]) => word)
+}
+
+const VOCABULARY = new Set([
+  ...[...Object.values(SUCCESS_OUTPUTS), FailureOutput].flatMap((output) => wordsOf(output)),
+  ...Object.keys(CLI_USE_CASES),
+  "true",
+  "false"
+])
+
 describe("スキルに書いた書き出しスクリプトの出力", () => {
+  it("reviewdesk-respondが名指しする項目と値は、どれも実際の出力かサブコマンドにある", () => {
+    const prose = read("skills/reviewdesk-respond/SKILL.md").replaceAll(/^```.*?^```$/gmsu, "")
+    const named = [...prose.matchAll(/`([a-z][A-Za-z_]*)`/gu)].map(([, word = ""]) => word)
+
+    expect(
+      [...new Set(named)].filter((word) => !VOCABULARY.has(word)),
+      "スキルに書いた項目か値の名前が、出力に無いと、エージェントは条件に当てはまる指摘を見落とします"
+    ).toStrictEqual([])
+  })
+
   it("スキルから使うユースケースのサブコマンドは、どれも出力の項目を書いている", () => {
     expect(sorted(forSkill.filter((command) => !documented.has(command)))).toStrictEqual([])
   })

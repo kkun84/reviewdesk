@@ -38,9 +38,52 @@
           { "include": ["src/layers/web/**/*.ts"], "options": { "diagnosticSeverity": { "apiStabilityLeak": "off" } } }
         ],
         "diagnosticSeverity": {
-          // Effect v4の安定していないAPIを使っている。
+          // Effect v4の安定していないAPI(effect/uiなど)を使っている。
           "unstableApiUsage": "off",
+          // 上と同じ。
           "experimentalApiUsage": "off",
+          // エディタの操作とスクリプトは、Promiseを返すAPIをそのまま使う。
+          "asyncFunction": "off",
+          // Effectの外では、oxlintのno-consoleがscriptsとe2eのほかで止める。
+          "globalConsole": "off",
+          // coreのJSONはsrc/core/json-reader.tsで読む。JSON.parseの直の呼び出しは、oxlintのno-restricted-propertiesが止める。
+          "globalJson": "off",
+          // 時刻を注入するのはsrc/servicesだけなので、上のoverridesで、そこだけerrorにする。
+          "globalDate": "off",
+          // HTMLのビューアとE2Eは、Effectを使わない所で待つ。
+          "globalTimers": "off",
+          // layers/nodeとスクリプトは、Node.jsのAPIを直に使う。
+          "nodeBuiltinImport": "off",
+          // srcではoxlintのno-restricted-propertiesが止める。スクリプトとE2Eは環境変数を読む。
+          "processEnv": "off",
+          // スクリプトとテストは、読めない入力でその場で失敗してよい。
+          "schemaSync": "off",
+          // 標準のメソッドで十分な所まで、EffectのAPIに変えさせる。
+          "preferEffectArray": "off",
+          // 上と同じ。
+          "preferEffectNumber": "off",
+          // 上と同じ。
+          "preferEffectRecord": "off",
+          // 上と同じ。
+          "preferEffectString": "off",
+          // 順に動かす所が多く、順に動かすと決めた所まで書かせる。
+          "missingConcurrencyOption": "off",
+          // 書き方の好みで、動きは変わらない。
+          "missedPipeableOpportunity": "off",
+          // 上と同じ。
+          "missingPipeableSignature": "off",
+          // 上と同じ。
+          "newSchemaClass": "off",
+          // 上と同じ。
+          "yieldInCallArgument": "off",
+          // テストは、1つずつの確認にLayerを渡す。
+          "strictEffectProvide": "off",
+          // 対象のパッケージを設定した時だけ働く。effectの読み方は、architecture.rules.jsonと.oxlintrc.jsonで決める。
+          "preferBarrelImport": "off",
+          // 上と同じ。
+          "preferNamespaceImport": "off",
+          // SQLを使わない。
+          "sqlTaggedRowTypeToSqlSchema": "off",
           "anyUnknownInErrorContext": "error",
           "apiStabilityLeak": "error",
           "cryptoRandomUUID": "error",
@@ -49,10 +92,12 @@
           "effectDoNotation": "error",
           "effectTryWithoutCatch": "error",
           "extendsNativeError": "error",
+          "forLoopPushToForEach": "error",
           "globalConsoleInEffect": "error",
           "globalDateInEffect": "error",
           "globalFetch": "error",
           "globalFetchInEffect": "error",
+          "globalJsonInEffect": "error",
           "globalRandom": "error",
           "globalRandomInEffect": "error",
           "globalTimersInEffect": "error",
@@ -64,6 +109,8 @@
           "preferSchemaTaggedError": "error",
           "preferSchemaTypeProperty": "error",
           "processEnvInEffect": "error",
+          "promiseAllInEffect": "error",
+          "promiseRaceInEffect": "error",
           "provideMergeAllToArray": "error",
           "schemaUnionOfLiterals": "error",
           "serviceNotAsClass": "error",

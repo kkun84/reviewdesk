@@ -80,14 +80,20 @@ describe.each([["node", expected] as const, ...actual])("%sの実装", (_name, f
     const outcomes = outcomesLackingRequired(of(finished, cases.length))
 
     expect(outcomes).toHaveLength(REQUIRED_ITEMS * 2)
-    expect(outcomes.filter(({ exitCode }) => exitCode !== 1)).toStrictEqual([])
+    expect(
+      outcomes.filter(({ exitCode }) => exitCode !== 1),
+      "3つの実装を比べるだけでは、全ての実装に同じ誤りがあると見つからないので、決めた結果と比べています"
+    ).toStrictEqual([])
   })
 
   it("返信しても、返信のほかの項目と、知らない項目を変えない", () => {
     const [after = ""] = of(finished, 0).writtenResults
 
     expect(after).not.toBe("")
-    expect(preservation.unmanaged(after)).toStrictEqual(preservation.before)
+    expect(
+      preservation.unmanaged(after),
+      "3つの実装を比べるだけでは、全ての実装に同じ誤りがあると見つからないので、決めた結果と比べています"
+    ).toStrictEqual(preservation.before)
   })
 
   it("書き出した結果ファイルを、ビューアの読み手がすべて開ける", () => {
