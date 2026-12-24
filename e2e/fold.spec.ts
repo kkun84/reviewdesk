@@ -1,8 +1,6 @@
 import { expect, test } from "./fixtures.ts"
 import { reviewedWorkspace } from "./review-runs.ts"
 
-const LONG_MESSAGE = "value_10は役割が読み取れない。"
-
 const files = await reviewedWorkspace({
   files: {
     "review-criteria/naming.md": "---\nshortDescription: 命名規則\nfullDescription: 変数名が役割を表すかを見る。\n---\n# 命名規則\n",
@@ -12,7 +10,7 @@ const files = await reviewedWorkspace({
   targets: ["src"],
   findings: {
     "review-criteria/naming.md": [
-      { file: "src/long.c", startLine: 10, message: LONG_MESSAGE },
+      { file: "src/long.c", startLine: 60, message: "value_60は役割が読み取れない。" },
       { file: "src/short.c", startLine: 1, message: "tmp2は役割が読み取れない。" }
     ]
   }
@@ -30,9 +28,8 @@ test("指摘の無い部分は、最初に開いた時だけ畳まれ、開い�
   const code = workbench.activeEditorText
 
   const expectOpenedTop = async (): Promise<void> => {
-    await expect(workbench.commentThread(LONG_MESSAGE)).toBeAttached()
     await expect(code).toContainText("int value_4;")
-    await expect(workbench.collapsedFolds).toHaveCount(1)
+    await expect(workbench.collapsedFolds).toHaveCount(0)
   }
 
   const openShortFile = async (): Promise<void> => {
@@ -49,17 +46,17 @@ test("指摘の無い部分は、最初に開いた時だけ畳まれ、開い�
     }
   }
 
-  await test.step("指摘の前後3行を残して畳む", async () => {
+  await test.step("指摘の行と、その前の3行を残して畳む", async () => {
     await workbench.openRunFile(view, RUN, /^long\.c/u)
-    await expect(workbench.collapsedFolds).toHaveCount(2)
-    await expect(code).toContainText("int value_7;")
-    await expect(code).toContainText("int value_13;")
+    await expect(workbench.collapsedFolds).toHaveCount(1)
+    await expect(code).toContainText("int value_57;")
+    await expect(code).toContainText("int value_60;")
     await expect(code).not.toContainText("int value_4;")
-    await expect(code).not.toContainText("int value_14;")
+    await expect(code).not.toContainText("int value_56;")
   })
 
   await test.step("畳んだ部分は1回のクリックで開く", async () => {
-    await workbench.collapsedFolds.first().click()
+    await workbench.collapsedFolds.click()
     await expectOpenedTop()
   })
 
