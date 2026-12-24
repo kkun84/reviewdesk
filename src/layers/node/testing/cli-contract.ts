@@ -1,6 +1,6 @@
 import { Schema } from "effect"
-import { AUTHOR_KINDS, FINDING_STATES } from "../../core/finding-response.ts"
-import type { CliCommand } from "./cli-scenarios.ts"
+import { AUTHOR_KINDS, FINDING_STATES } from "../../../core/finding-response.ts"
+import type { CliCommand } from "../cli.ts"
 
 const Validate = Schema.Struct({ ok: Schema.Literal(true), findings: Schema.Finite })
 

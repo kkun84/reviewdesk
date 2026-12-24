@@ -4,7 +4,7 @@ import { parseSarif } from "../../core/parse-run.ts"
 import { renderSarif } from "../../core/review-run.ts"
 import { FileStore } from "../../services/ports.ts"
 import { sampleRun } from "../test/runs.ts"
-import { inTemporaryStore } from "./temporary-store.ts"
+import { inTemporaryStore } from "./testing/temporary-store.ts"
 
 const FOLDER = ".review-history"
 const NAME = "20261213-073503-e688.reviewdesk.sarif"

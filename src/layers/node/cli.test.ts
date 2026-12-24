@@ -78,6 +78,7 @@ describe("main", () => {
       ["save", "--target", "src"],
       ["save", "--findings", "f.json"],
       ["save", "--diff", "d.patch", "--findings", "f.json"],
+      [],
       ["nope"],
       ["findings"],
       ["findings", "a.sarif"],

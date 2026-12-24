@@ -1,43 +1,27 @@
-import { Result, type Layer } from "effect"
+import { Effect, Result } from "effect"
 import { actionOfState, FINDING_STATES, type FindingState } from "../../core/finding-response.ts"
 import type { FindingView } from "../../core/replies.ts"
 import { replyJson } from "../../core/review-run.ts"
-import type { Entropy, FileStore } from "../../services/ports.ts"
-import { listFindings, replyToFinding, type Replied, type ReplyRequest } from "../../services/result-file.ts"
-import { valueOf, type CliOption, type CliOptions } from "./cli-args.ts"
-import { run, usage, type CliResult } from "./cli-result.ts"
+import { listFindings, replyToFinding, type ReplyRequest } from "../../services/result-file.ts"
+import { valueOf, type CliOptions } from "./cli-args.ts"
+import { defineCommand, orInvalidArguments } from "./cli-command.ts"
 import { withResultLock } from "./result-lock.ts"
 
-export const FINDINGS_OPTIONS: ReadonlyArray<CliOption> = ["result"]
-
-export const REPLY_OPTIONS: ReadonlyArray<CliOption> = ["result", "finding", "author", "state", "message"]
-
-type ReplyJson = ReturnType<typeof replyJson>
-
-type FindingOutput = Omit<FindingView, "replies"> & { readonly replies: ReadonlyArray<ReplyJson> }
-
-export type ResultOutput =
-  | { readonly ok: true; readonly resultFile: string; readonly open: number; readonly findings: ReadonlyArray<FindingOutput> }
-  | ({ readonly ok: true; readonly resultFile: string; readonly reply: ReplyJson } & Omit<Replied, "reply" | "run">)
-
-const findingOutput = (view: FindingView): FindingOutput => ({ ...view, replies: view.replies.map((item) => replyJson(item)) })
+const findingOutput = (view: FindingView) => ({ ...view, replies: view.replies.map((item) => replyJson(item)) })
 
 const isState = (value: string): value is FindingState => FINDING_STATES.some((state) => state === value)
 
 const NO_RESULT = "--resultで結果ファイルを指定してください"
 
-export const findings = (options: CliOptions, layer: Layer.Layer<FileStore>): Promise<CliResult<ResultOutput>> => {
-  const resultFile = valueOf(options, "result")
+export const findings = defineCommand(
+  ["result"],
+  Effect.fn("findings")(function* (options) {
+    const resultFile = yield* orInvalidArguments(Result.fromNullishOr(valueOf(options, "result"), () => NO_RESULT))
+    const { open, findings: views } = yield* listFindings(resultFile)
 
-  if (resultFile === undefined) return usage(NO_RESULT)
-
-  return run(listFindings(resultFile), layer, ({ open, findings: views }) => ({
-    ok: true,
-    resultFile,
-    open,
-    findings: views.map((view) => findingOutput(view))
-  }))
-}
+    return { ok: true as const, resultFile, open, findings: views.map((view) => findingOutput(view)) }
+  })
+)
 
 const readReply = (options: CliOptions): Result.Result<ReplyRequest, string> => {
   const resultFile = valueOf(options, "result")
@@ -65,22 +49,13 @@ const readReply = (options: CliOptions): Result.Result<ReplyRequest, string> => 
   })
 }
 
-export const reply = (options: CliOptions, layer: Layer.Layer<FileStore | Entropy>, cwd: string): Promise<CliResult<ResultOutput>> => {
-  const request = readReply(options)
+export const reply = defineCommand(
+  ["result", "finding", "author", "state", "message"],
+  Effect.fn("reply")(function* (options, { cwd }) {
+    const request = yield* orInvalidArguments(readReply(options))
+    const { resultFile } = request
+    const replied = yield* withResultLock(cwd, resultFile, (realFile) => replyToFinding({ ...request, resultFile: realFile }))
 
-  if (Result.isFailure(request)) return usage(request.failure)
-
-  const { resultFile } = request.success
-
-  return run(
-    withResultLock(cwd, resultFile, (realFile) => replyToFinding({ ...request.success, resultFile: realFile })),
-    layer,
-    (replied) => ({
-      ok: true,
-      resultFile,
-      open: replied.open,
-      guid: replied.guid,
-      reply: replyJson(replied.reply)
-    })
-  )
-}
+    return { ok: true as const, resultFile, open: replied.open, guid: replied.guid, reply: replyJson(replied.reply) }
+  })
+)
