@@ -348,6 +348,9 @@ SHARED_FOLDER = re.compile(r"//[^/]+/[^/]")
 URI_CHARACTERS = "[!-~\u00a1-\U0010ffff]"
 ABSOLUTE_URI = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:" + URI_CHARACTERS + r"+\Z")
 HTTP_URI = re.compile(r"[Hh][Tt][Tt][Pp][Ss]?://(?![/?#])" + URI_CHARACTERS + r"+\Z")
+USER_OUTSIDE_SSH = re.compile(r"\A((?!(?:[A-Za-z0-9+.-]*\+)?[Ss][Ss][Hh]:)[A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@")
+PASSWORD = re.compile(r"\A([A-Za-z][A-Za-z0-9+.-]*://[^/?#:]*):[^/?#]*@")
+PARENT_FOLDERS = re.compile(r"\A(?:[Ff][Ii][Ll][Ee]:|(?=[A-Za-z]:[\\/]))(?:[^\\/]*[\\/])+(?=[^\\/])")
 BROKEN_PERCENT = re.compile(r"%(?![0-9A-Fa-f]{2})")
 
 
@@ -390,6 +393,11 @@ def is_absolute_uri(text):
 
 def is_http_uri(text):
     return HTTP_URI.match(text) is not None
+
+
+def shareable_uri(uri):
+    """認証情報と、手元のフォルダの場所を除く。"""
+    return PARENT_FOLDERS.sub("file:///", PASSWORD.sub(r"\1@", USER_OUTSIDE_SSH.sub(r"\1", uri)))
 
 
 def path_to_uri(path):
@@ -1200,7 +1208,8 @@ def read_diff_state(value, path):
     label = (yield optional(field(json_value, "label"), as_string, path + ".label")) or None
     if "folder" not in json_value:
         yield only_keys(json_value, REVISION_STATE_KEYS, path)
-        return RevisionState(label, (yield read_revision(json_value, path)))
+        revision = yield read_revision(json_value, path)
+        return RevisionState(label, revision._replace(repository_uri=shareable_uri(revision.repository_uri)))
     if any(key in json_value for key in ("revisionId", "repositoryUri", "branch")):
         yield fail(path, "folderとリビジョンの項目は、どちらか一方だけを書きます")
     yield only_keys(json_value, FOLDER_STATE_KEYS, path)
