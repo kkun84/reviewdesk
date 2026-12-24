@@ -2,8 +2,8 @@ import type { DocPolicy } from "./rule.ts"
 
 export const POLICY: DocPolicy = {
   limits: new Map([
-    ["AGENTS.md", 10931],
-    ["docs/design.md", 123246],
+    ["AGENTS.md", 5277],
+    ["docs/design.md", 123223],
     ["docs/lint-history.md", 27300],
     ["docs/review-run-format.md", 51932],
     ["scripts/lint/errors-as-values/README.md", 1098],
