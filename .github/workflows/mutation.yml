@@ -43,7 +43,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Install
         run: pnpm install --frozen-lockfile
       # ランナーのCPUの数だけ並列に動かす。mutatorの既定は半分。
@@ -55,7 +55,7 @@ jobs:
       # commandを渡すと、npxで別のバージョンのmutatorを取ってこない。
       # 2700秒を過ぎたら新しいミュータントを始めない。残りはPendingになり、この実行では判定しない。
       - name: Mutation tests (all)
-        uses: mizchi/mutator@549eac9262ffcd87385fcd697f7154b0391be96e # v0.5.8
+        uses: mizchi/mutator@542f303798086406793dd0ef9d7421838bae9e85 # v0.5.9
         with:
           command: nix develop --command bash scripts/mutator-ci.sh
           time-budget: 2700
@@ -81,7 +81,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
       - name: Install
         run: pnpm install --frozen-lockfile
       # oracle-gaps自体が失敗(拒否や内部エラー)したら失敗にする。
