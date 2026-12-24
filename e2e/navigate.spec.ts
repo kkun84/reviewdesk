@@ -55,6 +55,18 @@ const diffRun = await reviewedWorkspace({
   findings: findingsIn("main.c")
 })
 
+const NEAR_LINES = [2, 7, 12, 17, 22, 27]
+
+const nearMessage = (line: number): string => `L${line}の指摘。`
+
+const nearRun = await reviewedWorkspace({
+  files: { ...criteria, "src/near.c": code },
+  targets: ["src"],
+  findings: {
+    "review-criteria/a.md": NEAR_LINES.map((line) => ({ file: "src/near.c", startLine: line, message: nearMessage(line) }))
+  }
+})
+
 const moverIn =
   (workbench: Workbench) =>
   async (button: string, from: string, to: string): Promise<void> => {
@@ -104,5 +116,19 @@ test.describe("差分のレビュー", () => {
     await expect(workbench.diffEditor).toBeVisible()
     await expectNavigation(workbench)
     await expect(workbench.diffEditor).toBeVisible()
+  })
+})
+
+test.describe("コメントをコードの下に出す設定", () => {
+  test.use({ files: nearRun, settings: { "comments.openView": "never", "comments.thread.experimental.style": "inline" } })
+
+  test("コメントの一部だけが見えている指摘へ移っても、コメントが画面の外に出ない", async ({ workbench }) => {
+    const view = await workbench.openHistory()
+    await workbench.openRunFile(view, /6 need action · src/u, /^near\.c/u)
+    const move = moverIn(workbench)
+
+    for (const [at, line] of NEAR_LINES.slice(1).entries()) {
+      await move("Go to Next Finding", nearMessage(NEAR_LINES[at] ?? 0), nearMessage(line))
+    }
   })
 })

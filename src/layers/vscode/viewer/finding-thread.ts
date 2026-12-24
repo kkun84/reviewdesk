@@ -195,14 +195,22 @@ export const createThread = (
 
 export type Move = "previous" | "next"
 
-export const moveFrom = (thread: vscode.CommentThread, move: Move): Effect.Effect<void> =>
-  Effect.promise(async () => {
-    const editor = [vscode.window.activeTextEditor, ...vscode.window.visibleTextEditors].find(
-      (candidate) => candidate?.document.uri.toString() === thread.uri.toString()
-    )
+const FOCUS_SCROLLS_WITHIN = "130 millis"
 
-    if (editor === undefined || thread.range === undefined) return
+export const moveFrom = Effect.fn("moveFrom")(function* (thread: vscode.CommentThread, move: Move) {
+  const editor = [vscode.window.activeTextEditor, ...vscode.window.visibleTextEditors].find(
+    (candidate) => candidate?.document.uri.toString() === thread.uri.toString()
+  )
 
-    editor.selection = new vscode.Selection(thread.range.start, thread.range.start)
-    await vscode.commands.executeCommand(`editor.action.${move}CommentThreadAction`)
-  })
+  if (editor === undefined || thread.range === undefined) return
+
+  editor.selection = new vscode.Selection(thread.range.start, thread.range.start)
+  yield* Effect.promise(() => vscode.commands.executeCommand(`editor.action.${move}CommentThreadAction`))
+
+  const { start } = editor.selection
+
+  if (start.isEqual(thread.range.start)) return
+
+  yield* Effect.sleep(FOCUS_SCROLLS_WITHIN)
+  editor.revealRange(new vscode.Range(start, start), vscode.TextEditorRevealType.InCenterIfOutsideViewport)
+})
