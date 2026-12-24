@@ -123,4 +123,8 @@
 - VS Codeの「修正案を適用」で、エディタが変更を受け付けなかった時に何も知らせないのを直す。「現在のファイルを開く」と「修正案を適用」で、ファイルを開けない時は、開けないファイルを通知に出す([#139](https://github.com/kkun84/reviewdesk/pull/139))
 - レビューの概要で、レビュー時点の中身が結果ファイルに無い観点の名前が、押しても何も開かないリンクになるのを直す([#139](https://github.com/kkun84/reviewdesk/pull/139))
 
+### Security
+
+- 差分のレビューの結果ファイルに、リポジトリのURLに入れた認証情報(ユーザー名、パスワード、トークン)と、手元のリポジトリのフォルダの場所が残るのを直す。SSHのURLのユーザー名は残す。これより前に保存した結果ファイルは変わらないので、人に渡す前に`repositoryUri`を確かめる([#145](https://github.com/kkun84/reviewdesk/pull/145))
+
 [Unreleased]: https://github.com/kkun84/reviewdesk/commits/main/

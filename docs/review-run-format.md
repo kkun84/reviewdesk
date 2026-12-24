@@ -501,7 +501,8 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 - `originalUriBaseIds`の`BEFORE`と`AFTER`は、比べた2つの状態。`CRITERIA`はパスのレビューと同じ。`description.text`は人が読むための名前で(`main (a1b2c3d)`、`r1234`など)、省略できる
 - 状態がフォルダなら、`uri`にそのフォルダのワークスペースからの相対パスに`/`を付けたものを、`uriBaseId`に`%SRCROOT%`を書く。ワークスペースそのものは`./`。今の作業ツリーや、バージョン管理を使わずに並べて置いた2つのフォルダがこれに当たる
 - 状態がリビジョンなら、レビューの間だけ一時フォルダに取り出すので、`uri`と`uriBaseId`を書かない(§3.4.3は、`originalUriBaseIds`の要素の`uri`を省くことを認める)。リビジョンは、変更前なら`properties.reviewRun.baseRevision`に、変更後なら`versionControlProvenance`の1要素に、`repositoryUri`、`revisionId`、`branch`で書く。`uri`のある状態には、リビジョンを書かない
-- `repositoryUri`はリポジトリの絶対URI、`revisionId`はコミットのIDやSVNのリビジョン番号、`branch`はブランチ名で、`branch`は省略できる。`versionControlProvenance`の要素には`mappedTo.uriBaseId`を`AFTER`として足す。変更後の状態のフォルダがリポジトリのルートに当たることを表す
+- `repositoryUri`はリポジトリの絶対URI。結果ファイルを人に渡せるように、書き手は、ホストの前の認証情報(ユーザー名、パスワード、トークン)を除き、`ssh`のURIではユーザー名だけを残す。`file`のURIとWindowsの絶対パスは、`file:///`とリポジトリのフォルダの名前だけにする(`file:///home/me/app`は`file:///app`)。読み手は、除いていない`repositoryUri`もそのまま読む
+- `revisionId`はコミットのIDやSVNのリビジョン番号、`branch`はブランチ名で、`branch`は省略できる。`versionControlProvenance`の要素には`mappedTo.uriBaseId`を`AFTER`として足す。変更後の状態のフォルダがリポジトリのルートに当たることを表す
 - `versionControlProvenance`は、SARIFではレビューしたファイルのリビジョンを表す(§3.14.13)。変更前は変更の種類を決める基準でレビューの対象ではないので、ここには書かない。変更後のファイルの`roles`の`added`などは、変更前の状態からの変化を表す(§3.24.6の基準の時点、baseline time)
 - 全ての`artifacts`の`uriBaseId`は`BEFORE`か`AFTER`である
 - 変更後のファイル(`AFTER`)の`roles`に、変更の種類を1つだけ書く。`added`は追加、`modified`は変更、`renamed`は名前変更、`unmodified`は変更していないファイル。コピーしたファイルは、SARIFに`copied`が無いので`added`と`previous`で表す。変更前のファイル(`BEFORE`)には、削除したファイルの`analysisTarget`と`deleted`のほかは`roles`を書かない
