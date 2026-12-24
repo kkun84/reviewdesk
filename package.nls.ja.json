@@ -16,6 +16,8 @@
   "command.applyFix.title": "修正案を適用",
   "command.openCurrent.title": "現在のファイルを開く",
   "command.openCriterion.title": "観点を開く",
+  "command.previousFinding.title": "前の指摘に移動",
+  "command.nextFinding.title": "次の指摘に移動",
   "command.copyRun.title": "レビュー結果をコピー",
   "command.importRun.title": "クリップボードから返信を取り込む",
   "customEditor.overview.displayName": "レビューの概要",

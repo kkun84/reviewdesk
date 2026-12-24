@@ -199,6 +199,16 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    id: "FUNC-NAVIGATE-FINDINGS",
+    category: "functional",
+    statement: "ファイルの中の指摘に何件中の何件目かを出し、前後の指摘へ範囲の始まりの順に移る",
+    useCases: ["finding.navigate"],
+    verifications: [
+      { kind: "test", file: "src/core/run-view.test.ts" },
+      { kind: "e2e", file: "e2e/navigate.spec.ts" }
+    ]
+  },
+  {
     id: "FUNC-FIX-APPLY",
     category: "functional",
     statement: "指摘の修正案を、今のファイルの指摘の行に、保存せずに適用する",

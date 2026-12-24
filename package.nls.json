@@ -16,6 +16,8 @@
   "command.applyFix.title": "Apply Suggested Change",
   "command.openCurrent.title": "Open Current File",
   "command.openCriterion.title": "Open Criterion",
+  "command.previousFinding.title": "Go to Previous Finding",
+  "command.nextFinding.title": "Go to Next Finding",
   "command.copyRun.title": "Copy Review Result",
   "command.importRun.title": "Import Replies from Clipboard",
   "customEditor.overview.displayName": "Review Overview",

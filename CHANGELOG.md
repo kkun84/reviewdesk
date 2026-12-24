@@ -52,6 +52,7 @@
 - 観点ファイルを使わないレビューの結果を保存し、VS CodeとHTMLのビューアで見る([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - 差分のレビューで、バージョン管理を使わずに、ワークスペースの中の2つのフォルダを比べる([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - スキルの書き出しスクリプトを、Node.jsが無い環境でも、LinuxとmacOSではPython 3.8以降、WindowsではPowerShellで動かす([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- VS Codeの指摘のコメントの見出しに、ファイルの中で何件中の何件目かと、前後の指摘へ移る↑↓のボタンを出す([#PRNUM](https://github.com/kkun84/reviewdesk/pull/PRNUM))
 
 ### Changed
 

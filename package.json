@@ -156,6 +156,18 @@
         "icon": "$(book)"
       },
       {
+        "command": "reviewdesk.previousFinding",
+        "title": "%command.previousFinding.title%",
+        "category": "%command.category%",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "reviewdesk.nextFinding",
+        "title": "%command.nextFinding.title%",
+        "category": "%command.category%",
+        "icon": "$(arrow-down)"
+      },
+      {
         "command": "reviewdesk.copyRun",
         "title": "%command.copyRun.title%",
         "category": "%command.category%"
@@ -270,6 +282,14 @@
           "when": "false"
         },
         {
+          "command": "reviewdesk.previousFinding",
+          "when": "false"
+        },
+        {
+          "command": "reviewdesk.nextFinding",
+          "when": "false"
+        },
+        {
           "command": "reviewdesk.copyRun",
           "when": "false"
         },
@@ -366,6 +386,16 @@
           "command": "reviewdesk.openCriterion",
           "when": "commentController == reviewdesk && commentThread =~ /\\bcriterion\\b/",
           "group": "inline@4"
+        },
+        {
+          "command": "reviewdesk.previousFinding",
+          "when": "commentController == reviewdesk && commentThread =~ /\\bseveral\\b/",
+          "group": "inline@5"
+        },
+        {
+          "command": "reviewdesk.nextFinding",
+          "when": "commentController == reviewdesk && commentThread =~ /\\bseveral\\b/",
+          "group": "inline@6"
         }
       ]
     },
