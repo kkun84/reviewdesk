@@ -6,7 +6,7 @@ import { renderSarif } from "../core/review-run.ts"
 import { TestFiles, testLayer } from "../layers/test/index.ts"
 import { findingGuid, replyFrom, sampleRun } from "../layers/test/runs.ts"
 import { ImportRejected, InvalidResultFile, MissingReplyText, ReplyRejected } from "./errors.ts"
-import { importReplies, listFindings, readResultText, replyToFinding } from "./result-file.ts"
+import { importReplies, listFindings, readResultText, replyToFinding, saveReplyEdit } from "./result-file.ts"
 
 const RESULT = ".review-history/20261213-073503-e688.reviewdesk.sarif"
 const NOW = Date.parse("2026-12-14T01:02:03.000Z")
@@ -121,6 +121,48 @@ describe("replyToFinding", () => {
   )
 })
 
+describe("saveReplyEdit", () => {
+  const person = { name: "suzuki", kind: "person" as const }
+
+  const commented = Effect.gen(function* () {
+    yield* TestClock.setTime(NOW)
+    const { reply } = yield* replyToFinding({ resultFile: RESULT, guid, author: person, action: "dismiss", text: "仕様どうり。" })
+
+    return { resultFile: RESULT, guid, replyId: reply.id, editor: person }
+  })
+
+  it.effect("今の時刻で返信の文を書き換え、前の文を残して、同じ結果ファイルを置き換える", () =>
+    Effect.gen(function* () {
+      const request = yield* commented
+      yield* TestClock.setTime(NOW + 1000)
+      const edited = yield* saveReplyEdit({ ...request, text: "仕様どおり。" })
+      const { run, names } = yield* writtenRun
+
+      expect(edited).toStrictEqual({ open: 0, guid, reply: run.findings[0]?.replies[0], run })
+      expect(edited.reply).toMatchObject({
+        reason: "仕様どおり。",
+        time: "2026-12-14T01:02:03.000Z",
+        edits: [{ time: "2026-12-14T01:02:04.000Z", from: "仕様どうり。" }]
+      })
+      expect(names).toStrictEqual([RESULT])
+    }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
+  )
+
+  it.effect("理由を空にする編集と、ほかの人の返信の編集は、結果ファイルを変えずに断る", () =>
+    Effect.gen(function* () {
+      const request = yield* commented
+      const before = yield* readResultText(RESULT)
+      yield* TestClock.setTime(NOW + 1000)
+
+      expect(yield* Effect.flip(saveReplyEdit({ ...request, text: "" }))).toStrictEqual(new MissingReplyText({ notPlanned: true }))
+      expect(yield* Effect.flip(saveReplyEdit({ ...request, editor: agent, text: "x" }))).toStrictEqual(
+        new ReplyRejected({ file: RESULT, detail: "suzukiが書いた返信は、ほかの人には編集できません" })
+      )
+      expect(yield* readResultText(RESULT)).toBe(before)
+    }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
+  )
+})
+
 describe("readResultText", () => {
   it.effect("結果ファイルの文をそのまま返す", () =>
     Effect.gen(function* () {
@@ -155,7 +197,7 @@ describe("importReplies", () => {
       const imported = yield* importReplies(RESULT, answered)
       const { run, names } = yield* writtenRun
 
-      expect(imported).toStrictEqual({ added: 1, open: 0, run })
+      expect(imported).toStrictEqual({ imported: 1, open: 0, run })
       expect(names).toStrictEqual([RESULT])
       expect(run.findings.map((written) => written.replies)).toStrictEqual([[reply]])
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
@@ -166,7 +208,7 @@ describe("importReplies", () => {
       const imported = yield* importReplies(RESULT, answered)
       const { run } = yield* writtenRun
 
-      expect(imported).toStrictEqual({ added: 0, open: 0, run })
+      expect(imported).toStrictEqual({ imported: 0, open: 0, run })
     }).pipe(Effect.provide(layer(answered)))
   )
 

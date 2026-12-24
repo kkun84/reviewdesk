@@ -52,6 +52,7 @@
 - 観点ファイルを使わないレビューの結果を保存し、VS CodeとHTMLのビューアで見る([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - 差分のレビューで、バージョン管理を使わずに、ワークスペースの中の2つのフォルダを比べる([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - スキルの書き出しスクリプトを、Node.jsが無い環境でも、LinuxとmacOSではPython 3.8以降、WindowsではPowerShellで動かす([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- VS Codeの指摘のコメントで、自分が書いた返信の「編集」を押すと、文を直して「保存」できる。クローズや再オープンの時に書いた文も直せる。前の文は消えずに残り、VS CodeとHTMLのビューアで、編集した返信に「編集済み」と「編集履歴」を出す。別々に編集した結果を取り込むと、最後に編集した文になる([#159](https://github.com/kkun84/reviewdesk/pull/159))
 
 ### Changed
 

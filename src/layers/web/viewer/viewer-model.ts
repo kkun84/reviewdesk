@@ -133,15 +133,15 @@ export const importReplies = (loaded: Loaded, name: string, incoming: string): L
   if (Result.isFailure(merged))
     return { ...loaded, discarding: null, fileProblem: FileProblem.NotImported({ name, reason: merged.failure }), notice: null }
 
-  const { text, run, added } = merged.success
+  const { text, run, imported } = merged.success
 
   return {
     ...loaded,
     shown: { text, run },
-    revision: added > 0 ? loaded.revision + 1 : loaded.revision,
-    unsaved: loaded.unsaved || added > 0,
+    revision: imported > 0 ? loaded.revision + 1 : loaded.revision,
+    unsaved: loaded.unsaved || imported > 0,
     fileProblem: null,
-    notice: Notice.Imported({ name, added }),
+    notice: Notice.Imported({ name, count: imported }),
     copy: null
   }
 }

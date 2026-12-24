@@ -489,6 +489,11 @@ export const replyJson = (reply: Reply) => {
   }
 }
 
+export const editsJson = (reply: Reply) =>
+  reply.edits === undefined ? {} : { edits: reply.edits.map(({ time, from }) => ({ timeUtc: time, from: { text: from } })) }
+
+export const storedReplyJson = (reply: Reply) => ({ ...replyJson(reply), ...editsJson(reply) })
+
 export const MANAGED_SUPPRESSION = { kind: "external", status: "accepted" } as const
 
 export const suppressionsJson = (finding: Answered) => {
@@ -501,7 +506,7 @@ const repliesJson = (finding: Finding) => ({
   suppressions: suppressionsJson(finding),
   ...(finding.replies.length === 0
     ? {}
-    : { properties: { reviewRun: { replies: sortReplies(finding.replies).map((reply) => replyJson(reply)) } } })
+    : { properties: { reviewRun: { replies: sortReplies(finding.replies).map((reply) => storedReplyJson(reply)) } } })
 })
 
 const fixesJson = (finding: Finding, artifact: Artifact | undefined) => {

@@ -1461,6 +1461,38 @@ describe("parseSarifの返信の誤りの場所", () => {
   })
 })
 
+const edit = (timeUtc: string, text: string) => ({ timeUtc, from: { text } })
+
+describe("parseSarifの返信の編集", () => {
+  const EDITS: ReadonlyArray<Key> = [...RESULT, "properties", "reviewRun", "replies", 0, "edits"]
+  const EDITS_AT = "runs[0].results[0].properties.reviewRun.replies[0].edits"
+
+  it("編集した返信を往復し、空のeditsは編集していない返信として読む", () => {
+    const edits = [edit("2026-12-12T01:00:00.000Z", "前の理由"), edit("2026-12-12T02:00:00.000Z", "次の理由")]
+    const parsed = edited(REPLIED, EDITS, edits)
+    assert(parsed.ok)
+
+    expect(parseSarif(renderSarif(parsed.run))).toStrictEqual(parsed)
+    expect(parsed.run.findings[0]?.replies[0]?.edits).toStrictEqual([
+      { time: "2026-12-12T01:00:00.000Z", from: "前の理由" },
+      { time: "2026-12-12T02:00:00.000Z", from: "次の理由" }
+    ])
+    expect(edited(REPLIED, EDITS, [])).toStrictEqual({ ok: true, run: REPLIED })
+  })
+
+  it.each([
+    ["日時の形でない時刻", [edit("x", "前")], "[0].timeUtc: UTCの日時(2026-12-13T07:35:03.000Zの形)ではありません(x)"],
+    ["空白だけの前の文", [edit("2026-12-12T01:00:00.000Z", " ")], "[0].from.text: 予定なしとしてクローズする理由が空です"],
+    [
+      "前の編集より前の時刻",
+      [edit("2026-12-12T03:00:00.000Z", "前"), edit("2026-12-12T02:00:00.000Z", "次")],
+      "[1].timeUtc: 編集の時刻(2026-12-12T02:00:00.000Z)が、この返信を最後に書いた時刻(2026-12-12T03:00:00.000Z)より後ではありません。時計が合っているかを確かめてください"
+    ]
+  ] as const)("%sを持つ編集を拒む", (_name, edits, reason) => {
+    expect(edited(REPLIED, EDITS, edits)).toStrictEqual({ ok: false, reason: `${EDITS_AT}${reason}` })
+  })
+})
+
 describe("parseSarifの返信のidと履歴", () => {
   it("同じ指摘に同じidの返信が2つある実行を拒む", () => {
     const twice = toRun({

@@ -1132,7 +1132,39 @@ class Reply {
         $checked = [Reader]::new()
         $reply = [Reply]::Of($checked, $replyId, $timeUtc, $name, $kind, $newState, $body)
         if ($checked.Failed()) { return $reader.Fail("$path.$($checked.Failure[0])", $checked.Failure[1]) }
+        [Reply]::CheckEdits($reader, [Reader]::Field($json, 'edits'), "$path.edits", $reply)
         return $reply
+    }
+
+    # 編集の履歴を確かめる。履歴は結果ファイルにそのまま残すので、読んだ値は持たない。
+    static [void] CheckEdits([Reader]$reader, [object]$value, [string]$path, [Reply]$reply) {
+        $items = $reader.OptionalArray($value, $path)
+        $times = [Collections.Generic.List[string]]::new()
+        $texts = [Collections.Generic.List[string]]::new()
+        for ($at = 0; $at -lt $items.Length -and -not $reader.Failed(); $at++) {
+            $json = $reader.Object($items[$at], "${path}[$at]")
+            $times.Add($reader.String([Reader]::Field($json, 'timeUtc'), "${path}[$at].timeUtc"))
+            $before = $reader.Object([Reader]::Field($json, 'from'), "${path}[$at].from")
+            $texts.Add($reader.String([Reader]::Field($before, 'text'), "${path}[$at].from.text"))
+        }
+        $last = $reply.Time
+        for ($at = 0; $at -lt $times.get_Count() -and -not $reader.Failed(); $at++) {
+            $editedAt = [Clock]::Millis($times[$at])
+            if ($null -eq $editedAt) {
+                $null = $reader.Fail("${path}[$at].timeUtc", "$([Clock]::Expected)($($times[$at]))")
+                return
+            }
+            $found = [Reply]::Problem($reply.Id, $reply.Time, $reply.Author, $reply.AuthorKind, $reply.State, $texts[$at])
+            if ($null -ne $found) {
+                $null = $reader.Fail("${path}[$at].from.text", $found[1])
+                return
+            }
+            if ($editedAt -lt [Clock]::Millis($last)) {
+                $null = $reader.Fail("${path}[$at].timeUtc", "編集の時刻($($times[$at]))が、この返信を最後に書いた時刻($last)より後ではありません。時計が合っているかを確かめてください")
+                return
+            }
+            $last = $times[$at]
+        }
     }
 
     # 時刻とidの順に並べる。

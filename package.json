@@ -138,6 +138,22 @@
         "icon": "$(debug-restart)"
       },
       {
+        "command": "reviewdesk.editReply",
+        "title": "%command.editReply.title%",
+        "category": "%command.category%",
+        "icon": "$(edit)"
+      },
+      {
+        "command": "reviewdesk.saveReply",
+        "title": "%command.saveReply.title%",
+        "category": "%command.category%"
+      },
+      {
+        "command": "reviewdesk.cancelEdit",
+        "title": "%command.cancelEdit.title%",
+        "category": "%command.category%"
+      },
+      {
         "command": "reviewdesk.openCurrent",
         "title": "%command.openCurrent.title%",
         "category": "%command.category%",
@@ -258,6 +274,18 @@
           "when": "false"
         },
         {
+          "command": "reviewdesk.editReply",
+          "when": "false"
+        },
+        {
+          "command": "reviewdesk.saveReply",
+          "when": "false"
+        },
+        {
+          "command": "reviewdesk.cancelEdit",
+          "when": "false"
+        },
+        {
           "command": "reviewdesk.openCurrent",
           "when": "false"
         },
@@ -366,6 +394,25 @@
           "command": "reviewdesk.openCriterion",
           "when": "commentController == reviewdesk && commentThread =~ /\\bcriterion\\b/",
           "group": "inline@4"
+        }
+      ],
+      "comments/comment/title": [
+        {
+          "command": "reviewdesk.editReply",
+          "when": "commentController == reviewdesk && comment == editable",
+          "group": "inline@1"
+        }
+      ],
+      "comments/comment/context": [
+        {
+          "command": "reviewdesk.saveReply",
+          "when": "commentController == reviewdesk",
+          "group": "inline@1"
+        },
+        {
+          "command": "reviewdesk.cancelEdit",
+          "when": "commentController == reviewdesk",
+          "group": "inline@2"
         }
       ]
     },

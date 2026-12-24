@@ -180,6 +180,8 @@ const FIX = "results/0/fixes/0/artifactChanges/0"
 
 const REPLIES_PATH = "results/0/properties/reviewRun/replies"
 
+const edit = (timeUtc: string, text: string) => ({ timeUtc, from: { text } })
+
 const NOTICES = "invocations/0/toolExecutionNotifications"
 
 const EDITED: Readonly<Record<keyof Reference["fullResults"], ReadonlyArray<readonly [exitCode: 0 | 1, edits: Edits]>>> = {
@@ -235,6 +237,16 @@ const EDITED: Readonly<Record<keyof Reference["fullResults"], ReadonlyArray<read
     [1, { [`${REPLIES_PATH}/1/author/kind`]: "agent" }],
     [1, { [`${REPLIES_PATH}/1/author/name`]: "" }],
     [1, { [`${REPLIES_PATH}/1/id`]: "ee000000-0005-4607-8809-0a0b0c0d0e0f" }],
+    [0, { [`${REPLIES_PATH}/1/edits`]: [] }],
+    [0, { [`${REPLIES_PATH}/1/edits`]: [edit("2026-12-12T01:00:00.000Z", "前の理由"), edit("2026-12-12T01:00:00Z", "次の理由")] }],
+    [1, { [`${REPLIES_PATH}/1/edits`]: {} }],
+    [1, { [`${REPLIES_PATH}/1/edits`]: [1] }],
+    [1, { [`${REPLIES_PATH}/1/edits`]: [{ from: { text: "前の理由" } }] }],
+    [1, { [`${REPLIES_PATH}/1/edits`]: [{ timeUtc: "2026-12-12T02:00:00.000Z", from: "前の理由" }] }],
+    [1, { [`${REPLIES_PATH}/1/edits`]: [{ timeUtc: "2026-12-12T02:00:00.000Z", from: {} }] }],
+    [1, { [`${REPLIES_PATH}/1/edits`]: [edit("2026-12-12 02:00:00", "前の理由")] }],
+    [1, { [`${REPLIES_PATH}/1/edits`]: [edit("2026-12-12T02:00:00.000Z", " ")] }],
+    [1, { [`${REPLIES_PATH}/1/edits`]: [edit("2026-12-12T03:00:00.000Z", "前の理由"), edit("2026-12-12T02:00:00.000Z", "次の理由")] }],
     [1, { "results/0/suppressions": [] }],
     [1, { "results/1/suppressions": [{ kind: "external", status: "accepted", justification: "x" }] }],
     [0, { "results/1/suppressions": [{ kind: "inSource" }] }]
@@ -335,7 +347,10 @@ const withForeignFields = (text: string): string => {
   return JSON.stringify(JSON.parse(text))
     .replace(/^\{"\$schema":"[^"]+","version":"2.1.0",/u, FOREIGN)
     .replace(/"suppressions":\[[^\]]+\]/u, `"suppressions": [${foreign}, ${own}]`)
-    .replace('"replies":[{', '"tags": ["x"], "replies":[{"extra": {"2": 1, "1": 2}, ')
+    .replace(
+      '"replies":[{',
+      '"tags": ["x"], "replies":[{"edits": [{"timeUtc": "2026-12-12T09:00:00Z", "from": {"text": "前の文"}, "x": 1}], "extra": {"2": 1, "1": 2}, '
+    )
     .replace("直した。", "{0} 🙂")
 }
 

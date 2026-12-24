@@ -162,6 +162,21 @@ export class Workbench {
     }
   }
 
+  comment(thread: Locator, text: string | RegExp): Locator {
+    return thread.locator(".review-comment").filter({ hasText: text })
+  }
+
+  async startEditing(comment: Locator): Promise<void> {
+    await comment.hover()
+    await comment.getByRole("button", { name: "Edit", exact: true }).click()
+  }
+
+  async rewriteComment(editing: Locator, text: string): Promise<void> {
+    await editing.locator(".edit-textarea .monaco-editor").click()
+    await this.window.keyboard.press("ControlOrMeta+A")
+    await this.window.keyboard.type(text)
+  }
+
   notification(text: string | RegExp): Locator {
     return this.window.locator(".notifications-toasts").getByText(text)
   }

@@ -25,6 +25,9 @@ import {
   FINDING_STATES,
   responseErrorMessage,
   sortReplies,
+  withEdits,
+  type EditInput,
+  type EditProblem,
   type Reply,
   type ReplyValidationError
 } from "./finding-response.ts"
@@ -386,6 +389,22 @@ const REPLY_FIELDS = {
   EmptyText: "message.text"
 } as const satisfies Readonly<Record<ReplyValidationError["kind"], string>>
 
+const EDIT_FIELDS = {
+  InvalidTime: "timeUtc",
+  EmptyText: "from.text",
+  BeforeLastEdit: "timeUtc"
+} as const satisfies Readonly<Record<EditProblem["kind"], string>>
+
+const readEdit = (value: unknown, path: string): Read<EditInput> =>
+  Result.gen(function* () {
+    const json = yield* object(value, path)
+
+    return {
+      time: yield* string(json["timeUtc"], `${path}.timeUtc`),
+      from: yield* string((yield* object(json["from"], `${path}.from`))["text"], `${path}.from.text`)
+    }
+  })
+
 const readReply = (value: unknown, path: string): Read<Reply> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
@@ -403,7 +422,18 @@ const readReply = (value: unknown, path: string): Read<Reply> =>
       text: yield* string((yield* object(json["message"], `${path}.message`))["text"], `${path}.message.text`)
     }
 
-    return yield* Result.mapError(createReply(input), (error) => `${path}.${REPLY_FIELDS[error.kind]}: ${responseErrorMessage(error)}`)
+    const reply = yield* Result.mapError(
+      createReply(input),
+      (error) => `${path}.${REPLY_FIELDS[error.kind]}: ${responseErrorMessage(error)}`
+    )
+
+    const editsPath = `${path}.edits`
+    const edits = (yield* optional(json["edits"], (v) => arrayOf(v, editsPath, readEdit))) ?? []
+
+    return yield* Result.mapError(
+      withEdits(reply, edits),
+      ({ at, error }) => `${editsPath}[${at}].${EDIT_FIELDS[error.kind]}: ${responseErrorMessage(error)}`
+    )
   })
 
 export const rawReplies = (result: JsonObject): unknown => {

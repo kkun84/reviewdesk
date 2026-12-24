@@ -1,4 +1,5 @@
 import { readdir, readFile, writeFile } from "node:fs/promises"
+import { userInfo } from "node:os"
 import { join } from "node:path"
 import { setTimeout as delay } from "node:timers/promises"
 import { Schema } from "effect"
@@ -62,6 +63,12 @@ const withReply = (text: string, reply: string): string =>
     `"suppressions": [], "properties": { "reviewRun": { "replies": [{ "id": "4b3c2d1e-0f9a-4b8c-9d7e-6f5a4b3c2d1e", "timeUtc": "2026-12-12T01:00:00.000Z", "author": { "name": "suzuki", "kind": "person" }, "message": { "text": "${reply}" } }] } }`
   )
 
+const withOtherReply = (text: string): string =>
+  text.replace(
+    '"replies": [',
+    '"replies": [{ "id": "4b3c2d1e-0f9a-4b8c-9d7e-6f5a4b3c2d1e", "timeUtc": "2026-12-12T01:00:00.000Z", "author": { "name": "suzuki", "kind": "person" }, "message": { "text": "別の人の返信。" } },'
+  )
+
 test.use({ files: run, settings: { "comments.collapseOnResolve": false } })
 
 test("「Close as Not Planned」は、返信欄に理由を書くまで結果ファイルを変えず、理由を書くと、理由を残して予定なしとしてクローズする", async ({
@@ -111,6 +118,49 @@ test("書きかけの返信があるうちに他の人の返信が結果ファ�
   await expect(workbench.commentThread(MESSAGE).getByText("別の人の返信。")).toBeVisible()
   await expect(workbench.commentThread(MESSAGE).getByText("書きかけの返信")).toBeVisible()
   await expect(workbench.commentThreads).toHaveCount(1)
+})
+
+test("自分の返信を編集すると、前の文が編集履歴に残り、編集中にほかの人の返信が入っても書きかけの文が消えない", async ({
+  workbench,
+  workspace
+}) => {
+  const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
+  const file = await resultFile(workspace)
+  const mine = workbench.comment(thread, userInfo().username)
+  const edit = { name: "Edit", exact: true }
+
+  await workbench.reply(thread, "仕様どうり<br>です。")
+  await thread.getByRole("button", { name: "Close as Not Planned" }).click()
+  await expect(mine.getByText("仕様どうり<br>です。")).toBeVisible()
+
+  await test.step("「Cancel」を押すと、書きかけの文を捨てて元の文に戻す", async () => {
+    await workbench.startEditing(mine)
+    await workbench.rewriteComment(mine, "捨てる文")
+    await mine.getByRole("button", { name: "Cancel" }).click()
+    await expect(mine.getByText("仕様どうり<br>です。")).toBeVisible()
+    await expect(mine.getByText("捨てる文")).toHaveCount(0)
+  })
+
+  await test.step("編集中にほかの人の返信が入っても、書きかけの文が残る", async () => {
+    await workbench.startEditing(mine)
+    await workbench.rewriteComment(mine, "仕様どおりです。")
+    await writeFile(file, withOtherReply(await readFile(file, "utf8")))
+    const other = workbench.comment(thread, "別の人の返信。")
+    await expect(other).toBeVisible()
+    await expect(mine.getByText("仕様どおりです。")).toBeVisible()
+    await other.hover()
+    await expect(other.getByRole("button", edit)).toHaveCount(0)
+  })
+
+  await test.step("「Save」を押すと、新しい文と「Edited」を出し、前の文を編集履歴に残す", async () => {
+    await mine.getByRole("button", { name: /^Save/u }).click()
+    await expect(mine.getByText("Closed as not planned · Edited", { exact: true })).toBeVisible()
+    await expect(mine.getByText("仕様どおりです。")).toBeVisible()
+    await expect(mine.getByText("仕様どうり<br>です。")).toBeHidden()
+    await mine.getByText("Edit history").click()
+    await expect(mine.getByText("仕様どうり<br>です。")).toBeVisible()
+    expect(await savedResult(workspace)).toStrictEqual({ reasons: ["仕様どおりです。"], replies: [{}, { state: "not_planned" }] })
+  })
 })
 
 const closeAsCompleted = async (workbench: Workbench, view: Locator, text: string): Promise<void> => {

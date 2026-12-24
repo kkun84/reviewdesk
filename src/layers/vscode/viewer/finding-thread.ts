@@ -1,9 +1,11 @@
 import * as vscode from "vscode"
 import type { Anchor } from "../../../core/anchor.ts"
 import { fixDiff } from "../../../core/fix.ts"
-import { replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
+import { isWrittenBy, previousVersions, replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
+import { localTimeLabel } from "../../../core/local-time.ts"
 import { criterionOf, lineSpan, stateOf, type Finding, type Level, type ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
+import { personAuthor } from "../author.ts"
 
 export interface FindingTarget {
   readonly source: string
@@ -89,18 +91,56 @@ const findingComment = (run: ReviewRun, placed: PlacedFinding): vscode.Comment =
   }
 }
 
-const replyComment = (reply: Reply): vscode.Comment => {
+const plainText = (text: string): string => new vscode.MarkdownString().appendText(text).value.replaceAll("<", "&lt;")
+
+const editHistory = (reply: Reply): string =>
+  [
+    `<details><summary>${vscode.l10n.t("Edit history")}</summary>`,
+    ...previousVersions(reply)
+      .toReversed()
+      .flatMap(({ time, text }) => [`**${localTimeLabel(new Date(time))}**`, plainText(text)]),
+    "</details>"
+  ].join("\n\n")
+
+const replyBody = (reply: Reply): vscode.MarkdownString => {
+  const body = new vscode.MarkdownString(plainText(replyText(reply)))
+
+  if (reply.edits === undefined) return body
+
+  body.supportHtml = true
+
+  return body.appendMarkdown(`\n\n${editHistory(reply)}`)
+}
+
+const EDITABLE = "editable"
+
+const replyLabels = (reply: Reply): ReadonlyArray<string> => {
   const state = replyState(reply)
 
-  return {
+  return [
+    ...(reply.author.kind === "agent" ? [vscode.l10n.t("Agent")] : []),
+    ...(state === undefined ? [] : [changeLabel(state)]),
+    ...(reply.edits === undefined ? [] : [vscode.l10n.t("Edited")])
+  ]
+}
+
+const commentedReplies = new WeakMap<vscode.Comment, Reply>()
+
+export const replyOf = (comment: vscode.Comment): Reply | undefined => commentedReplies.get(comment)
+
+const replyComment = (reply: Reply): vscode.Comment => {
+  const comment: vscode.Comment = {
     author: { name: reply.author.name },
-    body: new vscode.MarkdownString().appendText(replyText(reply)),
+    body: replyBody(reply),
     mode: vscode.CommentMode.Preview,
-    label: [...(reply.author.kind === "agent" ? [vscode.l10n.t("Agent")] : []), ...(state === undefined ? [] : [changeLabel(state)])].join(
-      " · "
-    ),
+    ...(isWrittenBy(reply, personAuthor()) ? { contextValue: EDITABLE } : {}),
+    label: replyLabels(reply).join(" · "),
     timestamp: new Date(reply.time)
   }
+
+  commentedReplies.set(comment, reply)
+
+  return comment
 }
 
 const anchorLabel = (anchor?: Anchor): ReadonlyArray<string> =>
@@ -151,18 +191,35 @@ const describeThread = (thread: vscode.CommentThread, run: ReviewRun, placed: Pl
   if (thread.state !== resolved) thread.state = resolved
 }
 
+const isEditing = (comment: vscode.Comment): boolean => comment.mode === vscode.CommentMode.Editing
+
+const replaceComments = (thread: vscode.CommentThread, run: ReviewRun, placed: PlacedFinding): void => {
+  const editing = new Map(thread.comments.filter((comment) => isEditing(comment)).map((comment) => [replyOf(comment)?.id, comment]))
+
+  thread.comments = commentsOf(run, placed).map((comment) => editing.get(replyOf(comment)?.id) ?? comment)
+  sentComments.set(thread, commentsKey(run, placed))
+}
+
+export const startEditing = (thread: vscode.CommentThread, comment: vscode.Comment, reply: Reply): void => {
+  comment.body = replyText(reply)
+  comment.mode = vscode.CommentMode.Editing
+  delete comment.contextValue
+  thread.comments = [...thread.comments]
+}
+
+export const stopEditing = (thread: vscode.CommentThread, comment: vscode.Comment, run: ReviewRun, placed: PlacedFinding): void => {
+  comment.mode = vscode.CommentMode.Preview
+  replaceComments(thread, run, placed)
+}
+
 export const updateThread = (thread: vscode.CommentThread, run: ReviewRun, placed: PlacedFinding, anchor?: Anchor): void => {
-  const key = commentsKey(run, placed)
   const nextRange = toRange(placed.range)
 
   if (thread.range === undefined || !thread.range.isEqual(nextRange)) {
     thread.range = nextRange
   }
 
-  if (sentComments.get(thread) !== key) {
-    thread.comments = commentsOf(run, placed)
-    sentComments.set(thread, key)
-  }
+  if (sentComments.get(thread) !== commentsKey(run, placed)) replaceComments(thread, run, placed)
 
   describeThread(thread, run, placed, anchor)
 }

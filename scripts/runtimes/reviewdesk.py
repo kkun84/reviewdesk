@@ -969,6 +969,27 @@ def make_reply(new_reply):
     return Ok(Reply(*new_reply)) if problem is None else Err(problem)
 
 
+def edits_problem(reply, edits):
+    """編集の履歴の誤りを、誤りのある編集の番号、項目、文の組で返す。"""
+    last = reply.time
+    for at, (time_utc, text) in enumerate(edits):
+        if utc_millis(time_utc) is None:
+            return at, "timeUtc", "{}({})".format(UTC_DATE_TIME_EXPECTED, time_utc)
+        problem = reply_problem(reply._replace(text=text))
+        if problem is not None:
+            return at, "from.text", problem[1]
+        if utc_millis(time_utc) < utc_millis(last):
+            return (
+                at,
+                "timeUtc",
+                "編集の時刻({})が、この返信を最後に書いた時刻({})より後ではありません。時計が合っているかを確かめてください".format(
+                    time_utc, last
+                ),
+            )
+        last = time_utc
+    return None
+
+
 def sort_replies(replies):
     return tuple(sorted(replies, key=lambda reply: (utc_millis(reply.time), utf16_key(reply.id))))
 
@@ -1818,6 +1839,14 @@ def read_reference(value, path, entries, indexed):
 
 
 @steps
+def read_edit(value, path):
+    json_value = yield as_object(value, path)
+    time_utc = yield as_string(field(json_value, "timeUtc"), path + ".timeUtc")
+    before = yield as_object(field(json_value, "from"), path + ".from")
+    return time_utc, (yield as_string(field(before, "text"), path + ".from.text"))
+
+
+@steps
 def read_reply(value, path):
     json_value = yield as_object(value, path)
     author = yield as_object(field(json_value, "author"), path + ".author")
@@ -1831,6 +1860,10 @@ def read_reply(value, path):
     reply = make_reply(NewReply(reply_id, time_utc, name, kind, STATE_ACTIONS[state], text))
     if isinstance(reply, Err):
         yield fail("{}.{}".format(path, reply.error[0]), reply.error[1])
+    edits = (yield optional(field(json_value, "edits"), array_of, path + ".edits", read_edit)) or []
+    problem = edits_problem(reply.value, edits)
+    if problem is not None:
+        yield fail("{}.edits[{}].{}".format(path, problem[0], problem[1]), problem[2])
     return reply.value
 
 

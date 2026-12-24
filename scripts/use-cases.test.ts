@@ -49,12 +49,19 @@ const whenHolds = (when: string, context: Readonly<Record<string, string>>): boo
 
 const THREAD_CONTEXTS = (state: FindingState): ReadonlyArray<string> => [state, `${state} inWorkspace`, `${state} inWorkspace fixable`]
 
+const menuCommands = (menu: string) => contributes.menus[menu] ?? []
+
 const shownOnThread = (command: string, thread: string): boolean =>
   THREAD_MENUS.some((menu) =>
-    (contributes.menus[menu] ?? []).some(
+    menuCommands(menu).some(
       (item) => item.command === command && whenHolds(item.when ?? "", { commentController: "reviewdesk", commentThread: thread })
     )
   )
+
+const shownOnComment = (comment: string): ReadonlyArray<string> =>
+  menuCommands("comments/comment/title")
+    .filter((item) => whenHolds(item.when ?? "", { commentController: "reviewdesk", comment }))
+    .map((item) => item.command)
 
 const ENABLEMENTS = Object.fromEntries(
   contributes.commands.flatMap((entry) => (entry.enablement === undefined ? [] : [[entry.command, entry.enablement]]))
@@ -77,6 +84,14 @@ describe("VS Codeのコマンドとユースケース", () => {
       )
     }
   )
+
+  it("返信の見出しには、編集できる返信にだけ「編集」を出し、編集の欄には「保存」を先に、「キャンセル」を後に並べる", () => {
+    expect([shownOnComment("editable"), shownOnComment("")]).toStrictEqual([["reviewdesk.editReply"], []])
+    expect(menuCommands("comments/comment/context").map((item) => item.command)).toStrictEqual([
+      "reviewdesk.saveReply",
+      "reviewdesk.cancelEdit"
+    ])
+  })
 
   it("文が必要な対応のコマンドだけを、返信の欄が空なら押せなくし、他に押せなくする条件は付けない", () => {
     expect(ENABLEMENTS).toStrictEqual(

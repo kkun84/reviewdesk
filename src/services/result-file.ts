@@ -3,6 +3,7 @@ import { parseSarif } from "../core/parse-run.ts"
 import type { AuthorInput, Reply, ResponseActionKind } from "../core/finding-response.ts"
 import {
   addParsedReply,
+  editParsedReply,
   findingViews,
   mergeParsedReplies,
   openCount,
@@ -10,6 +11,7 @@ import {
   REPLY_ID_BYTES,
   replyFailureMessage,
   replyIdFrom,
+  type Answered,
   type CurrentFiles,
   type FindingView,
   type ParsedLog,
@@ -49,8 +51,16 @@ interface Replied {
   readonly run: ReviewRun
 }
 
+interface EditRequest {
+  readonly resultFile: string
+  readonly guid: string
+  readonly replyId: string
+  readonly editor: AuthorInput
+  readonly text: string
+}
+
 interface Imported {
-  readonly added: number
+  readonly imported: number
   readonly open: number
   readonly run: ReviewRun
 }
@@ -120,22 +130,30 @@ const rejected = (file: string, failure: ReplyFailure): MissingReplyText | Reply
     ? new MissingReplyText({ notPlanned: failure.action === "dismiss" })
     : new ReplyRejected({ file, detail: replyFailureMessage(failure) })
 
-export const replyToFinding = Effect.fn("replyToFinding")(function* (request: ReplyRequest) {
-  const file = request.resultFile
-  const text = yield* readResultText(file)
-  const parsed = yield* parsedResult(file, text)
-  const id = replyIdFrom(yield* (yield* Entropy).bytes(REPLY_ID_BYTES))
-  const time = DateTime.formatIso(yield* DateTime.now)
-  const updated = addParsedReply(parsed, request.guid, { id, time, author: request.author, action: request.action, text: request.text })
-
-  if (Result.isFailure(updated)) {
-    return yield* rejected(file, updated.failure)
+const saveAnswer = Effect.fn("saveAnswer")(function* (file: string, guid: string, answer: Result.Result<Answered, ReplyFailure>) {
+  if (Result.isFailure(answer)) {
+    return yield* rejected(file, answer.failure)
   }
 
-  const run = yield* commit(file, updated.success, (detail) => new ReplyRejected({ file, detail }))
+  const run = yield* commit(file, answer.success, (detail) => new ReplyRejected({ file, detail }))
 
-  return { open: openCount(run), guid: request.guid, reply: updated.success.reply, run } satisfies Replied
+  return { open: openCount(run), guid, reply: answer.success.reply, run } satisfies Replied
+})
+
+export const replyToFinding = Effect.fn("replyToFinding")(function* ({ resultFile, guid, author, action, text }: ReplyRequest) {
+  const parsed = yield* parsedResult(resultFile, yield* readResultText(resultFile))
+  const id = replyIdFrom(yield* (yield* Entropy).bytes(REPLY_ID_BYTES))
+  const time = DateTime.formatIso(yield* DateTime.now)
+
+  return yield* saveAnswer(resultFile, guid, addParsedReply(parsed, guid, { id, time, author, action, text }))
 }) satisfies (request: ReplyRequest) => Effect.Effect<Replied, ReplyError, FileStore | Entropy>
+
+export const saveReplyEdit = Effect.fn("saveReplyEdit")(function* ({ resultFile, guid, replyId, editor, text }: EditRequest) {
+  const parsed = yield* parsedResult(resultFile, yield* readResultText(resultFile))
+  const time = DateTime.formatIso(yield* DateTime.now)
+
+  return yield* saveAnswer(resultFile, guid, editParsedReply(parsed, guid, replyId, { editor, time, text }))
+}) satisfies (request: EditRequest) => Effect.Effect<Replied, ReplyError, FileStore>
 
 export const importReplies = Effect.fn("importReplies")(function* (file: string, incoming: string) {
   const text = yield* readResultText(file)
@@ -148,5 +166,5 @@ export const importReplies = Effect.fn("importReplies")(function* (file: string,
 
   const run = yield* commit(file, merged.success, (detail) => new ImportRejected({ file, detail }))
 
-  return { added: merged.success.added, open: openCount(run), run } satisfies Imported
+  return { imported: merged.success.imported, open: openCount(run), run } satisfies Imported
 }) satisfies (file: string, incoming: string) => Effect.Effect<Imported, ImportError, FileStore>

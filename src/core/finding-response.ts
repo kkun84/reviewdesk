@@ -42,9 +42,15 @@ interface AgentAuthor {
 
 type ReplyAuthor = PersonAuthor | AgentAuthor
 
+interface ReplyEdit {
+  readonly time: UtcTime
+  readonly from: string
+}
+
 interface Written {
   readonly id: ReplyId
   readonly time: UtcTime
+  readonly edits?: ReadonlyArray<ReplyEdit>
 }
 
 interface CommentReply extends Written {
@@ -134,7 +140,22 @@ interface BeforeLastReply {
   readonly last: string
 }
 
-export type ResponseError = ReplyValidationError | InvalidTransition | BeforeLastReply
+interface BeforeLastEdit {
+  readonly kind: "BeforeLastEdit"
+  readonly time: string
+  readonly last: string
+}
+
+interface NotAuthor {
+  readonly kind: "NotAuthor"
+  readonly author: string
+}
+
+export type EditProblem = Extract<ReplyValidationError, { readonly kind: "InvalidTime" | "EmptyText" }> | BeforeLastEdit
+
+type EditError = ReplyValidationError | BeforeLastEdit | NotAuthor
+
+export type ResponseError = ReplyValidationError | InvalidTransition | BeforeLastReply | EditError
 
 export interface AuthorInput {
   readonly name: string
@@ -152,29 +173,24 @@ export interface ReplyInput extends ResponseInput {
   readonly time: string
 }
 
-interface Stamped {
-  readonly id: ReplyId
-  readonly time: UtcTime
-}
-
-type Stamp = (stamped: Stamped) => Reply
+type Stamp = (written: Written) => Reply
 
 const authorOf = (input: AuthorInput): Result.Result<ReplyAuthor, ReplyValidationError> =>
   isNonEmptyText(input.name) ? Result.succeed({ kind: input.kind, name: input.name }) : Result.fail({ kind: "EmptyAuthor" })
 
 const contentOf = (author: ReplyAuthor, action: ResponseActionKind, text: string): Result.Result<Stamp, ReplyValidationError> => {
-  if (action === "complete" || action === "reopen") return Result.succeed((stamped) => ({ action, ...stamped, author, text }))
+  if (action === "complete" || action === "reopen") return Result.succeed((written) => ({ action, ...written, author, text }))
 
   if (action === "comment") {
     return isNonEmptyText(text)
-      ? Result.succeed((stamped) => ({ action, ...stamped, author, text }))
+      ? Result.succeed((written) => ({ action, ...written, author, text }))
       : Result.fail({ kind: "EmptyText", action })
   }
 
   if (author.kind === "agent") return Result.fail({ kind: "AgentCannotDismiss" })
 
   return isNonEmptyText(text)
-    ? Result.succeed((stamped) => ({ action, ...stamped, author, reason: text }))
+    ? Result.succeed((written) => ({ action, ...written, author, reason: text }))
     : Result.fail({ kind: "EmptyText", action })
 }
 
@@ -206,6 +222,106 @@ export const appendReply = (replies: ReadonlyArray<Reply>, reply: Reply): Result
     : Result.fail({ kind: "BeforeLastReply", time: reply.time, last: last.time })
 }
 
+interface ReplyVersion {
+  readonly time: UtcTime
+  readonly text: string
+}
+
+const editsOf = (reply: Reply): ReadonlyArray<ReplyEdit> => reply.edits ?? []
+
+const lastWritten = (reply: Reply): UtcTime => editsOf(reply).at(-1)?.time ?? reply.time
+
+export const previousVersions = (reply: Reply): ReadonlyArray<ReplyVersion> =>
+  editsOf(reply).map(({ from }, at, edits) => ({ time: edits[at - 1]?.time ?? reply.time, text: from }))
+
+const originalText = (reply: Reply): string => editsOf(reply)[0]?.from ?? replyText(reply)
+
+const editedVersions = (reply: Reply): ReadonlyArray<ReplyVersion> =>
+  editsOf(reply).map(({ time }, at, edits) => ({ time, text: edits[at + 1]?.from ?? replyText(reply) }))
+
+export interface EditInput {
+  readonly time: string
+  readonly from: string
+}
+
+const checkEdit = (reply: Reply, { time, from }: EditInput): Result.Result<ReplyEdit, EditProblem> => {
+  if (!isUtcTime(time)) return Result.fail({ kind: "InvalidTime", time })
+
+  if (requiresText(reply.action) && !isNonEmptyText(from)) return Result.fail({ kind: "EmptyText", action: reply.action })
+
+  const last = lastWritten(reply)
+
+  return Date.parse(time) < Date.parse(last) ? Result.fail({ kind: "BeforeLastEdit", time, last }) : Result.succeed({ time, from })
+}
+
+const appendEdit = (reply: Reply, edit: ReplyEdit): Reply => ({ ...reply, edits: [...editsOf(reply), edit] })
+
+interface InvalidEdit {
+  readonly at: number
+  readonly error: EditProblem
+}
+
+export const withEdits = (reply: Reply, inputs: ReadonlyArray<EditInput>): Result.Result<Reply, InvalidEdit> =>
+  inputs.reduce<Result.Result<Reply, InvalidEdit>>(
+    (checked, input, at) =>
+      Result.flatMap(checked, (edited) =>
+        Result.mapBoth(checkEdit(edited, input), {
+          onFailure: (error) => ({ at, error }),
+          onSuccess: (edit) => appendEdit(edited, edit)
+        })
+      ),
+    Result.succeed(reply)
+  )
+
+export const isWrittenBy = (reply: Reply, author: AuthorInput): boolean =>
+  reply.author.kind === author.kind && reply.author.name === author.name
+
+export interface ReplyEditInput {
+  readonly editor: AuthorInput
+  readonly time: string
+  readonly text: string
+}
+
+export const editReply = (reply: Reply, { editor, time, text }: ReplyEditInput): Result.Result<Reply, EditError> => {
+  const last = lastWritten(reply)
+
+  if (!isWrittenBy(reply, editor)) return Result.fail({ kind: "NotAuthor", author: reply.author.name })
+
+  if (text === replyText(reply)) return Result.succeed(reply)
+
+  if (!isUtcTime(time)) return Result.fail({ kind: "InvalidTime", time })
+
+  if (Date.parse(time) <= Date.parse(last)) return Result.fail({ kind: "BeforeLastEdit", time, last })
+
+  return Result.map(contentOf(reply.author, reply.action, text), (stamp) =>
+    stamp({ id: reply.id, time: reply.time, edits: [...editsOf(reply), { time, from: replyText(reply) }] })
+  )
+}
+
+const versionKey = ({ time, text }: ReplyVersion): string => JSON.stringify([time, text])
+
+const BY_TIME_AND_TEXT: Order.Order<ReplyVersion> = Order.combine(
+  Order.mapInput(Order.Number, (version: ReplyVersion) => Date.parse(version.time)),
+  Order.mapInput(Order.String, versionKey)
+)
+
+const originalKey = (reply: Reply): string =>
+  JSON.stringify([reply.id, reply.time, reply.author.kind, reply.author.name, reply.action, originalText(reply)])
+
+export const mergeEdits = (left: Reply, right: Reply): Reply | undefined => {
+  if (originalKey(left) !== originalKey(right)) return undefined
+
+  const versions = new Map([...editedVersions(left), ...editedVersions(right)].map((version) => [versionKey(version), version]))
+  const edited = [...versions.values()].toSorted(BY_TIME_AND_TEXT)
+  const newest = edited.at(-1)
+
+  if (newest === undefined) return left
+
+  const edits = edited.map(({ time }, at) => ({ time, from: edited[at - 1]?.text ?? originalText(left) }))
+
+  return { ...(newest.text === replyText(left) ? left : right), edits }
+}
+
 const reachable = (state: FindingState): string =>
   allowedActions(state)
     .flatMap((action) => {
@@ -235,6 +351,12 @@ export const responseErrorMessage = (error: ResponseError): string => {
   if (error.kind === "BeforeLastReply") {
     return `返信の時刻(${error.time})が、この指摘の最後の返信の時刻(${error.last})より前です。時計が合っているかを確かめてください`
   }
+
+  if (error.kind === "BeforeLastEdit") {
+    return `編集の時刻(${error.time})が、この返信を最後に書いた時刻(${error.last})より後ではありません。時計が合っているかを確かめてください`
+  }
+
+  if (error.kind === "NotAuthor") return `${error.author}が書いた返信は、ほかの人には編集できません`
 
   return transitionMessage(error)
 }

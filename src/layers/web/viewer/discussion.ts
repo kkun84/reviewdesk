@@ -1,5 +1,5 @@
 import type { Html } from "effect/ui/html"
-import { allowedActions, replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
+import { allowedActions, previousVersions, replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
 import { stateOf, type Finding } from "../../../core/review-run.ts"
 import { Time } from "./parts.ts"
 import { canRespondIn, type Draft } from "./response-draft.ts"
@@ -9,6 +9,18 @@ import { ViewerMessage } from "./viewer-model.ts"
 type H = Html.H<typeof ViewerMessage.Type>
 
 const asksReason = (state: FindingState): boolean => allowedActions(state).includes("dismiss")
+
+const EditHistory = (h: H, texts: Texts, reply: Reply) =>
+  h.details.class("edit-history").children(
+    h.summary.children(texts.editHistory),
+    h.ol.children(
+      previousVersions(reply)
+        .toReversed()
+        .map(({ time, text }, at) =>
+          h.li.key(`version-${at}`).children(h.p.class("reply-head").children(Time(h, time)), h.p.class("reply-text").children(text))
+        )
+    )
+  )
 
 const ReplyItem = (h: H, texts: Texts, reply: Reply, at: number) => {
   const state = replyState(reply)
@@ -25,9 +37,11 @@ const ReplyItem = (h: H, texts: Texts, reply: Reply, at: number) => {
           reply.author.kind === "agent" ? ` · ${texts.agent}` : "",
           " · ",
           Time(h, reply.time),
-          state === undefined ? "" : ` · ${texts.change[state]}`
+          state === undefined ? "" : ` · ${texts.change[state]}`,
+          reply.edits === undefined ? "" : ` · ${texts.edited}`
         ),
-      text === "" ? null : h.p.class("reply-text").children(text)
+      text === "" ? null : h.p.class("reply-text").children(text),
+      reply.edits === undefined ? null : EditHistory(h, texts, reply)
     )
 }
 
