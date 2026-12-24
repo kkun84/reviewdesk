@@ -16,6 +16,7 @@ export interface FindingComments {
   readonly targetOf: (argument: ThreadArgument) => Effect.Effect<FindingTarget, InvalidCommandArguments>
   readonly move: (argument: ThreadArgument, move: Move) => Effect.Effect<void, InvalidCommandArguments>
   readonly prepare: (uri: vscode.Uri) => Promise<void>
+  readonly recreate: (uri: vscode.Uri) => Effect.Effect<void>
   readonly reanchor: (changes: Changes) => ReturnType<Report>
 }
 
@@ -136,6 +137,7 @@ export const findingComments = (store: RunStore, { run, start }: Runner, report:
         (thread) => moveFrom(thread, move)
       ),
     prepare: (uri) => run(report(show(uri))),
+    recreate: (uri) => Effect.andThen(hide(uri), show(uri)),
     reanchor: (changes) => report(reanchor(changes))
   }
 }

@@ -6,7 +6,6 @@ import { baseName } from "../../../core/paths.ts"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import type { RunStore } from "../../../services/run-store.ts"
 import { fileUri } from "./document-uri.ts"
-import { snapshotFolder } from "./fold-lines.ts"
 import { lineStart, openWith, shownRun, type Opening, type SnapshotTarget } from "./open.ts"
 
 const showOptions = (line: number | undefined): vscode.TextDocumentShowOptions =>
@@ -46,13 +45,10 @@ const openingOf = (run: ReviewRun, target: SnapshotTarget): Opening | undefined 
   return target.artifact === undefined ? undefined : artifactOpening(run, target, target.artifact)
 }
 
-export const snapshotOpener = (store: RunStore) => {
-  const foldOpened = snapshotFolder(store)
-
-  return Effect.fn("openSnapshot")(function* (target: SnapshotTarget) {
+export const snapshotOpener = (store: RunStore, foldOpened: Effect.Effect<void>) =>
+  Effect.fn("openSnapshot")(function* (target: SnapshotTarget) {
     const run = yield* shownRun(store, target.source)
     yield* openWith(target.source, openingOf(run, target))
 
-    if (target.pair === undefined) yield* Effect.promise(foldOpened)
+    if (target.pair === undefined) yield* foldOpened
   })
-}
