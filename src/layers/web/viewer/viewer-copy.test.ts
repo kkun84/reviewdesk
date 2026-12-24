@@ -4,11 +4,10 @@ import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import { renderSarif } from "../../../core/review-run.ts"
 import { sampleSarif, toRun } from "../../test/runs.ts"
+import { headerStatus } from "./testing/locators.ts"
 import { CopyText, ExpireCopyNotice } from "./viewer-commands.ts"
 import { CopyTarget, ViewerMessage } from "./viewer-model.ts"
 import { pastedScene } from "./testing/scenes.ts"
-
-const headerStatus = Locator.inside(HtmlLocator.role("banner"), HtmlLocator.role("status"))
 
 describe("Viewerから結果を保存する", () => {
   it.effect("コピーできた時は知らせて少し後に消し、できなかった時はレビュー結果を選んでコピーできる欄を出す", () =>

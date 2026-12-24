@@ -465,6 +465,24 @@ const DIFF_FINDINGS = ruled(
 
 const diffArgs = (changesFile: string, ...more: ReadonlyArray<string>) => ["--diff", "d.patch", "--changes", changesFile, ...more]
 
+const saveRevisions = (changesFile: string): ExpectedStep => [
+  0,
+  "save",
+  "--start-time",
+  START,
+  ...diffArgs(changesFile, "--before-dir", "before", "--after-dir", "after"),
+  "--findings",
+  "f.json"
+]
+
+const PRIVATE_URIS = [
+  ["HTTPS://user:d@mmy@example.com/@scope/app.git?a:b@c", "file:///C:/Users/me/app/"],
+  ["ssh://git:dummy@example.com:22/a@b", "FILE://host/share/app"],
+  ["SSH://me@example.org:d:u@example.com/a", "file:///C:\\Users\\me\\app"],
+  ["svn+ssh://me:dummy@example.com/a", "c:\\Users\\me\\app"],
+  ["svn://me:dummy@example.com#a:b@c", "file:///日本/app"]
+] as const
+
 const DIFFS: ContractCase = {
   name: "差分の状態と変更",
   files: {
@@ -476,6 +494,12 @@ const DIFFS: ContractCase = {
     ),
     "folders.json": changes({ folder: "./before/", label: "変更前" }, { folder: "after" }),
     "mixed.json": changes(REVISION, { folder: "after", label: "作業ツリー" }),
+    ...Object.fromEntries(
+      PRIVATE_URIS.map(([before, after], index) => [
+        `private${index}.json`,
+        changes({ repositoryUri: before, revisionId: "1" }, { repositoryUri: after, revisionId: "2" })
+      ])
+    ),
     "svn.json": changes({ repositoryUri: "svn://日本/repo", revisionId: "10" }, { folder: "after" }, [MAIN_CHANGE])
   },
   steps: [
@@ -488,6 +512,7 @@ const DIFFS: ContractCase = {
       "--findings",
       "f.json"
     ],
+    ...PRIVATE_URIS.map((_, index) => saveRevisions(`private${index}.json`)),
     [0, "save", "--start-time", START, ...diffArgs("folders.json"), "--findings", "f.json"],
     [0, "save", "--start-time", START, ...diffArgs("mixed.json", "--before-dir", "before"), "--findings", "f.json"],
     [0, "save", "--start-time", START, ...diffArgs("mixed.json", "--before-dir", "before"), "--unfinished-criterion", "rc/naming.md"],

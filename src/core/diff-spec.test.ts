@@ -49,6 +49,19 @@ describe("parseDiffSpec", () => {
     )
   })
 
+  it("リポジトリのURIから、認証情報と手元のフォルダの場所を除いて読む", () => {
+    const before = { repositoryUri: "https://user:dummy@example.com/app.git", revisionId: "1" }
+    const after = { repositoryUri: "file:///home/me/app", revisionId: "2", branch: "topic", label: "topic" }
+
+    expect(parse(spec([], before, after))).toStrictEqual(
+      Result.succeed({
+        before: { revision: { repositoryUri: "https://example.com/app.git", revisionId: "1" } },
+        after: { label: "topic", revision: { repositoryUri: "file:///app", revisionId: "2", branch: "topic" } },
+        changes: []
+      })
+    )
+  })
+
   it("変更ごとの誤りを全部集めて返す", () => {
     const changes = [
       { status: "added", before: "a.c", after: "a.c" },

@@ -480,7 +480,16 @@ class Paths {
     static [regex]$SharedFolder = [regex]::new('\A//[^/]+/[^/]')
     static [regex]$AbsoluteUri = [regex]::new('\A[A-Za-z][A-Za-z0-9+.-]*:[!-~\u00A1-\uFFFF]+\z')
     static [regex]$HttpUri = [regex]::new('\A[Hh][Tt][Tt][Pp][Ss]?://(?![/?#])[!-~\u00A1-\uFFFF]+\z')
+    static [regex]$UserOutsideSsh = [regex]::new('\A((?!(?:[A-Za-z0-9+.-]*\+)?[Ss][Ss][Hh]:)[A-Za-z][A-Za-z0-9+.-]*://)[^/?#]*@')
+    static [regex]$Password = [regex]::new('\A([A-Za-z][A-Za-z0-9+.-]*://[^/?#:]*):[^/?#]*@')
+    static [regex]$ParentFolders = [regex]::new('\A(?:[Ff][Ii][Ll][Ee]:|(?=[A-Za-z]:[\\/]))(?:[^\\/]*[\\/])+(?=[^\\/])')
     static [regex]$BrokenPercent = [regex]::new('%(?![0-9A-Fa-f]{2})')
+
+    # 認証情報と、手元のフォルダの場所を除く。
+    static [string] ShareableUri([string]$uri) {
+        $anonymous = [Paths]::Password.Replace([Paths]::UserOutsideSsh.Replace($uri, '$1'), '$1@')
+        return [Paths]::ParentFolders.Replace($anonymous, 'file:///')
+    }
 
     static [bool] IsSafeRelative([string]$path) {
         if ($path.Contains('\') -or [Paths]::Scheme.IsMatch($path)) { return $false }
@@ -1359,6 +1368,7 @@ class DiffSpec {
             $reader.OnlyKeys($json, @('repositoryUri', 'revisionId', 'branch', 'label'), $path)
             $revision = [Revision]::Read($reader, $json, $path)
             if ($reader.Failed()) { return $null }
+            $revision.RepositoryUri = [Paths]::ShareableUri($revision.RepositoryUri)
             return [RevisionState]::new($name, $revision)
         }
         if ($json.Contains('revisionId') -or $json.Contains('repositoryUri') -or $json.Contains('branch')) {

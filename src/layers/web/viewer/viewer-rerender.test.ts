@@ -1,4 +1,4 @@
-import { describe, it } from "@effect/vitest"
+import { describe, expect, it } from "@effect/vitest"
 import { Effect, Layer } from "effect"
 import { TestClock } from "effect/testing"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
@@ -87,5 +87,29 @@ describe("Viewerの描き直し", () => {
       yield* play.expect(button("a.c 2 対応済み")).toExist()
       yield* play.expect(text("要対応の指摘1件")).toExist()
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
+  )
+})
+
+const notSaved = text("返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして保存してください。")
+
+describe("Viewerの、返信を保存していないことの知らせ", () => {
+  it.effect("スクリーンリーダーが読み上げられるように、返信する前からあるrole=statusの要素の中に出る", () =>
+    Effect.gen(function* () {
+      const play = yield* opened
+      const placed = HtmlLocator.role("status").all(play.root.container)
+      const inPlaced = () => placed.some((place) => notSaved.all(place).length === 1)
+
+      yield* play.expect(notSaved).toBeAbsent()
+      yield* play.type(nameBox, "suzuki")
+      yield* play.click(inFinding(0, close))
+      yield* play.expect(notSaved).toExist()
+      expect(inPlaced()).toBe(true)
+
+      yield* play.click(button("レビュー結果をコピー"))
+      yield* play.expect(notSaved).toBeAbsent()
+      yield* play.click(inFinding(1, close))
+      yield* play.expect(notSaved).toExist()
+      expect(inPlaced()).toBe(true)
+    }).pipe(Effect.scoped, Effect.provide(Layer.merge(TestHost.layer(), Layer.succeed(Clipboard, writable))))
   )
 })

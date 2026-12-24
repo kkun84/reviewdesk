@@ -98,6 +98,7 @@
 - VS Codeで指摘に返信するか状態を変えるか、返信を取り込むと、結果ファイルを開いているタブが閉じ、エクスプローラーから結果ファイルが一度消えるのを直す([#94](https://github.com/kkun84/swarm-review/pull/94))
 - 指摘の終わりの行(`endLine`)がとても大きい時に、書き出しスクリプトの`check`と`finish`が長く止まるか、誤りの場所を示さずに失敗するのを直す([#79](https://github.com/kkun84/swarm-review/pull/79))
 - HTMLのビューアの暗い配色で、選んだファイルの名前、エラーの文、指摘の状態が背景に近い色で読みにくいのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
+- HTMLのビューアのファイルの一覧で、マウスを重ねた行の✓が背景に近い色で見えにくいのを直す([#142](https://github.com/kkun84/reviewdesk/pull/142))
 - HTMLのビューアで、対象の名前が長いか幅が狭くて上の帯が2行になる時に、ファイルの一覧の上が帯の下に隠れるのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアで、ファイルを切り替えても、前のファイルをスクロールした位置のままになるのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアで、長い行を横にスクロールすると、指摘も一緒に画面の外へ出るのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
@@ -119,9 +120,14 @@
 - 書き出しスクリプトの引数に、Windowsの短い名前(`PROGRA~1`など)やシンボリックリンクを通る絶対パスでワークスペースの中を指すと、ワークスペースの外として拒まれることがあるのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - `files.watcherExclude`で履歴フォルダを監視から除外していると、「クリップボードから返信を取り込む」で取り込んだ返信が画面に出ないのを直す([#136](https://github.com/kkun84/reviewdesk/pull/136))
 - HTMLのビューアで、レビュー結果のコピーが終わる前に返信を足すか取り込むと、コピーに入っていない返信まで保存済みとして扱い、ページを離れる時に確認を出さないのを直す([#139](https://github.com/kkun84/reviewdesk/pull/139))
+- HTMLのビューアで、返信を保存していないことの知らせが、スクリーンリーダーで読み上げられないことがあるのを直す([#141](https://github.com/kkun84/reviewdesk/pull/141))
 - マルチルートのワークスペースで、1つのフォルダの履歴を読めないと、他のフォルダの履歴も「レビュー履歴」に出ないのを直す([#139](https://github.com/kkun84/reviewdesk/pull/139))
 - VS Codeの「修正案を適用」で、エディタが変更を受け付けなかった時に何も知らせないのを直す。「現在のファイルを開く」と「修正案を適用」で、ファイルを開けない時は、開けないファイルを通知に出す([#139](https://github.com/kkun84/reviewdesk/pull/139))
 - レビューの概要で、レビュー時点の中身が結果ファイルに無い観点の名前が、押しても何も開かないリンクになるのを直す([#139](https://github.com/kkun84/reviewdesk/pull/139))
 - **Breaking:** 差分のレビューで、比べた状態の名前に`{`か`}`がある時(`stash@{0}`など)、結果ファイルにSARIFの決まりどおり`{{`と`}}`で書くように直す。直す前に作った、名前に`{0}`のような文字がある結果ファイルは、理由を示して開かない([#143](https://github.com/kkun84/reviewdesk/pull/143))
+
+### Security
+
+- 差分のレビューの結果ファイルに、リポジトリのURLに入れた認証情報(ユーザー名、パスワード、トークン)と、手元のリポジトリのフォルダの場所が残るのを直す。SSHのURLのユーザー名は残す。これより前に保存した結果ファイルは変わらないので、人に渡す前に`repositoryUri`を確かめる([#145](https://github.com/kkun84/reviewdesk/pull/145))
 
 [Unreleased]: https://github.com/kkun84/reviewdesk/commits/main/

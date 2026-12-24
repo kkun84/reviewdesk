@@ -297,14 +297,22 @@ export const REQUIREMENTS = [
     id: "NFR-COMPAT-BROWSER",
     category: "non-functional",
     statement: "HTMLのビューアは、実際のブラウザで動く",
-    verifications: [{ kind: "unverified", reason: "実ブラウザで開くE2Eは無い。HtmlSceneのテストで、画面の部品と操作を確かめている" }]
+    verifications: [
+      { kind: "e2e", file: "e2e/viewer.spec.ts" },
+      { kind: "unverified", reason: "E2EはVS Codeに入っているChromiumだけで開く。他のブラウザで開くテストは無い" }
+    ]
   },
   {
     id: "NFR-A11Y-VIEWER",
     category: "non-functional",
     statement: "HTMLのビューアは、コントラスト比4.5以上、ARIAの属性、キーボード操作を満たす",
     verifications: [
-      { kind: "unverified", reason: "アクセシビリティの自動検査は無い。ARIAの属性の一部をHtmlSceneのテストで確かめているだけ" }
+      { kind: "e2e", file: "e2e/viewer.spec.ts" },
+      {
+        kind: "unverified",
+        reason:
+          "E2Eがコントラスト比を測るのは、ファイルの一覧の行だけである。ARIAの属性は一部をHtmlSceneのテストで確かめている。キーボード操作のテストは無い"
+      }
     ]
   },
   {
