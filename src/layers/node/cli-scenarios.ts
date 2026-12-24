@@ -2,7 +2,6 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { Result } from "effect"
-import { vi } from "vitest"
 import { createReply } from "../../core/finding-response.ts"
 import { renderSarif, reviewRun, type Finding, type ReviewRun } from "../../core/review-run.ts"
 import { CLI_USE_CASES, main } from "./cli.ts"
@@ -40,9 +39,7 @@ export const inWorkspace = async <A>(use: (workspace: Workspace) => Promise<A>):
   }
 }
 
-export const HISTORY = ".review-history/20261213-073503-e688.reviewdesk.sarif"
-
-export const SERVER = "https://rb.example.com"
+const HISTORY = ".review-history/20261213-073503-e688.reviewdesk.sarif"
 
 const GUID = "00000000-0000-4000-8000-000000000000"
 
@@ -50,7 +47,7 @@ const WARNING: Finding = {
   guid: GUID,
   ruleId: "rc/naming.md",
   level: "warning",
-  message: "a & <b>",
+  message: "名前から用途が分からない。",
   artifactIndex: 0,
   region: { startLine: 1 },
   replies: []
@@ -77,56 +74,7 @@ const diffRun: ReviewRun = Result.getOrThrow(
   })
 )
 
-export const REVIEW_BOARD_RESULT = renderSarif(diffRun)
-
-const REPLIES = new Map<string, readonly [number, unknown]>([
-  [
-    `GET ${SERVER}/api/review-requests/5/diffs/?start=0&max-results=1`,
-    [200, { diffs: [{ revision: 1, basedir: "/trunk" }], total_results: 1 }]
-  ],
-  [
-    `GET ${SERVER}/api/review-requests/5/diffs/1/files/?start=0&max-results=200`,
-    [200, { files: [{ id: 7, dest_file: "trunk/src/a.c" }], total_results: 1 }]
-  ],
-  [
-    `GET ${SERVER}/api/review-requests/5/diffs/1/files/7/`,
-    [200, { diff_data: { chunks: [{ lines: [[1, "", "", [], 1, "int a;", [], false]] }] } }]
-  ],
-  [`POST ${SERVER}/api/review-requests/5/reviews/`, [201, { review: { id: 31 } }]],
-  [`POST ${SERVER}/api/review-requests/5/reviews/31/diff-comments/`, [201, { diff_comment: { id: 1 } }]],
-  [`PUT ${SERVER}/api/review-requests/5/reviews/31/`, [200, { review: { id: 31 } }]]
-])
-
-const NOT_FOUND = [404, { stat: "fail", err: { code: 100, msg: "Object does not exist" } }] as const
-
-interface Received {
-  readonly line: string
-  readonly authorization: string | null
-  readonly body: string
-}
-
-export const fakeReviewBoard = (replies: ReadonlyMap<string, readonly [number, unknown]> = REPLIES) => {
-  const received: Array<Received> = []
-
-  const fetch = async (input: string | URL | Request, init?: RequestInit): Promise<Response> => {
-    const request = new Request(input, init)
-    const line = `${request.method} ${request.url}`
-    received.push({ line, authorization: request.headers.get("authorization"), body: await request.text() })
-    const [status, json] = replies.get(line) ?? NOT_FOUND
-
-    return Response.json(json, { status })
-  }
-
-  vi.stubGlobal("fetch", fetch)
-  vi.stubEnv("REVIEWBOARD_API_TOKEN", "secret")
-
-  return received
-}
-
-export const releaseFakes = (): void => {
-  vi.unstubAllEnvs()
-  vi.unstubAllGlobals()
-}
+const DIFF_RESULT = renderSarif(diffRun)
 
 const dismissed = Result.getOrThrow(
   createReply({
@@ -153,7 +101,7 @@ export interface Scenario {
 const NO_FILE = "missing.sarif"
 
 const agentReply = async (workspace: Workspace, state: string, message: string): Promise<CliRun> => {
-  await workspace.write({ [HISTORY]: REVIEW_BOARD_RESULT })
+  await workspace.write({ [HISTORY]: DIFF_RESULT })
 
   return workspace.cli("reply", "--result", HISTORY, "--finding", GUID, "--author", "Copilot", "--state", state, "--message", message)
 }
@@ -230,33 +178,5 @@ export const SCENARIOS: ReadonlyArray<Scenario> = [
     exitCode: 1,
     run: (workspace) => agentReply(workspace, "not_planned", "不要")
   },
-  { command: "reply", label: "引数が無い", exitCode: 2, run: (workspace) => workspace.cli("reply") },
-  {
-    command: "review-board",
-    label: "指摘をレビュー依頼に投稿する",
-    exitCode: 0,
-    run: async (workspace) => {
-      fakeReviewBoard()
-      await workspace.write({ [HISTORY]: REVIEW_BOARD_RESULT })
-
-      return workspace.cli("review-board", "--server", SERVER, "--review-request", "5", "--result", HISTORY)
-    }
-  },
-  {
-    command: "review-board",
-    label: "レビュー依頼に差分が無い",
-    exitCode: 1,
-    run: async (workspace) => {
-      fakeReviewBoard(new Map())
-      await workspace.write({ [HISTORY]: REVIEW_BOARD_RESULT })
-
-      return workspace.cli("review-board", "--server", SERVER, "--review-request", "5", "--result", HISTORY)
-    }
-  },
-  {
-    command: "review-board",
-    label: "--serverが無い",
-    exitCode: 2,
-    run: (workspace) => workspace.cli("review-board", "--result", HISTORY)
-  }
+  { command: "reply", label: "引数が無い", exitCode: 2, run: (workspace) => workspace.cli("reply") }
 ]

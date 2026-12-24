@@ -13,9 +13,7 @@ const SINGLE_OPTIONS = [
   "finding",
   "author",
   "state",
-  "message",
-  "server",
-  "review-request"
+  "message"
 ] as const
 
 type MultipleOption = (typeof MULTIPLE_OPTIONS)[number]

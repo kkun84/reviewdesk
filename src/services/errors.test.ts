@@ -1,6 +1,5 @@
 import { describe, expect, it } from "vitest"
 import {
-  DraftReviewExists,
   FileAccessFailed,
   FixOutdated,
   ImportRejected,
@@ -8,13 +7,10 @@ import {
   InvalidFindings,
   InvalidResultFile,
   InvalidTarget,
-  MissingApiToken,
   MissingReplyText,
   NotARun,
   NotInWorkspace,
-  NotPostable,
   NoWorkspaceFolder,
-  ReviewBoardRequestFailed,
   UnexpectedFailure
 } from "./errors.ts"
 
@@ -28,14 +24,6 @@ describe("エラーの型", () => {
     ["NotARun", new NotARun({ file: "r.sarif" }), { file: "r.sarif" }],
     ["UnexpectedFailure", new UnexpectedFailure({ command: "c" }), { command: "c" }],
     ["InvalidResultFile", new InvalidResultFile({ file: "r.sarif", detail: "d" }), { file: "r.sarif", detail: "d" }],
-    [
-      "ReviewBoardRequestFailed",
-      new ReviewBoardRequestFailed({ request: "GET /api/", detail: "d" }),
-      { request: "GET /api/", detail: "d" }
-    ],
-    ["DraftReviewExists", new DraftReviewExists({ reviewRequest: 1 }), { reviewRequest: 1 }],
-    ["NotPostable", new NotPostable({ errors: ["e"] }), { errors: ["e"] }],
-    ["MissingApiToken", new MissingApiToken({ variable: "V" }), { variable: "V" }],
     ["ImportRejected", new ImportRejected({ file: "r.sarif", detail: "d" }), { file: "r.sarif", detail: "d" }],
     ["MissingReplyText", new MissingReplyText({ notPlanned: true }), { notPlanned: true }],
     ["FixOutdated", new FixOutdated({ file: "a.c" }), { file: "a.c" }],

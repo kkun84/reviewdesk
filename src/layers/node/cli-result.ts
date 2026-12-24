@@ -1,5 +1,5 @@
 import { Cause, Effect, Exit, Match, Option, type Layer } from "effect"
-import type { MissingApiToken, RecordError, ReplyError, ReviewBoardError } from "../../services/errors.ts"
+import type { RecordError, ReplyError } from "../../services/errors.ts"
 
 const USAGE = `使い方:
   reviewdesk validate [--target <パス>...] [--diff <差分> --changes <変更一覧> [--before-dir <フォルダ>] [--after-dir <フォルダ>]] [--findings <指摘JSON>...] [--unfinished-criterion <観点ファイル>...]
@@ -10,7 +10,7 @@ const USAGE = `使い方:
 const EXIT_FAILED = 1
 const EXIT_USAGE = 2
 
-type CommandFailure = RecordError | ReviewBoardError | ReplyError | MissingApiToken
+type CommandFailure = RecordError | ReplyError
 
 const explain = Match.type<CommandFailure>().pipe(
   Match.tagsExhaustive({
@@ -21,12 +21,7 @@ const explain = Match.type<CommandFailure>().pipe(
     InvalidResultFile: (error) => `${error.file}を結果ファイルとして読み込めません: ${error.detail}`,
     ReplyRejected: (error) => `${error.file}に返信を書き込めません: ${error.detail}`,
     MissingReplyText: (error) =>
-      error.notPlanned ? "--messageに予定なしとしてクローズする理由を書いてください" : "--messageに返信の文を書いてください",
-    ReviewBoardRequestFailed: (error) => `Review Boardへの${error.request}が失敗しました: ${error.detail}`,
-    DraftReviewExists: (error) =>
-      `レビュー依頼${error.reviewRequest}に、APIトークンのユーザーによる下書きレビューがあるため、投稿しませんでした。下書きを公開するか破棄してから、もう一度実行してください`,
-    NotPostable: (error) => ["Review Boardに投稿できないため、処理を中断しました:", ...error.errors].join("\n"),
-    MissingApiToken: (error) => `環境変数${error.variable}に、Review BoardのAPIトークンを設定してください`
+      error.notPlanned ? "--messageに予定なしとしてクローズする理由を書いてください" : "--messageに返信の文を書いてください"
   })
 )
 

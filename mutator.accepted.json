@@ -11,14 +11,6 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/record-run.ts:34:35 \"checkedFindings\" -> \"\""
   },
-  "128w1d8vzt8": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/review-board.ts:101:32 \"planComments\" -> \"\""
-  },
-  "12nhvf0byhw": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/review-board.ts:86:33 \"ensureNoDraft\" -> \"\""
-  },
   "12xktvbx89x": {
     "reason": "囲みの行でない時の既定値は、添字1と2だけを読むので、先頭の要素が増えても結果は変わらない",
     "where": "src/core/front-matter.ts:83:49 [] -> [\"Stryker was here!\"]"
@@ -91,10 +83,6 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/result-file.ts:86:26 \"readCurrent\" -> \"\""
   },
-  "1bcyaa5bjhd": {
-    "reason": "readFailureは読めなかった理由を捨て、読めたmsgの文だけを返すので、読む項目の名前は呼び出す側から見えない",
-    "where": "src/core/review-board.ts:114:60 \"応答\" -> \"\""
-  },
   "1cq86xu48r2": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/result-file.ts:34:39 \"listFindings\" -> \"\""
@@ -138,10 +126,6 @@
   "1hvyecs9trn": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/result-file.ts:178:29 \"mergeInto\" -> \"\""
-  },
-  "1hxy23c9dn4": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/review-board.ts:156:44 \"postToReviewBoard\" -> \"\""
   },
   "1jsji5yx9kc": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
@@ -251,10 +235,6 @@
     "reason": "読み込みとfinishで指摘のartifactIndexがスナップショットのある成果物を指すことを確かめているので、成果物が無い場合の分岐には来ない",
     "where": "src/core/review-run.ts:304:36 artifact === undefined -> false"
   },
-  "1xr6cd5wkr0": {
-    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
-    "where": "src/core/review-board.ts:193:83 /\\r?\\n/u -> /\\r?\\n/"
-  },
   "1yp3f25w9ch": {
     "reason": "読めない値は引用符の中をそのまま使うだけで、誤りの場所の文字列は使われない",
     "where": "src/core/front-matter.ts:39:73 \"scalar\" -> \"\""
@@ -299,14 +279,6 @@
     "reason": "既定値の要素はオブジェクトでないので次のflatMapで捨てられ、空の配列と同じ結果になる",
     "where": "src/core/replies.ts:53:66 [] -> [\"Stryker was here!\"]"
   },
-  "24qbw3gz3kk": {
-    "reason": "Review BoardのWeb APIは成功を200、201、204で返し、fetchはリダイレクトを辿るので、1xxと300の応答は届かず、成功の範囲の端を変えても結果は変わらない",
-    "where": "src/services/review-board.ts:37:43 status >= 200 -> true"
-  },
-  "24rid4fej81": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/review-board.ts:50:29 \"fetchJson\" -> \"\""
-  },
   "25k5q2vcdr6": {
     "reason": "ASCIIの文字と、/以外の文字の1回以上の並びだけを見る正規表現なので、サロゲートペアを1文字で数えても2文字で数えても一致する範囲は変わらない",
     "where": "src/core/paths.ts:29:45 /\\/{2,}/gu -> /\\/{2,}/g"
@@ -342,10 +314,6 @@
   "29yymqlkapf": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/fix.ts:41:56 /[\\r\\n]/u -> /[\\r\\n]/"
-  },
-  "2amdirjbzzt": {
-    "reason": "Review BoardのWeb APIは成功を200、201、204で返し、fetchはリダイレクトを辿るので、1xxと300の応答は届かず、成功の範囲の端を変えても結果は変わらない",
-    "where": "src/services/review-board.ts:37:60 status < 300 -> status <= 300"
   },
   "2c202ib1r4u": {
     "reason": "添字が長さと等しい時は空の文字列として読み、ファイルの見出しにもハンクの見出しにも当たらずに抜けるので、結果は変わらない",
@@ -439,10 +407,6 @@
     "reason": "戻す物の無い文字列を早く返すだけの条件で、条件を通らなくても同じ文字列になる",
     "where": "src/core/parse-run.ts:131:9 !text.includes(\"{\") && !text.includes(\"}\") -> false"
   },
-  "brpjaclgh3": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/review-board.ts:77:28 \"allFiles\" -> \"\""
-  },
   "c6tzcyp0re": {
     "reason": "Effect.fnのspan名で、動作には効かない",
     "where": "src/services/result-file.ts:33:41 \"readResultText\" -> \"\""
@@ -450,10 +414,6 @@
   "ce0doe7jms": {
     "reason": "変更の一覧は空なので、変更の一覧のファイル名は使われない",
     "where": "src/core/assemble.ts:54:114 \"\" -> \"Stryker was here!\""
-  },
-  "cit9itp3i4": {
-    "reason": "readFailureは読めなかった理由を捨て、読めたmsgの文だけを返すので、読む項目の名前は呼び出す側から見えない",
-    "where": "src/core/review-board.ts:114:75 \"err\" -> \"\""
   },
   "cp6k4f2cyb": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
@@ -470,14 +430,6 @@
   "e46gawc6z6": {
     "reason": "書き換える前にparseRunLogで読めることを確かめているので、runsとresultsは必ず配列で、resultsの要素は必ずオブジェクトである",
     "where": "src/core/replies.ts:200:59 [] -> [\"Stryker was here!\"]"
-  },
-  "elq3mw4zh3": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/review-board.ts:44:28 \"expectOk\" -> \"\""
-  },
-  "fkq0m8hz7s": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/review-board.ts:137:33 \"publishReview\" -> \"\""
   },
   "h0mub1z8gt": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
@@ -519,10 +471,6 @@
     "reason": "比べる2つの文字列は、どちらも同じ1種類の文字の繰り返しなので、先頭と末尾のどちらで比べても結果は変わらない",
     "where": "src/core/front-matter.ts:90:23 startsWith -> endsWith"
   },
-  "n5k1ebuerk": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/review-board.ts:62:30 \"latestDiff\" -> \"\""
-  },
   "ol6mvjjaxx": {
     "reason": "書き換える前にparseRunLogで読めることを確かめているので、ここの読み取りは失敗せず、誤りの場所の文字列は出てこない",
     "where": "src/core/replies.ts:70:50 `${RUN}.results` -> ``"
@@ -531,17 +479,9 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/run-subject.ts:119:41 \"resolveSubject\" -> \"\""
   },
-  "pcrw4jz76s": {
-    "reason": "readFailureは読めなかった理由を捨て、読めたmsgの文だけを返すので、読む項目の名前は呼び出す側から見えない",
-    "where": "src/core/review-board.ts:116:44 \"err.msg\" -> \"\""
-  },
   "pxslfxx06x": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/run-snapshots.ts:30:40 \"takeSnapshots\" -> \"\""
-  },
-  "qc0z7wud6k": {
-    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
-    "where": "src/core/review-board.ts:120:63 /^\\/+|\\/+$/gu -> /^\\/+|\\/+$/g"
   },
   "v8cdz9qdik": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",

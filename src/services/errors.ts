@@ -43,26 +43,6 @@ export class InvalidResultFile extends Schema.TaggedError<InvalidResultFile, { r
   detail: Schema.String
 }) {}
 
-export class ReviewBoardRequestFailed extends Schema.TaggedError<ReviewBoardRequestFailed, { readonly brand: unique symbol }>()(
-  "ReviewBoardRequestFailed",
-  {
-    request: Schema.String,
-    detail: Schema.String
-  }
-) {}
-
-export class DraftReviewExists extends Schema.TaggedError<DraftReviewExists, { readonly brand: unique symbol }>()("DraftReviewExists", {
-  reviewRequest: Schema.Finite
-}) {}
-
-export class NotPostable extends Schema.TaggedError<NotPostable, { readonly brand: unique symbol }>()("NotPostable", {
-  errors: Schema.Array(Schema.String)
-}) {}
-
-export class MissingApiToken extends Schema.TaggedError<MissingApiToken, { readonly brand: unique symbol }>()("MissingApiToken", {
-  variable: Schema.String
-}) {}
-
 export class ReplyRejected extends Schema.TaggedError<ReplyRejected, { readonly brand: unique symbol }>()("ReplyRejected", {
   file: Schema.String,
   detail: Schema.String
@@ -95,8 +75,6 @@ export type CommandError =
   | ImportRejected
   | MissingReplyText
   | FixOutdated
-
-export type ReviewBoardError = ResultFileError | ReviewBoardRequestFailed | DraftReviewExists | NotPostable
 
 export type ResultFileError = NoWorkspaceFolder | FileAccessFailed | InvalidResultFile
 

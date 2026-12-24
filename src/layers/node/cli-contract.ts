@@ -56,30 +56,20 @@ const Reply = Schema.Struct({
   reply: ReplyOutput
 })
 
-const ReviewBoard = Schema.Struct({
-  ok: Schema.Literal(true),
-  reviewRequest: Schema.Finite,
-  diffRevision: Schema.Finite,
-  comments: Schema.Finite,
-  url: Schema.String
-})
-
 export const FailureOutput = Schema.Struct({ ok: Schema.Literal(false), error: Schema.String })
 
 export const SUCCESS_OUTPUTS = {
   validate: Validate,
   save: Save,
   findings: Findings,
-  reply: Reply,
-  "review-board": ReviewBoard
+  reply: Reply
 } as const satisfies Readonly<Record<CliCommand, Schema.Top>>
 
 export const SUCCESS_KEYS = {
   validate: Object.keys(Validate.fields),
   save: Object.keys(Save.fields),
   findings: Object.keys(Findings.fields),
-  reply: Object.keys(Reply.fields),
-  "review-board": Object.keys(ReviewBoard.fields)
+  reply: Object.keys(Reply.fields)
 } as const satisfies Readonly<Record<CliCommand, ReadonlyArray<string>>>
 
 export const NESTED_KEYS = {

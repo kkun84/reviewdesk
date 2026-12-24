@@ -12,7 +12,6 @@ Reviewdeskの構成と、その構成にした理由を書く。
 - 結果は、実行1回を1つの結果ファイルにして、ワークスペースの履歴フォルダに保存する。形式は[review-run-format.md](review-run-format.md)にある
 - 拡張機能は、スキルの配布と、結果のビューアを受け持つ。ビューアはレビュー時点のスナップショットを表示するので、元のファイルを編集しても指摘の位置がずれない
 - GitHubのプルリクエストでは、リポジトリの`action.yml`がCopilot CLIでスキルを動かし、指摘をreviewdogでレビューコメントとして投稿する
-- Review Boardを使っている環境では、スキルの書き出しスクリプトの`review-board`が、差分のレビューの指摘をレビュー依頼にレビューコメントとして投稿する
 - テストからモックライブラリを無くす。VS Codeとの境界はEffectの層で差し替える
 - 規約は、文書に書く前に、型、lint、fallowの境界検査、テストで機械的に守らせる。文書に書いた規約は守られないものとして扱う
 
@@ -96,7 +95,6 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 | 指摘の検証とまとめ | `core/findings.ts`、`core/diff-spec.ts`、`core/patch.ts`、`core/front-matter.ts`、`core/assemble.ts` | サブエージェントの指摘、変更の一覧、差分、観点ファイルを読み、1つの`ReviewRun`にまとめる                                                                                      |
 | 検証と保存         | `services/prepare-run.ts`、`services/record-run.ts`                                                  | スキルの書き出しスクリプトの`validate`と`save`                                                                                                                                |
 | 履歴を読む         | `services/history.ts`                                                                                | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる                                                                                                            |
-| Review Board       | `core/review-board.ts`、`services/review-board.ts`                                                   | スキルの書き出しスクリプトの`review-board`。指摘をレビュー依頼に投稿                                                                                                          |
 | 対応の決まり       | `core/finding-response.ts`                                                                           | 返信の型と作り方、指摘の状態と、書く人ごとの許可の表。全ての画面とツールが使う                                                                                                |
 | ユースケース       | `core/use-cases.ts`                                                                                  | アクター、画面とツール、ユースケースの一覧                                                                                                                                    |
 | 対応の記録         | `core/replies.ts`、`core/finding-table.ts`、`core/anchor.ts`、`services/result-file.ts`              | スクリプトの`findings`と`reply`、拡張機能の返信と取り込み、HTMLのビューアの返信と表のコピー、対応スキル。返信と状態を足し、指摘の一覧を表にし、今のファイルとの対応を判定する |
@@ -145,7 +143,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 3つの実行環境について。
 
 - 書き出しスクリプトは、Node.js、Python、PowerShellの3つで動く。Node.jsの無い環境でも、LinuxとmacOSならPython 3.8以降が、WindowsならWindows PowerShell 5.1があれば動かせる。どれも、標準で入っているものだけを使う
-- 基準はNode.jsの実装(`reviewdesk.mjs`)で、拡張機能と同じ`core`と`services`を使う。`scripts/runtimes`の`reviewdesk.py`と`reviewdesk.ps1`は、`validate`、`save`、`findings`、`reply`を同じ出力になるよう移したものである。スキルからは使わない`review-board`は、Node.jsの実装だけが持つ
+- 基準はNode.jsの実装(`reviewdesk.mjs`)で、拡張機能と同じ`core`と`services`を使う。`scripts/runtimes`の`reviewdesk.py`と`reviewdesk.ps1`は、`validate`、`save`、`findings`、`reply`を同じ出力になるよう移したものである
 - 入口は`reviewdesk.sh`と`reviewdesk.ps1`である。隣に`reviewdesk.mjs`があり、Node.js 20以降が動けばそれに引数を渡し、無ければ`reviewdesk.sh`は`reviewdesk.py`を、`reviewdesk.ps1`は自分の中の実装を動かす
 - `core`か`services`の振る舞いを変えたら、PythonとPowerShellの実装も同じ変更で直す。`scripts/runtimes-contract.test.ts`が、同じ入力を全ての実行環境に渡し、出力、終了コード、残したファイルがNode.jsと同じかを確かめる
 - 引数は全て名前付きにし、位置引数を受け付けない。対象、差分、指摘ファイルとパスの引数が多く、並びで意味が変わると、エージェントが取り違えても気付けないためである
@@ -162,21 +160,6 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 - Copilot CLIは既定で`GITHUB_TOKEN`に`copilot-requests: write`を付けて使う。シークレットが不要で、利用分は個人のリポジトリならその人のプランに、Organizationならポリシーを有効にしたOrganizationに請求される。請求先を変える時は、権限「Copilot Requests」を付けたトークンを`copilot-token`に渡す
 - Copilot CLIとreviewdogのバージョンは入力の既定で固定する。npmの依存と同じく、公開から7日以上経ったバージョンにする。グローバルに入れる`@github/copilot`はDependabotの更新の対象にならないので、手で上げる
 - 結果ファイルと、Copilot CLIのセッションの記録(`--share`)を成果物に残す。レビューが失敗した時も、セッションの記録で何が起きたかを確かめられる
-
-### Review Boardへの投稿
-
-- SVNで開発する人も、GitHubのプルリクエストと同じ形で指摘を受け取れるようにする。Review BoardはSVNを扱え、MITライセンスで商用でも無料である。サーバーは利用者側の環境にあるものを使い、このリポジトリでは用意しない。reviewdogはReview Boardに投稿できないので、書き出しスクリプトの`review-board`で、Review BoardのWeb APIを直に呼ぶ
-- GitHubと同じく、変更された行の指摘だけをその行に付ける。差分のレビューの指摘は、`save`の検査で変更された行にだけ付いているので、そのまま付ける
-- `review-board`は、どのスキルの手順にも載せない。使う人が自分で実行する
-- 投稿先は、レビュー依頼の最新の差分のリビジョンである。結果ファイルのパスは、ファイルの差分の`dest_file`から、差分の`basedir`(SVNならリポジトリの中の`/trunk`のような場所、Gitなら空)を除いたものと突き合わせる
-- 差分のコメントの`first_line`は、ファイルの行番号ではなく、Review Boardの差分ビューアの行の番号である。RBToolsの`rbt add-diff-comment`も、この番号を受け取ってそのまま送る。そこで、ファイルの差分を`application/vnd.reviewboard.org.diff.data+json`で読み、変更後のファイルの行番号から差分ビューアの行の番号に直す。範囲の指摘は、最初の行から最後の行までの差分ビューアの行の数を`num_lines`にする。間に削除された行があれば、その行も数に入る
-- 差分ビューアの行の内容(HTMLの文字参照を戻したもの)を、結果ファイルのスナップショットの行と比べ、1行でも違えば投稿しない。レビューしたのと違う差分でレビュー依頼を作った時に、指摘が別の行に付かないようにするためである
-- 投稿するのは結果ファイルの指摘の全てで、返信と状態は見ない
-- 全ての指摘を差分ビューアの行に直せた時だけ投稿する。一部だけ投稿すると、直してもう一度実行した時に、同じ指摘が二重に付くためである
-- Review Boardの下書きレビューは、ユーザーごとにレビュー依頼に1つで、`POST reviews/`は既にある下書きを使う。人が書きかけの下書きに指摘を混ぜないよう、APIトークンのユーザーの下書きがあれば投稿しない。コメントを付ける途中で失敗したら、作った下書きを消す
-- コメントは書式の無い文(`text_type`が`plain`)で、指摘の文の後に観点の題を付ける。`error`と`warning`は課題(issue)を開き、`note`は開かない
-- 認証は、ユーザーのAPIトークンを`Authorization: token`で送る。トークンは環境変数`REVIEWBOARD_API_TOKEN`から、Effectの`Config`で読む。Review Board 8のService Accountsは、Review Boardの拡張機能が持つアカウントの仕組みなので使わない
-- 拡張機能は外と通信しない。通信するのはスクリプトの`review-board`だけで、HTTPは`layers/node/review-board.ts`にまとめる。`services/review-board.ts`は`ReviewBoardApi`のポートを通して呼び、テストではインメモリの実装に差し替える
 
 ### ビューア
 
@@ -309,7 +292,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 
 3つの実行環境の実装は、`scripts/runtimes-contract.test.ts`で突き合わせる。`scripts/runtimes-contract`に入力と終了コードの場合を並べ、同じ場合をNode.js、Python、PowerShellで動かして、出力、終了コード、残したファイルが同じことと、書いた結果ファイルを全て`parseSarif`が読めることを確かめる。正しい結果ファイルの値を1つずつ変えたものを受け入れるかと、拒む理由も、同じかを確かめる。同じ誤りが全ての実装にあると突き合わせでは見つからないので、必須の項目が欠けた結果ファイルを拒むことと、返信が他の項目を変えないことは、実装ごとに決めた結果と比べる。1つの場合ごとにPowerShellを起動すると遅いので、1つのプロセスの中で全部の場合を続けて動かす。`scripts/runtimes-launch.test.ts`は、利用者と同じ起動のしかたで、日本語や記号の引数が届くことと、Node.jsの有無による切り替えを確かめる。PythonはLinuxとWindowsの両方で、Windows PowerShell 5.1はWindowsで、PowerShell 7以降は`pwsh`がある環境で動かす。
 
-`services/record-run.test.ts`は、`save`が失敗したら履歴フォルダに結果ファイルも一時ファイルも残さず、成功したら結果ファイルをちょうど1件作り、他の場所には何も書かないことと、ワークスペースの外を指すパスを拒むことを確かめる。`services/review-board-contract.test.ts`は、Review Boardへの投稿が全件かどれも付けないかのどちらかで、作った下書きレビューを残さないことを確かめる。
+`services/record-run.test.ts`は、`save`が失敗したら履歴フォルダに結果ファイルも一時ファイルも残さず、成功したら結果ファイルをちょうど1件作り、他の場所には何も書かないことと、ワークスペースの外を指すパスを拒むことを確かめる。
 
 `layers/node/file-store-concurrency.test.ts`と`services/result-file-concurrency.test.ts`は、実際のファイルシステムで結果ファイルの置き換えと読み込みを並行して動かし、結果ファイルの置き換えが常に1回分の完全な内容になることを確かめる。書き出しスクリプトの`FileStore`の`replace`は、置き換えごとに別の名前の一時ファイルへ書いてから名前を変え、同じ結果ファイルへの置き換えは順に行う。書き込みか名前の変更が失敗したら、前の結果ファイルを残して一時ファイルを消す(`layers/node/replace-file.test.ts`)。一時ファイルの名前が固定で置き換えが重なると、名前の変更が衝突して失敗するためである(WindowsではEPERMになる)。
 
