@@ -1,10 +1,11 @@
-import { spawnSync } from "node:child_process"
-import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { execFileSync, spawnSync } from "node:child_process"
+import { mkdirSync, mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
 import { tmpdir } from "node:os"
 import { delimiter, join, resolve } from "node:path"
 import { Schema } from "effect"
 import { afterAll, describe, expect, it } from "vitest"
 import { parse } from "yaml"
+import { prereleaseVersion } from "./release/version.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
 
@@ -119,103 +120,175 @@ describe("CIのステップ", () => {
     expect(commands).toStrictEqual(["nix develop --command bash scripts/mutator-ci.sh"])
   })
 
-  it("書き込みの権限を持つのは、prereleaseのcontentsだけ", () => {
-    expect(writePermissions(workflow)).toStrictEqual(["prerelease: contents"])
+  it("書き込みの権限を持つのは、tagとprereleaseのcontentsだけ", () => {
+    expect(writePermissions(workflow)).toStrictEqual(["tag: contents", "prerelease: contents"])
   })
 })
 
 const FAKE_GH = `#!/bin/sh
 case "$1 $2" in
-  "release view") [ "$RELEASED" = yes ] ;;
-  "release create")
+  "release view") [ "$RELEASE_EXISTS" = yes ] ;;
+  "release list") printf '%s\\n' $RELEASED ;;
+  "release create") echo "$*" ;;
+  "api repos/{owner}/{repo}/contents/package.json?ref=$GITHUB_SHA") echo 0.1.0 ;;
+  "api repos/{owner}/{repo}/contents/.github") echo "$MAIN_WORKFLOWS" ;;
+  "api repos/{owner}/{repo}/git/ref/tags/"*) echo "$TAGGED" ;;
+  "api repos/{owner}/{repo}/git/refs")
     if [ -n "$REFUSAL" ]; then
       echo "$REFUSAL" >&2
       exit 1
     fi
     echo "$*"
     ;;
-  *"?ref=$GITHUB_SHA") echo "$COMMIT_WORKFLOWS" ;;
-  *) echo "$MAIN_WORKFLOWS" ;;
+  *) exit 64 ;;
 esac
 `
 
-const FORBIDDEN = "HTTP 403: Resource not accessible by integration (https://api.github.com/repos/o/r/releases)"
+const FAKE_NODE = `#!/bin/sh
+case "$1" in
+  scripts/release-version.ts) printf 0.1.3 ;;
+  scripts/release-notes.ts) echo "$*" ;;
+  *) exit 64 ;;
+esac
+`
 
-const SERVER_ERROR = "HTTP 500: Internal Server Error (https://api.github.com/repos/o/r/releases)"
+const FORBIDDEN = "gh: Resource not accessible by integration (HTTP 403)"
 
-interface GitHubState {
-  readonly RELEASED?: string
-  readonly REFUSAL?: string
-  readonly COMMIT_WORKFLOWS?: string
+const ALREADY_EXISTS = "gh: Reference already exists (HTTP 422)"
+
+interface StepEnv {
   readonly MAIN_WORKFLOWS?: string
   readonly PREVIOUS?: string
+  readonly REFUSAL?: string
+  readonly RELEASED?: string
+  readonly RELEASE_EXISTS?: string
+  readonly TAGGED?: string
 }
 
-describe.runIf(process.platform !== "win32")("プレリリースを出すステップ", () => {
-  const folder = mkdtempSync(join(tmpdir(), "reviewdesk-prerelease-"))
-  const [script = ""] = jobRuns(readWorkflow("ci"), "prerelease")
+const PATH = process.env["PATH"] ?? ""
 
-  writeFileSync(join(folder, "gh"), FAKE_GH, { mode: 0o755 })
+const createRepository = (repository: string) => {
+  const git = (...args: ReadonlyArray<string>): string =>
+    execFileSync("git", ["-c", "user.name=test", "-c", "user.email=test@example.com", ...args], {
+      cwd: repository,
+      encoding: "utf8",
+      env: { PATH }
+    }).trim()
+
+  mkdirSync(join(repository, ".github/workflows"), { recursive: true })
+  writeFileSync(join(repository, ".github/workflows/ci.yml"), "name: CI\n")
+  git("init", "--quiet", "--initial-branch=main")
+  git("add", ".")
+
+  for (const tag of ["v0.1.1", "v0.1.2"]) {
+    git("commit", "--quiet", "--allow-empty", `--message=${tag}`)
+    git("tag", tag)
+  }
+
+  git("switch", "--quiet", "--create=topic")
+  git("commit", "--quiet", "--allow-empty", "--message=topic")
+  git("switch", "--quiet", "main")
+  git("merge", "--quiet", "--no-ff", "--message=v0.1.3", "topic")
+
+  return { commit: git("rev-parse", "HEAD"), workflows: git("rev-parse", "HEAD:.github/workflows") }
+}
+
+const createCommands = (bin: string): void => {
+  mkdirSync(bin)
+  writeFileSync(join(bin, "gh"), FAKE_GH, { mode: 0o755 })
+  writeFileSync(join(bin, "node"), FAKE_NODE, { mode: 0o755 })
+}
+
+describe.runIf(process.platform !== "win32")("mainのコミットのプレリリース", () => {
+  const folder = mkdtempSync(join(tmpdir(), "reviewdesk-prerelease-"))
+  const bin = join(folder, "bin")
+  const repository = join(folder, "repository")
+  const { commit, workflows } = createRepository(repository)
+
+  createCommands(bin)
 
   afterAll(() => {
     rmSync(folder, { recursive: true, force: true })
   })
 
-  const publish = (state: GitHubState) => {
-    const { status, stdout } = spawnSync("bash", ["-e", "-c", script], {
-      cwd: folder,
+  const runLastScript = (job: string, env: StepEnv) => {
+    const output = join(folder, "output.txt")
+    const script = jobRuns(readWorkflow("ci"), job).at(-1) ?? ""
+
+    writeFileSync(output, "")
+
+    const { status, stdout } = spawnSync("bash", ["-e", "-o", "pipefail", "-c", script], {
+      cwd: repository,
       encoding: "utf8",
       env: {
-        PATH: `${folder}${delimiter}${process.env["PATH"] ?? ""}`,
+        PATH: `${bin}${delimiter}${PATH}`,
         RUNNER_TEMP: folder,
-        GITHUB_SHA: "abc123",
-        VSIX: "reviewdesk-0.1.2.vsix",
-        TAG: "v0.1.2",
-        PREVIOUS: "v0.1.1",
-        ...state
+        GITHUB_OUTPUT: output,
+        GITHUB_STEP_SUMMARY: join(folder, "summary.md"),
+        GITHUB_SHA: commit,
+        VSIX: "reviewdesk-0.1.3.vsix",
+        TAG: "v0.1.3",
+        ...env
       }
     })
 
-    return { status, stdout }
+    return { status, stdout, output: readFileSync(output, "utf8") }
   }
 
-  it(".vsixとreviewdesk-viewer.htmlを添付して、前のプレリリースからのリリースノートで出す", () => {
-    const { status, stdout } = publish({})
+  const tagged = `tag=v${prereleaseVersion("0.1.0", 3)}\n`
 
-    expect(status).toBe(0)
-    expect(stdout).toContain("release create v0.1.2 reviewdesk-0.1.2.vsix reviewdesk-viewer.html --prerelease --target abc123 ")
-    expect(stdout).toContain(" --notes-start-tag v0.1.1\n")
+  it("mainのコミットの数から決めたタグを、マージしたコミットに付ける", () => {
+    expect(runLastScript("tag", {})).toStrictEqual({
+      status: 0,
+      stdout: `api repos/{owner}/{repo}/git/refs -f ref=refs/tags/v0.1.3 -f sha=${commit} --silent\n`,
+      output: tagged
+    })
   })
 
-  it("前のプレリリースが無ければ、始まりのタグを渡さずに出す", () => {
-    const { status, stdout } = publish({ PREVIOUS: "" })
-
-    expect(status).toBe(0)
-    expect(stdout).toContain("release create v0.1.2 ")
-    expect(stdout).not.toContain("--notes-start-tag")
+  it("再実行で、同じコミットにタグが付いていれば、そのタグを使う", () => {
+    expect(runLastScript("tag", { REFUSAL: ALREADY_EXISTS, TAGGED: commit })).toStrictEqual({ status: 0, stdout: "", output: tagged })
   })
 
-  it("同じタグのプレリリースがあれば、何も出さずに成功で終える", () => {
-    const { status, stdout } = publish({ RELEASED: "yes" })
+  it("タグを付ける前にmainの.github/workflowsが変わって断られた時は、理由を出し、プレリリースを出さずに成功で終える", () => {
+    const { status, stdout, output } = runLastScript("tag", { REFUSAL: FORBIDDEN, MAIN_WORKFLOWS: "changed" })
 
     expect(status).toBe(0)
-    expect(stdout).not.toContain("release create")
-  })
-
-  it("検査の間にmainの.github/workflowsが変わって断られた時は、理由を出して成功で終える", () => {
-    const { status, stdout } = publish({ REFUSAL: FORBIDDEN, COMMIT_WORKFLOWS: "before", MAIN_WORKFLOWS: "after" })
-
-    expect(status).toBe(0)
-    expect(stdout).toContain("::notice title=v0.1.2のプレリリースは出しません::")
+    expect(stdout).toContain("::notice title=v0.1.3のプレリリースは出しません::")
+    expect(output).toBe("")
   })
 
   it.each([
-    ["mainの.github/workflowsが同じなのに断られた時", { REFUSAL: FORBIDDEN, COMMIT_WORKFLOWS: "same", MAIN_WORKFLOWS: "same" }],
-    ["他のエラーの時", { REFUSAL: SERVER_ERROR, COMMIT_WORKFLOWS: "before", MAIN_WORKFLOWS: "after" }]
-  ])("%sは、失敗にする", (_, state) => {
-    const { status, stdout } = publish(state)
+    ["mainの.github/workflowsが同じなのに断られた時", { REFUSAL: FORBIDDEN, MAIN_WORKFLOWS: workflows }],
+    ["同じ名前のタグが別のコミットにある時", { REFUSAL: ALREADY_EXISTS, TAGGED: "other", MAIN_WORKFLOWS: "changed" }]
+  ])("%sは、失敗にする", (_, env) => {
+    expect(runLastScript("tag", env)).toStrictEqual({ status: 1, stdout: "", output: "" })
+  })
 
-    expect(status).toBe(1)
-    expect(stdout).not.toContain("::notice")
+  it.each([
+    ["1つ前のタグ", "v0.1.2 v0.1.1", "v0.1.2"],
+    ["プレリリースになっていないタグを飛ばした、その前のタグ", "v0.1.1", "v0.1.1"],
+    ["空(まだプレリリースが無い時)", "", ""]
+  ])("リリースノートの始まりは、%sにする", (_, released, previous) => {
+    expect(runLastScript("release-notes", { RELEASED: released })).toStrictEqual({
+      status: 0,
+      stdout: "",
+      output: `tag=v0.1.3\nprevious=${previous}\n`
+    })
+  })
+
+  it("付けておいたタグで、.vsixとreviewdesk-viewer.htmlを添付して出す", () => {
+    const { status, stdout } = runLastScript("prerelease", { PREVIOUS: "v0.1.2" })
+
+    expect(status).toBe(0)
+    expect(stdout).toContain("release create v0.1.3 reviewdesk-0.1.3.vsix reviewdesk-viewer.html --verify-tag --prerelease ")
+    expect(stdout).toContain(" --notes-start-tag v0.1.2\n")
+    expect(runLastScript("prerelease", {}).stdout).not.toContain("--notes-start-tag")
+  })
+
+  it("同じタグのReleaseがあれば、何も出さずに成功で終える", () => {
+    const { status, stdout } = runLastScript("prerelease", { RELEASE_EXISTS: "yes" })
+
+    expect(status).toBe(0)
+    expect(stdout).not.toContain("release create")
   })
 })
