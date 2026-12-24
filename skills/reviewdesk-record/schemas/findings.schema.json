@@ -1,0 +1,99 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reviewdesk Findings",
+  "description": "Reviewdeskの指摘ファイル。観点ファイルを使ったレビューでは、観点1つにつき1ファイルを作る。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["findings"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "criterion": {
+      "description": "指摘の元になった観点ファイル。観点ファイルを使わないレビューでは省く。",
+      "type": "object",
+      "additionalProperties": false,
+      "required": ["file"],
+      "properties": {
+        "file": {
+          "description": "観点ファイルのパス。ワークスペースからの相対パスか、絶対パス。",
+          "type": "string",
+          "minLength": 1
+        },
+        "title": {
+          "description": "観点の題。省くと、観点ファイルのフロントマター、先頭の見出し、ファイル名の順に決まる。フォルダの中のSKILL.mdは、ファイル名の代わりにそのフォルダの名前を使う。ワークスペース直下のSKILL.mdの題はSKILLになる。",
+          "type": "string",
+          "minLength": 1,
+          "maxLength": 1024
+        }
+      }
+    },
+    "findings": {
+      "description": "指摘の配列。指摘が無い時は空の配列にする。",
+      "type": "array",
+      "items": {
+        "type": "object",
+        "additionalProperties": false,
+        "required": ["file", "startLine", "message"],
+        "properties": {
+          "file": {
+            "description": "パスのレビューではワークスペースからの相対パス、差分のレビューでは変更後の状態のフォルダからの相対パス。",
+            "type": "string",
+            "minLength": 1
+          },
+          "startLine": {
+            "description": "開始行(1始まり)。",
+            "type": "integer",
+            "minimum": 1
+          },
+          "startColumn": {
+            "description": "開始列(1始まり、UTF-16コード単位)。",
+            "type": "integer",
+            "minimum": 1
+          },
+          "endLine": {
+            "description": "終了行(1始まり)。省略時はstartLineと同じ行。",
+            "type": "integer",
+            "minimum": 1
+          },
+          "endColumn": {
+            "description": "範囲の最後の文字の次の列(1始まり、UTF-16コード単位)。endLineがstartLineより後で1を書くと、endLineの行は範囲に入らない。",
+            "type": "integer",
+            "minimum": 1
+          },
+          "level": {
+            "description": "重大度。省略時はwarning。errorとwarningは対応を求め、noteは求めない。",
+            "type": "string",
+            "enum": ["error", "warning", "note"]
+          },
+          "message": {
+            "description": "指摘の文(書式の無いプレーンテキスト)。",
+            "type": "string",
+            "minLength": 1
+          },
+          "fix": {
+            "description": "指摘の範囲にある行の全体を置き換える修正案。直し方が指摘の行の中だけで1つに決まる時だけ付ける。",
+            "type": "object",
+            "additionalProperties": false,
+            "required": ["description", "lines"],
+            "properties": {
+              "description": {
+                "description": "修正案の説明(書式の無いプレーンテキスト)。",
+                "type": "string",
+                "minLength": 1
+              },
+              "lines": {
+                "description": "置き換え後の行の配列(1要素が1行、改行文字を含めない)。空の配列は指摘の行を削除する。",
+                "type": "array",
+                "items": {
+                  "type": "string",
+                  "pattern": "^[^\\r\\n]*$"
+                }
+              }
+            }
+          }
+        }
+      }
+    }
+  }
+}

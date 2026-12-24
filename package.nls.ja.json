@@ -23,5 +23,5 @@
   "view.history.welcome.noFolder": "レビュー履歴を見るには、フォルダを開いてください。\n[フォルダを開く](command:vscode.openFolder)",
   "view.history.welcome": "まだレビューがありません。\nチャットで/swarm-reviewを送ると、全ての観点で並列にレビューします。結果は履歴フォルダに保存され、ここに表示されます。",
   "config.title": "Reviewdesk",
-  "config.historyFolder.description": "レビュー結果を保存するフォルダ。ワークスペースフォルダ内の相対パスで指定します。swarm-reviewスキルの`--history`と同じフォルダにします。"
+  "config.historyFolder.description": "レビュー結果を保存するフォルダ。ワークスペースフォルダ内の相対パスで指定します。reviewdesk-recordスキルの`--history`と同じフォルダにします。"
 }

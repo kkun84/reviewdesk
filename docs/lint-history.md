@@ -99,7 +99,7 @@ Playwrightは、fixtureの関数の1つ目の引数の分割代入を読んで�
 
 #### 型の無いJSONとYAMLを読む関数で、`unknown`と`typeof`の規則を外す
 
-`src/core/json-reader.ts`、`parse-run.ts`、`manifest.ts`、`findings.ts`と、そのテストの`parse-run.test.ts`と`manifest.test.ts`、`scripts/lint/pnpm-policy/rule.ts`で、`no-unknown-parameters`、`no-unknown-returns`、`no-runtime-typeof`、`no-unsafe-dictionary-type`を外しました。
+`src/core/json-reader.ts`、`parse-run.ts`、`findings.ts`と、`parse-run.ts`のテストの`parse-run.test.ts`、`scripts/lint/pnpm-policy/rule.ts`で、`no-unknown-parameters`、`no-unknown-returns`、`no-runtime-typeof`、`no-unsafe-dictionary-type`を外しました。
 
 差分のレビューで、スキルが書く変更の一覧(`changes.json`)を読む`src/core/diff-spec.ts`と、そのテストの`diff-spec.test.ts`も、同じ理由で外しています。
 
@@ -120,6 +120,12 @@ oxlintの`ignorePatterns`の`examples`と同じ理由です。サンプルはど
 `@effect/language-service`と`@oxlint/plugins`だけを入れています。1つ目はtsconfigのプラグインです。2つ目は、`.oxlintrc.json`の`jsPlugins`が読み込むanti-slopのルールが使います。どちらもimportの解析では使用を検出できません。
 
 ここに依存を足すと未使用の依存を見逃すので、importで検出できないものだけを入れます。
+
+### `ignoreBinaries`: `flock`
+
+fallowは、npmのパッケージが提供しないコマンドを呼ぶコードを止めます。`src/layers/node/result-lock.ts`は、LinuxでOSの`flock`コマンドを呼びます。別々のプロセスの返信を1つずつ書くにはOSの排他が要りますが、Node.jsには`flock`のAPIが無いためです。PIDや時刻で古い排他を見分ける方式は、強制終了の後に2つのプロセスが同時に排他を外して返信を失うおそれがあるので、選びませんでした。
+
+許すのは`flock`だけです。他のコマンドを足すと、利用者の環境に無いかもしれないコマンドへの依存を見逃します。
 
 ### `duplicates.ignore`: テストファイル
 

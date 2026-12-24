@@ -573,16 +573,33 @@ const readLocation = (json: JsonObject, path: string, artifacts: Artifacts): Rea
     return { entry, snapshot, region: yield* readRegionIn(physical["region"], `${physicalPath}.region`, snapshot.contents) }
   })
 
+const readFindingRule = (json: JsonObject, path: string, rules: ReadonlyArray<Rule>): Read<{ readonly ruleId?: string }> =>
+  Result.gen(function* () {
+    if (rules.length > 0) {
+      const ruleId = yield* nonEmptyString(json["ruleId"], `${path}.ruleId`)
+      yield* readRuleIndex(json, path, ruleId, rules)
+
+      return { ruleId }
+    }
+
+    const ruleId = yield* optional(json["ruleId"], (v) => nonEmptyString(v, `${path}.ruleId`))
+
+    if (ruleId === undefined) {
+      return json["ruleIndex"] === undefined ? {} : yield* fail(`${path}.ruleIndex`, "ruleIdが無い指摘には書けません")
+    }
+
+    return { ruleId }
+  })
+
 const readFinding = (value: unknown, path: string, artifacts: Artifacts, rules: ReadonlyArray<Rule>): Read<Finding> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
-    const ruleId = yield* nonEmptyString(json["ruleId"], `${path}.ruleId`)
-    yield* readRuleIndex(json, path, ruleId, rules)
+    const rule = yield* readFindingRule(json, path, rules)
     const { entry, snapshot, region } = yield* readLocation(json, path, artifacts)
 
     const finding = {
       guid: yield* readGuid(json["guid"], `${path}.guid`),
-      ruleId,
+      ...rule,
       level: yield* oneOf(json["level"], ["error", "warning", "note"], `${path}.level`),
       message: yield* readMessage(json["message"], `${path}.message`),
       artifactIndex: snapshot.index,
@@ -608,14 +625,14 @@ const readFolder = (uri: string, path: string): Read<string> =>
     isWorkspacePath(folder) ? Result.succeed(folder) : fail(path, `ワークスペース内のフォルダを指す相対パスではありません(${folder})`)
   )
 
-const readState = (bases: JsonObject, name: string): Read<{ readonly label?: string; readonly workingTree?: string }> =>
+const readState = (bases: JsonObject, name: string): Read<{ readonly label?: string; readonly folder?: string }> =>
   Result.gen(function* () {
     const path = `${RUN}.originalUriBaseIds.${name}`
     const json = yield* object(bases[name], path)
     const label = yield* readLabel(json, path)
     const uri = yield* optional(json["uri"], (v) => nonEmptyString(v, `${path}.uri`))
 
-    return uri === undefined ? label : { ...label, workingTree: yield* readFolder(uri, `${path}.uri`) }
+    return uri === undefined ? label : { ...label, folder: yield* readFolder(uri, `${path}.uri`) }
   })
 
 const readCriteriaFolder = (bases: JsonObject): Read<string> =>
@@ -670,12 +687,30 @@ const readEntryChange = (entry: Entry, at: number): Read<ReadonlyArray<DiffChang
 const readRevision = (value: unknown, path: string): Read<Revision> =>
   Result.flatMap(object(value, path), (json) => readRevisionFields(json, path))
 
+const readBefore = (bases: JsonObject, run: JsonObject): Read<DiffState> =>
+  Result.gen(function* () {
+    const { folder, ...label } = yield* readState(bases, STATE_BASES.before)
+    const rawProps = reviewRunProps(run)
+
+    if (folder !== undefined) {
+      return isObject(rawProps) && rawProps["baseRevision"] !== undefined
+        ? yield* fail(`${RUN}.properties.reviewRun.baseRevision`, `originalUriBaseIds.${STATE_BASES.before}にuriがある時は書けません`)
+        : { ...label, folder }
+    }
+
+    const props = yield* object((yield* object(run["properties"], `${RUN}.properties`))["reviewRun"], `${RUN}.properties.reviewRun`)
+
+    return { ...label, revision: yield* readRevision(props["baseRevision"], `${RUN}.properties.reviewRun.baseRevision`) }
+  })
+
 const readAfter = (bases: JsonObject, run: JsonObject): Read<DiffState> =>
   Result.gen(function* () {
-    const { workingTree, ...label } = yield* readState(bases, STATE_BASES.after)
+    const { folder, ...label } = yield* readState(bases, STATE_BASES.after)
 
-    if (workingTree !== undefined) {
-      return { ...label, workingTree }
+    if (folder !== undefined) {
+      return run["versionControlProvenance"] === undefined
+        ? { ...label, folder }
+        : yield* fail(`${RUN}.versionControlProvenance`, `originalUriBaseIds.${STATE_BASES.after}にuriがある時は書けません`)
     }
 
     const provenance = yield* array(run["versionControlProvenance"], `${RUN}.versionControlProvenance`)
@@ -687,12 +722,9 @@ const readDiff = (run: JsonObject, bases: JsonObject, artifacts: Artifacts): Rea
   Result.gen(function* () {
     const pairs = yield* Result.all(artifacts.entries.map((entry, at) => readPair(artifacts, entry, at)))
     const changes = yield* Result.all(artifacts.entries.map((entry, at) => readEntryChange(entry, at)))
-    const props = yield* object((yield* object(run["properties"], `${RUN}.properties`))["reviewRun"], `${RUN}.properties.reviewRun`)
-    const { label } = yield* readState(bases, STATE_BASES.before)
-    const revision = yield* readRevision(props["baseRevision"], `${RUN}.properties.reviewRun.baseRevision`)
 
     return {
-      before: label === undefined ? { revision } : { label, revision },
+      before: yield* readBefore(bases, run),
       after: yield* readAfter(bases, run),
       changes: sortChanges(changes.flat()),
       pairs: pairs.flat()
@@ -798,11 +830,13 @@ const readCriteria = (
 }
 
 const problemPath = (problem: RunProblem): string => {
+  if (problem.kind === "EmptyCriteria") return `${RUN}.originalUriBaseIds.${CRITERIA_BASE}`
+
   if (problem.kind === "NotHttpUri") {
     return problem.rule === undefined ? `${DRIVER}.informationUri` : `${DRIVER}.rules[${problem.rule}].helpUri`
   }
 
-  if (problem.kind === "UnknownRule") return `${RUN}.results[${problem.finding}].ruleId`
+  if (problem.kind === "MissingRule" || problem.kind === "UnknownRule") return `${RUN}.results[${problem.finding}].ruleId`
 
   if (problem.kind === "DuplicateGuid") return `${RUN}.results[${problem.finding}].guid`
 

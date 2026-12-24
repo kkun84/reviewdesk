@@ -1,81 +1,128 @@
 import { Result } from "effect"
-import { isObject, nonEmptyString, optional, string, type Read } from "./json-reader.ts"
-import { isHttpUri, ruleLabel, type Criterion } from "./review-run.ts"
+import { parseJson, string } from "./json-reader.ts"
+import type { CriterionDocument, Rule } from "./review-run.ts"
+import { splitLines } from "./text.ts"
+import { isHttpUri } from "./uri.ts"
 
-const FRONT_MATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)?---[ \t]*(?:\r?\n|$)/u
+const FRONT_MATTER = /^---\r?\n(?:([\s\S]*?)\r?\n)??---[ \t]*(?:\r?\n|$)/u
 
-export const splitFrontMatter = (markdown: string): { readonly frontMatter: string | undefined; readonly body: string } => {
-  const found = FRONT_MATTER.exec(markdown)
+const HEADING = /^ {0,3}#{1,6}[ \t]+(.+?)(?:[ \t]+#+)?[ \t]*$/u
 
-  return found === null
-    ? { frontMatter: undefined, body: markdown }
-    : { frontMatter: found[1] ?? "", body: markdown.slice(found[0].length) }
-}
+const FENCE = /^ {0,3}(`{3,}(?!.*`)|~{3,})[ \t]*(.*)/u
 
-const DESCRIPTION_LIMIT = 1024
+const FIELD_LINE = /^([A-Za-z][A-Za-z0-9_-]*)[ \t]*:[ \t]*(.*?)[ \t]*$/u
 
-const FRONT_MATTER_KEYS = ["shortDescription", "fullDescription", "helpUri"]
+const BLOCK_SCALAR = /^([|>])[0-9+-]*$/u
 
-const description = (value: unknown, path: string): Read<string> =>
-  Result.flatMap(nonEmptyString(value, path), (text) =>
-    text.length <= DESCRIPTION_LIMIT ? Result.succeed(text) : Result.fail(`${path}: ${DESCRIPTION_LIMIT}文字を超えています`)
-  )
+const INDENTED_OR_BLANK = /^(?:[ \t].*)?$/u
 
-const httpUri = (value: unknown, path: string): Read<string> =>
-  Result.flatMap(string(value, path), (text) =>
-    isHttpUri(text) ? Result.succeed(text) : Result.fail(`${path}: httpかhttpsのURIではありません(${text})`)
-  )
+const HIGH_SURROGATE_END = /[\uD800-\uDBFF]$/u
 
-const failures = (results: ReadonlyArray<Read<unknown>>): ReadonlyArray<string> =>
-  results.flatMap((result) => (Result.isFailure(result) ? [result.failure] : []))
+const TITLE_FIELDS = ["shortDescription", "title", "name"]
 
-interface FrontMatter {
-  readonly shortDescription: string
-  readonly fullDescription: string
-  readonly helpUri?: string
-}
+const DESCRIPTION_FIELDS = ["fullDescription", "description"]
 
-export interface CriterionFile extends FrontMatter {
+const TEXT_LIMIT = 1024
+
+interface SplitMarkdown {
+  readonly frontMatter: string
   readonly body: string
 }
 
-export const readFrontMatter = (value: unknown, file: string): Result.Result<FrontMatter, ReadonlyArray<string>> => {
-  if (!isObject(value)) {
-    return Result.fail([`${file}: フロントマターがYAMLのマッピングではありません`])
-  }
+const splitFrontMatter = (markdown: string): SplitMarkdown => {
+  const found = FRONT_MATTER.exec(markdown)
 
-  const unknownKeys = Object.keys(value).filter((key) => !FRONT_MATTER_KEYS.includes(key))
-  const shortDescription = description(value["shortDescription"], `${file}: shortDescription`)
-  const fullDescription = description(value["fullDescription"], `${file}: fullDescription`)
-  const helpUri = optional(value["helpUri"], (uri) => httpUri(uri, `${file}: helpUri`))
-
-  if (unknownKeys.length === 0 && Result.isSuccess(shortDescription) && Result.isSuccess(fullDescription) && Result.isSuccess(helpUri)) {
-    return Result.succeed({
-      shortDescription: shortDescription.success,
-      fullDescription: fullDescription.success,
-      ...(helpUri.success === undefined ? {} : { helpUri: helpUri.success })
-    })
-  }
-
-  return Result.fail([
-    ...unknownKeys.map((key) => `${file}: ${key}: 書ける項目は${FRONT_MATTER_KEYS.join("、")}だけです`),
-    ...failures([shortDescription, fullDescription, helpUri])
-  ])
+  return found === null ? { frontMatter: "", body: markdown } : { frontMatter: found[1] ?? "", body: markdown.slice(found[0].length) }
 }
 
-export const criterionFileText = ({ shortDescription, fullDescription, helpUri, body }: CriterionFile): string =>
-  [
-    "---",
-    `shortDescription: ${JSON.stringify(shortDescription)}`,
-    `fullDescription: ${JSON.stringify(fullDescription)}`,
-    ...(helpUri === undefined ? [] : [`helpUri: ${JSON.stringify(helpUri)}`]),
-    "---",
-    body
-  ].join("\n")
+const unquoteScalar = (raw: string): string => {
+  if (raw.length >= 2 && raw.startsWith('"') && raw.endsWith('"')) {
+    return Result.getOrElse(
+      Result.flatMap(parseJson(raw, "scalar"), (value) => string(value, "scalar")),
+      () => raw.slice(1, -1)
+    )
+  }
 
-export const criterionFileOf = ({ rule, document }: Criterion): CriterionFile => ({
-  shortDescription: ruleLabel(rule),
-  fullDescription: rule.fullDescription ?? ruleLabel(rule),
-  ...(rule.helpUri === undefined ? {} : { helpUri: rule.helpUri }),
-  body: document.body
-})
+  return raw.length >= 2 && raw.startsWith("'") && raw.endsWith("'") ? raw.slice(1, -1).replaceAll("''", "'") : raw
+}
+
+const blockScalar = (style: string, following: ReadonlyArray<string>): string => {
+  const end = following.findIndex((line) => !INDENTED_OR_BLANK.test(line))
+  const lines = (end === -1 ? following : following.slice(0, end)).map((line) => line.trim())
+
+  return lines.join(style === ">" ? " " : "\n")
+}
+
+const readFields = (frontMatter: string): ReadonlyMap<string, string> => {
+  const fields = new Map<string, string>()
+  const lines = splitLines(frontMatter)
+
+  for (const [at, line] of lines.entries()) {
+    const [, key = "", raw = ""] = FIELD_LINE.exec(line) ?? []
+    const style = BLOCK_SCALAR.exec(raw)?.[1]
+    const value = (style === undefined ? unquoteScalar(raw) : blockScalar(style, lines.slice(at + 1))).trim()
+
+    if (key !== "" && value !== "" && !fields.has(key)) fields.set(key, value)
+  }
+
+  return fields
+}
+
+const clip = (text: string): string => text.slice(0, TEXT_LIMIT).replace(HIGH_SURROGATE_END, "")
+
+const firstField = (fields: ReadonlyMap<string, string>, names: ReadonlyArray<string>): string | undefined => {
+  const name = names.find((candidate) => fields.has(candidate))
+
+  return name === undefined ? undefined : clip(fields.get(name) ?? "")
+}
+
+const firstHeading = (body: string): string | undefined => {
+  let opened: string | undefined
+
+  for (const line of splitLines(body)) {
+    const [, fence, rest] = FENCE.exec(line) ?? []
+    const heading = HEADING.exec(line)?.[1]
+
+    if (opened === undefined && heading !== undefined) return clip(heading)
+
+    if (opened === undefined) {
+      opened = fence
+    } else if (fence?.startsWith(opened) === true && rest === "") {
+      opened = undefined
+    }
+  }
+
+  return undefined
+}
+
+const fileTitle = (file: string): string => {
+  const [name = file, parent = ""] = file.split("/").toReversed()
+
+  if (name.toLowerCase() === "skill.md" && parent !== "") return clip(parent)
+
+  const dot = name.lastIndexOf(".")
+
+  return clip(dot > 0 ? name.slice(0, dot) : name)
+}
+
+interface ExtractedCriterion {
+  readonly rule: Rule
+  readonly document: CriterionDocument
+}
+
+export const extractCriterion = (file: string, markdown: string, title?: string): ExtractedCriterion => {
+  const { frontMatter, body } = splitFrontMatter(markdown)
+  const fields = readFields(frontMatter)
+  const fullDescription = firstField(fields, DESCRIPTION_FIELDS)
+  const helpUri = fields.get("helpUri")
+
+  return {
+    rule: {
+      id: file,
+      shortDescription: title ?? firstField(fields, TITLE_FIELDS) ?? firstHeading(body) ?? fileTitle(file),
+      ...(fullDescription === undefined ? {} : { fullDescription }),
+      ...(helpUri === undefined || !isHttpUri(helpUri) ? {} : { helpUri })
+    },
+    document: { ruleId: file, body: markdown }
+  }
+}

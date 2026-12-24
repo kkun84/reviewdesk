@@ -20,7 +20,7 @@ const files = {
   ".review-history/20261208-090000-0004.reviewdesk.sarif": "unreadable",
   ".review-history/20261207-090000-0005.reviewdesk.sarif": JSON.stringify({
     version: "2.1.0",
-    properties: { reviewRun: { formatVersion: 2 } },
+    properties: { reviewRun: { formatVersion: 3 } },
     runs: [{}]
   }),
   ".review-history/20261206-090000-0006.reviewdesk.sarif/x.reviewdesk.sarif": renderSarif(sampleRun),

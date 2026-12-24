@@ -30,6 +30,7 @@
         pkgs.nodejs_24
         pkgs.pnpm_12
         pkgs.git
+        pkgs.python3
         pkgs.shellcheck
         pkgs.actionlint
       ];

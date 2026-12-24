@@ -1,6 +1,5 @@
 import {
   ruleLabel,
-  type DiffBaseline,
   type DiffState,
   type DiffStatus,
   type Level,
@@ -36,7 +35,7 @@ export type ScopeOverview =
   | { readonly kind: "paths"; readonly targets: ReadonlyArray<Target> }
   | {
       readonly kind: "diff"
-      readonly before: DiffBaseline
+      readonly before: DiffState
       readonly after: DiffState
     }
 
@@ -82,7 +81,10 @@ const findingStats = (run: ReviewRun) => {
 
   for (const finding of run.findings) {
     levels[finding.level] += 1
-    byRule.set(finding.ruleId, (byRule.get(finding.ruleId) ?? 0) + 1)
+
+    if (finding.ruleId !== undefined) {
+      byRule.set(finding.ruleId, (byRule.get(finding.ruleId) ?? 0) + 1)
+    }
   }
 
   return { levels, byRule }

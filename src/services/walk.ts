@@ -6,7 +6,7 @@ import { FileStore } from "./ports.ts"
 
 const SKIPPED_FOLDERS: ReadonlySet<string> = new Set([".git", ".svn", ".hg", "node_modules"])
 
-export const walk = Effect.fn("walk")(function* (folder: string) {
+const walk = Effect.fn("walk")(function* (folder: string) {
   const store = yield* FileStore
 
   const visit = (relative: string): Effect.Effect<ReadonlyArray<string>, FileAccessFailed | NoWorkspaceFolder> =>

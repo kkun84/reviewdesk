@@ -1,5 +1,5 @@
 import * as vscode from "vscode"
-import type { DiffBaseline, DiffState, DiffStatus, ReviewKind, ReviewRun, Target } from "../../../core/review-run.ts"
+import type { DiffState, DiffStatus, ReviewKind, ReviewRun, Target } from "../../../core/review-run.ts"
 import { runIdTime } from "../../../core/run-id.ts"
 import { runOverview, type Duration, type RunOverview, type ScopeOverview } from "../../../core/run-overview.ts"
 import { localTimeLabel } from "../../../core/local-time.ts"
@@ -57,7 +57,7 @@ const statusLabel = (status: DiffStatus): string =>
     deleted: vscode.l10n.t("Deleted")
   })[status]
 
-type StateField = (state: DiffBaseline | DiffState) => string | undefined
+type StateField = (state: DiffState) => string | undefined
 
 const STATE_FIELDS: ReadonlyArray<readonly [label: () => string, value: StateField]> = [
   [() => vscode.l10n.t("Name"), (state) => state.label],
@@ -65,8 +65,8 @@ const STATE_FIELDS: ReadonlyArray<readonly [label: () => string, value: StateFie
   [() => vscode.l10n.t("Branch"), (state) => state.revision?.branch],
   [() => vscode.l10n.t("Repository"), (state) => state.revision?.repositoryUri],
   [
-    () => vscode.l10n.t("Working tree"),
-    (state) => ("workingTree" in state ? targetLabel({ path: state.workingTree, directory: true }) : undefined)
+    () => vscode.l10n.t("Folder"),
+    (state) => (state.folder === undefined ? undefined : targetLabel({ path: state.folder, directory: true }))
   ]
 ]
 
@@ -80,7 +80,7 @@ const htmlTable = (headers: ReadonlyArray<string>, rows: ReadonlyArray<ReadonlyA
     .map((row) => bodyRow(row, rowHeaders))
     .join("")}</tbody></table>`
 
-const comparedStates = (before: DiffBaseline, after: DiffState): string =>
+const comparedStates = (before: DiffState, after: DiffState): string =>
   htmlTable(
     ["", escapeHtml(vscode.l10n.t("Before")), escapeHtml(vscode.l10n.t("After"))],
     STATE_FIELDS.flatMap(([label, value]) => {
@@ -184,17 +184,19 @@ const statusCell = (completed: boolean | undefined): ReadonlyArray<string> =>
   completed === undefined ? [] : [escapeHtml(completed ? vscode.l10n.t("Finished") : vscode.l10n.t("Not finished"))]
 
 const criteriaSection = (overview: RunOverview): string =>
-  `<h2>${escapeHtml(vscode.l10n.t("Criteria"))}</h2>${htmlTable(
-    [vscode.l10n.t("Criterion"), "ID", vscode.l10n.t("Findings"), ...(overview.hasCriteria ? [vscode.l10n.t("Status")] : [])].map(
-      (header) => escapeHtml(header)
-    ),
-    overview.rules.map((rule, at) => [
-      ruleTitle(overview, rule, at),
-      escapeHtml(rule.id),
-      String(rule.findings),
-      ...statusCell(rule.completed)
-    ])
-  )}`
+  overview.rules.length === 0
+    ? ""
+    : `<h2>${escapeHtml(vscode.l10n.t("Criteria"))}</h2>${htmlTable(
+        [vscode.l10n.t("Criterion"), "ID", vscode.l10n.t("Findings"), ...(overview.hasCriteria ? [vscode.l10n.t("Status")] : [])].map(
+          (header) => escapeHtml(header)
+        ),
+        overview.rules.map((rule, at) => [
+          ruleTitle(overview, rule, at),
+          escapeHtml(rule.id),
+          String(rule.findings),
+          ...statusCell(rule.completed)
+        ])
+      )}`
 
 const completeBody = (run: ReviewRun, file: string): string => {
   const overview = runOverview(run)

@@ -10,39 +10,13 @@ export class FileAccessFailed extends Schema.TaggedError<FileAccessFailed, { rea
   detail: Schema.String
 }) {}
 
-export class NoCriteria extends Schema.TaggedError<NoCriteria, { readonly brand: unique symbol }>()("NoCriteria", {
-  folder: Schema.String
-}) {}
-
 export class InvalidTarget extends Schema.TaggedError<InvalidTarget, { readonly brand: unique symbol }>()("InvalidTarget", {
   detail: Schema.String
 }) {}
 
-export class InvalidCriteria extends Schema.TaggedError<InvalidCriteria, { readonly brand: unique symbol }>()("InvalidCriteria", {
+export class InvalidFindings extends Schema.TaggedError<InvalidFindings, { readonly brand: unique symbol }>()("InvalidFindings", {
   errors: Schema.Array(Schema.String)
 }) {}
-
-export class InvalidManifest extends Schema.TaggedError<InvalidManifest, { readonly brand: unique symbol }>()("InvalidManifest", {
-  workDirectory: Schema.String,
-  detail: Schema.String
-}) {}
-
-export class InvalidFindings extends Schema.TaggedError<InvalidFindings, { readonly brand: unique symbol }>()("InvalidFindings", {
-  errors: Schema.Array(Schema.String),
-  missing: Schema.Array(Schema.String)
-}) {}
-
-export class MissingFindings extends Schema.TaggedError<MissingFindings, { readonly brand: unique symbol }>()("MissingFindings", {
-  criteria: Schema.Array(Schema.String)
-}) {}
-
-export class UnknownFindingsFile extends Schema.TaggedError<UnknownFindingsFile, { readonly brand: unique symbol }>()(
-  "UnknownFindingsFile",
-  {
-    workDirectory: Schema.String,
-    findings: Schema.String
-  }
-) {}
 
 export class InvalidCommandArguments extends Schema.TaggedError<InvalidCommandArguments, { readonly brand: unique symbol }>()(
   "InvalidCommandArguments",
@@ -87,11 +61,7 @@ export class FixOutdated extends Schema.TaggedError<FixOutdated, { readonly bran
   file: Schema.String
 }) {}
 
-export type BeginError = NoWorkspaceFolder | FileAccessFailed | NoCriteria | InvalidCriteria | InvalidTarget
-
-export type FinishError = NoWorkspaceFolder | FileAccessFailed | InvalidManifest | InvalidFindings | MissingFindings
-
-export type CheckError = NoWorkspaceFolder | FileAccessFailed | InvalidManifest | InvalidFindings | UnknownFindingsFile
+export type RecordError = NoWorkspaceFolder | FileAccessFailed | InvalidTarget | InvalidFindings
 
 export type CommandError =
   | NoWorkspaceFolder

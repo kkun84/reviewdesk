@@ -3,11 +3,10 @@ import { resolve } from "node:path"
 import { Result } from "effect"
 import { assert, describe, expect, it } from "vitest"
 import { parseDiffSpec } from "../src/core/diff-spec.ts"
-import { parseFindings } from "../src/core/findings.ts"
+import { parseFindingsFile } from "../src/core/findings.ts"
+import { extractCriterion } from "../src/core/front-matter.ts"
 import { isObject, parseJson } from "../src/core/json-reader.ts"
-import { parseManifest } from "../src/core/manifest.ts"
 import { parseSarif } from "../src/core/parse-run.ts"
-import { parseCriterionFile } from "../src/services/read-criteria.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
 
@@ -31,20 +30,6 @@ const withResult = (logText: string, resultText: string): string => {
 
 const jsonBlockAfter = (path: string, heading: string): string => blockAfter(path, heading, "json")
 
-const CRITERION = { id: "naming", shortDescription: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }
-
-const manifest = parseManifest(
-  JSON.stringify({
-    runId: "2026-12-11_08-13-00_0001",
-    kind: "diff",
-    startTime: "2026-12-11T08:13:00.000Z",
-    historyFolder: ".review-history",
-    criteriaFolder: "review-criteria",
-    tool: { name: "reviewdesk", version: "0.1.0" },
-    criteria: [CRITERION]
-  })
-)
-
 describe("文書の例", () => {
   it("docs/review-run-format.mdの結果ファイルの例を、読み手が開ける", () => {
     expect(parseSarif(jsonBlockAfter("docs/review-run-format.md", "## 結果ファイルの例"))).toMatchObject({
@@ -52,10 +37,10 @@ describe("文書の例", () => {
       run: {
         guid: "3f2504e0-4f89-41d3-9a0c-0305e82c3301",
         rules: [
-          { id: "naming", shortDescription: "命名規則" },
-          { id: "security/input", shortDescription: "入力検証" }
+          { id: "review-criteria/naming.md", shortDescription: "命名規則" },
+          { id: "review-criteria/security/input.md", shortDescription: "入力検証" }
         ],
-        criteria: { folder: "review-criteria", unfinished: ["security/input"] },
+        criteria: { folder: "", unfinished: ["review-criteria/security/input.md"] },
         targets: [
           { path: "README.md", directory: false },
           { path: "src/app", directory: true }
@@ -83,9 +68,10 @@ describe("文書の例", () => {
     ])
   })
 
-  it("READMEの観点ファイルの例を、beginが受け付ける", () => {
-    expect(parseCriterionFile(blockAfter("README.md", "### 観点ファイルの書き方", "markdown"), "naming.md")).toMatchObject({
-      success: {
+  it("READMEの観点ファイルの例から、題と説明とURIを取り出せる", () => {
+    expect(extractCriterion("review-criteria/naming.md", blockAfter("README.md", "### 観点ファイルの書き方", "markdown"))).toMatchObject({
+      rule: {
+        id: "review-criteria/naming.md",
         shortDescription: "命名",
         fullDescription: "変数、関数、引数の名前から、その役割が読み取れるかを見る。",
         helpUri: "https://example.com/review-guide/naming"
@@ -116,24 +102,19 @@ describe("文書の差分とスキルの例", () => {
     })
   })
 
-  it("SKILL.mdの指摘ファイルの例を、finishが受け付ける", () => {
-    const example = blockAfter("skills/swarm-review/SKILL.md", "指摘ファイルの形式", "jsonl")
-    assert(manifest.ok)
-    expect(parseFindings(manifest.manifest, CRITERION, example)).toMatchObject({
-      ok: true,
-      findings: [
-        expect.anything(),
-        expect.anything(),
-        expect.objectContaining({ fix: { description: "tmpの宣言を消す", lines: [] } }),
-        expect.objectContaining({ fix: { description: "名前をcountにする", lines: ["  int count = 0;"] } })
-      ]
+  it("reviewdesk-recordのSKILL.mdの指摘ファイルの例を、パーサーが受け付ける", () => {
+    const example = jsonBlockAfter("skills/reviewdesk-record/SKILL.md", "### 指摘ファイルを作って検証する")
+
+    expect(Result.getOrThrow(parseFindingsFile(example, "findings.json", "paths"))).toMatchObject({
+      criterion: { file: "review-criteria/naming.md" },
+      findings: [expect.anything(), expect.objectContaining({ fix: { description: "tmpの宣言を消す", lines: [] } })]
     })
   })
 
-  it("SKILL.mdの変更の一覧の例を、finishが受け付ける", () => {
-    expect(
-      parseDiffSpec(jsonBlockAfter("skills/swarm-review/SKILL.md", "`changesFile`に、次の形のJSONを書く"), "/tmp/reviewdesk-1")
-    ).toMatchObject({ ok: true })
+  it("reviewdesk-recordのSKILL.mdの変更の一覧の例を、パーサーが受け付ける", () => {
+    const example = jsonBlockAfter("skills/reviewdesk-record/SKILL.md", "#### 変更の一覧を書く")
+
+    expect(Result.isSuccess(parseDiffSpec(example, "changes.json"))).toBe(true)
   })
 })
 
