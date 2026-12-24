@@ -4,6 +4,8 @@ import type { Level, ReviewKind } from "../../../core/review-run.ts"
 
 export const Language = Schema.Literals(["ja", "en"])
 
+export const languageOf = (tag: string): typeof Language.Type => (tag.toLowerCase().startsWith("ja") ? "ja" : "en")
+
 type Count = (count: number) => string
 
 type Column = "line" | "before" | "after" | "change" | "code"

@@ -1,23 +1,12 @@
-import { Context, DateTime, Effect, Result, Schema } from "effect"
-import { Command, Component, Subscription, UiSchema } from "effect/ui"
-import { Html, HtmlFiles, HtmlSubscription } from "effect/ui/html"
-import { addReply, mergeReplies, REPLY_ID_BYTES, replyFailureMessage, replyIdFrom } from "../../../core/replies.ts"
-import { subjectLabel } from "../../../core/run-view.ts"
-import { canRespondIn, responseOf, ResponseAction, type Draft } from "./discussion.ts"
-import {
-  defaultFileName,
-  Discarding,
-  FileProblem,
-  FilePurpose,
-  Notice,
-  readResultText,
-  replyCount,
-  resultFileName,
-  resultFileOf
-} from "./file-io.ts"
+import { Predicate, Result, Schema } from "effect"
+import { UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { parseSarif } from "../../../core/parse-run.ts"
+import { addReply, mergeReplies, replyFailureMessage } from "../../../core/replies.ts"
+import type { ReviewRun } from "../../../core/review-run.ts"
+import { defaultFileName, FileProblem, FilePurpose, Notice, resultFileName } from "./viewer-files.ts"
 import { firstFile } from "./file-list.ts"
-import { parseOnce } from "./parse-once.ts"
-import type { Texts } from "./texts.ts"
+import { canRespondIn, ResponseAction, responseOf, type Draft } from "./response-draft.ts"
 
 export const CopyTarget = UiSchema.TaggedEnum({ Result: {}, Table: {}, Fix: { guid: Schema.String } })
 
@@ -40,12 +29,21 @@ export const ViewerMessage = UiSchema.TaggedEnum({
   ClickedRespond: { guid: Schema.String, action: ResponseAction },
   Stamped: { guid: Schema.String, action: ResponseAction, id: Schema.String, time: Schema.String },
   ClickedCopy: { target: CopyTarget },
-  Copied: { target: CopyTarget },
+  Copied: { target: CopyTarget, revision: Schema.Int },
   FailedCopy: { target: CopyTarget },
   ExpiredCopyNotice: {},
   ClickedDiscard: {},
   ClickedKeep: {}
 })
+
+export interface Shown {
+  readonly text: string
+  readonly run: ReviewRun
+}
+
+const Shown = Schema.declare(
+  (value): value is Shown => Predicate.isObject(value) && Predicate.isString(value["text"]) && Predicate.isObject(value["run"])
+)
 
 export const ViewerModel = UiSchema.TaggedEnum({
   Empty: {
@@ -55,13 +53,14 @@ export const ViewerModel = UiSchema.TaggedEnum({
     fileProblem: Schema.NullOr(FileProblem)
   },
   Loaded: {
-    text: Schema.String,
+    shown: Shown,
+    revision: Schema.Int,
     fileName: Schema.NullOr(Schema.String),
     selected: Schema.NullOr(Schema.Int),
     author: Schema.String,
     drafts: Schema.Record(Schema.String, Schema.String),
     unsaved: Schema.Boolean,
-    discarding: Schema.NullOr(Discarding),
+    discarding: Schema.NullOr(Schema.Struct({ name: Schema.String, shown: Shown })),
     failure: Schema.NullOr(Schema.String),
     fileProblem: Schema.NullOr(FileProblem),
     notice: Schema.NullOr(Notice),
@@ -89,67 +88,12 @@ export const OpenAnotherFile = Html.ref("reviewdesk/OpenAnotherFile", "input")
 
 export const KeepButton = Html.ref("reviewdesk/KeepButton", "button")
 
-export const CopyText = Command.make("reviewdesk/CopyText", { args: { text: Schema.String, target: CopyTarget } }, ({ text, target }) =>
-  Effect.tryPromise({ try: () => navigator.clipboard.writeText(text), catch: () => "not copied" }).pipe(
-    Effect.match({ onSuccess: () => ViewerMessage.Copied({ target }), onFailure: () => ViewerMessage.FailedCopy({ target }) })
-  )
-)
-
-export const ReadClipboard = Command.make("reviewdesk/ReadClipboard", {}, () =>
-  Effect.tryPromise({ try: () => navigator.clipboard.readText(), catch: () => "not read" }).pipe(
-    Effect.match({ onSuccess: (text) => ViewerMessage.ReadClipboard({ text }), onFailure: () => ViewerMessage.FailedReadClipboard() })
-  )
-)
-
-const COPY_NOTICE_SHOWN = "4 seconds"
-
-export const ExpireCopyNotice = Command.make("reviewdesk/ExpireCopyNotice", { mode: "switch" }, () =>
-  Effect.as(Effect.sleep(COPY_NOTICE_SHOWN), ViewerMessage.ExpiredCopyNotice())
-)
-
-export const ReadResultFile = Command.make(
-  "reviewdesk/ReadResultFile",
-  { args: { file: Schema.instanceOf(File), purpose: FilePurpose }, mode: "switch" },
-  ({ file, purpose }) =>
-    readResultText(file).pipe(
-      Effect.match({
-        onFailure: (problem) => ViewerMessage.FailedReadFile({ problem, purpose }),
-        onSuccess: (text) => ViewerMessage.ReadFile({ name: file.name, text, purpose })
-      })
-    )
-)
-
-export const DownloadResult = Command.make(
-  "reviewdesk/DownloadResult",
-  { args: { text: Schema.String, name: Schema.String } },
-  ({ text, name }) => Effect.as(HtmlFiles.download(resultFileOf(text, name)), Component.noop)
-)
-
-export const StampReply = Command.make(
-  "reviewdesk/StampReply",
-  { args: { guid: Schema.String, action: ResponseAction } },
-  ({ guid, action }) =>
-    Effect.gen(function* () {
-      const now = yield* DateTime.now
-      const id = yield* Effect.sync(() => replyIdFrom([...crypto.getRandomValues(new Uint8Array(REPLY_ID_BYTES))]))
-
-      return ViewerMessage.Stamped({ guid, action, id, time: DateTime.formatIso(now) })
-    })
-)
-
-export const LEAVE_GUARD = "reviewdesk/LeaveGuard"
-
-export const LeaveGuard: Subscription.Subscription<never> = Subscription.direct(LEAVE_GUARD, undefined, null, (context) =>
-  Context.get(context, HtmlSubscription.GlobalEvents).listen("window", "beforeunload", { capture: false }, (_event, preventDefault) => {
-    preventDefault()
-  })
-)
-
-const loadedRun = (text: string, selected: number | null, fileName: string | null): Loaded =>
+export const openShown = (model: Model, shown: Shown, fileName: string | null): Loaded =>
   ViewerModel.Loaded({
-    text,
+    shown,
+    revision: isLoaded(model) ? model.revision + 1 : 0,
     fileName,
-    selected,
+    selected: firstFile(shown.run),
     author: "",
     drafts: {},
     unsaved: false,
@@ -161,38 +105,40 @@ const loadedRun = (text: string, selected: number | null, fileName: string | nul
   })
 
 export const load = (text: string): Model => {
-  const parsed = parseOnce(text)
+  const parsed = parseSarif(text)
 
-  if (!parsed.ok) return ViewerModel.Empty({ pasted: text, invalid: parsed.reason, clipboardFailed: false, fileProblem: null })
-
-  return loadedRun(text, firstFile(parsed.run), null)
+  return parsed.ok
+    ? openShown(EMPTY, { text, run: parsed.run }, null)
+    : ViewerModel.Empty({ pasted: text, invalid: parsed.reason, clipboardFailed: false, fileProblem: null })
 }
 
 export const withFileProblem = (model: Model, problem: FileProblem | null): Model =>
   isLoaded(model) ? { ...model, discarding: null, fileProblem: problem, notice: null } : { ...model, fileProblem: problem }
 
 export const openFile = (model: Model, name: string, text: string): Model => {
-  const parsed = parseOnce(text)
+  const parsed = parseSarif(text)
 
   if (!parsed.ok) return withFileProblem(model, FileProblem.Invalid({ name, reason: parsed.reason }))
 
-  if (isLoaded(model) && hasUnsaved(model)) return { ...model, discarding: { name, text }, fileProblem: null, notice: null }
+  const shown = { text, run: parsed.run }
 
-  return loadedRun(text, firstFile(parsed.run), name)
+  if (isLoaded(model) && hasUnsaved(model)) return { ...model, discarding: { name, shown }, fileProblem: null, notice: null }
+
+  return openShown(model, shown, name)
 }
 
-export const importReplies = (loaded: Loaded, name: string, text: string): Loaded => {
-  const merged = mergeReplies(loaded.text, text)
+export const importReplies = (loaded: Loaded, name: string, incoming: string): Loaded => {
+  const merged = mergeReplies(loaded.shown.text, incoming)
 
   if (Result.isFailure(merged))
     return { ...loaded, discarding: null, fileProblem: FileProblem.NotImported({ name, reason: merged.failure }), notice: null }
 
-  const before = parseOnce(loaded.text)
-  const added = replyCount(merged.success.run) - (before.ok ? replyCount(before.run) : 0)
+  const { text, run, added } = merged.success
 
   return {
     ...loaded,
-    text: merged.success.text,
+    shown: { text, run },
+    revision: added > 0 ? loaded.revision + 1 : loaded.revision,
     unsaved: loaded.unsaved || added > 0,
     fileProblem: null,
     notice: Notice.Imported({ name, added }),
@@ -200,29 +146,25 @@ export const importReplies = (loaded: Loaded, name: string, text: string): Loade
   }
 }
 
-export const downloadName = (loaded: Loaded): string => {
-  const parsed = parseOnce(loaded.text)
-  const fallback = parsed.ok ? defaultFileName(parsed.run) : "reviewdesk-result.reviewdesk.sarif"
+export const downloadName = ({ fileName, shown }: Loaded): string => {
+  const fallback = defaultFileName(shown.run)
 
-  return loaded.fileName === null ? fallback : resultFileName(loaded.fileName, fallback)
-}
-
-export const pageTitle = (texts: Texts, model: Model): string => {
-  const parsed = isLoaded(model) ? parseOnce(model.text) : undefined
-
-  return parsed?.ok === true ? texts.pageTitle(subjectLabel(parsed.run)) : texts.title
+  return fileName === null ? fallback : resultFileName(fileName, fallback)
 }
 
 export const hasUnsaved = (loaded: Loaded): boolean => loaded.unsaved || Object.values(loaded.drafts).some((draft) => draft.trim() !== "")
 
 const draftOf = (loaded: Loaded, guid: string): Draft => ({ author: loaded.author, text: loaded.drafts[guid] ?? "" })
 
-export const canRespondTo = (model: Model, guid: string, action: ResponseAction): boolean => {
-  const parsed = isLoaded(model) ? parseOnce(model.text) : undefined
-  const finding = parsed?.ok === true ? parsed.run.findings.find((candidate) => candidate.guid === guid) : undefined
+export const canRespondTo = (loaded: Loaded, guid: string, action: ResponseAction): boolean =>
+  loaded.shown.run.findings.some((finding) => finding.guid === guid && canRespondIn(finding, draftOf(loaded, guid), action))
 
-  return isLoaded(model) && finding !== undefined && canRespondIn(finding, draftOf(model, guid), action)
-}
+export const withCopied = (loaded: Loaded, target: typeof CopyTarget.Type, revision: number): Loaded => ({
+  ...loaded,
+  copy: { target, result: "copied" },
+  notice: null,
+  unsaved: loaded.unsaved && !(CopyTarget.is("Result")(target) && revision === loaded.revision)
+})
 
 export const isFixCopy = (target: typeof CopyTarget.Type, guid: string): boolean => CopyTarget.is("Fix")(target) && target.guid === guid
 
@@ -234,13 +176,23 @@ interface Stamp {
 export const respond = (loaded: Loaded, guid: string, action: ResponseAction, stamp: Stamp): Loaded => {
   if (!canRespondTo(loaded, guid, action)) return loaded
 
-  const written = addReply(loaded.text, guid, { ...responseOf(draftOf(loaded, guid), action), ...stamp })
+  const written = addReply(loaded.shown.text, guid, { ...responseOf(draftOf(loaded, guid), action), ...stamp })
 
   if (Result.isFailure(written)) return { ...loaded, failure: replyFailureMessage(written.failure) }
 
+  const { text, run } = written.success
   const drafts = Object.fromEntries(Object.entries(loaded.drafts).filter(([key]) => key !== guid))
 
-  return { ...loaded, text: written.success.text, drafts, unsaved: true, failure: null, notice: null, copy: null }
+  return {
+    ...loaded,
+    shown: { text, run },
+    revision: loaded.revision + 1,
+    drafts,
+    unsaved: true,
+    failure: null,
+    notice: null,
+    copy: null
+  }
 }
 
 export const onLoaded = (model: Model, change: (loaded: Loaded) => Model): Model => (isLoaded(model) ? change(model) : model)

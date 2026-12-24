@@ -24,6 +24,8 @@ export const importFile = HtmlLocator.label("別の結果ファイルから返�
 
 export const title = HtmlLocator.role("heading", { level: 1 })
 
+export const main = HtmlLocator.role("main")
+
 export const alert = HtmlLocator.role("alert")
 
 export const downloadButton = button("レビュー結果をダウンロード")

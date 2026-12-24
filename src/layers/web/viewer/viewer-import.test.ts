@@ -2,7 +2,6 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { Component } from "effect/ui"
 import { HtmlCommand } from "effect/ui/html"
-import { HtmlScene } from "effect/ui/html/testing"
 import {
   CHOSEN_NAME,
   CHOSEN_TEXT,
@@ -17,37 +16,17 @@ import {
   replyTo
 } from "../../test/viewer-files.ts"
 import { Locator } from "effect/ui/testing"
-import {
-  alert,
-  button,
-  chooseFile,
-  downloadButton,
-  focused,
-  headerStatus,
-  importFile,
-  nameBox,
-  pasteBox,
-  replyBox,
-  show,
-  text,
-  title
-} from "./locators.ts"
-import { Viewer } from "./viewer.ts"
-import { DownloadResult, LEAVE_GUARD, ReadResultFile, StampReply, ViewerMessage } from "./viewer-model.ts"
-
-const opened = (s: HtmlScene.Steps<typeof Viewer>, shown: string = CHOSEN_TEXT) =>
-  s
-    .change(chooseFile, { files: [pickedFile] })
-    .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: CHOSEN_NAME, text: shown, purpose: "open" }))
-    .resolve(HtmlCommand.Focus, focused)
+import { alert, button, downloadButton, focused, headerStatus, importFile, nameBox, replyBox, text, title } from "./testing/locators.ts"
+import { chosenScene, pastedScene } from "./testing/scenes.ts"
+import { DownloadResult, LEAVE_GUARD, ReadResultFile, StampReply } from "./viewer-commands.ts"
+import { ViewerMessage } from "./viewer-model.ts"
 
 describe("Viewerで別の結果ファイルから返信を取り込む", () => {
   it.effect("同じ実行の結果ファイルの返信を合わせ、取り込んだ数を知らせ、未保存の返信として扱う", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* chosenScene()
 
-      opened(s)
-        .change(importFile, { files: [pickedFile] })
+      s.change(importFile, { files: [pickedFile] })
         .expectExact(ReadResultFile.make({ file: pickedFile, purpose: "import" }))
         .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: replied, purpose: "import" }))
         .expect(headerStatus)
@@ -67,11 +46,10 @@ describe("Viewerで別の結果ファイルから返信を取り込む", () => {
 
   it.effect("別の実行の結果ファイルは取り込まず、理由を出して今の表示を残す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* chosenScene()
       const otherRun = ofOtherRun(replied)
 
-      opened(s)
-        .change(importFile, { files: [pickedFile] })
+      s.change(importFile, { files: [pickedFile] })
         .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: otherRun, purpose: "import" }))
         .expect(alert)
         .toHaveText(`${OTHER_NAME}の返信を取り込めませんでした: runs[0].automationDetails.guid: 別の実行の結果ファイルです`)
@@ -87,11 +65,10 @@ describe("Viewerで別の結果ファイルから返信を取り込む", () => {
 describe("Viewerで取り込めない返信と、取り込むものが無い結果ファイル", () => {
   it.effect("同じidで内容の違う返信があれば取り込まず、新しい返信が無ければそう知らせて、未保存の返信を増やさない", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* chosenScene(replied)
       const conflicting = replyTo(CHOSEN_TEXT, "00000201-0000-4000-8000-000000000000", "comment", "sato", "直していません。")
 
-      opened(s, replied)
-        .change(importFile, { files: [pickedFile] })
+      s.change(importFile, { files: [pickedFile] })
         .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: conflicting, purpose: "import" }))
         .expect(alert)
         .toHaveText(/^other\.reviewdesk\.sarifの返信を取り込めませんでした: .*同じidで内容が異なる返信があります/u)
@@ -111,7 +88,6 @@ describe("Viewerで取り込めない返信と、取り込むものが無い結�
 describe("Viewerで結果ファイルの文を文として出す", () => {
   it.effect("指摘の文と返信に書かれたHTMLを要素にせず、文のまま出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
       const markup = '<img src=x onerror="alert(1)"><script>alert(2)</script>'
 
       const hostile = replyTo(
@@ -122,8 +98,9 @@ describe("Viewerで結果ファイルの文を文として出す", () => {
         markup
       )
 
-      opened(s, hostile)
-        .expect(text(markup))
+      const s = yield* chosenScene(hostile)
+
+      s.expect(text(markup))
         .toExist()
         .expect(text("&lt;b&gt;"))
         .toExist()
@@ -142,12 +119,9 @@ describe("Viewerで結果ファイルの文を文として出す", () => {
 describe("Viewerでレビュー結果をダウンロードする", () => {
   it.effect("貼り付けたレビュー結果は実行IDの名前でダウンロードし、ダウンロードの後に返信すると、また未保存の返信として扱う", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* pastedScene(CHOSEN_TEXT)
 
-      s.type(pasteBox, CHOSEN_TEXT)
-        .click(show)
-        .resolve(HtmlCommand.Focus, focused)
-        .type(nameBox, "suzuki")
+      s.type(nameBox, "suzuki")
         .click(button("完了としてクローズ"))
         .resolve(
           StampReply,
@@ -180,10 +154,9 @@ describe("Viewerでレビュー結果をダウンロードする", () => {
 
   it.effect("開く前の確認の間に返信を取り込めなかった時は、古い確認を閉じて理由だけを出し、書きかけの返信を残す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* chosenScene()
 
-      opened(s)
-        .type(replyBox, "書きかけ")
+      s.type(replyBox, "書きかけ")
         .drop(title, { files: [pickedFile] })
         .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: otherSarif, purpose: "open" }))
         .resolve(HtmlCommand.Focus, focused)
