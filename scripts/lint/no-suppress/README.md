@@ -6,7 +6,7 @@ lintや型検査の警告を、コメントで黙らせていないかを検査�
 - 実行: `node scripts/lint/no-suppress/cli.ts`
 - 実装: [rule.ts](./rule.ts)、[cli.ts](./cli.ts)。コメントは、`ja-space`と共有する[comments.ts](../shared/comments.ts)で取り出します
 
-警告が誤りなら、コメントで消さずに設定を直し、その理由を設定ファイルか[docs/lint-history.md](../../../docs/lint-history.md)に書きます。
+警告が誤りなら、コメントで消さずに設定を直し、その理由をプルリクエストの説明に書きます。
 
 ## 経緯
 

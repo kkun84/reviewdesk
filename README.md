@@ -161,7 +161,7 @@ VS Codeを使わずに結果を見られるよう、結果ファイルをブラ�
 | 言語とライブラリ | TypeScript 7、Effect 4                                                                                               |
 | ビルド           | rolldown(拡張機能とスキルのスクリプトはESM、HTMLのビューアは1つのHTML)                                               |
 | 型検査           | `@effect/tsgo`(Effectの診断を含む)                                                                                   |
-| lintと整形       | oxlint(型情報あり)、oxfmt、fallow、rumdl、カスタムlint 6種                                                           |
+| lintと整形       | oxlint(型情報あり)、oxfmt、fallow、rumdl、自作のlint                                                                 |
 | テスト           | Vitest(単体と結合)、TanStack Oracles(法則のテスト)、Playwright(実際のエディタでE2E)、mutator(ミューテーションテスト) |
 | パッケージ       | `@vscode/vsce`                                                                                                       |
 | 開発環境         | Nix flake(LinuxかWSL)、pnpm、lefthook、direnv(任意)                                                                  |
