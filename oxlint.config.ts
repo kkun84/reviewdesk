@@ -1,6 +1,6 @@
 import { defineConfig } from "oxlint"
 
-const NETWORK = "この拡張機能は外と通信しない。通信を足す時は、設計を見直し、docs/lint-history.mdに理由を書いてから許す"
+const NETWORK = "この拡張機能は外と通信しない。通信を足す時は、設計を見直し、許す理由をプルリクエストの説明に書く"
 
 const NETWORK_GLOBALS = ["fetch", "XMLHttpRequest", "WebSocket", "EventSource"].map((name) => ({ name, message: NETWORK }))
 

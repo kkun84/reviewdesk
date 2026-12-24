@@ -1,9 +1,10 @@
 import * as vscode from "vscode"
+import { Effect } from "effect"
 import type { Anchor } from "../../../core/anchor.ts"
 import { fixDiff } from "../../../core/fix.ts"
 import { replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
 import { criterionOf, lineSpan, stateOf, type Finding, type Level, type ReviewRun } from "../../../core/review-run.ts"
-import { artifactContents, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
+import { artifactContents, type NumberedFinding, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
 
 export interface FindingTarget {
   readonly source: string
@@ -138,10 +139,16 @@ const commentsOf = (run: ReviewRun, placed: PlacedFinding): Array<vscode.Comment
 const criterionContext = (run: ReviewRun, finding: Finding): ReadonlyArray<string> =>
   criterionOf(run, finding.ruleId) === undefined ? [] : ["criterion"]
 
-const describeThread = (thread: vscode.CommentThread, run: ReviewRun, placed: PlacedFinding, anchor?: Anchor): void => {
-  const state = stateOf(placed.finding)
-  const label = [...(placed.rule === undefined ? [] : [placed.rule]), ...anchorLabel(anchor)].join(" · ")
-  const contextValue = [state, ...anchorContext(placed.finding, anchor), ...criterionContext(run, placed.finding)].join(" ")
+const numberLabel = ({ number, total }: NumberedFinding): ReadonlyArray<string> =>
+  total === 1 ? [] : [vscode.l10n.t("{0} of {1}", number, total)]
+
+const numberContext = ({ total }: NumberedFinding): ReadonlyArray<string> => (total === 1 ? [] : ["several"])
+
+const describeThread = (thread: vscode.CommentThread, run: ReviewRun, numbered: NumberedFinding, anchor?: Anchor): void => {
+  const { finding, rule } = numbered.placed
+  const state = stateOf(finding)
+  const label = [...numberLabel(numbered), ...(rule === undefined ? [] : [rule]), ...anchorLabel(anchor)].join(" · ")
+  const contextValue = [state, ...numberContext(numbered), ...anchorContext(finding, anchor), ...criterionContext(run, finding)].join(" ")
   const resolved = state === "open" ? vscode.CommentThreadState.Unresolved : vscode.CommentThreadState.Resolved
 
   if (thread.label !== label) thread.label = label
@@ -151,7 +158,8 @@ const describeThread = (thread: vscode.CommentThread, run: ReviewRun, placed: Pl
   if (thread.state !== resolved) thread.state = resolved
 }
 
-export const updateThread = (thread: vscode.CommentThread, run: ReviewRun, placed: PlacedFinding, anchor?: Anchor): void => {
+export const updateThread = (thread: vscode.CommentThread, run: ReviewRun, numbered: NumberedFinding, anchor?: Anchor): void => {
+  const { placed } = numbered
   const key = commentsKey(run, placed)
   const nextRange = toRange(placed.range)
 
@@ -164,22 +172,46 @@ export const updateThread = (thread: vscode.CommentThread, run: ReviewRun, place
     sentComments.set(thread, key)
   }
 
-  describeThread(thread, run, placed, anchor)
+  describeThread(thread, run, numbered, anchor)
 }
 
 export const createThread = (
   controller: vscode.CommentController,
   uri: vscode.Uri,
   run: ReviewRun,
-  placed: PlacedFinding,
+  numbered: NumberedFinding,
   anchor?: Anchor
 ): vscode.CommentThread => {
+  const { placed } = numbered
   const thread = controller.createCommentThread(uri, toRange(placed.range), commentsOf(run, placed))
 
   sentComments.set(thread, commentsKey(run, placed))
   thread.collapsibleState =
     stateOf(placed.finding) === "open" ? vscode.CommentThreadCollapsibleState.Expanded : vscode.CommentThreadCollapsibleState.Collapsed
-  describeThread(thread, run, placed, anchor)
+  describeThread(thread, run, numbered, anchor)
 
   return thread
 }
+
+export type Move = "previous" | "next"
+
+const FOCUS_SCROLLS_WITHIN = "130 millis"
+
+export const moveFrom = Effect.fn("moveFrom")(function* ({ uri, range }: vscode.CommentThread, move: Move) {
+  const editor = [vscode.window.activeTextEditor, ...vscode.window.visibleTextEditors].find(
+    (candidate) => candidate?.document.uri.toString() === uri.toString()
+  )
+
+  if (editor === undefined || range === undefined) return
+
+  const reveal = Effect.promise(async () => {
+    editor.selection = new vscode.Selection(range.start, range.start)
+    await vscode.commands.executeCommand(`editor.action.${move}CommentThreadAction`)
+  })
+
+  yield* reveal
+  const { selection } = editor
+  yield* Effect.sleep(FOCUS_SCROLLS_WITHIN)
+
+  if (editor.selection.isEqual(selection)) yield* reveal
+})

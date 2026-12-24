@@ -1,4 +1,3 @@
-// 既定から変えた設定の理由はdocs/lint-history.mdにある。
 {
   "$schema": "./node_modules/fallow/schema.json",
   "entry": ["src/entrypoints/extension/extension.ts", "src/entrypoints/cli/reviewdesk.ts", "src/entrypoints/web/viewer.ts"],
@@ -18,6 +17,7 @@
   ],
   // @effect/language-serviceはtsconfig.base.jsonのプラグインとして読み込むので、fallowからは使っているように見えない。
   // @oxlint/pluginsはoxlint.config.tsのjsPluginsが読む、tools/oxlint/anti-slopのルールが使う。
+  // ここに足した依存は、使わなくなっても見つからない。importで検出できないものだけを足す。
   "ignoreDependencies": ["@effect/language-service", "@oxlint/plugins"],
   // flockはOSのコマンドで、npmのパッケージは提供しない。
   "ignoreBinaries": ["flock"],
