@@ -13,7 +13,7 @@ const asksReason = (state: FindingState): boolean => allowedActions(state).inclu
 const popoverButton = (h: H, target: string, action: "toggle" | "hide") =>
   h.button.class("link").attrs({ type: "button", popovertarget: target, popovertargetaction: action })
 
-const Versions = (h: H, texts: Texts, list: string, { author, versions = [] }: Reply) =>
+const Versions = (h: H, texts: Texts, list: string, { versions = [] }: Reply) =>
   h.ol
     .class("versions")
     .attrs({ id: list, popover: "auto" })
@@ -21,11 +21,9 @@ const Versions = (h: H, texts: Texts, list: string, { author, versions = [] }: R
       versions
         .map(({ time, text }, at) => {
           const version = `${list}-${at}`
-          const [beforeTime, afterTime] = texts.versionLabel(author.name, at, versions.length - 1)
-          const label = [beforeTime, Time(h, time), afterTime]
 
           return h.li.key(version).children(
-            popoverButton(h, version, "toggle").children(...label),
+            popoverButton(h, version, "toggle").children(Time(h, time)),
             h.div
               .class("versions")
               .attrs({ id: version, popover: "auto" })
@@ -33,7 +31,7 @@ const Versions = (h: H, texts: Texts, list: string, { author, versions = [] }: R
                 h.p
                   .class("reply-head")
                   .children(
-                    ...label,
+                    Time(h, time),
                     " · ",
                     popoverButton(h, version, "hide").children(texts.back),
                     " · ",

@@ -46,7 +46,7 @@ describe("Viewerで別の結果ファイルから返信を取り込む", () => {
   )
 
   it.effect(
-    "編集した返信を取り込むと、最新の文と「編集済み」を出し、投稿と編集の一覧を新しい順に出して選んだ時点の文を読めるようにし、未保存の返信として扱う",
+    "編集した返信を取り込むと、最新の文と「編集済み」を出し、書いた日時を新しい順に並べて選んだ時点の文を読めるようにし、未保存の返信として扱う",
     () =>
       Effect.gen(function* () {
         const s = yield* chosenScene(replied)
@@ -64,8 +64,8 @@ describe("Viewerで別の結果ファイルから返信を取り込む", () => {
           .expect(Locator.and(Locator.tag("ol"), Locator.className("versions")))
           .toHaveText(
             [
-              ["satoが2026-12-13 11:00に編集(最新)", "名前をcountに直しました。"],
-              ["satoが2026-12-13 10:00に投稿", "直しました。"]
+              ["2026-12-13 11:00", "名前をcountに直しました。"],
+              ["2026-12-13 10:00", "直しました。"]
             ]
               .map(([version, said]) => `${version}${version} · 戻る · 閉じる${said}`)
               .join("")
