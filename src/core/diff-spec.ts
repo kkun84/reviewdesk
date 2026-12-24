@@ -1,6 +1,7 @@
 import { Array as Arr, Result } from "effect"
 import {
   array,
+  bothSides,
   fail,
   nonEmptyString,
   object,
@@ -12,7 +13,7 @@ import {
   type JsonObject,
   type Read
 } from "./json-reader.ts"
-import type { ChangedLines } from "./patch.ts"
+import type { FilePair, PatchedFile } from "./patch.ts"
 import { isSafeRelativePath, isWorkspacePath, normalizePath } from "./paths.ts"
 import {
   DIFF_STATUSES,
@@ -180,17 +181,44 @@ const sideFolder = (state: DiffState, extracted: string | undefined, side: DiffS
     : Result.succeed(extracted)
 }
 
-export const resolveDiffFolders = (spec: DiffSpec, extracted: Partial<DiffFolders>): Checked<DiffFolders> => {
-  const before = sideFolder(spec.before, extracted.before, "before")
-  const after = sideFolder(spec.after, extracted.after, "after")
+export const resolveDiffFolders = (spec: DiffSpec, extracted: Partial<DiffFolders>): Checked<DiffFolders> =>
+  bothSides(sideFolder(spec.before, extracted.before, "before"), sideFolder(spec.after, extracted.after, "after"))
 
-  return Result.isSuccess(before) && Result.isSuccess(after)
-    ? Result.succeed({ before: before.success, after: after.success })
-    : Result.fail(Arr.getFailures([before, after]))
+const GONE: ReadonlySet<DiffStatus> = new Set(["deleted", "renamed"])
+
+const pairKey = (before: string | null, after: string | null): string => JSON.stringify([before, after])
+
+const describePair = ({ before, after }: FilePair): string => {
+  if (before === after) return `${after}の変更`
+
+  if (before === null) return `追加した${after}(added)`
+
+  return after === null ? `削除した${before}(deleted)` : `${before}から${after}への変更(renamedかcopied)`
 }
 
-export const unlistedPaths = (changes: ReadonlyArray<DiffChange>, changed: ChangedLines): ReadonlyArray<string> => {
-  const afters = new Set(changes.map((change) => change.after))
+export interface ListedFile {
+  readonly file: PatchedFile
+  readonly change: DiffChange
+}
 
-  return [...changed.keys()].filter((path) => !afters.has(path))
+interface ListedFiles {
+  readonly listed: ReadonlyArray<ListedFile>
+  readonly unlisted: ReadonlyArray<string>
+}
+
+export const listedFiles = (changes: ReadonlyArray<DiffChange>, files: ReadonlyArray<PatchedFile>): ListedFiles => {
+  const byAfter = new Map(changes.map((change) => [change.after, change]))
+  const byPair = new Map(changes.map((change) => [pairKey(change.before, change.after), change]))
+  const byGone = new Map(changes.flatMap((change) => (GONE.has(change.status) ? [[change.before, change]] : [])))
+
+  const changeOf = ({ before, after }: FilePair): DiffChange | undefined =>
+    before === after ? (byAfter.get(after) ?? byGone.get(before)) : byPair.get(pairKey(before, after))
+
+  const [listed, unlisted] = Arr.partition(files, (file) => {
+    const change = changeOf(file)
+
+    return change === undefined ? Result.fail(describePair(file)) : Result.succeed({ file, change })
+  })
+
+  return { listed, unlisted: Arr.dedupe(unlisted) }
 }

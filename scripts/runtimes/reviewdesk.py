@@ -574,9 +574,11 @@ def lines_of_replacement(text, span, replacement):
 
 # 統一diff
 
-HUNK_HEADER = re.compile(r"@@ -[0-9]+(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@")
+HUNK_HEADER = re.compile(r"@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@")
+LINK_OR_SUBMODULE = re.compile(r"(?:(?:new|deleted) file mode|index \S+) (?:120000|160000)\Z")
 OCTAL = re.compile(r"[0-7]{3}")
 ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
+KEYWORD = re.compile(r"\$([A-Za-z]+):[^$]*\$")
 MOVES = {"+": (0, 1), "-": (1, 0), " ": (1, 1), "\\": (0, 0)}
 NO_HEADER = object()
 
@@ -609,8 +611,8 @@ def unquote_path(quoted, path):
 
 
 @steps
-def after_path(header, path):
-    rest = header[len("+++ ") :]
+def patch_path(header, path, side):
+    rest = header[len("--- ") :]
     if rest.startswith('"'):
         text = yield unquote_path(rest[: rest.rfind('"') + 1], path)
     else:
@@ -619,7 +621,7 @@ def after_path(header, path):
         return None
     normalized = normalize_path(text)
     if not is_safe_relative_path(normalized):
-        yield fail(path, "変更後のファイルが、状態のフォルダからの相対パスではありません({})".format(text))
+        yield fail(path, "{}のファイルが、状態のフォルダからの相対パスではありません({})".format(side, text))
     return normalized
 
 
@@ -627,57 +629,106 @@ def hunk_count(text):
     return 1 if text is None else to_number(text)
 
 
+class Block(NamedTuple):
+    start: object
+    lines: list
+
+
+class Hunk(NamedTuple):
+    before: Block
+    after: Block
+    added: list
+    next: int
+    complete: bool
+
+
 def read_hunk(lines, start, header):
-    """ハンクで足した行の番号、次に読む行、ヘッダーの行数どおりに読めたかを返す。"""
-    before_left, after_left = hunk_count(header.group(1)), hunk_count(header.group(3))
-    line = to_number(header.group(2))
+    before_count, after_count = hunk_count(header.group(2)), hunk_count(header.group(4))
+    before = Block(to_number(header.group(1)), [])
+    after = Block(to_number(header.group(3)), [])
     added = []
     at = start
-    while before_left > 0 or after_left > 0:
+    while len(before.lines) < before_count or len(after.lines) < after_count:
         move = MOVES.get(lines[at][:1] or " ") if at < len(lines) else None
-        if move is None or move[0] > before_left or move[1] > after_left:
-            return added, at, False
+        if move is None or len(before.lines) + move[0] > before_count or len(after.lines) + move[1] > after_count:
+            return Hunk(before, after, added, at, False)
         if move == MOVES["+"]:
-            added.append(line)
-        before_left -= move[0]
-        after_left -= move[1]
-        line += move[1]
+            added.append(after.start + len(after.lines))
+        for block, moved in zip((before, after), move):
+            if moved:
+                block.lines.append(lines[at][1:])
         at += 1
-    return added, at, True
+    return Hunk(before, after, added, at, True)
+
+
+class PatchedFile(NamedTuple):
+    before: object
+    after: object
+    blocks: dict
+
+
+class Patch(NamedTuple):
+    changed: dict
+    files: list
 
 
 def parse_patch(text):
-    """変更後のファイルごとの、足した行の番号を返す。"""
+    """変更後のファイルごとの足した行の番号と、差分に出たテキストファイルを返す。"""
     lines = re.split(r"\r?\n", re.sub(r"\r?\n\Z", "", text))
     changed = {}
+    files = []
     errors = []
     file = NO_HEADER
     at = 0
     while at < len(lines):
         following = lines[at + 1] if at + 1 < len(lines) else ""
         if lines[at].startswith("--- ") and following.startswith("+++ "):
-            read = after_path(following, "{}行目".format(at + 2))
-            file = read.value if isinstance(read, Ok) else None
-            if isinstance(read, Err):
-                errors.append(read.error)
+            pair, failures = separate(
+                [
+                    patch_path(lines[at], "{}行目".format(at + 1), "変更前"),
+                    patch_path(following, "{}行目".format(at + 2), "変更後"),
+                ]
+            )
+            errors += failures
+            file = None if failures else PatchedFile(pair[0], pair[1], {side: [] for side in SIDES})
+            is_link = any(LINK_OR_SUBMODULE.match(line) for line in lines[max(0, at - 2) : at])
+            if not failures and not is_link and pair != [None, None]:
+                files.append(file)
             at += 2
             continue
         header = HUNK_HEADER.match(lines[at])
         if header is None:
             at += 1
             continue
-        added, following_at, complete = read_hunk(lines, at + 1, header)
+        hunk = read_hunk(lines, at + 1, header)
         where = "{}行目".format(at + 1)
-        if not complete:
+        if not hunk.complete:
             errors.append(
                 where + ": ハンクの行数がヘッダーの指定より少ないか、+、-、空白以外で始まる行が含まれています"
             )
         elif file is NO_HEADER:
             errors.append(where + ": ハンクの前に、---と+++の行がありません")
-        elif file is not None and added:
-            changed.setdefault(file, set()).update(added)
-        at = following_at
-    return Err(errors) if errors else Ok({path: sorted(found) for path, found in changed.items()})
+        elif file is not None:
+            file.blocks["before"].append(hunk.before)
+            file.blocks["after"].append(hunk.after)
+            if file.after is not None and hunk.added:
+                changed.setdefault(file.after, set()).update(hunk.added)
+        at = hunk.next
+    return Err(errors) if errors else Ok(Patch({path: sorted(found) for path, found in changed.items()}, files))
+
+
+def comparable(line):
+    return KEYWORD.sub(r"$\1$", line[1:] if line.startswith("\ufeff") else line)
+
+
+def differing_line(blocks, text):
+    lines = re.split(r"\r?\n", text)
+    for block in blocks:
+        for offset, line in enumerate(block.lines):
+            number = block.start + offset
+            if not 1 <= number <= len(lines) or comparable(lines[number - 1]) != comparable(line):
+                return number
+    return None
 
 
 # 観点ファイル
@@ -2822,7 +2873,7 @@ def missing_changes(cwd, spec, folders, changes_file):
     return missing
 
 
-def read_changed_lines(text, diff_file):
+def read_patch(text, diff_file):
     if isinstance(text, Err):
         return Err([text.error])
     patch = parse_patch(text.value)
@@ -2831,29 +2882,81 @@ def read_changed_lines(text, diff_file):
     return patch
 
 
+def describe_pair(before, after):
+    if before == after:
+        return "{}の変更".format(after)
+    if before is None:
+        return "追加した{}(added)".format(after)
+    return "削除した{}(deleted)".format(before) if after is None else "{}から{}への変更(renamedかcopied)".format(before, after)
+
+
+def listed_files(changes, files):
+    """差分に出た物と変更の一覧の物の組と、一覧に無いか変更の種類が違う物を返す。
+
+    SVNは、追加と削除も両側に同じパスを書き、名前の変更では元のファイルの削除も書く。
+    """
+    by_after = {change.after: change for change in changes}
+    by_pair = {(change.before, change.after): change for change in changes}
+    by_gone = {change.before: change for change in changes if change.status in ("deleted", "renamed")}
+    listed = []
+    unlisted = []
+    for file in files:
+        before, after = file.before, file.after
+        if before == after:
+            change = by_after.get(after) or by_gone.get(before)
+        else:
+            change = by_pair.get((before, after))
+        if change is None:
+            unlisted.append(describe_pair(before, after))
+        else:
+            listed.append((file, change))
+    return listed, unique(unlisted)
+
+
+def stale_lines(cwd, spec, folders, listed, diff_file):
+    stale = []
+    for file, change in listed:
+        for side in SIDES:
+            path = getattr(change, side)
+            if path is None:
+                continue
+            target = join_path(folders[side], path)
+            text = read_file_text(cwd, target, refusal_of(spec, side))
+            line = None if isinstance(text, Unreadable) else differing_line(file.blocks[side], text)
+            if line is not None:
+                stale.append(
+                    "{}: {}の{}行目が、{}のファイル({})と違います。差分を作った後にファイルが変わったなら、"
+                    "差分を作り直して、指摘の行を確かめ直してください。"
+                    "作り直しても違うなら、そのファイルを差分と変更の一覧から外してください".format(
+                        diff_file, path, number_text(line), STATE_NAMES[side], target
+                    )
+                )
+    return stale
+
+
 @steps
 def resolve_diff(cwd, diff):
     spec_text = read_input_text(cwd, diff.changes_file, "変更の一覧")
     diff_text = read_input_text(cwd, diff.diff_file, "差分")
     is_spec_read = isinstance(spec_text, Ok)
     spec = parse_diff_spec(spec_text.value, diff.changes_file) if is_spec_read else Err([spec_text.error])
-    changed = read_changed_lines(diff_text, diff.diff_file)
-    _, errors = separate([spec, changed])
+    patch = read_patch(diff_text, diff.diff_file)
+    _, errors = separate([spec, patch])
     if errors:
         return Err(flat(errors))
     folders = resolve_diff_folders(spec.value, diff.extracted)
     if isinstance(folders, Err):
         return folders
-    listed = {change.after for change in spec.value.changes}
+    listed, unlisted = listed_files(spec.value.changes, patch.value.files)
     errors = [
-        "{}: 変更後の{}が、{}の変更の一覧にありません。差分のパスは、変更後の状態のフォルダからの相対パスにしてください".format(
-            diff.diff_file, path, diff.changes_file
+        "{}: {}が、{}の変更の一覧にありません。差分のパスは、それぞれの状態のフォルダからの相対パスにしてください".format(
+            diff.diff_file, pair, diff.changes_file
         )
-        for path in changed.value
-        if path not in listed
+        for pair in unlisted
     ]
     errors += yield missing_changes(cwd, spec.value, folders.value, diff.changes_file)
-    return Err(errors) if errors else Ok(ResolvedDiff(spec.value, folders.value, diff.changes_file, changed.value))
+    errors = errors or stale_lines(cwd, spec.value, folders.value, listed, diff.diff_file)
+    return Err(errors) if errors else Ok(ResolvedDiff(spec.value, folders.value, diff.changes_file, patch.value.changed))
 
 
 @steps
@@ -3071,6 +3174,17 @@ def read_current(cwd, file):
 
 
 @steps
+def reviewed_folder(cwd, file, reviewed):
+    """レビューしたファイルがあるフォルダを、作業ディレクトリ、結果ファイルに近い順のフォルダの順に探す。"""
+    parents = file.split("/")[:-1]
+    for folder in ["", *("/".join(parents[:end]) for end in range(len(parents), 0, -1))]:
+        for path in reviewed:
+            if (yield exists(cwd, join_path(folder, path))):
+                return folder
+    return ""
+
+
+@steps
 def list_findings(cwd, file):
     _, (_, run) = yield read_result(cwd, file)
     files = unique(workspace_file_of(run, run.artifacts[finding.artifact].path) for finding in run.findings)
@@ -3078,6 +3192,11 @@ def list_findings(cwd, file):
     for path in files:
         if path is not None:
             currents[path] = yield read_current(cwd, path)
+    folder = yield reviewed_folder(cwd, file, currents)
+    if folder != "":
+        yield Err(
+            "レビューしたファイルが、作業ディレクトリに1つも無く、{0}にあります。{0}を作業ディレクトリにして実行し直してください".format(folder)
+        )
     views = [finding_view(run, finding, currents) for finding in run.findings]
     return {"ok": True, "resultFile": file, "open": open_count(run), "findings": views}
 

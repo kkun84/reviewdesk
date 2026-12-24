@@ -1,14 +1,36 @@
 import { Result } from "effect"
-import { fail, type Read } from "./json-reader.ts"
+import { bothSides, fail, type Read } from "./json-reader.ts"
 import { isSafeRelativePath, normalizePath } from "./paths.ts"
+import type { DiffSide } from "./review-run.ts"
 import { decodeText } from "./text.ts"
 
 export type ChangedLines = ReadonlyMap<string, ReadonlyArray<number>>
 
-type PatchResult = { readonly ok: true; readonly changed: ChangedLines } | { readonly ok: false; readonly errors: ReadonlyArray<string> }
+export interface FilePair {
+  readonly before: string | null
+  readonly after: string | null
+}
 
-const HUNK_HEADER = /^@@ -\d+(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/u
+interface Block {
+  readonly start: number
+  readonly lines: ReadonlyArray<string>
+}
+
+type Blocks = { readonly [side in DiffSide]: ReadonlyArray<Block> }
+
+export interface PatchedFile extends FilePair {
+  readonly blocks: Blocks
+}
+
+type PatchResult =
+  | { readonly ok: true; readonly changed: ChangedLines; readonly files: ReadonlyArray<PatchedFile> }
+  | { readonly ok: false; readonly errors: ReadonlyArray<string> }
+
+const HUNK_HEADER = /^@@ -(\d+)(?:,(\d+))? \+(\d+)(?:,(\d+))? @@/u
+const LINK_OR_SUBMODULE = /^(?:(?:new|deleted) file mode|index \S+) (?:120000|160000)$/u
 const NO_FILE = "/dev/null"
+const LINE_END = /\r?\n/u
+const HEADER_MARK = "--- ".length
 
 const ESCAPES: ReadonlyMap<string, number> = new Map([
   ["a", 7],
@@ -59,8 +81,8 @@ const unquote = (quoted: string, path: string): Read<string> => {
   return fail(path, "引用符が閉じていません")
 }
 
-const afterPath = (header: string, path: string): Read<string | null> => {
-  const rest = header.slice("+++ ".length)
+const readPath = (header: string, path: string, side: string): Read<string | null> => {
+  const rest = header.slice(HEADER_MARK)
   const tab = rest.indexOf("\t")
 
   const name = rest.startsWith('"')
@@ -76,7 +98,7 @@ const afterPath = (header: string, path: string): Read<string | null> => {
 
     return isSafeRelativePath(normalized)
       ? Result.succeed(normalized)
-      : fail(path, `変更後のファイルが、状態のフォルダからの相対パスではありません(${text})`)
+      : fail(path, `${side}のファイルが、状態のフォルダからの相対パスではありません(${text})`)
   })
 }
 
@@ -94,48 +116,69 @@ const MOVES: ReadonlyMap<string, Move> = new Map([
   ["\\", { before: 0, after: 0 }]
 ])
 
-const moveOf = (body: string | undefined): Move | undefined =>
-  body === undefined ? undefined : MOVES.get(body === "" ? " " : body.charAt(0))
+const NO_LINE = "\0"
 
 interface Hunk {
+  readonly before: Block
+  readonly after: Block
   readonly added: ReadonlyArray<number>
   readonly next: number
   readonly complete: boolean
 }
 
 const readHunk = (lines: ReadonlyArray<string>, start: number, header: RegExpExecArray): Hunk => {
-  let beforeLeft = count(header[1])
-  let afterLeft = count(header[3])
-  let line = Number(header[2])
-  let at = start
+  const beforeLines: Array<string> = []
+  const afterLines: Array<string> = []
   const added: Array<number> = []
+  const before = { start: Number(header[1]), lines: beforeLines }
+  const after = { start: Number(header[3]), lines: afterLines }
+  const beforeCount = count(header[2])
+  const afterCount = count(header[4])
+  let at = start
 
-  while (beforeLeft > 0 || afterLeft > 0) {
-    const move = moveOf(lines[at])
+  while (beforeLines.length < beforeCount || afterLines.length < afterCount) {
+    const line = lines[at] ?? NO_LINE
+    const move = MOVES.get(line === "" ? " " : line.charAt(0))
 
-    if (move === undefined || move.before > beforeLeft || move.after > afterLeft) {
-      return { added, next: at, complete: false }
+    if (move === undefined || beforeLines.length + move.before > beforeCount || afterLines.length + move.after > afterCount) {
+      return { before, after, added, next: at, complete: false }
     }
 
-    if (move.before === 0 && move.after === 1) added.push(line)
+    if (line.startsWith("+")) added.push(after.start + afterLines.length)
 
-    line += move.after
-    beforeLeft -= move.before
-    afterLeft -= move.after
+    if (move.before === 1) beforeLines.push(line.slice(1))
+
+    if (move.after === 1) afterLines.push(line.slice(1))
+
     at += 1
   }
 
-  return { added, next: at, complete: true }
+  return { before, after, added, next: at, complete: true }
 }
 
 const NO_HEADER = Symbol("no header")
 
-type HunkFile = string | null | typeof NO_HEADER
+interface OpenFile extends FilePair {
+  readonly isText: boolean
+  readonly hunks: Array<Hunk>
+}
 
-const fileHeaderAt = (lines: ReadonlyArray<string>, at: number): Read<string | null> | undefined => {
+type HunkFile = OpenFile | null | typeof NO_HEADER
+
+const isTextPair = (lines: ReadonlyArray<string>, at: number, { before, after }: FilePair): boolean =>
+  (before ?? after) !== null && !lines.slice(Math.max(0, at - 2), at).some((line) => LINK_OR_SUBMODULE.test(line))
+
+const fileHeaderAt = (lines: ReadonlyArray<string>, at: number): Result.Result<OpenFile, ReadonlyArray<string>> | undefined => {
+  const line = lines[at] ?? ""
   const following = lines[at + 1] ?? ""
 
-  return (lines[at] ?? "").startsWith("--- ") && following.startsWith("+++ ") ? afterPath(following, `${at + 2}行目`) : undefined
+  if (!line.startsWith("--- ") || !following.startsWith("+++ ")) return undefined
+
+  return Result.map(bothSides(readPath(line, `${at + 1}行目`, "変更前"), readPath(following, `${at + 2}行目`, "変更後")), (pair) => ({
+    ...pair,
+    isText: isTextPair(lines, at, pair),
+    hunks: []
+  }))
 }
 
 const hunkError = (hunk: Hunk, file: HunkFile, at: number): string | null => {
@@ -146,18 +189,27 @@ const hunkError = (hunk: Hunk, file: HunkFile, at: number): string | null => {
   return file === NO_HEADER ? `${at + 1}行目: ハンクの前に、---と+++の行がありません` : null
 }
 
-const record = (changed: Map<string, Set<number>>, file: HunkFile, added: ReadonlyArray<number>): void => {
-  if (file === null || file === NO_HEADER || added.length === 0) return
+const changedLinesOf = (files: ReadonlyArray<OpenFile>): ChangedLines => {
+  const changed = new Map<string, Set<number>>()
 
-  const lineSet = changed.get(file) ?? new Set<number>()
-  changed.set(file, lineSet)
+  for (const { after, hunks } of files) {
+    const added = hunks.flatMap((hunk) => hunk.added)
 
-  for (const line of added) lineSet.add(line)
+    if (after !== null && added.length > 0) changed.set(after, new Set([...(changed.get(after) ?? []), ...added]))
+  }
+
+  return new Map([...changed].map(([path, lineSet]) => [path, [...lineSet].toSorted((a, b) => a - b)]))
 }
 
+const patchedFile = ({ before, after, hunks }: OpenFile): PatchedFile => ({
+  before,
+  after,
+  blocks: { before: hunks.map((hunk) => hunk.before), after: hunks.map((hunk) => hunk.after) }
+})
+
 export const parsePatch = (text: string): PatchResult => {
-  const lines = text.replace(/\r?\n$/u, "").split(/\r?\n/u)
-  const changed = new Map<string, Set<number>>()
+  const lines = text.replace(/\r?\n$/u, "").split(LINE_END)
+  const files: Array<OpenFile> = []
   const errors: Array<string> = []
   let file: HunkFile = NO_HEADER
   let at = 0
@@ -168,7 +220,11 @@ export const parsePatch = (text: string): PatchResult => {
     if (fileHeader !== undefined) {
       file = Result.getOrNull(fileHeader)
 
-      if (Result.isFailure(fileHeader)) errors.push(fileHeader.failure)
+      if (Result.isSuccess(fileHeader)) {
+        files.push(fileHeader.success)
+      } else {
+        errors.push(...fileHeader.failure)
+      }
 
       at += 2
       continue
@@ -184,10 +240,10 @@ export const parsePatch = (text: string): PatchResult => {
     const hunk = readHunk(lines, at + 1, header)
     const error = hunkError(hunk, file, at)
 
-    if (error === null) {
-      record(changed, file, hunk.added)
-    } else {
+    if (error !== null) {
       errors.push(error)
+    } else if (file !== null && file !== NO_HEADER) {
+      file.hunks.push(hunk)
     }
 
     at = hunk.next
@@ -195,5 +251,25 @@ export const parsePatch = (text: string): PatchResult => {
 
   return errors.length > 0
     ? { ok: false, errors }
-    : { ok: true, changed: new Map([...changed].map(([path, lineSet]) => [path, [...lineSet].toSorted((a, b) => a - b)])) }
+    : { ok: true, changed: changedLinesOf(files), files: files.flatMap((item) => (item.isText ? [patchedFile(item)] : [])) }
+}
+
+const KEYWORD = /\$([A-Za-z]+):[^$]*\$/gu
+
+const comparable = (line: string): string => line.replace(/^\u{FEFF}/u, "").replaceAll(KEYWORD, "$$$1$$")
+
+export const differingLine = (blocks: ReadonlyArray<Block>, text: string): number | undefined => {
+  const lines = text.split(LINE_END)
+
+  for (const block of blocks) {
+    const at = block.lines.findIndex((line, index) => {
+      const current = lines[block.start - 1 + index]
+
+      return current === undefined || comparable(current) !== comparable(line)
+    })
+
+    if (at !== -1) return block.start + at
+  }
+
+  return undefined
 }

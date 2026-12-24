@@ -123,7 +123,7 @@ export const REQUIREMENTS = [
     useCases: ["findings.list"],
     verifications: [
       { kind: "test", file: "src/layers/node/cli-contract.test.ts" },
-      { kind: "test", file: "src/services/result-file.test.ts" },
+      { kind: "test", file: "src/services/finding-list.test.ts" },
       { kind: "test", file: "scripts/runtimes-contract.test.ts" }
     ]
   },

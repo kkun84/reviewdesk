@@ -459,11 +459,47 @@ describe("saveRunの差分", () => {
 
       expect(yield* refused({ subject: DIFF }, { files })).toStrictEqual(
         invalid(
-          `${PATCH}: 変更後のv2/main.cが、${CHANGES}の変更の一覧にありません。差分のパスは、変更後の状態のフォルダからの相対パスにしてください`,
+          `${PATCH}: v1/main.cからv2/main.cへの変更(renamedかcopied)が、${CHANGES}の変更の一覧にありません。差分のパスは、それぞれの状態のフォルダからの相対パスにしてください`,
           `${CHANGES}: changes[0].before: 変更前の状態にありません(main.c)`,
           `${CHANGES}: changes[1].after: 変更後の状態にありません(new.c)`
         )
       )
+    })
+  )
+})
+
+describe("差分を作った後に書き換わったファイル", () => {
+  const ADVICE =
+    "差分を作った後にファイルが変わったなら、差分を作り直して、指摘の行を確かめ直してください。作り直しても違うなら、そのファイルを差分と変更の一覧から外してください"
+
+  it.effect("変更後のファイルの先頭に行が増えていれば、最初に違う行を挙げて、保存も検証も拒む", () =>
+    Effect.gen(function* () {
+      const files = { ...DIFF_FILES, "v2/main.c": "// 1\n// 2\nint count;\nend\n", [FINDINGS]: findingsFile([at("main.c", 1)]) }
+      const stale = invalid(`${PATCH}: main.cの1行目が、変更後の状態のファイル(v2/main.c)と違います。${ADVICE}`)
+
+      expect(yield* refused({ subject: DIFF }, { files })).toStrictEqual(stale)
+      expect(yield* validated({ subject: DIFF }, { files })).toStrictEqual(stale)
+    })
+  )
+
+  it.effect("リビジョンから取り出した変更前のファイルとも比べ、違うファイルを全部挙げる", () =>
+    Effect.gen(function* () {
+      const files = { ...REVISION_FILES, "main.c": "int count;;\n", "/tmp/base/main.c": "int m;\n" }
+
+      expect(yield* refused({ subject: { ...DIFF, extracted: { before: "/tmp/base" } } }, { files })).toStrictEqual(
+        invalid(
+          `${PATCH}: main.cの1行目が、変更前の状態のファイル(/tmp/base/main.c)と違います。${ADVICE}`,
+          `${PATCH}: main.cの1行目が、変更後の状態のファイル(main.c)と違います。${ADVICE}`
+        )
+      )
+    })
+  )
+
+  it.effect("バイナリになったファイルは、指摘が無ければ比べない", () =>
+    Effect.gen(function* () {
+      const files = { ...DIFF_FILES, "v2/new.c": "\0", [FINDINGS]: findingsFile([at("main.c", 1)]) }
+
+      expect(yield* validated({ subject: DIFF, findings: input() }, { files })).toStrictEqual({ findings: 1 })
     })
   )
 })

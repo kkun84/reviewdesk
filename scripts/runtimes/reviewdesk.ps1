@@ -734,15 +734,62 @@ class Snapshot {
     }
 }
 
+class PatchBlock {
+    [object]$Start
+    [Collections.Generic.List[string]]$Lines = [Collections.Generic.List[string]]::new()
+}
+
+# 差分に出たファイルの、変更前と変更後のパスとハンクの行。
+class PatchPair {
+    [object]$Before
+    [object]$After
+    [hashtable]$Blocks = @{
+        before = [Collections.Generic.List[object]]::new()
+        after = [Collections.Generic.List[object]]::new()
+    }
+
+    static [string] KeyOf([object]$before, [object]$after) { return "$before`0$after" }
+
+    [string] Describe() {
+        if ($null -eq $this.Before) { return "追加した$($this.After)(added)" }
+        if ($null -eq $this.After) { return "削除した$($this.Before)(deleted)" }
+        if ([Text]::Same($this.Before, $this.After)) { return "$($this.After)の変更" }
+        return "$($this.Before)から$($this.After)への変更(renamedかcopied)"
+    }
+
+    static [string] Comparable([string]$line) {
+        $text = if ($line.Length -gt 0 -and [int]$line[0] -eq 0xFEFF) { $line.Substring(1) } else { $line }
+        return [Patch]::Keyword.Replace($text, '$$$1$$')
+    }
+
+    # 中身と最初に違う行の番号を返す。
+    [object] DifferingLine([string]$side, [string]$text) {
+        $lines = [regex]::Split($text, '\r?\n')
+        foreach ($block in $this.Blocks[$side]) {
+            $number = $block.Start
+            foreach ($line in $block.Lines) {
+                if ($number -lt 1 -or $number -gt $lines.Length) { return $number }
+                $current = $lines[$number - 1]
+                if (-not [Text]::Same($current, $line) -and -not [Text]::Same([PatchPair]::Comparable($current), [PatchPair]::Comparable($line))) { return $number }
+                $number++
+            }
+        }
+        return $null
+    }
+}
+
 # 統一diff。
 class Patch {
-    static [regex]$HunkHeader = [regex]::new('\A@@ -[0-9]+(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@')
+    static [regex]$HunkHeader = [regex]::new('\A@@ -([0-9]+)(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@')
+    static [regex]$LinkOrSubmodule = [regex]::new('\A(?:(?:new|deleted) file mode|index \S+) (?:120000|160000)\z')
+    static [regex]$Keyword = [regex]::new('\$([A-Za-z]+):[^$]*\$')
     static [regex]$OctalByte = [regex]::new('\G[0-7]{3}')
     static [string]$EscapeNames = 'abtnvfr"\'
     static [byte[]]$EscapeBytes = [byte[]](7, 8, 9, 10, 11, 12, 13, 34, 92)
 
     [string[]]$Lines
     [Collections.Specialized.OrderedDictionary]$Changed = [Json]::Object()
+    [Collections.Generic.List[object]]$Pairs = [Collections.Generic.List[object]]::new()
     [Collections.Generic.List[object]]$Errors = [Collections.Generic.List[object]]::new()
     [bool]$HasHeader = $false
     [object]$File = $null
@@ -756,10 +803,18 @@ class Patch {
     [int] ReadAt([int]$at) {
         $next = if ($at + 1 -lt $this.Lines.Length) { $this.Lines[$at + 1] } else { '' }
         if ([Text]::Starts($this.Lines[$at], '--- ') -and [Text]::Starts($next, '+++ ')) {
-            $reader = [Reader]::new()
-            $this.File = [Patch]::AfterPath($reader, $next.Substring(4), "$($at + 2)行目")
+            $before = [Reader]::new()
+            $after = [Reader]::new()
+            $pair = [PatchPair]@{
+                Before = [Patch]::PathOf($before, $this.Lines[$at].Substring(4), "$($at + 1)行目", '変更前')
+                After = [Patch]::PathOf($after, $next.Substring(4), "$($at + 2)行目", '変更後')
+            }
+            $this.File = $pair
+            foreach ($reader in $before, $after) { if ($reader.Failed()) { $this.Errors.Add($reader.Failure); $this.File = $null } }
             $this.HasHeader = $true
-            if ($reader.Failed()) { $this.Errors.Add($reader.Failure) }
+            $isLink = $false
+            for ($above = [math]::Max(0, $at - 2); $above -lt $at; $above++) { $isLink = $isLink -or [Patch]::LinkOrSubmodule.IsMatch($this.Lines[$above]) }
+            if (-not $isLink -and ($null -ne $pair.Before -or $null -ne $pair.After)) { $this.Pairs.Add($pair) }
             return $at + 2
         }
         $header = [Patch]::HunkHeader.Match($this.Lines[$at])
@@ -767,7 +822,7 @@ class Patch {
         return $at + 1
     }
 
-    static [object] AfterPath([Reader]$reader, [string]$rest, [string]$path) {
+    static [object] PathOf([Reader]$reader, [string]$rest, [string]$path, [string]$side) {
         if ([Text]::Starts($rest, '"')) {
             $text = [Patch]::Unquote($reader, $rest.Substring(0, $rest.LastIndexOf([char]'"') + 1), $path)
         } else {
@@ -776,7 +831,7 @@ class Patch {
         if ($reader.Failed() -or [Text]::Same($text, '/dev/null')) { return $null }
         $normalized = [Paths]::Normalize($text)
         if ([Paths]::IsSafeRelative($normalized)) { return $normalized }
-        return $reader.Fail($path, "変更後のファイルが、状態のフォルダからの相対パスではありません($text)")
+        return $reader.Fail($path, "${side}のファイルが、状態のフォルダからの相対パスではありません($text)")
     }
 
     static [object] Unquote([Reader]$reader, [string]$quoted, [string]$path) {
@@ -817,14 +872,17 @@ class Patch {
     }
 
     [int] ReadHunk([int]$start, [Text.RegularExpressions.Match]$header) {
-        $beforeLeft = [Patch]::Count($header.Groups[1])
-        $afterLeft = [Patch]::Count($header.Groups[3])
-        $line = [Text]::ToNumber($header.Groups[2].Value)
+        $beforeLeft = [Patch]::Count($header.Groups[2])
+        $afterLeft = [Patch]::Count($header.Groups[4])
+        $beforeBlock = [PatchBlock]@{ Start = [Text]::ToNumber($header.Groups[1].Value) }
+        $afterBlock = [PatchBlock]@{ Start = [Text]::ToNumber($header.Groups[3].Value) }
+        $line = $afterBlock.Start
         $added = [Collections.Generic.List[object]]::new()
         $complete = $true
         $at = $start + 1
         while ($beforeLeft -gt 0 -or $afterLeft -gt 0) {
-            $first = if ($at -ge $this.Lines.Length) { 0 } elseif ($this.Lines[$at].Length -eq 0) { 32 } else { [int]$this.Lines[$at][0] }
+            $text = if ($at -ge $this.Lines.Length) { "`0" } elseif ($this.Lines[$at].Length -eq 0) { ' ' } else { $this.Lines[$at] }
+            $first = [int]$text[0]
             $before = [int]($first -eq 45 -or $first -eq 32)
             $after = [int]($first -eq 43 -or $first -eq 32)
             if (($before + $after -eq 0 -and $first -ne 92) -or $before -gt $beforeLeft -or $after -gt $afterLeft) {
@@ -832,6 +890,8 @@ class Patch {
                 break
             }
             if ($first -eq 43) { $added.Add($line) }
+            if ($before) { $beforeBlock.Lines.Add($text.Substring(1)) }
+            if ($after) { $afterBlock.Lines.Add($text.Substring(1)) }
             $line += $after
             $beforeLeft -= $before
             $afterLeft -= $after
@@ -841,15 +901,17 @@ class Patch {
             $this.Errors.Add("$($start + 1)行目: ハンクの行数がヘッダーの指定より少ないか、+、-、空白以外で始まる行が含まれています")
         } elseif (-not $this.HasHeader) {
             $this.Errors.Add("$($start + 1)行目: ハンクの前に、---と+++の行がありません")
-        } elseif ($null -ne $this.File -and $added.get_Count() -gt 0) {
-            $this.Record($added)
+        } elseif ($null -ne $this.File) {
+            $this.File.Blocks.before.Add($beforeBlock)
+            $this.File.Blocks.after.Add($afterBlock)
+            if ($null -ne $this.File.After -and $added.get_Count() -gt 0) { $this.Record($this.File.After, $added) }
         }
         return $at
     }
 
-    [void] Record([object]$added) {
-        if (-not $this.Changed.Contains($this.File)) { $this.Changed.Add($this.File, [Collections.Generic.SortedSet[double]]::new()) }
-        foreach ($line in $added) { $null = $this.Changed[$this.File].Add($line) }
+    [void] Record([string]$path, [object]$added) {
+        if (-not $this.Changed.Contains($path)) { $this.Changed.Add($path, [Collections.Generic.SortedSet[double]]::new()) }
+        foreach ($line in $added) { $null = $this.Changed[$path].Add($line) }
     }
 }
 
@@ -2974,25 +3036,61 @@ class ReviewInput {
             after = $this.SideFolder($spec.After, $given.AfterFolder, 'after')
         }
         if ($this.Errors.get_Count() -gt $before) { return }
-        $this.CheckChanges($spec, $patch.Changed, $folders, $given)
+        $listed = $this.ListedFiles($spec.Changes, $patch.Pairs, $given)
+        $this.CheckExists($spec, $folders, $given.ChangesFile)
+        if ($this.Errors.get_Count() -eq $before -and -not $this.Reader.Failed()) { $this.CheckLines($spec, $folders, $listed, $given.DiffFile) }
         $this.Diff = [ResolvedDiff]@{ Spec = $spec; Folders = $folders; ChangesFile = $given.ChangesFile; Changed = $patch.Changed }
     }
 
     # リビジョンから取り出したフォルダはどこにあってもよく、フォルダの状態はワークスペースの中に限る。
     static [bool] IsAnywhere([DiffSpec]$spec, [string]$side) { return $spec.$side -isnot [FolderState] }
 
-    [void] CheckChanges([DiffSpec]$spec, [object]$changed, [hashtable]$folders, [DiffInput]$given) {
-        $listed = [Plan]::ChangesByAfter($spec.Changes)
-        foreach ($path in $changed.get_Keys()) {
-            if (-not $listed.Contains($path)) {
-                $this.Errors.Add("$($given.DiffFile): 変更後の${path}が、$($given.ChangesFile)の変更の一覧にありません。差分のパスは、変更後の状態のフォルダからの相対パスにしてください")
-            }
+    # 差分に出た物を、変更の一覧の物と組にする。一覧に無いか変更の種類が違えば、誤りを足す。SVNは、追加と削除も両側に同じパスを書き、名前の変更では元のファイルの削除も書く。
+    [object[]] ListedFiles([object[]]$changes, [object]$pairs, [DiffInput]$given) {
+        $byAfter = [Json]::Object()
+        $byPair = [Json]::Object()
+        $byGone = [Json]::Object()
+        foreach ($change in $changes) {
+            if ($null -ne $change.After) { $byAfter[$change.After] = $change }
+            $byPair[[PatchPair]::KeyOf($change.Before, $change.After)] = $change
+            if ([Text]::IsOneOf($change.Status, @('deleted', 'renamed'))) { $byGone[$change.Before] = $change }
         }
+        $listed = [Collections.Generic.List[object]]::new()
+        $unlisted = [Json]::Object()
+        foreach ($pair in $pairs) {
+            $change = $byPair[[PatchPair]::KeyOf($pair.Before, $pair.After)]
+            if ([Text]::Same($pair.Before, $pair.After)) {
+                $change = if ($byAfter.Contains($pair.After)) { $byAfter[$pair.After] } else { $byGone[$pair.Before] }
+            }
+            if ($null -eq $change) { $unlisted[$pair.Describe()] = $true } else { $listed.Add(@{ Pair = $pair; Change = $change }) }
+        }
+        foreach ($name in $unlisted.get_Keys()) {
+            $this.Errors.Add("$($given.DiffFile): ${name}が、$($given.ChangesFile)の変更の一覧にありません。差分のパスは、それぞれの状態のフォルダからの相対パスにしてください")
+        }
+        return $listed.ToArray()
+    }
+
+    [void] CheckExists([DiffSpec]$spec, [hashtable]$folders, [string]$changesFile) {
         for ($at = 0; $at -lt $spec.Changes.Length; $at++) {
             foreach ($side in 'before', 'after') {
                 $path = $spec.Changes[$at].$side
                 if ($null -eq $path -or $this.Store.Exists([Paths]::Join($folders[$side], $path), [ReviewInput]::IsAnywhere($spec, $side))) { continue }
-                $this.Errors.Add("$($given.ChangesFile): changes[$at].${side}: $([ReviewInput]::StateNames[$side])にありません($path)")
+                $this.Errors.Add("${changesFile}: changes[$at].${side}: $([ReviewInput]::StateNames[$side])にありません($path)")
+            }
+        }
+    }
+
+    [void] CheckLines([DiffSpec]$spec, [hashtable]$folders, [object[]]$listed, [string]$diffFile) {
+        foreach ($file in $listed) {
+            foreach ($side in 'before', 'after') {
+                $path = $file.Change.$side
+                if ($null -eq $path) { continue }
+                $target = [Paths]::Join($folders[$side], $path)
+                $current = [FileText]::Read($this.Store, $target, [ReviewInput]::IsAnywhere($spec, $side))
+                if ($null -eq $current.Text) { continue }
+                $line = $file.Pair.DifferingLine($side, $current.Text)
+                if ($null -eq $line) { continue }
+                $this.Errors.Add("${diffFile}: ${path}の$([Text]::Number($line))行目が、$([ReviewInput]::StateNames[$side])のファイル($target)と違います。差分を作った後にファイルが変わったなら、差分を作り直して、指摘の行を確かめ直してください。作り直しても違うなら、そのファイルを差分と変更の一覧から外してください")
             }
         }
     }
@@ -3365,12 +3463,29 @@ class Commands {
         return $currents
     }
 
+    # レビューしたファイルがあるフォルダを、作業ディレクトリ、結果ファイルに近い順のフォルダの順に探す。
+    [string] ReviewedFolder([string]$file, [string[]]$reviewed) {
+        $folders = [Collections.Generic.List[string]]::new()
+        $folders.Add('')
+        for ($end = $file.LastIndexOf([char]'/'); $end -gt 0; $end = $file.LastIndexOf([char]'/', $end - 1)) { $folders.Add($file.Substring(0, $end)) }
+        foreach ($folder in $folders) {
+            foreach ($path in $reviewed) {
+                if ($this.Store.Exists([Paths]::Join($folder, $path), $false)) { return $folder }
+                if ($this.Reader.Failed()) { return '' }
+            }
+        }
+        return ''
+    }
+
     [object] Findings([string[]]$given) {
         $file = [Arguments]::new($this.Store, $given, @('result')).Result()
         if (-not $this.Ready()) { return $null }
         $result = [ResultFile]::Read($this.Store, $file)
         if ($this.Reader.Failed()) { return $null }
         $currents = $this.ReadCurrents($result.Run)
+        if ($this.Reader.Failed()) { return $null }
+        $folder = $this.ReviewedFolder($file, [string[]]$currents.get_Keys())
+        if ($folder.Length -gt 0) { $null = $this.Reader.Stop("レビューしたファイルが、作業ディレクトリに1つも無く、${folder}にあります。${folder}を作業ディレクトリにして実行し直してください") }
         if ($this.Reader.Failed()) { return $null }
         $views = [FindingViews]::new($result.Run, $currents)
         $list = [Collections.Generic.List[object]]::new()

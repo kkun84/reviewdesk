@@ -1,6 +1,8 @@
 import { Result } from "effect"
-import { describe, expect, it } from "vitest"
-import { parseDiffSpec, resolveDiffFolders, unlistedPaths, type DiffSpec } from "./diff-spec.ts"
+import { assert, describe, expect, it } from "vitest"
+import { listedFiles, parseDiffSpec, resolveDiffFolders, type DiffSpec } from "./diff-spec.ts"
+import type { PatchedFile } from "./patch.ts"
+import { diffPair, type DiffChange, type DiffStatus } from "./review-run.ts"
 
 const REPOSITORY = "https://github.com/example/app.git"
 const BEFORE = { repositoryUri: REPOSITORY, revisionId: "a1b2c3d", branch: "main", label: "main (a1b2c3d)" }
@@ -149,13 +151,55 @@ describe("resolveDiffFolders", () => {
   })
 })
 
-describe("unlistedPaths", () => {
-  it("差分にあって変更の一覧に無い、変更後のファイルを挙げる", () => {
-    const changed = new Map([
-      ["a.c", [1]],
-      ["src/a.c", [1]]
-    ])
+const change = (status: DiffStatus, before: string | null, after: string | null): DiffChange => {
+  const pair = diffPair(status, before, after)
+  assert(pair !== undefined)
 
-    expect(unlistedPaths([{ status: "added", before: null, after: "a.c" }], changed)).toStrictEqual(["src/a.c"])
+  return pair
+}
+
+const file = (before: string | null, after: string | null): PatchedFile => ({ before, after, blocks: { before: [], after: [] } })
+
+describe("listedFiles", () => {
+  it("差分に出たファイルを、変更の種類も合う変更と組にする", () => {
+    const changes = [
+      change("added", null, "new.c"),
+      change("deleted", "gone.c", null),
+      change("renamed", "old.c", "moved.c"),
+      change("copied", "main.c", "copy.c"),
+      change("modified", "main.c", "main.c")
+    ]
+
+    const files = changes.map(({ before, after }) => file(before, after))
+
+    expect(listedFiles(changes, files)).toStrictEqual({
+      listed: changes.map((item, at) => ({ file: files[at], change: item })),
+      unlisted: []
+    })
+  })
+
+  it("SVNのように両側に同じパスを書いた差分は、追加、削除、コピー、名前の変更の前後のどれとも組にするが、コピー元とは組にしない", () => {
+    const added = change("added", null, "new.c")
+    const deleted = change("deleted", "gone.c", null)
+    const renamed = change("renamed", "old.c", "moved.c")
+    const copied = change("copied", "main.c", "copy.c")
+    const pairs = [added, deleted, renamed, renamed, copied] as const
+    const files = ["new.c", "gone.c", "moved.c", "old.c", "copy.c", "main.c"].map((path) => file(path, path))
+
+    expect(listedFiles([added, deleted, renamed, copied], files)).toStrictEqual({
+      listed: pairs.map((item, at) => ({ file: files[at], change: item })),
+      unlisted: ["main.cの変更"]
+    })
+  })
+
+  it("一覧に無い変更と、種類の違う変更を、直し方が分かる形で1回ずつ挙げる", () => {
+    const changes = [change("added", null, "moved.c"), change("deleted", "old.c", null), change("modified", "new.c", "new.c")]
+
+    expect(
+      listedFiles(changes, [file("old.c", "moved.c"), file(null, "new.c"), file("gone.c", null), file("a.c", "a.c"), file("a.c", "a.c")])
+    ).toStrictEqual({
+      listed: [],
+      unlisted: ["old.cからmoved.cへの変更(renamedかcopied)", "追加したnew.c(added)", "削除したgone.c(deleted)", "a.cの変更"]
+    })
   })
 })

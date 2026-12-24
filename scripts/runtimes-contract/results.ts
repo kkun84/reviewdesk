@@ -535,7 +535,7 @@ export const linkCase = ({ fullResults }: Reference): ContractCase => {
       "repo/saved/.keep": "",
       "repo/moved.sarif": fullResults.paths.replaceAll("src/app/", "out/app/"),
       "repo/seen.sarif": fullResults.paths,
-      "repo/added.patch": "--- /dev/null\n+++ a.c\n@@ -0,0 +1 @@\n+x\n",
+      "repo/added.patch": "--- /dev/null\n+++ a.c\n@@ -0,0 +1 @@\n+int a;\n",
       "repo/changes-out.json": revisionTo("out"),
       "repo/changes-in.json": revisionTo("in"),
       "repo/plain.json": findingAt("src/a.c"),
@@ -592,10 +592,25 @@ export const linkCase = ({ fullResults }: Reference): ContractCase => {
   }
 }
 
+const OTHER_FOLDERS = [
+  [1, "apps/web/h/r.reviewdesk.sarif"],
+  [0, "apps/h/r.reviewdesk.sarif"]
+] as const
+
+const folderCase = ({ fullResults }: Reference): ContractCase => ({
+  name: "レビューした時と違う作業フォルダ",
+  files: {
+    ...Object.fromEntries(OTHER_FOLDERS.map(([, file]) => [file, fullResults.paths])),
+    "apps/web/src/app/main.c": "a\n"
+  },
+  steps: OTHER_FOLDERS.map(([exitCode, file]) => [exitCode, "findings", "--result", file])
+})
+
 export const resultCases = (reference: Reference): ReadonlyArray<ContractCase> => [
   sampledCase(reference),
   editedCase(reference),
   movedCase(reference),
+  folderCase(reference),
   responseCase(reference),
   refusedCase(reference)
 ]

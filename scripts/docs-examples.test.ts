@@ -1,8 +1,8 @@
 import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
-import { describe, expect, it } from "vitest"
+import { assert, describe, expect, it } from "vitest"
 import { extractCriterion } from "../src/core/front-matter.ts"
-import { parsePatch } from "../src/core/patch.ts"
+import { differingLine, parsePatch } from "../src/core/patch.ts"
 import { gitIn } from "./lint/shared/git.ts"
 import { useTempDir } from "./lint/shared/temp-dir.ts"
 
@@ -56,13 +56,20 @@ describe("差分を作るコマンド", () => {
 
     for (const [name, value] of USER_SETTINGS) git("config", name, value)
 
-    expect(parsePatch(git(...argumentsOf(command)))).toStrictEqual({
-      ok: true,
-      changed: new Map([
-        ["src/main.c", [2]],
-        ["src/新しい 名前.c", [31]]
+    const patch = parsePatch(git(...argumentsOf(command)))
+    assert(patch.ok)
+
+    expect(Object.fromEntries(patch.changed)).toStrictEqual({ "src/main.c": [2], "src/新しい 名前.c": [31] })
+    expect(patch.files.map(({ before, after }) => [before, after])).toStrictEqual([
+      ["src/main.c", "src/main.c"],
+      ["src/元の 名前.c", "src/新しい 名前.c"]
+    ])
+    expect(
+      patch.files.flatMap(({ before, after, blocks }) => [
+        differingLine(blocks.before, git("show", `main:${before}`)),
+        differingLine(blocks.after, git("show", `topic:${after}`))
       ])
-    })
+    ).toStrictEqual([undefined, undefined, undefined, undefined])
   })
 })
 

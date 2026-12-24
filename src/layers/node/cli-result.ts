@@ -1,5 +1,6 @@
 import { Cause, Effect, Exit, Match, Option, type Layer } from "effect"
 import type { RecordError, ReplyError } from "../../services/errors.ts"
+import type { FindingListError } from "../../services/finding-list.ts"
 
 const USAGE = `使い方:
   reviewdesk validate [--target <パス>...] [--diff <差分> --changes <変更一覧> [--before-dir <フォルダ>] [--after-dir <フォルダ>]] [--findings <指摘JSON>...] [--unfinished-criterion <観点ファイル>...]
@@ -12,7 +13,7 @@ const EXIT_USAGE = 2
 
 export const EMPTY_MESSAGE = "--messageに返信の文を書いてください"
 
-type CommandFailure = RecordError | ReplyError
+type CommandFailure = RecordError | FindingListError | ReplyError
 
 const explain = Match.type<CommandFailure>().pipe(
   Match.tagsExhaustive({
@@ -21,6 +22,8 @@ const explain = Match.type<CommandFailure>().pipe(
     InvalidTarget: (error) => error.detail,
     InvalidFindings: (error) => ["誤りがあります。直してから、もう一度同じコマンドを実行してください:", ...error.errors].join("\n"),
     InvalidResultFile: (error) => `${error.file}を結果ファイルとして読み込めません: ${error.detail}`,
+    WrongWorkspace: ({ folder }) =>
+      `レビューしたファイルが、作業ディレクトリに1つも無く、${folder}にあります。${folder}を作業ディレクトリにして実行し直してください`,
     ReplyRejected: (error) => `${error.file}に返信を書き込めません: ${error.detail}`,
     MissingReplyText: () => EMPTY_MESSAGE
   })

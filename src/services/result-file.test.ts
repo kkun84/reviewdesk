@@ -6,7 +6,7 @@ import { renderSarif } from "../core/review-run.ts"
 import { TestFiles, testLayer } from "../layers/test/index.ts"
 import { findingGuid, replyFrom, sampleRun } from "../layers/test/runs.ts"
 import { ImportRejected, InvalidResultFile, MissingReplyText, ReplyRejected } from "./errors.ts"
-import { importReplies, listFindings, readResultText, replyToFinding } from "./result-file.ts"
+import { importReplies, readResultText, replyToFinding } from "./result-file.ts"
 
 const RESULT = ".review-history/20261213-073503-e688.reviewdesk.sarif"
 const NOW = Date.parse("2026-12-14T01:02:03.000Z")
@@ -21,41 +21,6 @@ const writtenRun = Effect.gen(function* () {
   assert(parsed.ok)
 
   return { run: parsed.run, names: [...files.keys()] }
-})
-
-describe("listFindings", () => {
-  it.effect("結果ファイルの指摘を表示用の値にし、対応を求める数を数える", () =>
-    Effect.gen(function* () {
-      const list = yield* listFindings(RESULT)
-
-      expect(list.open).toBe(1)
-      expect(list.findings.map((view) => [view.guid, view.file, view.startLine, view.state])).toStrictEqual([
-        [guid, "src/app/main.c", 42, "open"]
-      ])
-    }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
-  )
-
-  it.effect("ワークスペースの今のファイルを読み、指摘の行が今どこにあるか、古い指摘かを付ける", () =>
-    Effect.gen(function* () {
-      const list = yield* listFindings(RESULT)
-
-      expect(list.findings.map((view) => view.anchor)).toStrictEqual([{ kind: "outdated" }])
-    }).pipe(Effect.provide(testLayer({ files: { [RESULT]: renderSarif(sampleRun), "src/app/main.c": "int main(void) {}\n" } })))
-  )
-
-  it.effect("今のファイルが無ければ、ファイルが消えたとする", () =>
-    Effect.gen(function* () {
-      const list = yield* listFindings(RESULT)
-
-      expect(list.findings.map((view) => view.anchor)).toStrictEqual([{ kind: "deleted" }])
-    }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
-  )
-
-  it.effect("結果ファイルとして読めなければ、理由を返す", () =>
-    Effect.gen(function* () {
-      expect(yield* Effect.flip(listFindings(RESULT))).toBeInstanceOf(InvalidResultFile)
-    }).pipe(Effect.provide(layer("{")))
-  )
 })
 
 describe("replyToFinding", () => {

@@ -1,4 +1,4 @@
-import { Predicate, Result } from "effect"
+import { Array as Arr, Predicate, Result } from "effect"
 
 export type JsonObject = Readonly<Record<string, unknown>>
 
@@ -89,3 +89,8 @@ const each = <A>(values: ReadonlyArray<unknown>, read: (value: unknown, at: numb
 
 export const arrayOf = <A>(value: unknown, path: string, read: (value: unknown, path: string) => Read<A>): Read<ReadonlyArray<A>> =>
   Result.flatMap(array(value, path), (items) => each(items, (item, at) => read(item, `${path}[${at}]`)))
+
+export const bothSides = <A>(before: Read<A>, after: Read<A>): Result.Result<{ before: A; after: A }, ReadonlyArray<string>> =>
+  Result.isSuccess(before) && Result.isSuccess(after)
+    ? Result.succeed({ before: before.success, after: after.success })
+    : Result.fail(Arr.getFailures([before, after]))

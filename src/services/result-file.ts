@@ -3,36 +3,20 @@ import { parseSarif } from "../core/parse-run.ts"
 import type { AuthorInput, Reply, ResponseActionKind } from "../core/finding-response.ts"
 import {
   addParsedReply,
-  findingViews,
   mergeParsedReplies,
   openCount,
   parseRunLog,
   REPLY_ID_BYTES,
   replyFailureMessage,
   replyIdFrom,
-  type CurrentFiles,
-  type FindingView,
   type ParsedLog,
   type ReplyFailure,
   type Rewritten
 } from "../core/replies.ts"
 import type { ReviewRun } from "../core/review-run.ts"
 import { decodeText } from "../core/text.ts"
-import {
-  ImportRejected,
-  InvalidResultFile,
-  MissingReplyText,
-  ReplyRejected,
-  type ImportError,
-  type ReplyError,
-  type ResultFileError
-} from "./errors.ts"
+import { ImportRejected, InvalidResultFile, MissingReplyText, ReplyRejected, type ImportError, type ReplyError } from "./errors.ts"
 import { Entropy, FileStore } from "./ports.ts"
-
-interface FindingList {
-  readonly open: number
-  readonly findings: ReadonlyArray<FindingView>
-}
 
 export interface ReplyRequest {
   readonly resultFile: string
@@ -82,22 +66,6 @@ export const readCurrentFile = Effect.fn("readCurrentFile")(function* (path: str
 
   return (yield* store.exists(path)) ? Result.getOrUndefined(decodeText(yield* store.read(path))) : undefined
 })
-
-const currentFiles = Effect.fn("currentFiles")(function* (run: ReviewRun) {
-  const files = new Set(findingViews(run).flatMap((view) => (view.workspaceFile === undefined ? [] : [view.workspaceFile])))
-
-  const read = Effect.fn("readCurrent")(function* (path: string) {
-    return [path, yield* readCurrentFile(path)] as const
-  })
-
-  return new Map(yield* Effect.forEach(files, read, { concurrency: 16 })) satisfies CurrentFiles
-})
-
-export const listFindings = Effect.fn("listFindings")(function* (file: string) {
-  const run = yield* loadRun(file)
-
-  return { open: openCount(run), findings: findingViews(run, yield* currentFiles(run)) } satisfies FindingList
-}) satisfies (file: string) => Effect.Effect<FindingList, ResultFileError, FileStore>
 
 const parsedResult = (file: string, text: string): Effect.Effect<ParsedLog, InvalidResultFile> => {
   const parsed = parseRunLog(text)

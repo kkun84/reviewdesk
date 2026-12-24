@@ -615,6 +615,58 @@ const PATCHES = {
   "odd-line": [1, lines("--- main.c", "+++ main.c", "@@ -1,2 +1,2 @@", " one", "?two")],
   "too-many": [1, lines("--- main.c", "+++ main.c", "@@ -1 +0,0 @@", "+two")],
   "no-header": [1, lines("@@ -1 +1 @@", "-one", "+ONE", "@@ -9,2 +9 @@", "-x")],
+  "both-missing": [0, lines("--- /dev/null", "+++ /dev/null", "@@ -0,0 +1 @@", "+x")],
+  "svn-paths": [
+    0,
+    lines(
+      "--- gone.c",
+      "+++ gone.c",
+      "@@ -1 +0,0 @@",
+      "-gone",
+      "--- quiet.c",
+      "+++ quiet.c",
+      "@@ -0,0 +1 @@",
+      "+q",
+      "--- old name.c",
+      "+++ old name.c",
+      "@@ -1 +0,0 @@",
+      "-a"
+    )
+  ],
+  "unlisted-link": [0, lines("deleted file mode 120000", "--- link", "+++ /dev/null", "@@ -1 +0,0 @@", "-../outside")],
+  "unlisted-submodule": [0, lines("index 1111111..2222222 160000", "--- lib", "+++ lib", "@@ -1 +1 @@", "-1", "+2")],
+  "absolute-before": [1, lines("--- /main.c", "+++ main.c", "@@ -1 +1 @@", "-one", "+ONE")],
+  "unlisted-kinds": [
+    1,
+    [
+      lines("--- old name.c", "+++ quiet.c", "@@ -1 +1 @@", "-a", "+b"),
+      lines("--- /dev/null", "+++ main.c", "@@ -0,0 +1 @@", "+x"),
+      lines("--- quiet2.c", "+++ /dev/null", "@@ -1 +0,0 @@", "-q"),
+      lines("--- no.c", "+++ no.c", "@@ -1 +0,0 @@", "-a"),
+      lines("--- no.c", "+++ no.c", "@@ -1 +0,0 @@", "-a")
+    ].join("")
+  ],
+  "stale-after": [1, lines("--- main.c", "+++ main.c", "@@ -2 +2 @@", "-two", "+two", "@@ -3 +5 @@", "-three", "+x")],
+  "stale-before": [1, lines("--- main.c", "+++ copy.c", "@@ -1,2 +1,2 @@", "-ONE", "-two", "+++ x", "+--- y")],
+  "stale-ends": [1, lines("--- main.c", "+++ main.c", "@@ -0 +99999999999999999999 @@", "-one", "+one")],
+  "stale-order": [1, lines("--- main.c", "+++ main.c", "@@ -1 +1 @@", "-x", "+x", "--- no.c", "+++ no.c", "@@ -1 +1 @@", "-x", "+x")],
+  "expanded-keywords": [
+    0,
+    lines(
+      "--- keywords.c",
+      "+++ keywords.c",
+      "@@ -1,2 +1,3 @@",
+      " \u{FEFF}$Id$ $Rev$",
+      "+$5 and $6",
+      " end",
+      "--- data.c",
+      "+++ data.c",
+      "@@ -1 +1 @@",
+      "-a",
+      "+b"
+    )
+  ],
+  "changed-keywords": [1, lines("--- keywords.c", "+++ keywords.c", "@@ -1,2 +1,3 @@", " $Id$ $Url$", "+$7 and $6", " end")],
   binary: [1, new Uint8Array([45, 0])],
   latin1: [1, new Uint8Array([45, 0xe9])]
 } satisfies Readonly<Record<string, readonly [exitCode: 0 | 1, text: string | Uint8Array]>>
@@ -623,7 +675,15 @@ const PATCH_TEXTS: ContractCase = {
   name: "差分の読み取り",
   files: {
     ...DIFF_FILES,
-    "folders.json": changes({ folder: "before" }, { folder: "after" }),
+    "before/keywords.c": "\u{FEFF}$Id: keywords.c 12 suzuki $ $Rev:: 4  $\r\nend\r\n",
+    "after/keywords.c": "\u{FEFF}$Id$ $Rev: 5 $\n$5 and $6\nend\n",
+    "before/data.c": new Uint8Array([0, 1]),
+    "after/data.c": new Uint8Array([0xe9]),
+    "folders.json": changes({ folder: "before" }, { folder: "after" }, [
+      ...DIFF_CHANGES,
+      { status: "modified", before: "keywords.c", after: "keywords.c" },
+      { status: "modified", before: "data.c", after: "data.c" }
+    ]),
     "outside.json": findings(
       at("main.c", 1),
       at("main.c", 1, { endLine: 4 }),
