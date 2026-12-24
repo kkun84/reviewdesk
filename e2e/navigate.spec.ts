@@ -90,7 +90,7 @@ const expectNavigation = async (workbench: Workbench): Promise<void> => {
 test.describe("フォルダのレビュー", () => {
   test.use({ files: folderRun })
 
-  test("コメントの見出しに何件中の何件目かを出し、ボタンで前後の位置の指摘へ移る。指摘が1件のファイルには出さない", async ({
+  test("コメントの見出しに何件中の何件目かを表示し、ボタンで前後の位置の指摘に移動する。指摘が1件のファイルには表示しない", async ({
     workbench
   }) => {
     const view = await workbench.openHistory()
@@ -109,7 +109,7 @@ test.describe("フォルダのレビュー", () => {
 test.describe("差分のレビュー", () => {
   test.use({ files: diffRun })
 
-  test("差分ビューの変更後の側で、前後の位置の指摘へ移る", async ({ workbench }) => {
+  test("差分ビューの変更後の側で、前後の位置の指摘に移動する", async ({ workbench }) => {
     const view = await workbench.openHistory()
     await workbench.openRunFile(view, /4 need action · main → v2/u, /^main\.c/u)
     await expect(workbench.diffEditor).toBeVisible()
@@ -121,7 +121,7 @@ test.describe("差分のレビュー", () => {
 test.describe("コメントをコードの下に出す設定", () => {
   test.use({ files: nearRun, settings: { "comments.openView": "never", "comments.thread.experimental.style": "inline" } })
 
-  test("コメントの一部だけが見えている指摘へ移っても、コメントが画面の外に出ない", async ({ workbench }) => {
+  test("コメントの一部だけが見えている指摘に移動しても、コメントが画面の外に出ない", async ({ workbench }) => {
     const view = await workbench.openHistory()
     await workbench.openRunFile(view, /6 need action · src/u, /^near\.c/u)
     const move = moverIn(workbench)

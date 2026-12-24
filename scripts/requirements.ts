@@ -201,7 +201,7 @@ export const REQUIREMENTS = [
   {
     id: "FUNC-NAVIGATE-FINDINGS",
     category: "functional",
-    statement: "ファイルの中の指摘に何件中の何件目かを出し、前後の指摘へ範囲の始まりの順に移る",
+    statement: "ファイルの中の指摘に何件中の何件目かを表示し、範囲の開始位置の順で前後の指摘に移動する",
     useCases: ["finding.navigate"],
     verifications: [
       { kind: "test", file: "src/core/run-view.test.ts" },
