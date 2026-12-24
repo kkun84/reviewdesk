@@ -1,6 +1,5 @@
 import * as vscode from "vscode"
-import { Context, Effect, Layer, Logger } from "effect"
-import type * as LogLevel from "effect/LogLevel"
+import { Context, Effect, Layer, Logger, type LogLevel } from "effect"
 
 const methods = {
   Fatal: "error",

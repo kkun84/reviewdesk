@@ -63,8 +63,8 @@ const runStatus = (run: ReviewRun): RunStatus => {
 }
 
 export const runView = (folder: FolderRef, entry: HistoryRun): RunView => {
-  const { source } = entry
-  const shared = { kind: "run", source, folder, id: entry.id, file: entry.file, label: startLabel(entry) } as const
+  const { source, id, file } = entry
+  const shared = { kind: "run", source, folder, id, file, label: startLabel(entry) } as const
 
   if (entry.status === "invalid") return { ...shared, status: "invalid", description: vscode.l10n.t("Could not load"), files: [] }
 

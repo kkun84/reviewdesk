@@ -7,12 +7,12 @@ import { historyFolderOf } from "../settings.ts"
 import { uriKey } from "../uri-key.ts"
 import { workspaceFolders } from "../workspace.ts"
 
-type Handle = (changes: Changes) => Effect.Effect<void>
+type Handle<R> = (changes: Changes) => Effect.Effect<void, never, R>
 
 type Push = (...uris: ReadonlyArray<vscode.Uri>) => void
 
-const watch = (subscribe: (push: Push) => vscode.Disposable, handle: Handle): vscode.Disposable => {
-  const watching = Effect.gen(function* () {
+const watch = <R>(subscribe: (push: Push) => vscode.Disposable, handle: Handle<R>): Effect.Effect<never, never, R> =>
+  Effect.gen(function* () {
     const queue = yield* Queue.unbounded<Changes>()
 
     yield* Effect.acquireRelease(
@@ -28,14 +28,7 @@ const watch = (subscribe: (push: Push) => vscode.Disposable, handle: Handle): vs
     )
 
     return yield* handleChanges(queue, handle)
-  })
-
-  const fiber = Effect.runFork(Effect.scoped(watching))
-
-  return new vscode.Disposable(() => {
-    fiber.interruptUnsafe()
-  })
-}
+  }).pipe(Effect.scoped)
 
 const watchPattern = (pattern: vscode.GlobPattern, push: Push): vscode.Disposable => {
   const watcher = vscode.workspace.createFileSystemWatcher(pattern)
@@ -76,11 +69,12 @@ const watchHistoryFolders = (push: Push): vscode.Disposable => {
   )
 }
 
-export const watchHistory = (reload: Handle): vscode.Disposable => watch(watchHistoryFolders, reload)
+export const watchHistory = <R>(reload: Handle<R>): Effect.Effect<never, never, R> => watch(watchHistoryFolders, reload)
 
-export const watchWorkspaceFiles = (handle: Handle): vscode.Disposable => watch((push) => watchPattern("**/*", push), handle)
+export const watchWorkspaceFiles = <R>(handle: Handle<R>): Effect.Effect<never, never, R> =>
+  watch((push) => watchPattern("**/*", push), handle)
 
-export const watchResultFile = (uri: vscode.Uri, reload: Effect.Effect<void>): vscode.Disposable =>
+export const watchResultFile = <R>(uri: vscode.Uri, reload: Effect.Effect<void, never, R>): Effect.Effect<never, never, R> =>
   watch(
     (push) => watchPattern(new vscode.RelativePattern(vscode.Uri.joinPath(uri, ".."), baseName(uri.path)), push),
     () => reload

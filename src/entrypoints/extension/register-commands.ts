@@ -1,8 +1,10 @@
 import type * as vscode from "vscode"
+import type { AppRuntime } from "../../layers/vscode/index.ts"
 import type { FindingComments } from "../../layers/vscode/viewer/finding-comments.ts"
 import type { RunStore } from "../../services/run-store.ts"
-import { commands, registerAll, type AppRuntime } from "./commands.ts"
+import { registerAll } from "./commands.ts"
 import { findingCommands } from "./finding-commands.ts"
+import { openCommands } from "./open-commands.ts"
 import { runCommands } from "./run-commands.ts"
 
 export const registerCommands = (
@@ -11,4 +13,4 @@ export const registerCommands = (
   comments: FindingComments,
   extensionId: string
 ): ReadonlyArray<vscode.Disposable> =>
-  registerAll(runtime, [...commands(store, extensionId), ...runCommands(store), ...findingCommands(store, comments)])
+  registerAll(runtime, [...openCommands(store, extensionId), ...runCommands(store), ...findingCommands(store, comments)])

@@ -18,7 +18,7 @@ const isRegisteredAndUnset = (): boolean => {
 }
 
 const writeFloating = Effect.tryPromise({
-  try: () => Promise.resolve(vscode.workspace.getConfiguration().update(STYLE_SETTING, "floating", vscode.ConfigurationTarget.Global)),
+  try: () => vscode.workspace.getConfiguration().update(STYLE_SETTING, "floating", vscode.ConfigurationTarget.Global),
   catch: (error) => new FileAccessFailed({ path: "settings.json", detail: String(error) })
 })
 
@@ -28,6 +28,6 @@ export const initializeCommentStyle = Effect.fn("initializeCommentStyle")(functi
   }
 
   yield* (isRegisteredAndUnset() ? writeFloating : Effect.void).pipe(
-    Effect.ensuring(Effect.promise(() => Promise.resolve(state.update(INITIALIZED_KEY, true))))
+    Effect.ensuring(Effect.promise(() => state.update(INITIALIZED_KEY, true)))
   )
 })

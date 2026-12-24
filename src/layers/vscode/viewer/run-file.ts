@@ -8,5 +8,5 @@ export const revealRun = Effect.fn("revealRun")(function* (folder: string, run: 
   const file = yield* inFolder(folder)(checkRun(run))
   const root = yield* findFolder(folder)
   const uri = resolveIn(root.uri, file)
-  yield* Effect.promise(() => Promise.resolve(vscode.commands.executeCommand("revealInExplorer", uri)))
+  yield* Effect.promise(() => vscode.commands.executeCommand("revealInExplorer", uri))
 })

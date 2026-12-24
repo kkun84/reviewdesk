@@ -1,12 +1,13 @@
 import { randomBytes } from "node:crypto"
 import * as vscode from "vscode"
 import { Effect, Schema } from "effect"
-import { filesWithFindings } from "../../../core/run-view.ts"
 import { resultId } from "../../../core/review-run.ts"
 import type { RunContent } from "../../../services/history.ts"
 import type { RunStore } from "../../../services/run-store.ts"
-import { openCriterion, openTarget, OVERVIEW_VIEW_TYPE } from "./open.ts"
-import { firstLine, overviewHtml } from "./run-overview.ts"
+import type { Runner } from "../index.ts"
+import type { LogView } from "../logger.ts"
+import { OVERVIEW_VIEW_TYPE } from "./open.ts"
+import { linkCommand, overviewHtml } from "./run-overview.ts"
 
 const isOverviewMessage = Schema.is(Schema.Union([Schema.Struct({ file: Schema.Finite }), Schema.Struct({ criterion: Schema.Finite })]))
 
@@ -16,12 +17,16 @@ const displayFile = (uri: vscode.Uri): string => {
   return uri.scheme === "file" ? uri.fsPath : uri.toString()
 }
 
-export const overviewEditor = (store: RunStore, watchFile: (uri: vscode.Uri) => vscode.Disposable): vscode.Disposable => {
+export const overviewEditor = (
+  store: RunStore,
+  { run, start }: Runner,
+  watchFile: (uri: vscode.Uri) => Effect.Effect<void, never, LogView>
+): vscode.Disposable => {
   const provider: vscode.CustomReadonlyEditorProvider = {
     openCustomDocument: async (uri) => {
       const source = uri.toString()
-      await Effect.runPromise(store.load(source))
-      const watcher = watchFile(uri)
+      await run(store.load(source))
+      const watcher = start(watchFile(uri))
 
       return {
         uri,
@@ -37,8 +42,8 @@ export const overviewEditor = (store: RunStore, watchFile: (uri: vscode.Uri) => 
       let shown: RunContent | undefined
       webviewPanel.webview.options = { enableScripts: true, localResourceRoots: [] }
 
-      const render = async (): Promise<void> => {
-        const content = store.content(source) ?? (await Effect.runPromise(store.load(source)))
+      const render = Effect.gen(function* () {
+        const content = store.content(source) ?? (yield* store.load(source))
 
         if (content === shown) return
 
@@ -49,34 +54,20 @@ export const overviewEditor = (store: RunStore, watchFile: (uri: vscode.Uri) => 
           rendered = html
           webviewPanel.webview.html = html
         }
-      }
+      })
 
-      await render()
+      await run(render)
 
       const subscription = store.onDidChange(() => {
-        void render()
+        start(render)
       })
 
       const messages = webviewPanel.webview.onDidReceiveMessage((raw) => {
-        const received: unknown = raw
+        const message: unknown = raw
+        const shownRun = store.run(source)
+        const link = shownRun === undefined || !isOverviewMessage(message) ? undefined : linkCommand(shownRun, source, message)
 
-        const run = store.run(source)
-
-        if (run === undefined || !isOverviewMessage(received)) return
-
-        if ("criterion" in received) {
-          const rule = run.rules[received.criterion]
-
-          if (rule !== undefined) void openCriterion(source, run, rule.id)
-
-          return
-        }
-
-        const file = filesWithFindings(run)[received.file]
-
-        if (file !== undefined) {
-          void openTarget(run, { source, artifact: file.artifact, pair: file.pair, line: firstLine(file) })
-        }
+        if (link !== undefined) void vscode.commands.executeCommand(link.command, link.target)
       })
 
       webviewPanel.onDidDispose(() => {
