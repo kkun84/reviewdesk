@@ -49,9 +49,7 @@ export const fileStoreLayer = (root: vscode.Uri): Layer.Layer<FileStore | Entrop
     )
 
   const store = Layer.succeed(FileStore, {
-    locate: (path) => resolveIn(root, path).toString(),
     read: (path) => attempt(path, (uri) => vscode.workspace.fs.readFile(uri)),
-    write: (path, data) => attempt(path, (uri) => vscode.workspace.fs.writeFile(uri, data)),
     list: (path) =>
       attempt(path, (uri) =>
         Promise.resolve(vscode.workspace.fs.readDirectory(uri)).then(
@@ -66,7 +64,7 @@ export const fileStoreLayer = (root: vscode.Uri): Layer.Layer<FileStore | Entrop
         )
       ),
     exists,
-    makeDirectory: (path) => attempt(path, (uri) => vscode.workspace.fs.createDirectory(uri)),
+    isDirectory: (path) => attempt(path, (uri) => vscode.workspace.fs.stat(uri).then(({ type }) => has(type, vscode.FileType.Directory))),
     replace: (path, data) => attempt(path, (uri) => vscode.workspace.fs.writeFile(uri, data)),
     remove: (path) => remove(path, false),
     trash: (path) => remove(path, true)

@@ -1,38 +1,33 @@
 import { Result, Schema } from "effect"
 import { Component, Head, type Renderer } from "effect/ui"
 import { Html, HtmlCommand } from "effect/ui/html"
+import { copied } from "./copy-text.ts"
+import { chosenFile, Notice } from "./viewer-files.ts"
+import { pageTitle } from "./header.ts"
 import { Review, Start } from "./screens.ts"
 import { Language, TEXTS } from "./texts.ts"
-import { copied } from "./copy-text.ts"
-import { chosenFile, Notice } from "./file-io.ts"
+import { CopyText, DownloadResult, ExpireCopyNotice, LeaveGuard, ReadClipboard, ReadResultFile, StampReply } from "./viewer-commands.ts"
 import {
   AuthorBox,
   canRespondTo,
-  CopyTarget,
-  CopyText,
   downloadName,
-  DownloadResult,
   EMPTY,
   hasUnsaved,
-  ExpireCopyNotice,
   importReplies,
   isEmpty,
   isLoaded,
   KeepButton,
-  LeaveGuard,
   load,
   onLoaded,
   OpenAnotherFile,
   openFile,
-  pageTitle,
+  openShown,
   PasteBox,
-  ReadClipboard,
-  ReadResultFile,
   respond,
-  StampReply,
   Title,
   ViewerMessage,
   ViewerModel,
+  withCopied,
   withFileProblem,
   type Model
 } from "./viewer-model.ts"
@@ -70,7 +65,7 @@ export const Viewer = Html.component({
       const name = downloadName($.model)
 
       return $.set({ ...$.model, unsaved: false, fileProblem: null, notice: Notice.Downloaded({ name }), copy: null }).run(
-        DownloadResult.make({ text: $.model.text, name })
+        DownloadResult.make({ text: $.model.shown.text, name })
       )
     },
     UpdatedPaste: ($, { text }) => (isEmpty($.model) ? { ...$.model, pasted: text, clipboardFailed: false } : $.model),
@@ -94,24 +89,21 @@ export const Viewer = Html.component({
     UpdatedAuthor: ($, { name }) => onLoaded($.model, (loaded) => ({ ...loaded, author: name })),
     ClickedEnterAuthor: ($) => $.run(focus(AuthorBox)),
     UpdatedReply: ($, { guid, text }) => onLoaded($.model, (loaded) => ({ ...loaded, drafts: { ...loaded.drafts, [guid]: text } })),
-    ClickedRespond: ($, { guid, action }) => (canRespondTo($.model, guid, action) ? $.run(StampReply.make({ guid, action })) : $.model),
+    ClickedRespond: ($, { guid, action }) =>
+      isLoaded($.model) && canRespondTo($.model, guid, action) ? $.run(StampReply.make({ guid, action })) : $.model,
     Stamped: ($, { guid, action, id, time }) => onLoaded($.model, (loaded) => respond(loaded, guid, action, { id, time })),
-    ClickedCopy: ($, { target }) => (isLoaded($.model) ? $.run(CopyText.make({ text: copied($.model.text, target), target })) : $.model),
-    Copied: ($, { target }) =>
-      isLoaded($.model)
-        ? $.set({
-            ...$.model,
-            copy: { target, result: "copied" },
-            notice: null,
-            unsaved: $.model.unsaved && !CopyTarget.is("Result")(target)
-          }).run(ExpireCopyNotice.make())
-        : $.model,
+    ClickedCopy: ($, { target }) =>
+      isLoaded($.model) ? $.run(CopyText.make({ text: copied($.model.shown, target), target, revision: $.model.revision })) : $.model,
+    Copied: ($, { target, revision }) =>
+      isLoaded($.model) ? $.set(withCopied($.model, target, revision)).run(ExpireCopyNotice.make()) : $.model,
     FailedCopy: ($, { target }) => onLoaded($.model, (loaded) => ({ ...loaded, copy: { target, result: "failed" } })),
     ExpiredCopyNotice: ($) => onLoaded($.model, (loaded) => (loaded.copy?.result === "copied" ? { ...loaded, copy: null } : loaded)),
     ClickedDiscard: ($) => {
-      const discarding = isLoaded($.model) ? $.model.discarding : null
+      if (!isLoaded($.model) || $.model.discarding === null) return $.model
 
-      return discarding === null ? $.model : $.set(openFile(EMPTY, discarding.name, discarding.text)).run(focus(Title))
+      const { name, shown } = $.model.discarding
+
+      return $.set(openShown($.model, shown, name)).run(focus(Title))
     },
     ClickedKeep: ($) => (isLoaded($.model) ? $.set({ ...$.model, discarding: null }).run(focus(OpenAnotherFile)) : $.model)
   },

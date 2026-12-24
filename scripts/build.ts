@@ -1,83 +1,34 @@
 import { mkdir, readFile, rm, writeFile } from "node:fs/promises"
-import { fileURLToPath } from "node:url"
-import { rolldown } from "rolldown"
+import { bundleCode, nodeScript, portScripts, repositoryPath, writeScripts } from "./skill-scripts.ts"
 
-interface Source {
-  readonly input: string
-  readonly minify: boolean
-  readonly platform: "node" | "browser"
-}
-
-interface Target extends Source {
-  readonly outputs: ReadonlyArray<string>
-}
-
-const SKILLS = ["swarm-review", "reviewdesk-respond"]
-
-const targets: ReadonlyArray<Target> = [
-  { input: "src/entrypoints/extension/extension.ts", outputs: ["dist/extension.js"], minify: true, platform: "node" },
-  {
-    input: "src/entrypoints/cli/reviewdesk.ts",
-    outputs: SKILLS.map((skill) => `skills/${skill}/scripts/reviewdesk.mjs`),
-    minify: false,
-    platform: "node"
-  }
-]
-
-const path = (relative: string): string => fileURLToPath(new URL(`../${relative}`, import.meta.url))
+const SCRIPT_FOLDERS = ["skills/reviewdesk-record/scripts", "skills/reviewdesk-respond/scripts"].map((folder) => repositoryPath(folder))
 
 const VIEWER_SCRIPT = '<script type="module" src="./viewer.ts"></script>'
 
-const BROWSER_CONDITIONS = ["production", "import", "browser", "default"]
-
-const bundleCode = async (source: Source): Promise<string> => {
-  const build = await rolldown({
-    input: path(source.input),
-    platform: source.platform,
-    external: ["vscode"],
-    logLevel: "warn",
-    ...(source.platform === "browser" ? { resolve: { conditionNames: BROWSER_CONDITIONS } } : {})
-  })
-
-  try {
-    const { output } = await build.generate({
-      format: "esm",
-      minify: source.minify,
-      comments: { legal: false },
-      codeSplitting: false
-    })
-
-    return output[0].code
-  } finally {
-    await build.close()
-  }
-}
-
-const write = async (output: string, contents: string): Promise<void> => {
-  await mkdir(path(output.replace(/\/[^/]+$/u, "")), { recursive: true })
-  await writeFile(path(output), contents)
-}
-
-const bundle = async (target: Target): Promise<void> => {
-  const code = await bundleCode(target)
-
-  await Promise.all(target.outputs.map((output) => write(output, code)))
+const buildExtension = async (): Promise<void> => {
+  const code = await bundleCode({ input: "src/entrypoints/extension/extension.ts", minify: true, platform: "node" })
+  await writeFile(repositoryPath("dist/extension.js"), code)
 }
 
 const buildViewer = async (): Promise<void> => {
-  const template = await readFile(path("src/entrypoints/web/viewer.html"), "utf8")
+  const template = await readFile(repositoryPath("src/entrypoints/web/viewer.html"), "utf8")
   const code = await bundleCode({ input: "src/entrypoints/web/viewer.ts", minify: true, platform: "browser" })
 
   if (!template.includes(VIEWER_SCRIPT)) throw new Error(`src/entrypoints/web/viewer.htmlに${VIEWER_SCRIPT}がありません`)
 
-  await write(
-    "dist/reviewdesk-viewer.html",
+  await writeFile(
+    repositoryPath("dist/reviewdesk-viewer.html"),
     template.replace(VIEWER_SCRIPT, () => `<script type="module">${code.replaceAll("</script", "<\\/script")}</script>`)
   )
 }
 
-await rm(path("dist"), { recursive: true, force: true })
+const buildSkillScripts = async (): Promise<void> => {
+  const scripts = [await nodeScript(), ...(await portScripts())]
+  await Promise.all(SCRIPT_FOLDERS.map((folder) => writeScripts(folder, scripts)))
+}
 
-await Promise.all(SKILLS.map((skill) => rm(path(`skills/${skill}/scripts`), { recursive: true, force: true })))
+await Promise.all([repositoryPath("dist"), ...SCRIPT_FOLDERS].map((folder) => rm(folder, { recursive: true, force: true })))
 
-await Promise.all([...targets.map((target) => bundle(target)), buildViewer()])
+await mkdir(repositoryPath("dist"), { recursive: true })
+
+await Promise.all([buildExtension(), buildViewer(), buildSkillScripts()])

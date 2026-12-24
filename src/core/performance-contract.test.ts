@@ -1,5 +1,5 @@
 import { assert, describe, expect, it } from "vitest"
-import { findingTable, toCsv } from "./finding-table.ts"
+import { findingTable, toTsv } from "./finding-table.ts"
 import { parseSarif } from "./parse-run.ts"
 import { findingViews, openCount } from "./replies.ts"
 import { renderSarif, type ReviewRun } from "./review-run.ts"
@@ -94,9 +94,9 @@ const pipeline = () => {
   const views = findingViews(parsed.run, currents)
   const overview = runOverview(parsed.run)
   const table = findingTable(views)
-  const csv = toCsv(table)
+  const tsv = toTsv(table)
 
-  return { elapsed: performance.now() - started, parsed: parsed.run, views, overview, table, csv }
+  return { elapsed: performance.now() - started, parsed: parsed.run, views, overview, table, tsv }
 }
 
 describe("大きなファイルと大量の指摘の処理", () => {
@@ -129,8 +129,8 @@ describe("大きなファイルと大量の指摘の処理", () => {
     expect(openCount(result.parsed)).toBe(overview.levels.error + overview.levels.warning)
   })
 
-  it("指摘の表とCSVが、見出しに続けて全ての指摘を1行ずつ出す", () => {
+  it("指摘の表とTSVが、見出しに続けて全ての指摘を1行ずつ出す", () => {
     expect(result.table).toHaveLength(FINDINGS + 1)
-    expect(result.csv.split("\r\n")).toHaveLength(FINDINGS + 2)
+    expect(result.tsv.split("\r\n")).toHaveLength(FINDINGS + 2)
   })
 })

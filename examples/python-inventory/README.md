@@ -6,7 +6,7 @@
 
 ```text
 python-inventory/
-  review-criteria/           観点フォルダ。1ファイルが1観点
+  review-criteria/           観点のフォルダ。1ファイルが1観点
     naming.md                命名
     error-handling.md        エラー処理
     resource.md              リソースの解放

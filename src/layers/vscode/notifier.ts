@@ -1,6 +1,6 @@
 import * as vscode from "vscode"
 import { Match } from "effect"
-import type { CommandError } from "../../services/errors.ts"
+import type { CommandError } from "./command-errors.ts"
 
 export const errorMessage = Match.type<CommandError>().pipe(
   Match.tagsExhaustive({
@@ -23,6 +23,6 @@ export const errorMessage = Match.type<CommandError>().pipe(
 )
 
 export const hasLoggedDetail = Match.type<CommandError>().pipe(
-  Match.tags({ UnexpectedFailure: () => true, FileAccessFailed: () => true }),
+  Match.tags({ UnexpectedFailure: () => true, FileAccessFailed: () => true, InvalidCommandArguments: () => true }),
   Match.orElse(() => false)
 )

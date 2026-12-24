@@ -1,19 +1,13 @@
 import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import { lineSpan, stateOf, type Finding, type ReviewRun } from "../../../core/review-run.ts"
+import { lineSpan, stateOf, type Finding } from "../../../core/review-run.ts"
 import type { PlacedFinding } from "../../../core/run-view.ts"
-import { Discussion, type ResponseAction } from "./discussion.ts"
+import { Discussion } from "./discussion.ts"
 import { FixView } from "./fix-view.ts"
 import type { Texts } from "./texts.ts"
-import { isFixCopy, ViewerMessage, type Loaded } from "./viewer-model.ts"
+import { isFixCopy, type Loaded, type ViewerMessage } from "./viewer-model.ts"
 
 type H = Html.H<typeof ViewerMessage.Type>
-
-const EVENTS = {
-  typed: (guid: string, text: string) => ViewerMessage.UpdatedReply({ guid, text }),
-  responded: (guid: string, action: ResponseAction) => ViewerMessage.ClickedRespond({ guid, action }),
-  enterAuthor: ViewerMessage.ClickedEnterAuthor()
-}
 
 export const findingId = (guid: string): string => `finding-${guid}`
 
@@ -42,21 +36,24 @@ const Card = (
       h.header
         .class("finding-head")
         .children(
-          h.h3.children(h.span.class("level").children(texts.level[finding.level]), " ", placed.rule),
+          h.h3.children(
+            h.span.class("level").children(texts.level[finding.level]),
+            ...(placed.rule === undefined ? [] : [" ", placed.rule])
+          ),
           " ",
           h.span.class("where").children(linesLabel(texts, finding)),
           " ",
           h.span.class(`state state-${state}`).children(texts.state[state])
         ),
       h.p.class("message").children(finding.message),
-      h.div.children(fix, Discussion(h, texts, finding, { author, text }, EVENTS))
+      h.div.children(fix, Discussion(h, texts, finding, { author, text }))
     )
 }
 
-export const FindingView = (h: H, placed: PlacedFinding, run: ReviewRun, texts: Texts, { author, drafts, copy }: Loaded) => {
+export const FindingView = (h: H, placed: PlacedFinding, texts: Texts, { shown, author, drafts, copy }: Loaded) => {
   const { finding } = placed
   const copied = copy?.result === "copied" && isFixCopy(copy.target, finding.guid)
-  const fix = finding.fix === undefined ? null : h.lazy(FixView, finding.fix, finding, run, texts, copied)
+  const fix = finding.fix === undefined ? null : h.lazy(FixView, finding.fix, finding, shown.run, texts, copied)
 
   return h.lazy(Card, placed, texts, author, drafts[finding.guid] ?? "", fix)
 }

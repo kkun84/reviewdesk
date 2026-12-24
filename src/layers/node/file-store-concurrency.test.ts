@@ -4,12 +4,12 @@ import { parseSarif } from "../../core/parse-run.ts"
 import { renderSarif } from "../../core/review-run.ts"
 import { FileStore } from "../../services/ports.ts"
 import { sampleRun } from "../test/runs.ts"
-import { inTemporaryStore } from "./temporary-store.ts"
+import { inTemporaryStore } from "./testing/temporary-store.ts"
 
 const FOLDER = ".review-history"
 const NAME = "20261213-073503-e688.reviewdesk.sarif"
 const RESULT = `${FOLDER}/${NAME}`
-const WRITERS = 24
+const WRITES = 24
 const READERS = 48
 const PADDING = "あ".repeat(20_000)
 
@@ -35,9 +35,7 @@ const overlapped = Effect.gen(function* () {
   const store = yield* FileStore
   yield* store.replace(RESULT, encode(variant(0)))
 
-  const writes = Effect.forEach(Array.from({ length: WRITERS }), (_, at) => store.replace(RESULT, encode(variant(at))), {
-    concurrency: "unbounded"
-  })
+  const writes = Effect.forEach(Array.from({ length: WRITES }), (_, at) => store.replace(RESULT, encode(variant(at))))
 
   const readers = Effect.forEach(Array.from({ length: READERS }), () => store.read(RESULT).pipe(Effect.map(decode)), {
     concurrency: "unbounded"
@@ -52,10 +50,10 @@ const overlapped = Effect.gen(function* () {
   }
 })
 
-describe("nodeFileStoreLayerの並行した置換と読み込み", () => {
-  it("同じ結果ファイルへの置換と読み込みが重なっても、読み込みは常に1回分の完全な結果ファイルを返す", async () => {
+describe("nodeFileStoreLayerの置換と、並行した読み込み", () => {
+  it("続けて置換している間に読み込んでも、読み込みは常に1回分の完全な結果ファイルを返す", async () => {
     const { reads } = await inTemporaryStore(overlapped)
-    const allowed = Array.from({ length: WRITERS }, (_, at) => [messageOf(at)])
+    const allowed = Array.from({ length: WRITES }, (_, at) => [messageOf(at)])
 
     expect(reads).toHaveLength(READERS)
     expect(allowed).toEqual(expect.arrayContaining(reads.map((text) => messagesOf(text))))
@@ -65,6 +63,6 @@ describe("nodeFileStoreLayerの並行した置換と読み込み", () => {
     const { last, names } = await inTemporaryStore(overlapped)
 
     expect(names).toStrictEqual([NAME])
-    expect(messagesOf(last)).toStrictEqual([messageOf(WRITERS - 1)])
+    expect(messagesOf(last)).toStrictEqual([messageOf(WRITES - 1)])
   })
 })

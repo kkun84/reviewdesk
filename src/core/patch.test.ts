@@ -169,6 +169,11 @@ describe("parsePatchの引用符で囲んだパス", () => {
     expect(changedOf('--- "q"\n+++ "a"b"\n')).toStrictEqual(["2行目: 引用符の後に文字があります"])
   })
 
+  it("八進数のエスケープと絵文字が混ざるパスを読み、UTF-8にならない八進数は拒む", () => {
+    expect(changedOf('--- "🙂\\303\\251.c"\n+++ "🙂\\303\\251.c"\n@@ -1 +1 @@\n-x\n+y\n')).toStrictEqual({ "🙂é.c": [1] })
+    expect(changedOf('--- "\\377.c"\n+++ "\\377.c"\n@@ -1 +1 @@\n-x\n+y\n')).toHaveLength(1)
+  })
+
   it("引用符で囲んだパスの後のタブからは読まず、制御文字のエスケープも戻す", () => {
     expect(changedOf('--- x\n+++ "\\303\\251\\a\\b\\n\\v\\f\\r.c"\t(working copy)\n@@ -0,0 +1 @@\n+y\n')).toStrictEqual({
       "é\u0007\b\n\u000B\f\r.c": [1]

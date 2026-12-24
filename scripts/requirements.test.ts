@@ -17,16 +17,18 @@ const architectureIds: ReadonlySet<string> = new Set(
   Schema.decodeSync(ArchitectureRules)(read("architecture.rules.json")).rules.map((rule) => rule.id)
 )
 
-const oxlintConfig = read(".oxlintrc.json")
+const LINT_CONFIGS = { fallow: ".fallowrc.json", oxlint: "oxlint.config.ts" } as const
 
 const missing = (path: string): ReadonlyArray<string> => (present(path) ? [] : [`${path}がありません`])
 
-const lintProblems = (source: "architecture" | "oxlint" | "custom", rule: string): ReadonlyArray<string> => {
+const lintProblems = (source: "architecture" | "fallow" | "oxlint" | "custom", rule: string): ReadonlyArray<string> => {
   if (source === "architecture") return architectureIds.has(rule) ? [] : [`architecture.rules.jsonにルール${rule}がありません`]
 
   if (source === "custom") return missing(`scripts/lint/${rule}`)
 
-  return oxlintConfig.includes(`"${rule}"`) ? [] : [`.oxlintrc.jsonにルール${rule}の設定がありません`]
+  const config = LINT_CONFIGS[source]
+
+  return read(config).includes(`"${rule}"`) ? [] : [`${config}にルール${rule}の設定がありません`]
 }
 
 const e2eProblems = (file: string): ReadonlyArray<string> =>
@@ -98,6 +100,7 @@ const BROKEN: ReadonlyArray<readonly [string, Verification]> = [
   ["無いe2eのファイル", { kind: "e2e", file: "e2e/nope.spec.ts" }],
   ["無いarchitectureのルール", { kind: "lint", source: "architecture", rule: "ARCH-NOPE-001" }],
   ["無い自作のlint", { kind: "lint", source: "custom", rule: "nope" }],
+  ["設定に無いfallowのルール", { kind: "lint", source: "fallow", rule: "nope-rule" }],
   ["設定に無いoxlintのルール", { kind: "lint", source: "oxlint", rule: "nope-rule" }],
   ["理由の無いunverified", { kind: "unverified", reason: " " }],
   ["無い文書", { kind: "validation-only", doc: "docs/nope.md", heading: "## 目的" }],

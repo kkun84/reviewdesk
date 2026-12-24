@@ -11,8 +11,7 @@ import {
 } from "../src/core/finding-response.ts"
 import { ACTORS, SURFACE_ACTORS, SURFACES, USE_CASES, type Actor, type Surface, type UseCaseId } from "../src/core/use-cases.ts"
 import { COMMAND_USE_CASES, RESPONSE_COMMANDS } from "../src/entrypoints/extension/command-use-cases.ts"
-import { CLI_USE_CASES } from "../src/layers/node/cli.ts"
-import { CLI_OPTIONS } from "../src/layers/node/cli-args.ts"
+import { CLI_USE_CASES, COMMANDS } from "../src/layers/node/cli.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
 
@@ -88,9 +87,9 @@ describe("VS Codeのコマンドとユースケース", () => {
 
 const surfacesOf = (id: UseCaseId): ReadonlyArray<Surface> => USE_CASES[id].surfaces
 
-const SKILLS = ["skills/swarm-review/SKILL.md", "skills/reviewdesk-respond/SKILL.md"]
+const SKILLS = ["skills/reviewdesk-record/SKILL.md", "skills/swarm-review/SKILL.md", "skills/reviewdesk-respond/SKILL.md"]
 
-const SCRIPT_CALL = /scripts\/reviewdesk\.mjs (\S+)(.*)$/
+const SCRIPT_CALL = /scripts\/reviewdesk\.(?:mjs|sh|ps1) (\S+)(.*)$/
 
 const skillLines = SKILLS.flatMap((path) => read(path).split("\n"))
 
@@ -102,12 +101,9 @@ const skillCalls = skillLines.flatMap((line) => {
 
 const optionsIn = (text: string): ReadonlyArray<string> => [...text.matchAll(/--([a-z][a-z-]*)/g)].map((match) => match[1] ?? "")
 
-const skillOptions = [
-  ...skillCalls.flatMap(({ rest }) => optionsIn(rest)),
-  ...skillLines
-    .filter((line) => !/git|svn/i.test(line))
-    .flatMap((line) => [...line.matchAll(/`(--[^`]*)`/g)].flatMap((span) => optionsIn(span[1] ?? "")))
-]
+const describedOptions = skillLines
+  .filter((line) => !/git|svn/i.test(line))
+  .flatMap((line) => [...line.matchAll(/`(--[^`]*)`/g)].flatMap((span) => optionsIn(span[1] ?? "")))
 
 const cliCommands: ReadonlyArray<string> = Object.keys(CLI_USE_CASES)
 
@@ -115,15 +111,22 @@ const isCliCommand = (command: string): command is keyof typeof CLI_USE_CASES =>
 
 const skillCommands = skillCalls.flatMap(({ command }) => (isCliCommand(command) ? [command] : []))
 
+const takesOption = (command: keyof typeof COMMANDS, option: string): boolean => COMMANDS[command].options.some((known) => known === option)
+
+const refusedOptions = skillCalls.flatMap(({ command, rest }) =>
+  isCliCommand(command) ? optionsIn(rest).flatMap((option) => (takesOption(command, option) ? [] : [`${command} --${option}`])) : []
+)
+
 const unknownSkillCommands = skillCalls.flatMap(({ command }) => (isCliCommand(command) ? [] : [command]))
 
 const commandsForSkill = Object.entries(CLI_USE_CASES).flatMap(([command, id]) => (surfacesOf(id).includes("skill") ? [command] : []))
 
 describe("スキルの書き出しスクリプトの使い方とユースケース", () => {
-  it("スキルの例は、書き出しスクリプトにあるサブコマンドと引数だけを使う", () => {
+  it("スキルの例は、書き出しスクリプトにあるサブコマンドと、そのサブコマンドが受け取る引数だけを使う", () => {
     expect(skillCalls.length).toBeGreaterThan(0)
     expect(unknownSkillCommands).toStrictEqual([])
-    expect(skillOptions.filter((option) => !Object.hasOwn(CLI_OPTIONS, option))).toStrictEqual([])
+    expect(refusedOptions).toStrictEqual([])
+    expect(describedOptions.filter((option) => !skillCommands.some((command) => takesOption(command, option)))).toStrictEqual([])
   })
 
   it("スキルの例は、スキルから使うユースケースのサブコマンドを全て示す", () => {
@@ -177,6 +180,7 @@ describe("ユースケースと、それを実装する画面やツール", () =
     const bodies = new Map(actionSteps().map(({ name, body }) => [name, body]))
 
     expect(bodies.get("Review")).toContain("skills/swarm-review")
+    expect(bodies.get("Review")).toContain("skills/reviewdesk-record")
     expect(bodies.get("Post review comments")).toContain("reviewdog ")
   })
 

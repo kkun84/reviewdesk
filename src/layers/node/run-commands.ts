@@ -1,111 +1,103 @@
-import { dirname, normalize, relative, resolve } from "node:path"
-import { AFTER_DIR, BEFORE_DIR, CHANGES_FILE, DIFF_FILE } from "../../core/manifest.ts"
-import { normalizePath } from "../../core/paths.ts"
-import { beginRun } from "../../services/begin-run.ts"
-import { checkRun, finishRun, type CheckResult, type FinishResult } from "../../services/finish-run.ts"
-import type { Parsed } from "./cli-args.ts"
-import { fromCwd, run, usage, type CliResult } from "./cli-result.ts"
-import type { nodeFileStoreLayer } from "./file-store.ts"
+import { Effect, Result } from "effect"
+import type { DiffFolders } from "../../core/diff-spec.ts"
+import { saveRun, validateRun, type SaveOptions, type ValidateOptions } from "../../services/record-run.ts"
+import type { FindingsInput } from "../../services/run-findings.ts"
+import type { SubjectInput } from "../../services/run-subject.ts"
+import { DEFAULT_HISTORY_FOLDER } from "../../services/settings.ts"
+import { valueOf, valuesOf, type CliOption, type CliOptions } from "./cli-args.ts"
+import { defineCommand, orInvalidArguments } from "./cli-command.ts"
 
-type BeginOutput = {
-  readonly ok: true
-  readonly kind: "paths" | "diff"
-  readonly workDirectory: string
-  readonly criteria: ReadonlyArray<{
-    readonly id: string
-    readonly shortDescription: string
-    readonly file: string
-    readonly findings: string
-  }>
-} & (
-  | { readonly targets: ReadonlyArray<string> }
-  | { readonly beforeDirectory: string; readonly afterDirectory: string; readonly diffFile: string; readonly changesFile: string }
+const DIFF_OPTIONS = ["diff", "changes", "before-dir", "after-dir"] as const
+
+const VALIDATE_OPTIONS: ReadonlyArray<CliOption> = ["target", ...DIFF_OPTIONS, "findings", "unfinished-criterion"]
+
+const SAVE_OPTIONS: ReadonlyArray<CliOption> = [...VALIDATE_OPTIONS, "history", "start-time"]
+
+const NO_SUBJECT = "レビューの対象を、--targetか、--diffと--changesの組で指定してください"
+
+const NO_FINDINGS = "--findingsか--unfinished-criterionを1つ以上指定してください"
+
+const extractedFolders = (options: CliOptions): Partial<DiffFolders> => {
+  const before = valueOf(options, "before-dir")
+  const after = valueOf(options, "after-dir")
+
+  return {
+    ...(before === undefined ? {} : { before }),
+    ...(after === undefined ? {} : { after })
+  }
+}
+
+const readSubject = (options: CliOptions): Result.Result<SubjectInput | undefined, string> => {
+  const targets = valuesOf(options, "target")
+
+  if (!DIFF_OPTIONS.some((option) => options.has(option))) {
+    return Result.succeed(targets.length === 0 ? undefined : { kind: "paths", targets })
+  }
+
+  if (targets.length > 0) {
+    return Result.fail("--targetと、差分のオプション(--diff、--changes、--before-dir、--after-dir)は同時に指定できません")
+  }
+
+  const diffFile = valueOf(options, "diff")
+  const changesFile = valueOf(options, "changes")
+
+  return diffFile === undefined || changesFile === undefined
+    ? Result.fail("差分のレビューでは、--diffと--changesの両方を指定してください")
+    : Result.succeed({
+        kind: "diff",
+        diffFile,
+        changesFile,
+        extracted: extractedFolders(options)
+      })
+}
+
+const readFindings = (options: CliOptions): FindingsInput | undefined => {
+  const files = valuesOf(options, "findings")
+  const unfinishedCriteria = valuesOf(options, "unfinished-criterion")
+
+  return files.length === 0 && unfinishedCriteria.length === 0 ? undefined : { files, unfinishedCriteria }
+}
+
+const validateOptions = (options: CliOptions): Result.Result<ValidateOptions, string> =>
+  Result.flatMap(readSubject(options), (subject): Result.Result<ValidateOptions, string> => {
+    const findings = readFindings(options)
+
+    if (subject !== undefined) return Result.succeed({ subject, ...(findings === undefined ? {} : { findings }) })
+
+    return findings === undefined
+      ? Result.fail("検証する物を、--findings、--target、--diffと--changesの組のどれかで指定してください")
+      : Result.succeed({ findings })
+  })
+
+const saveOptions = (options: CliOptions, version: string): Result.Result<SaveOptions, string> =>
+  Result.flatMap(readSubject(options), (subject): Result.Result<SaveOptions, string> => {
+    const findings = readFindings(options)
+    const historyFolder = valueOf(options, "history") ?? DEFAULT_HISTORY_FOLDER
+    const startTime = valueOf(options, "start-time")
+
+    if (subject === undefined) return Result.fail(NO_SUBJECT)
+
+    if (findings === undefined) return Result.fail(NO_FINDINGS)
+
+    return Result.succeed({
+      subject,
+      findings,
+      historyFolder,
+      ...(startTime === undefined ? {} : { startTime }),
+      tool: { name: "reviewdesk", version }
+    })
+  })
+
+export const validate = defineCommand(
+  VALIDATE_OPTIONS,
+  Effect.fn("validate")(function* (options) {
+    return { ok: true as const, ...(yield* validateRun(yield* orInvalidArguments(validateOptions(options)))) }
+  })
 )
 
-export type RunOutput = BeginOutput | ({ readonly ok: true } & CheckResult) | ({ readonly ok: true } & FinishResult)
-
-export const begin = (
-  { values, positionals }: Parsed,
-  layer: ReturnType<typeof nodeFileStoreLayer>,
-  version: string,
-  cwd: string
-): Promise<CliResult<RunOutput>> => {
-  if (values.criteria === undefined) {
-    return usage("--criteriaで観点フォルダを指定してください")
-  }
-
-  if (values.diff && positionals.length > 0) {
-    return usage("--diffには対象を指定しません。差分と変更の一覧は、beginの後でdiffFileとchangesFileに書きます")
-  }
-
-  const effect = beginRun({
-    subject: values.diff ? { kind: "diff" } : { kind: "paths", targets: positionals.map((path) => fromCwd(cwd, path)) },
-    criteriaFolder: values.criteria,
-    historyFolder: values.history,
-    tool: { name: "reviewdesk", version }
+export const save = defineCommand(
+  SAVE_OPTIONS,
+  Effect.fn("save")(function* (options, { version }) {
+    return { ok: true as const, ...(yield* saveRun(yield* orInvalidArguments(saveOptions(options, version)))) }
   })
-
-  return run(effect, layer, ({ workDirectory, manifest }) => {
-    const inWork = (path: string): string => normalize(`${workDirectory}/${path}`)
-
-    return {
-      ok: true,
-      kind: manifest.kind,
-      workDirectory: normalize(workDirectory),
-      ...(manifest.kind === "diff"
-        ? {
-            beforeDirectory: inWork(BEFORE_DIR),
-            afterDirectory: inWork(AFTER_DIR),
-            diffFile: inWork(DIFF_FILE),
-            changesFile: inWork(CHANGES_FILE)
-          }
-        : { targets: manifest.targets.map((target) => target.path) }),
-      criteria: manifest.criteria.map((criterion) => ({
-        id: criterion.id,
-        shortDescription: criterion.shortDescription,
-        file: inWork(criterion.snapshot),
-        findings: inWork(criterion.findings)
-      }))
-    }
-  })
-}
-
-export const finish = (
-  { values, positionals }: Parsed,
-  layer: ReturnType<typeof nodeFileStoreLayer>,
-  cwd: string
-): Promise<CliResult<RunOutput>> => {
-  const [given, ...extra] = positionals
-
-  if (given === undefined || extra.length > 0) {
-    return usage("finishには作業フォルダを1つだけ指定してください")
-  }
-
-  const workDirectory = normalizePath(resolve(cwd, given))
-
-  return run(finishRun({ workDirectory, partial: values.partial }), layer, (result) => ({ ok: true, ...result }))
-}
-
-const FINDINGS_EXTENSION = ".jsonl"
-
-export const check = (
-  { positionals }: Parsed,
-  layer: ReturnType<typeof nodeFileStoreLayer>,
-  cwd: string
-): Promise<CliResult<RunOutput>> => {
-  const [given, ...extra] = positionals
-
-  if (given === undefined || extra.length > 0) {
-    return usage("checkには作業フォルダか指摘ファイルを1つだけ指定してください")
-  }
-
-  const path = resolve(cwd, given)
-  const isFindings = path.endsWith(FINDINGS_EXTENSION)
-  const workDirectory = isFindings ? dirname(dirname(path)) : path
-  const findings = isFindings ? normalizePath(relative(workDirectory, path)) : undefined
-
-  return run(checkRun({ workDirectory: normalizePath(workDirectory), findings }), layer, (result) => ({
-    ok: true,
-    ...result
-  }))
-}
+)

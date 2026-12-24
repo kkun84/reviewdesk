@@ -12,8 +12,8 @@ const run = await reviewedWorkspace({
     "review-criteria/naming.md": "---\nshortDescription: 命名規則\nfullDescription: 変数名が役割を表すかを見る。\n---\n# 命名規則\n",
     "src/main.c": SOURCE
   },
-  begin: ["--criteria", "review-criteria", "src"],
-  findings: { naming: [{ file: "src/main.c", startLine: 2, startColumn: 7, endColumn: 11, message: MESSAGE }] }
+  targets: ["src"],
+  findings: { "review-criteria/naming.md": [{ file: "src/main.c", startLine: 2, startColumn: 7, endColumn: 11, message: MESSAGE }] }
 })
 
 test.use({ files: run })

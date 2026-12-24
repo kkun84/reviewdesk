@@ -1,8 +1,7 @@
-import type { DiffSpec } from "./diff-spec.ts"
-import type { FindingDraft } from "./findings.ts"
-import { CHANGES_FILE, type Manifest } from "./manifest.ts"
-import { joinPath } from "./paths.ts"
 import { Result } from "effect"
+import type { DiffFolders, DiffSpec } from "./diff-spec.ts"
+import type { FindingDraft } from "./findings.ts"
+import { joinPath } from "./paths.ts"
 import {
   diffPair,
   pairWithAfter,
@@ -16,7 +15,8 @@ import {
   type ReviewRun,
   type Rule,
   type RunProblems,
-  type Target
+  type Target,
+  type Tool
 } from "./review-run.ts"
 import { UUID_BYTES, uuidsFromBytes } from "./uuid.ts"
 
@@ -43,15 +43,15 @@ export interface ArtifactPlan {
 
 export type Subject =
   | { readonly kind: "paths"; readonly targets: ReadonlyArray<Target> }
-  | { readonly kind: "diff"; readonly spec: DiffSpec }
+  | { readonly kind: "diff"; readonly spec: DiffSpec; readonly folders: DiffFolders; readonly changesFile: string }
 
 const rootOf = (subject: Subject, side: DiffSide | undefined): string =>
-  subject.kind === "diff" && side !== undefined ? subject.spec.folders[side] : ""
+  subject.kind === "diff" && side !== undefined ? subject.folders[side] : ""
 
 const keyOf = (location: ArtifactLocation): string => `${location.side ?? ""}/${location.path}`
 
 export const planArtifacts = (subject: Subject, drafts: ReadonlyArray<FindingDraft>): ArtifactPlan => {
-  const changeList = subject.kind === "diff" ? subject.spec.changes : []
+  const [changeList, changesFile] = subject.kind === "diff" ? [subject.spec.changes, subject.changesFile] : [[], ""]
   const needs = new Map<string, { readonly location: ArtifactLocation; readonly sources: Array<string> }>()
 
   const need = (location: ArtifactLocation, source: string): string => {
@@ -76,7 +76,7 @@ export const planArtifacts = (subject: Subject, drafts: ReadonlyArray<FindingDra
 
   const changeKeys = [...changes].flatMap((at) => {
     const change = changeList[at]
-    const source = `${CHANGES_FILE}: changes[${at}]`
+    const source = `${changesFile}: changes[${at}]`
 
     return change === undefined
       ? []
@@ -118,23 +118,24 @@ export const planArtifacts = (subject: Subject, drafts: ReadonlyArray<FindingDra
   }
 }
 
-interface RuleSource {
+export interface AssembleCriterion {
   readonly rule: Rule
   readonly document: CriterionDocument
+  readonly completed: boolean
 }
 
 export const guidBytesFor = (findings: number): number => UUID_BYTES * (findings + 1)
 
 interface AssembleInput {
-  readonly manifest: Manifest
-  readonly criteria: ReadonlyArray<RuleSource>
+  readonly tool: Tool
+  readonly startTime: string
+  readonly endTime: string
+  readonly criteria?: ReadonlyArray<AssembleCriterion>
   readonly subject: Subject
   readonly plan: ArtifactPlan
   readonly loaded: ReadonlyArray<LoadedArtifact>
   readonly findings: ReadonlyArray<FindingDraft>
   readonly guidBytes: ReadonlyArray<number>
-  readonly endTime: string
-  readonly missing: ReadonlyArray<string>
   readonly files: ReadonlyArray<string>
 }
 
@@ -145,23 +146,41 @@ const diffInfo = ({ before, after, changes }: DiffSpec, pairs: ReadonlyArray<Dif
   pairs
 })
 
+const criteriaFields = (criteria: ReadonlyArray<AssembleCriterion> | undefined) => {
+  if (criteria === undefined) {
+    return { successful: true, rules: [] }
+  }
+
+  const unfinished = criteria.flatMap((item) => (item.completed ? [] : [item.rule.id]))
+
+  return {
+    successful: unfinished.length === 0,
+    rules: criteria.map(({ rule }) => rule),
+    criteria: {
+      folder: "",
+      documents: criteria.map(({ document }) => document),
+      unfinished
+    }
+  }
+}
+
 export const assemble = ({
-  manifest,
+  tool,
+  startTime,
+  endTime,
   criteria,
   subject,
   plan,
   loaded,
   findings,
   guidBytes,
-  endTime,
-  missing,
   files
 }: AssembleInput): Result.Result<ReviewRun, RunProblems> => {
   const [runGuid = "", ...guids] = uuidsFromBytes(guidBytes, findings.length + 1)
 
   const assembled: ReadonlyArray<Finding> = findings.map((finding, at) => ({
     guid: guids[at] ?? "",
-    ruleId: finding.ruleId,
+    ...(finding.ruleId === undefined ? {} : { ruleId: finding.ruleId }),
     level: finding.level,
     message: finding.message,
     artifactIndex: plan.findingAt[at] ?? 0,
@@ -172,16 +191,10 @@ export const assemble = ({
 
   const record = {
     guid: runGuid,
-    tool: manifest.tool,
-    startTime: manifest.startTime,
+    tool,
+    startTime,
     endTime,
-    successful: missing.length === 0,
-    rules: criteria.map(({ rule }) => rule),
-    criteria: {
-      folder: manifest.criteriaFolder,
-      documents: criteria.map(({ document }) => document),
-      unfinished: criteria.flatMap(({ rule }) => (missing.includes(rule.id) ? [rule.id] : []))
-    },
+    ...criteriaFields(criteria),
     artifacts: loaded.map(({ location, contents }) => ({ side: location.side, path: location.path, contents })),
     findings: assembled
   }

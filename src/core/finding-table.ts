@@ -10,8 +10,6 @@ const STATE_LABELS: Readonly<Record<FindingState, string>> = {
   not_planned: "クローズ(予定なし)"
 }
 
-const BOM = String.fromCodePoint(0xfe_ff)
-
 const FORMULA_START = /^[=+\-@\t\r]/u
 
 const handledBy = (view: FindingView): ReadonlyArray<string> => {
@@ -23,7 +21,7 @@ const handledBy = (view: FindingView): ReadonlyArray<string> => {
 const row = (view: FindingView): ReadonlyArray<string> => [
   view.file,
   String(view.startLine),
-  view.criterion,
+  view.criterion ?? "",
   view.level,
   view.message,
   STATE_LABELS[view.state],
@@ -39,11 +37,6 @@ export const findingTable = (views: ReadonlyArray<FindingView>): ReadonlyArray<R
 const asText = (value: string): string => (FORMULA_START.test(value) ? `'${value}` : value)
 
 const quoted = (value: string): string => `"${value.replaceAll('"', '""')}"`
-
-const csvCell = (value: string): string => quoted(asText(value))
-
-export const toCsv = (rows: ReadonlyArray<ReadonlyArray<string>>): string =>
-  `${BOM}${rows.map((cells) => cells.map((cell) => csvCell(cell)).join(",")).join("\r\n")}\r\n`
 
 const NEEDS_QUOTES = /[\t\n\r"]/u
 

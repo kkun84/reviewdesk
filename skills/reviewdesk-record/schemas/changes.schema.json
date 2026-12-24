@@ -1,0 +1,108 @@
+{
+  "$schema": "https://json-schema.org/draft/2020-12/schema",
+  "title": "Reviewdesk Diff Changes",
+  "description": "差分のレビューで比べる変更前(before)と変更後(after)の2つの状態と、変更されたファイルの一覧。",
+  "type": "object",
+  "additionalProperties": false,
+  "required": ["before", "after", "changes"],
+  "properties": {
+    "$schema": {
+      "type": "string"
+    },
+    "before": {
+      "$ref": "#/$defs/diffState"
+    },
+    "after": {
+      "$ref": "#/$defs/diffState"
+    },
+    "changes": {
+      "description": "差分に含まれるファイルの変更一覧。",
+      "type": "array",
+      "items": {
+        "$ref": "#/$defs/change"
+      }
+    }
+  },
+  "$defs": {
+    "diffState": {
+      "description": "GitやSVNのリビジョン、またはワークスペース内のフォルダのどちらか一方。",
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["repositoryUri", "revisionId"],
+          "properties": {
+            "repositoryUri": {
+              "description": "リポジトリの絶対URI(https://、ssh://、svn://、file:///など)。",
+              "type": "string",
+              "minLength": 1
+            },
+            "revisionId": {
+              "description": "コミットIDまたはリビジョン番号。",
+              "type": "string",
+              "minLength": 1
+            },
+            "branch": {
+              "description": "ブランチ名(ブランチから取り出した時だけ書く)。",
+              "type": "string",
+              "minLength": 1
+            },
+            "label": {
+              "description": "利用者向けの短い表示名。",
+              "type": "string"
+            }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["folder"],
+          "properties": {
+            "folder": {
+              "description": "ワークスペースからのフォルダの相対パス(ワークスペースそのものは\".\")。",
+              "type": "string"
+            },
+            "label": {
+              "description": "利用者向けの短い表示名。",
+              "type": "string"
+            }
+          }
+        }
+      ]
+    },
+    "change": {
+      "oneOf": [
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "after"],
+          "properties": {
+            "status": { "const": "added" },
+            "before": { "type": "null" },
+            "after": { "type": "string", "minLength": 1 }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "before"],
+          "properties": {
+            "status": { "const": "deleted" },
+            "before": { "type": "string", "minLength": 1 },
+            "after": { "type": "null" }
+          }
+        },
+        {
+          "type": "object",
+          "additionalProperties": false,
+          "required": ["status", "before", "after"],
+          "properties": {
+            "status": { "enum": ["modified", "renamed", "copied"] },
+            "before": { "type": "string", "minLength": 1 },
+            "after": { "type": "string", "minLength": 1 }
+          }
+        }
+      ]
+    }
+  }
+}
