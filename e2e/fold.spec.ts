@@ -1,0 +1,74 @@
+import { expect, test } from "./fixtures.ts"
+import { reviewedWorkspace } from "./review-runs.ts"
+
+const LONG_MESSAGE = "value_10は役割が読み取れない。"
+
+const files = await reviewedWorkspace({
+  files: {
+    "review-criteria/naming.md": "---\nshortDescription: 命名規則\nfullDescription: 変数名が役割を表すかを見る。\n---\n# 命名規則\n",
+    "src/long.c": Array.from({ length: 60 }, (_, at) => `int value_${at + 1};\n`).join(""),
+    "src/short.c": "int tmp2;\n"
+  },
+  targets: ["src"],
+  findings: {
+    "review-criteria/naming.md": [
+      { file: "src/long.c", startLine: 10, message: LONG_MESSAGE },
+      { file: "src/short.c", startLine: 1, message: "tmp2は役割が読み取れない。" }
+    ]
+  }
+})
+
+const RUN = /2 findings in 2 files/u
+
+test.use({ files })
+
+test("指摘の無い部分は、最初に開いた時だけ畳まれ、開いた部分は、別のファイルから戻っても、読み込み直しても開いたままになる", async ({
+  workbench
+}) => {
+  const view = await workbench.openHistory()
+  const longFile = workbench.treeItem(view, /^long\.c/u)
+  const code = workbench.activeEditorText
+
+  const expectOpenedTop = async (): Promise<void> => {
+    await expect(workbench.commentThread(LONG_MESSAGE)).toBeAttached()
+    await expect(code).toContainText("int value_4;")
+    await expect(workbench.collapsedFolds).toHaveCount(1)
+  }
+
+  const openShortFile = async (): Promise<void> => {
+    await workbench.treeItem(view, /^short\.c/u).click()
+    await expect(code).toContainText("int tmp2;")
+    await expect(workbench.collapsedFolds).toHaveCount(0)
+  }
+
+  const reopenLongFileTwice = async (): Promise<void> => {
+    for (let time = 0; time < 2; time += 1) {
+      await openShortFile()
+      await longFile.click()
+      await expectOpenedTop()
+    }
+  }
+
+  await test.step("指摘の前後3行を残して畳む", async () => {
+    await workbench.openRunFile(view, RUN, /^long\.c/u)
+    await expect(workbench.collapsedFolds).toHaveCount(2)
+    await expect(code).toContainText("int value_7;")
+    await expect(code).toContainText("int value_13;")
+    await expect(code).not.toContainText("int value_4;")
+    await expect(code).not.toContainText("int value_14;")
+  })
+
+  await test.step("畳んだ部分は1回のクリックで開く", async () => {
+    await workbench.collapsedFolds.first().click()
+    await expectOpenedTop()
+  })
+
+  await test.step("短いファイルは畳まない。戻っても、開いた部分は開いたまま", reopenLongFileTwice)
+
+  await test.step("ウィンドウを読み込み直して、一覧から選び直しても、開いた部分は開いたまま", async () => {
+    await workbench.reloadWindow()
+    await expectOpenedTop()
+    await workbench.openRunFile(view, RUN, /^long\.c/u)
+    await reopenLongFileTwice()
+  })
+})

@@ -114,6 +114,10 @@ export class Workbench {
     return this.window.locator(".editor-group-container.active .monaco-editor .view-lines").first()
   }
 
+  get collapsedFolds(): Locator {
+    return this.window.locator(".editor-group-container.active .monaco-editor .codicon-folding-manual-collapsed")
+  }
+
   get commentThreads(): Locator {
     return this.window.locator(".review-widget")
   }
