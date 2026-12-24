@@ -5,10 +5,11 @@ import { array, fail, isObject, object, parseJson, string, type JsonObject, type
 import {
   appendReply,
   editReply,
-  mergeEdits,
+  mergeVersions,
   respondToFinding,
   responseErrorMessage,
   sortReplies,
+  versionsOf,
   type FindingState,
   type Reply,
   type ReplyEditInput,
@@ -22,7 +23,7 @@ import { UUID_BYTES, uuidFromBytes } from "./uuid.ts"
 import {
   lineSpan,
   notPlannedReason,
-  editsJson,
+  versionsJson,
   requiresAction,
   replyJson,
   stateOf,
@@ -76,9 +77,9 @@ const suppressionsOf = (result: JsonObject, replies: ReadonlyArray<Reply>): { re
 const writtenReply = (reply: Reply, raw: JsonObject | undefined): JsonObject => {
   if (raw === undefined) return storedReplyJson(reply)
 
-  const written = Array.isArray(raw["edits"]) ? raw["edits"].length : 0
+  const written = Array.isArray(raw["versions"]) ? raw["versions"].length : 1
 
-  return written === (reply.edits?.length ?? 0) ? raw : { ...raw, message: replyJson(reply).message, ...editsJson(reply) }
+  return written === versionsOf(reply).length ? raw : { ...raw, message: replyJson(reply).message, ...versionsJson(reply) }
 }
 
 const withReplies = (result: JsonObject, replies: ReadonlyArray<Reply>, raw: RawReplies): JsonObject => {
@@ -204,7 +205,7 @@ const mergeReplyLists = (left: ReadonlyArray<Reply>, right: ReadonlyArray<Reply>
 
   for (const reply of right) {
     const known = byId.get(reply.id)
-    const merged = known === undefined ? reply : mergeEdits(known, reply)
+    const merged = known === undefined ? reply : mergeVersions(known, reply)
 
     if (merged === undefined) return Result.fail({ id: reply.id })
 

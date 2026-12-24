@@ -142,7 +142,10 @@ describe("saveReplyEdit", () => {
       expect(edited.reply).toMatchObject({
         reason: "仕様どおり。",
         time: "2026-12-14T01:02:03.000Z",
-        edits: [{ time: "2026-12-14T01:02:04.000Z", from: "仕様どうり。" }]
+        versions: [
+          { time: "2026-12-14T01:02:03.000Z", text: "仕様どうり。" },
+          { time: "2026-12-14T01:02:04.000Z", text: "仕様どおり。" }
+        ]
       })
       expect(names).toStrictEqual([RESULT])
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))

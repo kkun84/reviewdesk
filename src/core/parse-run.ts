@@ -25,9 +25,7 @@ import {
   FINDING_STATES,
   responseErrorMessage,
   sortReplies,
-  withEdits,
-  type EditInput,
-  type EditProblem,
+  readVersions,
   type Reply,
   type ReplyValidationError
 } from "./finding-response.ts"
@@ -389,20 +387,16 @@ const REPLY_FIELDS = {
   EmptyText: "message.text"
 } as const satisfies Readonly<Record<ReplyValidationError["kind"], string>>
 
-const EDIT_FIELDS = {
-  InvalidTime: "timeUtc",
-  EmptyText: "from.text",
-  BeforeLastEdit: "timeUtc"
-} as const satisfies Readonly<Record<EditProblem["kind"], string>>
+const VERSION_FIELDS = { ...REPLY_FIELDS, BeforeLastEdit: "timeUtc" } as const
 
-const readEdit = (value: unknown, path: string): Read<EditInput> =>
+const readText = (value: unknown, path: string): Read<string> =>
+  Result.flatMap(object(value, path), (message) => string(message["text"], `${path}.text`))
+
+const readVersion = (value: unknown, path: string) =>
   Result.gen(function* () {
     const json = yield* object(value, path)
 
-    return {
-      time: yield* string(json["timeUtc"], `${path}.timeUtc`),
-      from: yield* string((yield* object(json["from"], `${path}.from`))["text"], `${path}.from.text`)
-    }
+    return { time: yield* string(json["timeUtc"], `${path}.timeUtc`), text: yield* readText(json["message"], `${path}.message`) }
   })
 
 const readReply = (value: unknown, path: string): Read<Reply> =>
@@ -419,7 +413,7 @@ const readReply = (value: unknown, path: string): Read<Reply> =>
         kind: yield* oneOf(author["kind"], AUTHOR_KINDS, `${path}.author.kind`)
       },
       action: actionOfState(state),
-      text: yield* string((yield* object(json["message"], `${path}.message`))["text"], `${path}.message.text`)
+      text: yield* readText(json["message"], `${path}.message`)
     }
 
     const reply = yield* Result.mapError(
@@ -427,12 +421,15 @@ const readReply = (value: unknown, path: string): Read<Reply> =>
       (error) => `${path}.${REPLY_FIELDS[error.kind]}: ${responseErrorMessage(error)}`
     )
 
-    const editsPath = `${path}.edits`
-    const edits = (yield* optional(json["edits"], (v) => arrayOf(v, editsPath, readEdit))) ?? []
+    const versionsPath = `${path}.versions`
+    const versions = yield* optional(json["versions"], (v) => arrayOf(v, versionsPath, readVersion))
 
-    return yield* Result.mapError(
-      withEdits(reply, edits),
-      ({ at, error }) => `${editsPath}[${at}].${EDIT_FIELDS[error.kind]}: ${responseErrorMessage(error)}`
+    if (versions === undefined) return reply
+
+    return yield* Result.mapError(readVersions(reply, versions), (invalid) =>
+      "at" in invalid
+        ? `${versionsPath}[${invalid.at}].${VERSION_FIELDS[invalid.error.kind]}: ${responseErrorMessage(invalid.error)}`
+        : `${versionsPath}: ${responseErrorMessage(invalid)}`
     )
   })
 

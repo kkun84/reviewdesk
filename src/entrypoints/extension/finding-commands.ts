@@ -3,6 +3,7 @@ import type { ResponseActionKind } from "../../core/finding-response.ts"
 import { applyFix } from "../../layers/vscode/viewer/apply-fix.ts"
 import type { FindingComments } from "../../layers/vscode/viewer/finding-comments.ts"
 import { openCriterion, openCurrent } from "../../layers/vscode/viewer/open-from-finding.ts"
+import { SHOW_VERSION_COMMAND } from "../../layers/vscode/viewer/finding-thread.ts"
 import { editInPlace, respondTo, saveEdit } from "../../layers/vscode/viewer/reply.ts"
 import type { RunStore } from "../../services/run-store.ts"
 import { RESPONSE_COMMANDS } from "./command-use-cases.ts"
@@ -10,7 +11,9 @@ import { defineCommand } from "./commands.ts"
 
 const CommentReplyArgs = Schema.Struct({ thread: Schema.Unknown, text: Schema.String })
 
-export const findingCommands = (store: RunStore, { targetOf, replyAt, stopEditing }: FindingComments) => {
+const ReplyVersionArgs = Schema.Struct({ id: Schema.String, at: Schema.optionalKey(Schema.Finite) })
+
+export const findingCommands = (store: RunStore, { targetOf, replyAt, showVersion, stopEditing }: FindingComments) => {
   const respond = (action: ResponseActionKind) => (reply: typeof CommentReplyArgs.Type) =>
     Effect.flatMap(targetOf(reply), (target) => respondTo(store, target, action, reply.text))
 
@@ -28,6 +31,7 @@ export const findingCommands = (store: RunStore, { targetOf, replyAt, stopEditin
     defineCommand("reviewdesk.cancelEdit", "finding.edit-reply", Schema.Unknown, (comment) =>
       Effect.flatMap(replyAt({ comment }), stopEditing)
     ),
+    defineCommand(SHOW_VERSION_COMMAND, "finding.edit-reply", ReplyVersionArgs, ({ id, at }) => showVersion(id, at)),
     defineCommand("reviewdesk.openCurrent", "workspace-file.open", Schema.Unknown, (thread) =>
       Effect.flatMap(targetOf({ thread }), openCurrent)
     ),

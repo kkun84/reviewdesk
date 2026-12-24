@@ -144,6 +144,11 @@
         "icon": "$(edit)"
       },
       {
+        "command": "reviewdesk.showReplyVersion",
+        "title": "%command.showReplyVersion.title%",
+        "category": "%command.category%"
+      },
+      {
         "command": "reviewdesk.saveReply",
         "title": "%command.saveReply.title%",
         "category": "%command.category%"
@@ -275,6 +280,10 @@
         },
         {
           "command": "reviewdesk.editReply",
+          "when": "false"
+        },
+        {
+          "command": "reviewdesk.showReplyVersion",
           "when": "false"
         },
         {

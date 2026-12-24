@@ -489,10 +489,10 @@ export const replyJson = (reply: Reply) => {
   }
 }
 
-export const editsJson = (reply: Reply) =>
-  reply.edits === undefined ? {} : { edits: reply.edits.map(({ time, from }) => ({ timeUtc: time, from: { text: from } })) }
+export const versionsJson = ({ versions }: Reply) =>
+  versions === undefined ? {} : { versions: versions.map(({ time, text }) => ({ timeUtc: time, message: { text } })) }
 
-export const storedReplyJson = (reply: Reply) => ({ ...replyJson(reply), ...editsJson(reply) })
+export const storedReplyJson = (reply: Reply) => ({ ...replyJson(reply), ...versionsJson(reply) })
 
 export const MANAGED_SUPPRESSION = { kind: "external", status: "accepted" } as const
 

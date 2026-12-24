@@ -1,7 +1,7 @@
 import * as vscode from "vscode"
 import type { Anchor } from "../../../core/anchor.ts"
 import { fixDiff } from "../../../core/fix.ts"
-import { isWrittenBy, previousVersions, replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
+import { isWrittenBy, replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
 import { localTimeLabel } from "../../../core/local-time.ts"
 import { criterionOf, lineSpan, stateOf, type Finding, type Level, type ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
@@ -93,23 +93,36 @@ const findingComment = (run: ReviewRun, placed: PlacedFinding): vscode.Comment =
 
 const plainText = (text: string): string => new vscode.MarkdownString().appendText(text).value.replaceAll("<", "&lt;")
 
-const editHistory = (reply: Reply): string =>
-  [
-    `<details><summary>${vscode.l10n.t("Edit history")}</summary>`,
-    ...previousVersions(reply)
-      .toReversed()
-      .flatMap(({ time, text }) => [`**${localTimeLabel(new Date(time))}**`, plainText(text)]),
-    "</details>"
-  ].join("\n\n")
+export const SHOW_VERSION_COMMAND = "reviewdesk.showReplyVersion"
 
-const replyBody = (reply: Reply): vscode.MarkdownString => {
-  const body = new vscode.MarkdownString(plainText(replyText(reply)))
+const versionLink = (label: string, id: string, at?: number): string =>
+  `[${label}](command:${SHOW_VERSION_COMMAND}?${encodeURIComponent(JSON.stringify([{ id, at }]))})`
 
-  if (reply.edits === undefined) return body
+const versionLinks = ({ id, versions = [] }: Reply, at: number): string => {
+  const shown = versions[at]
 
-  body.supportHtml = true
+  if (shown === undefined) return versionLink(vscode.l10n.t("Edited"), id, versions.length - 2)
 
-  return body.appendMarkdown(`\n\n${editHistory(reply)}`)
+  const step = (label: string, next: number): string => (versions[next] === undefined ? label : versionLink(label, id, next))
+
+  return [
+    `${at + 1}/${versions.length}`,
+    localTimeLabel(new Date(shown.time)),
+    step(vscode.l10n.t("Previous"), at - 1),
+    step(vscode.l10n.t("Next"), at + 1),
+    versionLink(vscode.l10n.t("Back"), id)
+  ].join(" · ")
+}
+
+const replyBody = (reply: Reply, at = -1): vscode.MarkdownString => {
+  const text = plainText(reply.versions?.[at]?.text ?? replyText(reply))
+
+  if (reply.versions === undefined) return new vscode.MarkdownString(text)
+
+  const body = new vscode.MarkdownString(`${versionLinks(reply, at)}\n\n${text}`)
+  body.isTrusted = { enabledCommands: [SHOW_VERSION_COMMAND] }
+
+  return body
 }
 
 const EDITABLE = "editable"
@@ -117,11 +130,7 @@ const EDITABLE = "editable"
 const replyLabels = (reply: Reply): ReadonlyArray<string> => {
   const state = replyState(reply)
 
-  return [
-    ...(reply.author.kind === "agent" ? [vscode.l10n.t("Agent")] : []),
-    ...(state === undefined ? [] : [changeLabel(state)]),
-    ...(reply.edits === undefined ? [] : [vscode.l10n.t("Edited")])
-  ]
+  return [...(reply.author.kind === "agent" ? [vscode.l10n.t("Agent")] : []), ...(state === undefined ? [] : [changeLabel(state)])]
 }
 
 const commentedReplies = new WeakMap<vscode.Comment, Reply>()
@@ -198,6 +207,16 @@ const replaceComments = (thread: vscode.CommentThread, run: ReviewRun, placed: P
 
   thread.comments = commentsOf(run, placed).map((comment) => editing.get(replyOf(comment)?.id) ?? comment)
   sentComments.set(thread, commentsKey(run, placed))
+}
+
+export const showVersion = (thread: vscode.CommentThread, id: string, at?: number): void => {
+  const comment = thread.comments.find((candidate) => !isEditing(candidate) && replyOf(candidate)?.id === id)
+  const reply = comment === undefined ? undefined : replyOf(comment)
+
+  if (comment === undefined || reply === undefined) return
+
+  comment.body = replyBody(reply, at)
+  thread.comments = [...thread.comments]
 }
 
 export const startEditing = (thread: vscode.CommentThread, comment: vscode.Comment, reply: Reply): void => {

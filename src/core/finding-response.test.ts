@@ -13,13 +13,13 @@ import {
   canRespond,
   createReply,
   editReply,
-  previousVersions,
   replyState,
   replyText,
   requiresText,
   RESPONSE_ACTION_KINDS,
   respondToFinding,
   responseErrorMessage,
+  versionsOf,
   type AuthorKind,
   type FindingState,
   type Reply,
@@ -195,6 +195,7 @@ describe("responseErrorMessage", () => {
       { kind: "InvalidTransition", from: "not_planned", action: "complete" },
       { kind: "BeforeLastReply", time: "2026-12-13T00:00:00.000Z", last: TIME },
       { kind: "BeforeLastEdit", time: "2026-12-13T00:00:00.000Z", last: TIME },
+      { kind: "VersionsMismatch" },
       { kind: "NotAuthor", author: "suzuki" }
     ]
 
@@ -210,6 +211,7 @@ describe("responseErrorMessage", () => {
       "状態がnot_plannedの指摘は、openにだけ変えられます",
       "返信の時刻(2026-12-13T00:00:00.000Z)が、この指摘の最後の返信の時刻(2026-12-13T01:00:00.000Z)より前です。時計が合っているかを確かめてください",
       "編集の時刻(2026-12-13T00:00:00.000Z)が、この返信を最後に書いた時刻(2026-12-13T01:00:00.000Z)より後ではありません。時計が合っているかを確かめてください",
+      "返信を書いた時から最新までの文を2つ以上並べ、最初のtimeUtcを返信のtimeUtcと、最後の文を返信の文と同じにしてください",
       "suzukiが書いた返信は、ほかの人には編集できません"
     ])
   })
@@ -223,15 +225,16 @@ describe("editReply", () => {
   const editor = RESPONSE_AUTHORS.person
   const editedOnce = Result.getOrThrow(editReply(writtenReply(), { editor, time: LATER, text: "見て直した。" }))
 
-  it("文を新しくし、書いた時刻と状態は変えず、前の文を、それを書いた時刻とともに古い順に残す", () => {
+  it("文を新しくし、返信の時刻と状態は変えず、書いた時から最新までの文を、それぞれの時刻とともに古い順に並べる", () => {
     const twice = Result.getOrThrow(editReply(editedOnce, { editor, time: LATEST, text: "直した。" }))
 
     expect([replyText(twice), twice.time, twice.id, twice.action]).toStrictEqual(["直した。", TIME, ID, "comment"])
-    expect(previousVersions(twice)).toStrictEqual([
+    expect(twice.versions).toStrictEqual([
       { time: TIME, text: "見た。" },
-      { time: LATER, text: "見て直した。" }
+      { time: LATER, text: "見て直した。" },
+      { time: LATEST, text: "直した。" }
     ])
-    expect(previousVersions(writtenReply())).toStrictEqual([])
+    expect(writtenReply().versions).toBeUndefined()
   })
 
   it("予定なしとしてクローズした返信を編集すると、理由が変わる", () => {
@@ -752,7 +755,7 @@ type EditBranch = ReadonlyArray<RawEdit>
 
 type RawBranch = ReadonlyArray<string | null>
 
-interface EditHistory {
+interface Branches {
   readonly ours: RawBranch
   readonly theirs: RawBranch
   readonly others: RawBranch
@@ -781,7 +784,7 @@ const versionsIn = (text: string) => {
 
   return reply === undefined || finding === undefined
     ? undefined
-    : { previous: previousVersions(reply), text: replyText(reply), reason: notPlannedReason(finding) }
+    : { versions: versionsOf(reply), text: replyText(reply), reason: notPlannedReason(finding) }
 }
 
 const recorded = (branch: RawBranch): EditBranch => {
@@ -794,7 +797,7 @@ const recorded = (branch: RawBranch): EditBranch => {
   return kept
 }
 
-const editedBranches = ({ ours, theirs, others }: EditHistory) => ({
+const editedBranches = ({ ours, theirs, others }: Branches) => ({
   ours: recorded(ours),
   theirs: recorded(theirs),
   others: recorded(others)
@@ -804,14 +807,14 @@ const REACHED = ["not-edited", "one-edited", "both-edited"] as const
 
 oracleProperty(
   {
-    id: "replies/merge-edits",
+    id: "replies/merge-versions",
     law: {
       statement:
         "同じ返信を別々に編集した結果ファイルを取り込むと、取り込む順と組み方と繰り返しによらず、全ての文が時刻の順に残り、最後に書いた文がその返信の文と予定なしの理由になる",
       authority: "docs/review-run-format.md「返信と状態」",
       limits: "編集は1人の1件の返信にする。編集の時刻は分の単位で、同じ分に違う文を書くことがある"
     },
-    owns: ["src/core/finding-response.ts#mergeEdits", "src/core/replies.ts#editParsedReply"],
+    owns: ["src/core/finding-response.ts#mergeVersions", "src/core/replies.ts#editParsedReply"],
     histories: {
       arbitrary: fc.record({ ours: rawBranch, theirs: rawBranch, others: rawBranch }),
       runs: 150,
@@ -821,7 +824,7 @@ oracleProperty(
         {
           name: "両方で同じ時刻に違う文に編集した",
           enters: ["both-edited"],
-          build: (): EditHistory => ({
+          build: (): Branches => ({
             ours: ["直した文"],
             theirs: ["もう一度直した文"],
             others: [null, "直した文"]
@@ -830,9 +833,9 @@ oracleProperty(
         {
           name: "片方だけで編集した",
           enters: ["one-edited"],
-          build: (): EditHistory => ({ ours: [], theirs: ["直した文"], others: [] })
+          build: (): Branches => ({ ours: [], theirs: ["直した文"], others: [] })
         },
-        { name: "編集していない", enters: ["not-edited"], build: (): EditHistory => ({ ours: [], theirs: [], others: [] }) }
+        { name: "編集していない", enters: ["not-edited"], build: (): Branches => ({ ours: [], theirs: [], others: [] }) }
       ]
     },
     resolve: editedBranches,
@@ -842,7 +845,7 @@ oracleProperty(
       const last = versions.at(-1)?.text
 
       return {
-        previous: versions.slice(0, -1).map(({ minute, text }) => ({ time: minuteAt(minute), text })),
+        versions: versions.map(({ minute, text }) => ({ time: minuteAt(minute), text })),
         text: last,
         reason: last
       }

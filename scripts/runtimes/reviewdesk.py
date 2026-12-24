@@ -969,24 +969,28 @@ def make_reply(new_reply):
     return Ok(Reply(*new_reply)) if problem is None else Err(problem)
 
 
-def edits_problem(reply, edits):
-    """編集の履歴の誤りを、誤りのある編集の番号、項目、文の組で返す。"""
+VERSIONS_MISMATCH = "返信を書いた時から最新までの文を2つ以上並べ、最初のtimeUtcを返信のtimeUtcと、最後の文を返信の文と同じにしてください"
+
+
+def versions_problem(reply, versions):
+    """編集した返信の、書いた時から最新までの文の誤りを、versionsからの位置と文の組で返す。"""
     last = reply.time
-    for at, (time_utc, text) in enumerate(edits):
+    for at, (time_utc, text) in enumerate(versions):
         if utc_millis(time_utc) is None:
-            return at, "timeUtc", "{}({})".format(UTC_DATE_TIME_EXPECTED, time_utc)
+            return "[{}].timeUtc".format(at), "{}({})".format(UTC_DATE_TIME_EXPECTED, time_utc)
         problem = reply_problem(reply._replace(text=text))
         if problem is not None:
-            return at, "from.text", problem[1]
+            return "[{}].{}".format(at, problem[0]), problem[1]
         if utc_millis(time_utc) < utc_millis(last):
             return (
-                at,
-                "timeUtc",
+                "[{}].timeUtc".format(at),
                 "編集の時刻({})が、この返信を最後に書いた時刻({})より後ではありません。時計が合っているかを確かめてください".format(
                     time_utc, last
                 ),
             )
         last = time_utc
+    if len(versions) < 2 or versions[0][0] != reply.time or versions[-1][1] != reply.text:
+        return "", VERSIONS_MISMATCH
     return None
 
 
@@ -1839,11 +1843,11 @@ def read_reference(value, path, entries, indexed):
 
 
 @steps
-def read_edit(value, path):
+def read_version(value, path):
     json_value = yield as_object(value, path)
     time_utc = yield as_string(field(json_value, "timeUtc"), path + ".timeUtc")
-    before = yield as_object(field(json_value, "from"), path + ".from")
-    return time_utc, (yield as_string(field(before, "text"), path + ".from.text"))
+    message = yield as_object(field(json_value, "message"), path + ".message")
+    return time_utc, (yield as_string(field(message, "text"), path + ".message.text"))
 
 
 @steps
@@ -1860,10 +1864,10 @@ def read_reply(value, path):
     reply = make_reply(NewReply(reply_id, time_utc, name, kind, STATE_ACTIONS[state], text))
     if isinstance(reply, Err):
         yield fail("{}.{}".format(path, reply.error[0]), reply.error[1])
-    edits = (yield optional(field(json_value, "edits"), array_of, path + ".edits", read_edit)) or []
-    problem = edits_problem(reply.value, edits)
+    versions = yield optional(field(json_value, "versions"), array_of, path + ".versions", read_version)
+    problem = None if versions is None else versions_problem(reply.value, versions)
     if problem is not None:
-        yield fail("{}.edits[{}].{}".format(path, problem[0], problem[1]), problem[2])
+        yield fail("{}.versions{}".format(path, problem[0]), problem[1])
     return reply.value
 
 

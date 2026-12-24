@@ -1,5 +1,5 @@
 import type { Html } from "effect/ui/html"
-import { allowedActions, previousVersions, replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
+import { allowedActions, replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
 import { stateOf, type Finding } from "../../../core/review-run.ts"
 import { Time } from "./parts.ts"
 import { canRespondIn, type Draft } from "./response-draft.ts"
@@ -10,21 +10,30 @@ type H = Html.H<typeof ViewerMessage.Type>
 
 const asksReason = (state: FindingState): boolean => allowedActions(state).includes("dismiss")
 
-const EditHistory = (h: H, texts: Texts, reply: Reply) =>
-  h.details.class("edit-history").children(
-    h.summary.children(texts.editHistory),
-    h.ol.children(
-      previousVersions(reply)
-        .toReversed()
+const Versions = (h: H, id: string, versions: NonNullable<Reply["versions"]>) =>
+  h.ol
+    .class("versions")
+    .attrs({ id, popover: "auto" })
+    .children(
+      versions
         .map(({ time, text }, at) =>
-          h.li.key(`version-${at}`).children(h.p.class("reply-head").children(Time(h, time)), h.p.class("reply-text").children(text))
+          h.li
+            .key(`version-${at}`)
+            .children(
+              h.p.class("reply-head").children(`${at + 1}/${versions.length} · `, Time(h, time)),
+              h.p.class("reply-text").children(text)
+            )
         )
+        .toReversed()
     )
-  )
+
+const EditedButton = (h: H, texts: Texts, id: string) =>
+  h.button.class("link").attrs({ type: "button", popovertarget: id }).children(texts.edited)
 
 const ReplyItem = (h: H, texts: Texts, reply: Reply, at: number) => {
   const state = replyState(reply)
   const text = replyText(reply)
+  const versions = `versions-${reply.id}`
 
   return h.li
     .key(`reply-${at}`)
@@ -38,10 +47,11 @@ const ReplyItem = (h: H, texts: Texts, reply: Reply, at: number) => {
           " · ",
           Time(h, reply.time),
           state === undefined ? "" : ` · ${texts.change[state]}`,
-          reply.edits === undefined ? "" : ` · ${texts.edited}`
+          reply.versions === undefined ? "" : " · ",
+          reply.versions === undefined ? null : EditedButton(h, texts, versions)
         ),
       text === "" ? null : h.p.class("reply-text").children(text),
-      reply.edits === undefined ? null : EditHistory(h, texts, reply)
+      reply.versions === undefined ? null : Versions(h, versions, reply.versions)
     )
 }
 

@@ -15,6 +15,7 @@ export interface FindingComments {
   readonly disposable: vscode.Disposable
   readonly targetOf: (argument: ThreadArgument) => Effect.Effect<FindingTarget, InvalidCommandArguments>
   readonly replyAt: (argument: CommentArgument) => Effect.Effect<ShownReply, InvalidCommandArguments>
+  readonly showVersion: (id: string, at?: number) => Effect.Effect<void>
   readonly stopEditing: (shown: ShownReply) => Effect.Effect<void>
   readonly prepare: (uri: vscode.Uri) => Promise<void>
   readonly reanchor: (changes: Changes) => ReturnType<Report>
@@ -147,6 +148,10 @@ export const findingComments = (store: RunStore, { run, start }: Runner, report:
     disposable,
     targetOf: (argument) => found((threads) => threads.targetOf(argument), "not a finding thread"),
     replyAt: (argument) => found((threads) => threads.replyAt(argument), "not a reply"),
+    showVersion: (id, at) =>
+      Effect.sync(() => {
+        for (const { threads } of documents.values()) threads.showVersion(id, at)
+      }),
     stopEditing: ({ thread, comment }) =>
       Effect.andThen(
         show(thread.uri),

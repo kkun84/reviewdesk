@@ -180,7 +180,13 @@ const FIX = "results/0/fixes/0/artifactChanges/0"
 
 const REPLIES_PATH = "results/0/properties/reviewRun/replies"
 
-const edit = (timeUtc: string, text: string) => ({ timeUtc, from: { text } })
+const VERSIONS = `${REPLIES_PATH}/1/versions`
+
+const version = (timeUtc: string, text: string) => ({ timeUtc, message: { text } })
+
+const FIRST_VERSION = version("2026-12-12T01:00:00.000Z", "前の理由")
+
+const LAST_TEXT = "仕様どおり。"
 
 const NOTICES = "invocations/0/toolExecutionNotifications"
 
@@ -237,16 +243,19 @@ const EDITED: Readonly<Record<keyof Reference["fullResults"], ReadonlyArray<read
     [1, { [`${REPLIES_PATH}/1/author/kind`]: "agent" }],
     [1, { [`${REPLIES_PATH}/1/author/name`]: "" }],
     [1, { [`${REPLIES_PATH}/1/id`]: "ee000000-0005-4607-8809-0a0b0c0d0e0f" }],
-    [0, { [`${REPLIES_PATH}/1/edits`]: [] }],
-    [0, { [`${REPLIES_PATH}/1/edits`]: [edit("2026-12-12T01:00:00.000Z", "前の理由"), edit("2026-12-12T01:00:00Z", "次の理由")] }],
-    [1, { [`${REPLIES_PATH}/1/edits`]: {} }],
-    [1, { [`${REPLIES_PATH}/1/edits`]: [1] }],
-    [1, { [`${REPLIES_PATH}/1/edits`]: [{ from: { text: "前の理由" } }] }],
-    [1, { [`${REPLIES_PATH}/1/edits`]: [{ timeUtc: "2026-12-12T02:00:00.000Z", from: "前の理由" }] }],
-    [1, { [`${REPLIES_PATH}/1/edits`]: [{ timeUtc: "2026-12-12T02:00:00.000Z", from: {} }] }],
-    [1, { [`${REPLIES_PATH}/1/edits`]: [edit("2026-12-12 02:00:00", "前の理由")] }],
-    [1, { [`${REPLIES_PATH}/1/edits`]: [edit("2026-12-12T02:00:00.000Z", " ")] }],
-    [1, { [`${REPLIES_PATH}/1/edits`]: [edit("2026-12-12T03:00:00.000Z", "前の理由"), edit("2026-12-12T02:00:00.000Z", "次の理由")] }],
+    [0, { [VERSIONS]: [FIRST_VERSION, version("2026-12-12T02:00:00Z", " 途中 "), version("2026-12-12T02:00:00.000Z", LAST_TEXT)] }],
+    [1, { [VERSIONS]: {} }],
+    [1, { [VERSIONS]: [] }],
+    [1, { [VERSIONS]: [version(FIRST_VERSION.timeUtc, LAST_TEXT)] }],
+    [1, { [VERSIONS]: [1] }],
+    [1, { [VERSIONS]: [{ message: { text: "前の理由" } }] }],
+    [1, { [VERSIONS]: [{ ...FIRST_VERSION, message: "前の理由" }] }],
+    [1, { [VERSIONS]: [{ ...FIRST_VERSION, message: {} }] }],
+    [1, { [VERSIONS]: [FIRST_VERSION, version("2026-12-12 02:00:00", LAST_TEXT)] }],
+    [1, { [VERSIONS]: [version(FIRST_VERSION.timeUtc, " "), version("2026-12-12T02:00:00.000Z", LAST_TEXT)] }],
+    [1, { [VERSIONS]: [FIRST_VERSION, version("2026-12-12T00:30:00.000Z", LAST_TEXT)] }],
+    [1, { [VERSIONS]: [version("2026-12-12T01:30:00.000Z", "前の理由"), version("2026-12-12T02:00:00.000Z", LAST_TEXT)] }],
+    [1, { [VERSIONS]: [FIRST_VERSION, version("2026-12-12T02:00:00.000Z", "違う理由")] }],
     [1, { "results/0/suppressions": [] }],
     [1, { "results/1/suppressions": [{ kind: "external", status: "accepted", justification: "x" }] }],
     [0, { "results/1/suppressions": [{ kind: "inSource" }] }]
@@ -349,7 +358,7 @@ const withForeignFields = (text: string): string => {
     .replace(/"suppressions":\[[^\]]+\]/u, `"suppressions": [${foreign}, ${own}]`)
     .replace(
       '"replies":[{',
-      '"tags": ["x"], "replies":[{"edits": [{"timeUtc": "2026-12-12T09:00:00Z", "from": {"text": "前の文"}, "x": 1}], "extra": {"2": 1, "1": 2}, '
+      '"tags": ["x"], "replies":[{"versions": [{"timeUtc": "2026-12-12T00:00:00.000Z", "message": {"text": "前の文"}, "x": 1}, {"timeUtc": "2026-12-12T09:00:00Z", "message": {"text": "{0} 🙂"}}], "extra": {"2": 1, "1": 2}, '
     )
     .replace("直した。", "{0} 🙂")
 }

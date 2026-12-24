@@ -16,6 +16,7 @@ export const COMMAND_USE_CASES = {
   "reviewdesk.editReply": "finding.edit-reply",
   "reviewdesk.saveReply": "finding.edit-reply",
   "reviewdesk.cancelEdit": "finding.edit-reply",
+  "reviewdesk.showReplyVersion": "finding.edit-reply",
   "reviewdesk.openCurrent": "workspace-file.open",
   "reviewdesk.applyFix": "fix.apply",
   "reviewdesk.openCriterion": "criterion.open",

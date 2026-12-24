@@ -544,16 +544,25 @@
       .reply-head strong {
         color: var(--fg);
       }
-      .edit-history summary {
-        cursor: pointer;
-        font-size: 0.8125rem;
-        color: var(--muted);
-      }
-      .edit-history ol {
-        margin: 0.25rem 0 0;
-        padding-left: 0.75rem;
-        border-left: 2px solid var(--line);
+      .versions {
+        position-anchor: auto;
+        position-try-fallbacks: flip-block;
+        inset: anchor(bottom) auto auto anchor(left);
+        max-width: min(30rem, 90vw);
+        max-height: 50vh;
+        margin: 0.25rem 0;
+        padding: 0.5rem 0.75rem;
+        border: 1px solid var(--line);
+        border-radius: 0.375rem;
+        overflow: auto;
+        background: var(--bg);
+        color: var(--fg);
         list-style: none;
+      }
+      .versions li + li {
+        margin-top: 0.5rem;
+        padding-top: 0.5rem;
+        border-top: 1px solid var(--line);
       }
       .discussion textarea {
         margin: 0 0 0.375rem;

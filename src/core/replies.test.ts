@@ -341,13 +341,16 @@ describe("editParsedReply", () => {
   const dismissed = added(added(sample, guid, commenting), guid, dismissing)
   const editing = { time: "2026-12-13T06:00:00.000Z", text: "外部の仕様に合わせている。" }
 
-  it("文を書き換え、編集した時刻と前の文を残し、予定なしの理由も新しい文にし、ほかは変えない", () => {
+  it("文を書き換え、書いた時から最新までの文を並べ、予定なしの理由も新しい文にし、ほかは変えない", () => {
     const { text, run, reply } = Result.getOrThrow(editedText(dismissed, dismissing.id, editing))
 
     const written = {
       ...replyJson(notPlanned),
       message: { text: editing.text },
-      edits: [{ timeUtc: editing.time, from: { text: dismissing.text } }]
+      versions: [
+        { timeUtc: dismissing.time, message: { text: dismissing.text } },
+        { timeUtc: editing.time, message: { text: editing.text } }
+      ]
     }
 
     expect(run).toEqual(read(text))
@@ -407,9 +410,10 @@ describe("編集した返信のmergeReplies", () => {
         ...replyJson(notPlanned),
         local: true,
         message: { text: "別の場所で直した。" },
-        edits: [
-          { timeUtc: "2026-12-13T06:00:00.000Z", from: { text: dismissing.text } },
-          { timeUtc: "2026-12-13T07:00:00.000Z", from: { text: "手元で直した。" } }
+        versions: [
+          { timeUtc: dismissing.time, message: { text: dismissing.text } },
+          { timeUtc: "2026-12-13T06:00:00.000Z", message: { text: "手元で直した。" } },
+          { timeUtc: "2026-12-13T07:00:00.000Z", message: { text: "別の場所で直した。" } }
         ]
       }
     ])

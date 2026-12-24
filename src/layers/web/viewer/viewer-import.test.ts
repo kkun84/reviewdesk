@@ -45,24 +45,26 @@ describe("Viewerで別の結果ファイルから返信を取り込む", () => {
     })
   )
 
-  it.effect("編集した返信を取り込むと、最後の文と「編集済み」を出し、前の文を編集履歴に出して、未保存の返信として扱う", () =>
-    Effect.gen(function* () {
-      const s = yield* chosenScene(replied)
+  it.effect(
+    "編集した返信を取り込むと、最後の文と「編集済み」を出し、書いた時から最新までの文をポップアップに新しい順に並べて、未保存の返信として扱う",
+    () =>
+      Effect.gen(function* () {
+        const s = yield* chosenScene(replied)
 
-      s.expect(text("編集履歴"))
-        .toBeAbsent()
-        .change(importFile, { files: [pickedFile] })
-        .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: editedReply, purpose: "import" }))
-        .expect(headerStatus)
-        .toHaveText(`${OTHER_NAME}から返信を1件取り込みました。`)
-        .expect(text("名前をcountに直しました。"))
-        .toExist()
-        .expect(text("sato · 2026-12-13 10:00 · 編集済み"))
-        .toExist()
-        .expect(Locator.inside(Locator.className("edit-history"), text("直しました。")))
-        .toExist()
-      expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
-    })
+        s.expect(text("編集済み"))
+          .toBeAbsent()
+          .change(importFile, { files: [pickedFile] })
+          .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: editedReply, purpose: "import" }))
+          .expect(headerStatus)
+          .toHaveText(`${OTHER_NAME}から返信を1件取り込みました。`)
+          .expect(text("名前をcountに直しました。"))
+          .toExist()
+          .expect(text("sato · 2026-12-13 10:00 · 編集済み"))
+          .toExist()
+          .expect(Locator.className("versions"))
+          .toHaveText("2/2 · 2026-12-13 11:00名前をcountに直しました。1/2 · 2026-12-13 10:00直しました。")
+        expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
+      })
   )
 
   it.effect("別の実行の結果ファイルは取り込まず、理由を出して今の表示を残す", () =>

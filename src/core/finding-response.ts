@@ -42,15 +42,15 @@ interface AgentAuthor {
 
 type ReplyAuthor = PersonAuthor | AgentAuthor
 
-interface ReplyEdit {
+interface ReplyVersion {
   readonly time: UtcTime
-  readonly from: string
+  readonly text: string
 }
 
 interface Written {
   readonly id: ReplyId
   readonly time: UtcTime
-  readonly edits?: ReadonlyArray<ReplyEdit>
+  readonly versions?: ReadonlyArray<ReplyVersion>
 }
 
 interface CommentReply extends Written {
@@ -151,11 +151,15 @@ interface NotAuthor {
   readonly author: string
 }
 
-export type EditProblem = Extract<ReplyValidationError, { readonly kind: "InvalidTime" | "EmptyText" }> | BeforeLastEdit
+interface VersionsMismatch {
+  readonly kind: "VersionsMismatch"
+}
+
+type VersionProblem = Extract<ReplyValidationError, { readonly kind: "InvalidTime" | "EmptyText" }> | BeforeLastEdit
 
 type EditError = ReplyValidationError | BeforeLastEdit | NotAuthor
 
-export type ResponseError = ReplyValidationError | InvalidTransition | BeforeLastReply | EditError
+export type ResponseError = InvalidTransition | BeforeLastReply | EditError | VersionsMismatch
 
 export interface AuthorInput {
   readonly name: string
@@ -222,56 +226,41 @@ export const appendReply = (replies: ReadonlyArray<Reply>, reply: Reply): Result
     : Result.fail({ kind: "BeforeLastReply", time: reply.time, last: last.time })
 }
 
-interface ReplyVersion {
-  readonly time: UtcTime
+export const versionsOf = (reply: Reply): ReadonlyArray<ReplyVersion> => reply.versions ?? [{ time: reply.time, text: replyText(reply) }]
+
+const lastWritten = (reply: Reply): UtcTime => versionsOf(reply).at(-1)?.time ?? reply.time
+
+interface VersionInput {
+  readonly time: string
   readonly text: string
 }
 
-const editsOf = (reply: Reply): ReadonlyArray<ReplyEdit> => reply.edits ?? []
-
-const lastWritten = (reply: Reply): UtcTime => editsOf(reply).at(-1)?.time ?? reply.time
-
-export const previousVersions = (reply: Reply): ReadonlyArray<ReplyVersion> =>
-  editsOf(reply).map(({ from }, at, edits) => ({ time: edits[at - 1]?.time ?? reply.time, text: from }))
-
-const originalText = (reply: Reply): string => editsOf(reply)[0]?.from ?? replyText(reply)
-
-const editedVersions = (reply: Reply): ReadonlyArray<ReplyVersion> =>
-  editsOf(reply).map(({ time }, at, edits) => ({ time, text: edits[at + 1]?.from ?? replyText(reply) }))
-
-export interface EditInput {
-  readonly time: string
-  readonly from: string
-}
-
-const checkEdit = (reply: Reply, { time, from }: EditInput): Result.Result<ReplyEdit, EditProblem> => {
+const checkVersion = (reply: Reply, last: UtcTime, { time, text }: VersionInput): Result.Result<ReplyVersion, VersionProblem> => {
   if (!isUtcTime(time)) return Result.fail({ kind: "InvalidTime", time })
 
-  if (requiresText(reply.action) && !isNonEmptyText(from)) return Result.fail({ kind: "EmptyText", action: reply.action })
+  if (requiresText(reply.action) && !isNonEmptyText(text)) return Result.fail({ kind: "EmptyText", action: reply.action })
 
-  const last = lastWritten(reply)
-
-  return Date.parse(time) < Date.parse(last) ? Result.fail({ kind: "BeforeLastEdit", time, last }) : Result.succeed({ time, from })
+  return Date.parse(time) < Date.parse(last) ? Result.fail({ kind: "BeforeLastEdit", time, last }) : Result.succeed({ time, text })
 }
 
-const appendEdit = (reply: Reply, edit: ReplyEdit): Reply => ({ ...reply, edits: [...editsOf(reply), edit] })
-
-interface InvalidEdit {
+interface InvalidVersion {
   readonly at: number
-  readonly error: EditProblem
+  readonly error: VersionProblem
 }
 
-export const withEdits = (reply: Reply, inputs: ReadonlyArray<EditInput>): Result.Result<Reply, InvalidEdit> =>
-  inputs.reduce<Result.Result<Reply, InvalidEdit>>(
-    (checked, input, at) =>
-      Result.flatMap(checked, (edited) =>
-        Result.mapBoth(checkEdit(edited, input), {
-          onFailure: (error) => ({ at, error }),
-          onSuccess: (edit) => appendEdit(edited, edit)
-        })
-      ),
-    Result.succeed(reply)
-  )
+export const readVersions = (reply: Reply, inputs: ReadonlyArray<VersionInput>): Result.Result<Reply, InvalidVersion | VersionsMismatch> =>
+  Result.gen(function* () {
+    const versions: Array<ReplyVersion> = []
+
+    for (const [at, input] of inputs.entries()) {
+      const checked = checkVersion(reply, versions.at(-1)?.time ?? reply.time, input)
+      versions.push(yield* Result.mapError(checked, (error): InvalidVersion => ({ at, error })))
+    }
+
+    const matches = versions.length > 1 && versions[0]?.time === reply.time && versions.at(-1)?.text === replyText(reply)
+
+    return matches ? { ...reply, versions } : yield* Result.fail<VersionsMismatch>({ kind: "VersionsMismatch" })
+  })
 
 export const isWrittenBy = (reply: Reply, author: AuthorInput): boolean =>
   reply.author.kind === author.kind && reply.author.name === author.name
@@ -294,7 +283,7 @@ export const editReply = (reply: Reply, { editor, time, text }: ReplyEditInput):
   if (Date.parse(time) <= Date.parse(last)) return Result.fail({ kind: "BeforeLastEdit", time, last })
 
   return Result.map(contentOf(reply.author, reply.action, text), (stamp) =>
-    stamp({ id: reply.id, time: reply.time, edits: [...editsOf(reply), { time, from: replyText(reply) }] })
+    stamp({ id: reply.id, time: reply.time, versions: [...versionsOf(reply), { time, text }] })
   )
 }
 
@@ -306,20 +295,17 @@ const BY_TIME_AND_TEXT: Order.Order<ReplyVersion> = Order.combine(
 )
 
 const originalKey = (reply: Reply): string =>
-  JSON.stringify([reply.id, reply.time, reply.author.kind, reply.author.name, reply.action, originalText(reply)])
+  JSON.stringify([reply.id, reply.author.kind, reply.author.name, reply.action, versionsOf(reply)[0]])
 
-export const mergeEdits = (left: Reply, right: Reply): Reply | undefined => {
+export const mergeVersions = (left: Reply, right: Reply): Reply | undefined => {
   if (originalKey(left) !== originalKey(right)) return undefined
 
-  const versions = new Map([...editedVersions(left), ...editedVersions(right)].map((version) => [versionKey(version), version]))
-  const edited = [...versions.values()].toSorted(BY_TIME_AND_TEXT)
-  const newest = edited.at(-1)
+  const union = new Map([...versionsOf(left), ...versionsOf(right)].map((version) => [versionKey(version), version]))
+  const versions = [...union.values()].toSorted(BY_TIME_AND_TEXT)
 
-  if (newest === undefined) return left
+  if (versions.length === 1) return left
 
-  const edits = edited.map(({ time }, at) => ({ time, from: edited[at - 1]?.text ?? originalText(left) }))
-
-  return { ...(newest.text === replyText(left) ? left : right), edits }
+  return { ...(versions.at(-1)?.text === replyText(left) ? left : right), versions }
 }
 
 const reachable = (state: FindingState): string =>
@@ -354,6 +340,10 @@ export const responseErrorMessage = (error: ResponseError): string => {
 
   if (error.kind === "BeforeLastEdit") {
     return `編集の時刻(${error.time})が、この返信を最後に書いた時刻(${error.last})より後ではありません。時計が合っているかを確かめてください`
+  }
+
+  if (error.kind === "VersionsMismatch") {
+    return "返信を書いた時から最新までの文を2つ以上並べ、最初のtimeUtcを返信のtimeUtcと、最後の文を返信の文と同じにしてください"
   }
 
   if (error.kind === "NotAuthor") return `${error.author}が書いた返信は、ほかの人には編集できません`
