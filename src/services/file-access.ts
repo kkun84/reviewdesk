@@ -8,5 +8,5 @@ export const accessFile = <A>(
   allowed: (path: string) => boolean = isWorkspacePath
 ): Effect.Effect<A, FileAccessFailed> =>
   allowed(path)
-    ? Effect.tryPromise({ try: () => Promise.resolve(run()), catch: (error) => new FileAccessFailed({ path, detail: String(error) }) })
+    ? Effect.tryPromise({ try: run, catch: (error) => new FileAccessFailed({ path, detail: String(error) }) })
     : Effect.fail(new FileAccessFailed({ path, detail: "ワークスペース内を指す相対パスではありません" }))

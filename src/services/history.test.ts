@@ -4,7 +4,7 @@ import { renderSarif } from "../core/review-run.ts"
 import { sampleRun } from "../layers/test/runs.ts"
 import { TestFiles, testLayer } from "../layers/test/index.ts"
 import { checkRun, deleteRun, listRunFiles, readRunFile } from "./history.ts"
-import { FileStore } from "./ports.ts"
+import type { FileStore, Settings } from "./ports.ts"
 import { runStore } from "./run-store.ts"
 import { FileAccessFailed, NotARun } from "./errors.ts"
 
@@ -34,16 +34,19 @@ const files = {
 }
 
 const loadedRuns = Effect.gen(function* () {
-  const workspace = yield* FileStore
+  const workspace = yield* Effect.context<FileStore | Settings>()
 
   const store = runStore({
     stamp: () => Effect.succeed(null),
-    read: (source) =>
-      readRunFile(source).pipe(Effect.provideService(FileStore, workspace), Effect.catchTag("NoWorkspaceFolder", Effect.die))
+    read: (source) => Effect.provideContext(readRunFile(source), workspace)
   })
 
-  const listed = yield* listRunFiles()
-  yield* store.refresh([{ folder: { key: "", name: "" }, files: listed.map((file) => ({ file, source: file })) }], () => false)
+  const list = listRunFiles().pipe(
+    Effect.map((found) => found.map((file) => ({ file, source: file }))),
+    Effect.provideContext(workspace)
+  )
+
+  yield* store.refresh([{ folder: { key: "", name: "" }, list }], () => false)
 
   return store.history().flatMap(({ runs }) => runs)
 })

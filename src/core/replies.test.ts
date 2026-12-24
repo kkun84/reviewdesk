@@ -341,6 +341,15 @@ describe("mergeReplies", () => {
     expect(stateOf(target)).toBe("not_planned")
   })
 
+  it("合わせた文と、その文を読んだ実行と、手元に足した返信の全ての指摘での数を返す", () => {
+    const local = added(renderSarif(threeLevels), findingGuid(0), commenting)
+    const incoming = added(added(local, findingGuid(0), completing), findingGuid(1), dismissing)
+    const merged = Result.getOrThrow(mergeReplies(local, incoming))
+
+    expect(merged.run).toEqual(read(merged.text))
+    expect([merged.added, Result.getOrThrow(mergeReplies(incoming, local)).added]).toStrictEqual([2, 0])
+  })
+
   it("同じ時刻の返信はidの順に並べ、秒の小数の有無が違っても時刻の順に並べる", () => {
     const sameTime = replyFrom({ ...completing, id: "00000000-0000-4000-8000-000000000001", text: "先に並ぶ返信" })
     const whole = replyFrom({ ...commenting, id: "b0000000-0000-4000-8000-000000000001", time: "2026-12-13T04:00:01Z" })

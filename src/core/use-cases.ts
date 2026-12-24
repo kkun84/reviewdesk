@@ -11,7 +11,7 @@ export type Surface = (typeof SURFACES)[number]
 export const SURFACE_ACTORS = {
   vscode: ["person"],
   web: ["person"],
-  cli: ["person", "agent"],
+  cli: ["agent"],
   skill: ["agent"],
   "github-actions": ["agent"]
 } as const satisfies Readonly<Record<Surface, ReadonlyArray<Actor>>>

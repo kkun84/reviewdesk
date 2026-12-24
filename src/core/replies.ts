@@ -204,14 +204,20 @@ const resultsOf = (log: JsonObject): ReadonlyArray<JsonObject> => {
   return results.filter((result) => isObject(result))
 }
 
-export const mergeParsedReplies = (base: ParsedLog, incoming: string): Read<Rewritten> =>
+interface Merged extends Rewritten {
+  readonly added: number
+}
+
+const replyCount = (run: ReviewRun): number => run.findings.reduce((count, finding) => count + finding.replies.length, 0)
+
+export const mergeParsedReplies = (base: ParsedLog, incoming: string): Read<Merged> =>
   Result.gen(function* () {
     const other = yield* parsedLog(incoming, "取り込む結果ファイル")
     yield* sameRun(base.run, other.run)
     const merged = yield* mergedFindings(base.run, other.run)
     const incomingResults = resultsOf(other.log)
 
-    return yield* rewrite(base.log, base.run, {
+    const rewritten = yield* rewrite(base.log, base.run, {
       repliesAt: (at) => merged[at] ?? [],
       rawAt: (at, result) => {
         const theirs = incomingResults[at]
@@ -219,9 +225,11 @@ export const mergeParsedReplies = (base: ParsedLog, incoming: string): Read<Rewr
         return new Map([...(theirs === undefined ? [] : rawRepliesOf(theirs)), ...rawRepliesOf(result)])
       }
     })
+
+    return { ...rewritten, added: replyCount(rewritten.run) - replyCount(base.run) }
   })
 
-export const mergeReplies = (local: string, incoming: string): Read<Rewritten> =>
+export const mergeReplies = (local: string, incoming: string): Read<Merged> =>
   Result.flatMap(parsedLog(local, "手元の結果ファイル"), (base) => mergeParsedReplies(base, incoming))
 
 export const openCount = (run: ReviewRun): number => run.findings.filter((finding) => requiresAction(finding)).length

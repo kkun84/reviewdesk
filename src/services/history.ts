@@ -4,7 +4,7 @@ import { baseName, isDirectChild, joinPath } from "../core/paths.ts"
 import { isResultFile, type ReviewRun } from "../core/review-run.ts"
 import { runIdTime } from "../core/run-id.ts"
 import { decodeText } from "../core/text.ts"
-import { NotARun, type FileAccessFailed, type NoWorkspaceFolder } from "./errors.ts"
+import { NotARun, type FileAccessFailed } from "./errors.ts"
 import { FileStore, Settings } from "./ports.ts"
 
 export type RunContent = { readonly status: "complete"; readonly run: ReviewRun } | { readonly status: "invalid"; readonly reason: string }
@@ -32,7 +32,7 @@ const parseRun = (text: string): RunContent => {
   return parsed.ok ? { status: "complete", run: parsed.run } : invalid(parsed.reason)
 }
 
-export const readRunFile = (file: string): Effect.Effect<RunContent, FileAccessFailed | NoWorkspaceFolder, FileStore> =>
+export const readRunFile = (file: string): Effect.Effect<RunContent, FileAccessFailed, FileStore> =>
   FileStore.pipe(
     Effect.flatMap((store) => store.read(file)),
     Effect.map((bytes) => Result.match(decodeText(bytes), { onSuccess: parseRun, onFailure: invalid }))
