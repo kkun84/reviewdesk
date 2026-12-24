@@ -33,7 +33,7 @@ const FileHead = (h: H, file: FileFindings, texts: Texts) =>
       )
   )
 
-const FoldToggle = (h: H, texts: Texts, fold: string, lineCount: number, opened: boolean) =>
+const FoldToggle = (h: H, fold: string, texts: Texts, lineCount: number, opened: boolean) =>
   h.button
     .class("fold")
     .attrs({ type: "button", "aria-expanded": opened ? "true" : "false" })
@@ -56,7 +56,7 @@ const CodePane = (h: H, texts: Texts, model: Loaded) => {
       const fold = `${selected}-${name}`
       const opened = model.unfolded.includes(fold)
 
-      return { opened, toggle: h.lazy(FoldToggle, texts, fold, lineCount, opened) }
+      return { opened, toggle: h.lazy(FoldToggle, fold, texts, lineCount, opened) }
     }
   })
 

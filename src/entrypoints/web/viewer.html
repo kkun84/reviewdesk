@@ -438,6 +438,10 @@
         font: 0.8125rem/1.5 var(--sans);
         color: var(--muted);
         background: none;
+        scroll-margin-top: 10rem;
+      }
+      .fold:focus-visible {
+        outline-offset: -2px;
       }
       .fold::before {
         display: inline-block;
@@ -605,6 +609,7 @@
       }
       @media (pointer: coarse) {
         button,
+        .fold,
         .file-button,
         .jump a {
           min-height: 2.75rem;
