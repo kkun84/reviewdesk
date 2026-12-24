@@ -569,6 +569,7 @@ def lines_of_replacement(text, span, replacement):
 
 # 統一diff
 
+EXPANDED_KEYWORD = re.compile(r"\$([A-Za-z0-9_]+):[^$]*\$")
 HUNK_HEADER = re.compile(r"@@ -[0-9]+(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@")
 OCTAL = re.compile(r"[0-7]{3}")
 ESCAPES = {"a": 7, "b": 8, "t": 9, "n": 10, "v": 11, "f": 12, "r": 13, '"': 34, "\\": 92}
@@ -622,29 +623,38 @@ def hunk_count(text):
     return 1 if text is None else to_number(text)
 
 
+class PatchedFile(NamedTuple):
+    """足した行の番号と、変更後のファイルにあるはずの行の、番号と中身。"""
+
+    added: list
+    lines: list
+
+
 def read_hunk(lines, start, header):
-    """ハンクで足した行の番号、次に読む行、ヘッダーの行数どおりに読めたかを返す。"""
+    """ハンクの行、次に読む行、ヘッダーの行数どおりに読めたかを返す。"""
     before_left, after_left = hunk_count(header.group(1)), hunk_count(header.group(3))
-    line = to_number(header.group(2))
-    added = []
+    number = to_number(header.group(2))
+    hunk = PatchedFile([], [])
     at = start
     while before_left > 0 or after_left > 0:
         move = MOVES.get(lines[at][:1] or " ") if at < len(lines) else None
         if move is None or move[0] > before_left or move[1] > after_left:
-            return added, at, False
+            return hunk, at, False
         if move == MOVES["+"]:
-            added.append(line)
+            hunk.added.append(number)
+        if move[1]:
+            hunk.lines.append((number, lines[at][1:]))
         before_left -= move[0]
         after_left -= move[1]
-        line += move[1]
+        number += move[1]
         at += 1
-    return added, at, True
+    return hunk, at, True
 
 
 def parse_patch(text):
-    """変更後のファイルごとの、足した行の番号を返す。"""
+    """行を足した変更後のファイルごとの、差分の行を返す。"""
     lines = re.split(r"\r?\n", re.sub(r"\r?\n\Z", "", text))
-    changed = {}
+    files = {}
     errors = []
     file = NO_HEADER
     at = 0
@@ -661,7 +671,7 @@ def parse_patch(text):
         if header is None:
             at += 1
             continue
-        added, following_at, complete = read_hunk(lines, at + 1, header)
+        hunk, following_at, complete = read_hunk(lines, at + 1, header)
         where = "{}行目".format(at + 1)
         if not complete:
             errors.append(
@@ -669,10 +679,27 @@ def parse_patch(text):
             )
         elif file is NO_HEADER:
             errors.append(where + ": ハンクの前に、---と+++の行がありません")
-        elif file is not None and added:
-            changed.setdefault(file, set()).update(added)
+        elif file is not None:
+            for found, more in zip(files.setdefault(file, PatchedFile([], [])), hunk):
+                found += more
         at = following_at
-    return Err(errors) if errors else Ok({path: sorted(found) for path, found in changed.items()})
+    if errors:
+        return Err(errors)
+    return Ok({path: found._replace(added=sorted(set(found.added))) for path, found in files.items() if found.added})
+
+
+def comparable(line):
+    return EXPANDED_KEYWORD.sub(r"$\1$", line[1:] if line.startswith("\ufeff") else line)
+
+
+def differing_line(patch_lines, contents):
+    """差分の行のうち、ファイルの中身と最初に違う行の番号を返す。"""
+    lines = split_lines(contents)
+    for number, text in patch_lines:
+        line = item_at(lines, number - 1)
+        if line is None or comparable(line) != comparable(text):
+            return number
+    return None
 
 
 # 観点ファイル
@@ -1141,14 +1168,14 @@ def combine_findings(files, unfinished, identify):
     return Err(errors) if errors else Ok((drafts, [criterion for criterion, _ in sourced]))
 
 
-def outside_changed_lines(changed, draft):
-    lines = changed.get(draft.path)
-    if lines is None:
+def outside_changed_lines(files, draft):
+    if draft.path not in files:
         return [
             "{}: {}には変更された行がありません。差分のレビューでは、指摘を変更された行に付けます".format(
                 draft.source, draft.path
             )
         ]
+    lines = files[draft.path].added
     outside = lines_outside(line_span(draft.region), lines)
     if not outside:
         return []
@@ -2737,7 +2764,8 @@ class ResolvedDiff(NamedTuple):
     spec: DiffSpec
     folders: dict
     changes_file: str
-    changed_lines: dict
+    diff_file: str
+    patched_files: dict
 
 
 class Loaded(NamedTuple):
@@ -2809,7 +2837,7 @@ def missing_changes(cwd, spec, folders, changes_file):
     return missing
 
 
-def read_changed_lines(text, diff_file):
+def read_patch(text, diff_file):
     if isinstance(text, Err):
         return Err([text.error])
     patch = parse_patch(text.value)
@@ -2824,8 +2852,8 @@ def resolve_diff(cwd, diff):
     diff_text = read_input_text(cwd, diff.diff_file, "差分")
     is_spec_read = isinstance(spec_text, Ok)
     spec = parse_diff_spec(spec_text.value, diff.changes_file) if is_spec_read else Err([spec_text.error])
-    changed = read_changed_lines(diff_text, diff.diff_file)
-    _, errors = separate([spec, changed])
+    patch = read_patch(diff_text, diff.diff_file)
+    _, errors = separate([spec, patch])
     if errors:
         return Err(flat(errors))
     folders = resolve_diff_folders(spec.value, diff.extracted)
@@ -2836,11 +2864,13 @@ def resolve_diff(cwd, diff):
         "{}: 変更後の{}が、{}の変更の一覧にありません。差分のパスは、変更後の状態のフォルダからの相対パスにしてください".format(
             diff.diff_file, path, diff.changes_file
         )
-        for path in changed.value
+        for path in patch.value
         if path not in listed
     ]
     errors += yield missing_changes(cwd, spec.value, folders.value, diff.changes_file)
-    return Err(errors) if errors else Ok(ResolvedDiff(spec.value, folders.value, diff.changes_file, changed.value))
+    if errors:
+        return Err(errors)
+    return Ok(ResolvedDiff(spec.value, folders.value, diff.changes_file, diff.diff_file, patch.value))
 
 
 @steps
@@ -2890,9 +2920,23 @@ def snapshot_problem(need, text):
     return ["{}: {}".format(source, problems[text.kind]) for source in need.sources]
 
 
+def stale_lines(diff, needs, texts):
+    """差分の行とスナップショットが違うファイルを挙げる。"""
+    stale = []
+    for need, text in zip(needs, texts):
+        number = differing_line(diff.patched_files[need.path].lines, text) if need.side == "after" else None
+        if number is not None:
+            stale.append(
+                "{}: {}の{}行目が、{}のファイル({})と違います。差分を作った後にファイルが変わったなら、差分を作り直し、指摘の行を確かめ直してください。作り直しても違うファイルには、指摘を付けられません".format(
+                    diff.diff_file, need.path, number_text(number), STATE_NAMES["after"], need.file
+                )
+            )
+    return stale
+
+
 def take_snapshots(cwd, subject, drafts):
     diff = subject if isinstance(subject, ResolvedDiff) else None
-    unchanged = flat(outside_changed_lines(diff.changed_lines, draft) for draft in drafts) if diff else []
+    unchanged = flat(outside_changed_lines(diff.patched_files, draft) for draft in drafts) if diff else []
     if unchanged:
         return Err(unchanged)
     plan = plan_artifacts(drafts, diff)
@@ -2902,6 +2946,9 @@ def take_snapshots(cwd, subject, drafts):
     )
     if unreadable:
         return Err(unreadable)
+    stale = stale_lines(diff, plan.needs, texts) if diff else []
+    if stale:
+        return Err(stale)
     outside = flat(outside_snapshot(draft, texts[at]) for draft, at in zip(drafts, plan.finding_at))
     artifacts = [Artifact(need.side, need.path, text) for need, text in zip(plan.needs, texts)]
     return Err(outside) if outside else Ok((plan, artifacts))

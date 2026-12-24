@@ -17,7 +17,7 @@ import {
 } from "./json-reader.ts"
 import { describeLines, describeRanges, linesOutside } from "./line-range.ts"
 import { readRegion } from "./parse-run.ts"
-import type { ChangedLines } from "./patch.ts"
+import type { PatchedFiles } from "./patch.ts"
 import { isAbsolutePath, isSafeRelativePath, normalizePath } from "./paths.ts"
 import { lineSpan, type Level, type Region, type ReviewKind } from "./review-run.ts"
 
@@ -216,9 +216,9 @@ export const combineFindings = (files: ReadonlyArray<ParsedFindingsFile>, unfini
     : Result.succeed({ kind: "unruled", findings: files.flatMap((file) => file.findings) })
 }
 
-export const outsideChangedLines = (changed: ChangedLines, finding: FindingDraft): ReadonlyArray<string> => {
+export const outsideChangedLines = (files: PatchedFiles, finding: FindingDraft): ReadonlyArray<string> => {
   const { path } = finding.location
-  const lines = changed.get(path)
+  const lines = files.get(path)?.added
 
   if (lines === undefined) {
     return [`${finding.source}: ${path}には変更された行がありません。差分のレビューでは、指摘を変更された行に付けます`]

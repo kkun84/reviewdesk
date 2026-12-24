@@ -655,6 +655,86 @@ const PATCH_TEXTS: ContractCase = {
   ]
 }
 
+const BYTE_ORDER_MARK = "\u{FEFF}"
+
+const STALE_PATCHES = {
+  "same-lines": [0, lines("--- main.c", "+++ main.c", "@@ -1,3 +1,4 @@", " one", "-two", "+TWO", "+two and a half", " three")],
+  "removed-lines": [0, lines("--- main.c", "+++ main.c", "@@ -2 +2 @@", "-two", "+TWO", "@@ -10,2 +11 @@", " ten", "-")],
+  "shifted-after": [1, lines("--- main.c", "+++ main.c", "@@ -2 +2 @@", "-two", "+TWO", "@@ -3 +3 @@", " three")],
+  "changed-before": [0, lines("--- main.c", "+++ main.c", "@@ -1,2 +1,2 @@", " one", "-Two", "+TWO")],
+  "second-hunk": [1, lines("--- main.c", "+++ main.c", "@@ -2 +2 @@", "-two", "+TWO", "@@ -40 +40 @@", "-x", "+y")],
+  "line-zero": [1, lines("--- main.c", "+++ main.c", "@@ -2 +2 @@", "-two", "+TWO", "@@ -1 +0 @@", " one")],
+  "huge-line": [1, lines("--- main.c", "+++ main.c", "@@ -2 +2 @@", "-two", "+TWO", "@@ -9 +99999999999999999999 @@", "-", "+x")]
+} satisfies Readonly<Record<string, readonly [exitCode: 0 | 1, text: string]>>
+
+const EXPANDED = "$Id: keywords.c 12 2026-12-24 user $ $Rev:: 12 $ $My_Kw2: 12-user $"
+
+const KEYWORD_PATCHES = {
+  contracted: [0, `${BYTE_ORDER_MARK}$Id$ $Rev::    $ $My_Kw2$ $5 and $6`],
+  "other-keyword": [1, `${BYTE_ORDER_MARK}$Url$ $Rev::    $ $My_Kw2$ $5 and $6`],
+  "other-text": [1, `${BYTE_ORDER_MARK}$Id$ $Rev::    $ $My_Kw2$ $5 and $7`]
+} satisfies Readonly<Record<string, readonly [exitCode: 0 | 1, line: string]>>
+
+const staleStep = (patch: string, exitCode: 0 | 1, findingsFile: string): ExpectedStep => [
+  exitCode,
+  "validate",
+  "--diff",
+  `${patch}.patch`,
+  "--changes",
+  "folders.json",
+  "--findings",
+  findingsFile
+]
+
+const STALE_FILES: ContractCase = {
+  name: "差分を作った後に書き換わったファイル",
+  files: {
+    ...DIFF_FILES,
+    "before/keywords.c": `${BYTE_ORDER_MARK}${EXPANDED} $5 and $6\r\nend\r\n`,
+    "after/keywords.c": `${BYTE_ORDER_MARK}${EXPANDED} $5 and $6\r\nadded\r\nend\r\n`,
+    "before/mac.c": "a\rb\nc\n",
+    "after/mac.c": "a\rb\nC\n",
+    "folders.json": changes({ folder: "before" }, { folder: "after" }, [
+      MAIN_CHANGE,
+      { status: "modified", before: "keywords.c", after: "keywords.c" },
+      { status: "modified", before: "mac.c", after: "mac.c" },
+      { status: "copied", before: "main.c", after: "copy.c" }
+    ]),
+    "main.json": findings(at("main.c", 2)),
+    "keywords.json": findings(at("keywords.c", 2)),
+    "mac.json": findings(at("mac.c", 2)),
+    "two.json": findings(at("main.c", 2), at("copy.c", 1)),
+    "mac.patch": lines("--- mac.c", "+++ mac.c", "@@ -1,2 +1,2 @@", " a\rb", "-c", "+C"),
+    "two.patch": lines(
+      "--- main.c",
+      "+++ main.c",
+      "@@ -2 +2 @@",
+      "-two",
+      "+two",
+      "--- main.c",
+      "+++ copy.c",
+      "@@ -1 +1 @@",
+      "-one",
+      "+++ y"
+    ),
+    ...Object.fromEntries(Object.entries(STALE_PATCHES).map(([name, [, text]]) => [`${name}.patch`, text])),
+    ...Object.fromEntries(
+      Object.entries(KEYWORD_PATCHES).map(([name, [, line]]) => [
+        `${name}.patch`,
+        lines("--- keywords.c", "+++ keywords.c", "@@ -1,2 +1,3 @@", ` ${line}`, "+added", " end")
+      ])
+    )
+  },
+  steps: [
+    ...Object.entries(STALE_PATCHES).map(([name, [exitCode]]) => staleStep(name, exitCode, "main.json")),
+    ...Object.entries(KEYWORD_PATCHES).map(([name, [exitCode]]) => staleStep(name, exitCode, "keywords.json")),
+    staleStep("mac", 1, "mac.json"),
+    staleStep("two", 1, "two.json"),
+    [0, "validate", "--diff", "two.patch", "--changes", "folders.json"],
+    [1, "save", "--start-time", START, "--diff", "shifted-after.patch", "--changes", "folders.json", "--findings", "main.json"]
+  ]
+}
+
 const UNDER_FILE = "rc/plain.md/deep"
 
 const UNDER_FILES: ContractCase = {
@@ -738,5 +818,6 @@ export const CASES: ReadonlyArray<ContractCase> = [
   DIFFS,
   CHANGE_LISTS,
   PATCH_TEXTS,
+  STALE_FILES,
   UNDER_FILES
 ]

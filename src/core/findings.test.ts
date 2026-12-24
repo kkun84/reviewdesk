@@ -200,9 +200,9 @@ describe("outsideSnapshotとoutsideChangedLines", () => {
   })
 
   it("変更された行の外を指す指摘は、外の行を範囲で挙げる", () => {
-    const changed = new Map([["a.c", [3, 4, 5]]])
+    const files = new Map([["a.c", { added: [3, 4, 5], lines: [] }]])
 
-    const outsideOf = (region: Fields) => outsideChangedLines(changed, draftOf({ file: "a.c", message: "m", ...region }, "diff"))
+    const outsideOf = (region: Fields) => outsideChangedLines(files, draftOf({ file: "a.c", message: "m", ...region }, "diff"))
 
     expect([outsideOf({ startLine: 3, endLine: 5 }), outsideOf({ startLine: 4, endLine: 6, endColumn: 1 })]).toStrictEqual([[], []])
     expect(outsideOf({ startLine: 1, endLine: 7 })).toStrictEqual([

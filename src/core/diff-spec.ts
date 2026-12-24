@@ -12,7 +12,7 @@ import {
   type JsonObject,
   type Read
 } from "./json-reader.ts"
-import type { ChangedLines } from "./patch.ts"
+import type { PatchedFiles } from "./patch.ts"
 import { isSafeRelativePath, isWorkspacePath, normalizePath } from "./paths.ts"
 import {
   DIFF_STATUSES,
@@ -189,8 +189,8 @@ export const resolveDiffFolders = (spec: DiffSpec, extracted: Partial<DiffFolder
     : Result.fail(Arr.getFailures([before, after]))
 }
 
-export const unlistedPaths = (changes: ReadonlyArray<DiffChange>, changed: ChangedLines): ReadonlyArray<string> => {
+export const unlistedPaths = (changes: ReadonlyArray<DiffChange>, files: PatchedFiles): ReadonlyArray<string> => {
   const afters = new Set(changes.map((change) => change.after))
 
-  return [...changed.keys()].filter((path) => !afters.has(path))
+  return [...files.keys()].filter((path) => !afters.has(path))
 }
