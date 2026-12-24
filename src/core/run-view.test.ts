@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest"
 import { findingGuid, sampleRun, toRun } from "../layers/test/runs.ts"
 import { resultId } from "./review-run.ts"
-import { fileDescription, filesWithFindings, pairView, placeFindings, ruleLabelOf, subjectLabel } from "./run-view.ts"
+import { fileDescription, filesWithFindings, numberFindings, pairView, placeFindings, ruleLabelOf, subjectLabel } from "./run-view.ts"
 
 const finding = (file: number, startLine: number) => ({
   criterion: 0,
@@ -206,6 +206,30 @@ describe("placeFindings", () => {
 
   it("他のファイルの指摘は含めない", () => {
     expect(placeFindings(sampleRun, 1)).toStrictEqual([])
+  })
+})
+
+describe("numberFindings", () => {
+  it("範囲の始まりの行、文字の順に並べ、同じ位置から始まる指摘は元の順のまま、何件中の何件目かを付ける", () => {
+    const [sample] = placeFindings(sampleRun, 0)
+    assert(sample !== undefined)
+
+    const placedAt = (startLine: number, startCharacter: number, endLine: number) => ({
+      ...sample,
+      range: { startLine, startCharacter, endLine, endCharacter: 9 }
+    })
+
+    const wide = placedAt(0, 0, 90)
+    const earlier = placedAt(8, 2, 8)
+    const later = placedAt(8, 4, 9)
+    const sameStart = placedAt(8, 4, 8)
+
+    expect(numberFindings([later, sameStart, wide, earlier])).toStrictEqual([
+      { placed: wide, number: 1, total: 4 },
+      { placed: earlier, number: 2, total: 4 },
+      { placed: later, number: 3, total: 4 },
+      { placed: sameStart, number: 4, total: 4 }
+    ])
   })
 })
 

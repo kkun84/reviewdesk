@@ -52,6 +52,7 @@
 - 観点ファイルを使わないレビューの結果を保存し、VS CodeとHTMLのビューアで見る([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - 差分のレビューで、バージョン管理を使わずに、ワークスペースの中の2つのフォルダを比べる([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - スキルの書き出しスクリプトを、Node.jsが無い環境でも、LinuxとmacOSではPython 3.8以降、WindowsではPowerShellで動かす([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- VS Codeの指摘のコメントの見出しに、ファイルの中で何件中の何件目かと、前後の指摘に移動する↑↓のボタンを表示する([#150](https://github.com/kkun84/reviewdesk/pull/150))
 
 ### Changed
 
@@ -64,7 +65,7 @@
 - 「レビュー履歴」とHTMLのビューアのファイルの一覧で、フォルダを1つだけ持つフォルダを、その先と1行にまとめる(`src/app`)([#86](https://github.com/kkun84/swarm-review/pull/86))
 - 「レビュー履歴」から開いたレビュー時点のコードのタブの名前を、「main.c (レビュー2026-12-11 17:13)」にする。差分のタブの名前も、パスではなくファイル名にする([#89](https://github.com/kkun84/swarm-review/pull/89))
 - クローズした指摘のコメントを、ファイルを開いた時は畳んでおく。指摘の範囲の下線を、指摘のレベルに合わせてエラー、警告、情報の色にする([#89](https://github.com/kkun84/swarm-review/pull/89))
-- VS Codeの指摘のコメントで、返信欄が空の間は「返信」と「予定なしとしてクローズ」を押せなくする。返信欄に、予定なしとしてクローズする場合は理由を入力するよう案内する([#89](https://github.com/kkun84/swarm-review/pull/89))
+- VS Codeの指摘のコメントで、返信欄が空の間は「返信」と「予定なしとしてクローズ」を押せなくする([#89](https://github.com/kkun84/swarm-review/pull/89))
 - レビューを削除する時の確認のボタンを「ごみ箱に移す」にし、結果ファイルがごみ箱に移ることを説明に出す([#88](https://github.com/kkun84/swarm-review/pull/88))
 - 英語の表示で、件数に合わせて単数と複数を書き分ける(「1 finding in 1 file」)。ボタンの名前を「Close as Completed」「Close as Not Planned」にする([#88](https://github.com/kkun84/swarm-review/pull/88))
 - HTMLのビューアの画面を、上の帯、左の概要とファイルの一覧、右のコードに分け、一覧とコードを別々にスクロールさせる。概要の先頭に要対応の指摘の数を出し、レベルごとの数と観点ごとの数を足す。途中で止まったレビューは、指摘が欠けていることを知らせる([#87](https://github.com/kkun84/swarm-review/pull/87))
@@ -127,6 +128,7 @@
 - レビューの概要で、レビュー時点の中身が結果ファイルに無い観点の名前が、押しても何も開かないリンクになるのを直す([#139](https://github.com/kkun84/reviewdesk/pull/139))
 - **Breaking:** 差分のレビューで、比べた状態の名前に`{`か`}`がある時(`stash@{0}`など)、結果ファイルにSARIFの決まりどおり`{{`と`}}`で書くように直す。直す前に作った、名前に`{0}`のような文字がある結果ファイルは、理由を示して開かない([#143](https://github.com/kkun84/reviewdesk/pull/143))
 - 差分のレビューで、差分を作った後にファイルが書き換わっても保存に成功し、指摘が違う行に付くのを直す。指摘のあるファイルが差分と違えば、書き出しスクリプトの`validate`と`save`が、違うファイルと行を示して断る([#146](https://github.com/kkun84/reviewdesk/pull/146))
+- VS Codeの指摘のコメントで、返信欄の案内が長くて途中で切れるのを直す。案内はVS Codeの標準の「返信...」にする([#158](https://github.com/kkun84/reviewdesk/pull/158))
 
 ### Security
 

@@ -25,7 +25,7 @@
         "node:net",
         "node:tls"
       ],
-      "message": "neither the extension nor the skill script talks to the network: do not import networking modules. Review the design and record the reason in docs/lint-history.md before allowing one.",
+      "message": "neither the extension nor the skill script talks to the network: do not import networking modules. Before allowing one, review the design and explain why in the pull request description.",
       "severity": "error"
     },
     {

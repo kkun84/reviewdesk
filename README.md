@@ -124,6 +124,7 @@ jobs:
 
 VS Codeでは、指摘のコメントで次のとおりです。返信を書いた人の名前には、OSのユーザー名を使います。
 
+- ファイルに指摘が2件以上ある時は、コメントの見出しに「2/5」(5件中の2件目)のような番号と、前後の指摘に移動する↑↓のボタンが表示されます。同じ位置に付いた指摘には、まとめて移動します
 - 返信欄の下に、GitHubのissueと同じく「返信」とクローズのボタンが並びます。「返信」は、状態を変えずに返信を足します。「完了としてクローズ」は、返信欄の文をクローズのコメントにして完了としてクローズします。文が空でもクローズします。「予定なしとしてクローズ」は、返信欄の文を理由にして予定なしとしてクローズします。返信欄が空の間は、「返信」と「予定なしとしてクローズ」は押せません
 - クローズした指摘は、コメントの見出しの「再オープン」でオープンに戻します。クローズした指摘のコメントは、ファイルを開いた時は畳んであります。行の左のコメントアイコンをクリックすると開きます
 - レビュー後に指摘箇所の行を変更または削除した時は、コメントの見出しに「古い指摘」と出ます。ファイルが無くなった時は「古い指摘(ファイルが存在しない)」と出ます。ファイルを保存し直すたびに判定し直します
@@ -162,7 +163,7 @@ VS Codeを使わずに結果を見られるよう、結果ファイルをブラ�
 | 言語とライブラリ | TypeScript 7、Effect 4                                                                                               |
 | ビルド           | rolldown(拡張機能とスキルのスクリプトはESM、HTMLのビューアは1つのHTML)                                               |
 | 型検査           | `@effect/tsgo`(Effectの診断を含む)                                                                                   |
-| lintと整形       | oxlint(型情報あり)、oxfmt、fallow、rumdl、カスタムlint 6種                                                           |
+| lintと整形       | oxlint(型情報あり)、oxfmt、fallow、rumdl、自作のlint                                                                 |
 | テスト           | Vitest(単体と結合)、TanStack Oracles(法則のテスト)、Playwright(実際のエディタでE2E)、mutator(ミューテーションテスト) |
 | パッケージ       | `@vscode/vsce`                                                                                                       |
 | 開発環境         | Nix flake(LinuxかWSL)、pnpm、lefthook、direnv(任意)                                                                  |
@@ -212,7 +213,6 @@ mainに変更が入るたびに、CIの検査を全部通った後で、[GitHub�
 
 - [docs/review-run-format.md](docs/review-run-format.md): レビュー結果の保存形式
 - [docs/design.md](docs/design.md): 設計と、採用しなかったもの
-- [docs/lint-history.md](docs/lint-history.md): lintの設定を既定から変えた理由
 - [CHANGELOG.md](CHANGELOG.md): 利用者に関わる変更の一覧
 - [AGENTS.md](AGENTS.md): AIエージェント向けの指示
 - [examples/README.md](examples/README.md): 動作確認用のサンプル。Python、C言語、TypeScript、Markdownの文書の4種類
