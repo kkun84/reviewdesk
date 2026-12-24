@@ -29,6 +29,7 @@ describe("changesUserFacing", () => {
     "src/entrypoints/extension/commands.ts",
     "src/layers/web/viewer/header.ts",
     "src/layers/vscode/viewer/history-tree.ts",
+    "src/layers/node/cli-command.ts",
     "src/layers/node/cli-result.ts",
     "src/layers/node/run-commands.ts",
     "src/core/review-run.ts"
@@ -39,6 +40,7 @@ describe("changesUserFacing", () => {
   it.each([
     "src/layers/node/cli-contract.test.ts",
     "src/layers/web/viewer/viewer.test.ts",
+    "src/layers/web/viewer/testing/scenes.ts",
     "src/layers/test/runs.ts",
     "src/layers/node/file-store.ts",
     "src/core/fix.ts",

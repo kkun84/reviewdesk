@@ -31,8 +31,6 @@
         // Effect.genを包んで返すだけの関数を、Effect.fnUntracedに直させる。既定のspanだけでは、withSpanを付けた関数しか報告しない。
         "effectFn": ["span", "untraced"],
         "overrides": [
-          // 時刻はDateTimeとClockから取り、テストではTestClockで固定する。
-          { "include": ["src/services/**/*.ts"], "options": { "diagnosticSeverity": { "globalDate": "error" } } },
           { "include": ["src/**/*.ts"], "options": { "diagnosticSeverity": { "floatingEffect": "error" } } },
           // HTMLのビューアが使うeffect/uiは、全てが安定していないAPIである。この層の外へは出さない。
           { "include": ["src/layers/web/**/*.ts"], "options": { "diagnosticSeverity": { "apiStabilityLeak": "off" } } }
@@ -48,10 +46,8 @@
           "globalConsole": "off",
           // coreのJSONはsrc/core/json-reader.tsで読む。JSON.parseの直の呼び出しは、oxlintのno-restricted-propertiesが止める。
           "globalJson": "off",
-          // 時刻を注入するのはsrc/servicesだけなので、上のoverridesで、そこだけerrorにする。
+          // 現在時刻は、servicesでは.fallowrc.jsonのboundaries.callsが、coreとlayers/webではoxlintのno-current-dateとno-restricted-propertiesが止める。
           "globalDate": "off",
-          // HTMLのビューアとE2Eは、Effectを使わない所で待つ。
-          "globalTimers": "off",
           // layers/nodeとスクリプトは、Node.jsのAPIを直に使う。
           "nodeBuiltinImport": "off",
           // srcではoxlintのno-restricted-propertiesが止める。スクリプトとE2Eは環境変数を読む。
@@ -100,6 +96,7 @@
           "globalJsonInEffect": "error",
           "globalRandom": "error",
           "globalRandomInEffect": "error",
+          "globalTimers": "error",
           "globalTimersInEffect": "error",
           "instanceOfSchema": "error",
           "mapMapErrorToMapBoth": "error",

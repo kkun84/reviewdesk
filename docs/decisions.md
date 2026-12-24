@@ -6,7 +6,8 @@
 
 - `src/core/review-run.ts`: SARIFに置き場のある情報は標準の項目に書き、置き場の無い物だけを`properties.reviewRun`に書く。reviewdogやSARIF Viewerは標準の項目しか読まないので、独自の項目に入れた情報は他のツールで消える
 - `src/core/review-run.ts`: 差分の変更前のリビジョンは、`versionControlProvenance`ではなく`properties.reviewRun.baseRevision`に書く。`versionControlProvenance`はレビューしたファイルのリビジョンを表すので、変更前も並べると、他のツールにはレビューの対象に見える
-- `src/core/review-run.ts`: 題と説明を1024文字で切るのと`help.text`は、GitHubのcode scanningに渡すためにある。名前と版をつないだ`fullName`は、Azure DevOpsのAdvanced Securityが求める。idと同じ値の`name`は、SARIFの検査のSARIF1001に反するので書かない
+- `src/core/front-matter.ts`、`src/core/findings.ts`: 観点の題と説明は、GitHubのcode scanningの上限に合わせて1024文字までにする。観点ファイルから取った文は切り、指摘ファイルの`criterion.title`は誤りとして断る
+- `src/core/review-run.ts`: `help.text`は、GitHubのcode scanningに渡すためにある。名前と版をつないだ`fullName`は、Azure DevOpsのAdvanced Securityが求める。idと同じ値の`name`は、SARIFの検査のSARIF1001に反するので書かない
 - `src/core/review-run.ts`: 観点ファイルの本文は、`help.markdown`にコードブロックで入れる。SARIFのMarkdownにはHTMLを含められず、観点ファイルにはHTMLがあり得る
 - `src/core/review-run.ts`: `%SRCROOT%`の実際の場所は`originalUriBaseIds`に書かない。場所は開く側が決めるもので、書くと、手元の絶対パスが受け渡すファイルに残る
 - `src/core/fix.ts`: 修正案の範囲は、行の置き換えでは列を書かず、削除でだけ列を書く。SARIF Viewerで字下げが二重になるのと、reviewdogで日本語を含む末尾の行の削除が崩れるのは、相手側の読み方のせいである。こちらの形を合わせると、SARIFとして誤った範囲になる
@@ -38,6 +39,7 @@
 
 - `src/layers/web/viewer/viewer-commands.ts`: File System Access APIを使わず、ファイルの選択、ドロップ、ダウンロードで読み書きする。オフラインで、どのブラウザでも同じに動かすためである。ブラウザは保存できたかを知らせないので、知らせの文は「ダウンロードを開始しました」にする
 - `src/layers/web/viewer/viewer-commands.ts`: クリップボードへの書き込みは、コマンドの最初に、何も待たずに始める。ブラウザは、ボタンを押した操作の続きの間しか書き込みを許さないことがある
+- `src/entrypoints/web/viewer.ts`: ページの言語は、`Viewer`の`head`ではなく、入口で`document.documentElement.lang`に入れる。effectの説明は`head`に置くよう勧めるが、言語は開いている間に変わらず、`HtmlHead.lang`を使うとビューアが約8KB大きくなる
 - `src/layers/web/viewer/viewer-rerender.test.ts`、`src/layers/web/viewer/viewer-rebuild.test.ts`: `HtmlScene`は`h.lazy`の結果を手順の間で使い回さず、毎回作り直すので、古い表示が残る不具合を見逃す。入力や返信が画面に反映されることは、本番と同じく使い回す`HtmlPlay`で確かめる。余分に作り直していないことは画面に出ないので、`h.lazy`が返した要素が同じ参照かで確かめる
 
 ## テスト

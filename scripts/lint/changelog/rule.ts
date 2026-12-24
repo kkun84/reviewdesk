@@ -11,6 +11,7 @@ export const USER_FACING_FILES: ReadonlyArray<RegExp> = [
   /^src\/layers\/web\/(?!.*\/testing\/).*(?<!\.test\.ts)$/u,
   /^src\/layers\/node\/cli\.ts$/u,
   /^src\/layers\/node\/cli-args\.ts$/u,
+  /^src\/layers\/node\/cli-command\.ts$/u,
   /^src\/layers\/node\/cli-result\.ts$/u,
   /^src\/layers\/node\/result-commands\.ts$/u,
   /^src\/layers\/node\/run-commands\.ts$/u,

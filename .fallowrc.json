@@ -21,7 +21,7 @@
   // PIDや時刻で古い排他を見分ける方式は、強制終了の後に2つのプロセスが同時に排他を外して返信を失うおそれがあるので選ばない。
   // 他のコマンドを足すと、利用者の環境に無いかもしれないコマンドへの依存を見逃す。
   "ignoreBinaries": ["flock"],
-  // 下のboundariesは、リポジトリの中のフォルダどうしの読み込みだけを見る。vscodeやNode.jsの読み込みは、こちらで止める。
+  // srcの全体で禁じる通信のモジュールと、呼べるファイルを限るVS CodeのAPI。層ごとに読んでよい外のモジュールは、oxlint.config.tsのno-restricted-importsで決める。
   "rulePacks": ["architecture.rules.json"],
   "duplicates": {
     // テストは、準備、実行、確認が1か所で読めることを優先し、重複を許す。
@@ -152,7 +152,7 @@
     "coverage": {
       "requireAllFiles": true
     },
-    // 時刻と乱数をテストで固定できるよう、引数かports.tsのサービスから受け取る。coreは、渡された時刻の文字列をDateで解釈する。
+    // 時刻と乱数をテストで固定できるようにする。servicesは、時刻をEffectのClock(DateTime.now)から、乱数をports.tsのEntropyから取る。coreはどちらも引数で受け取り、渡された時刻の文字列をDateで解釈する。
     "calls": {
       "forbidden": [
         {
