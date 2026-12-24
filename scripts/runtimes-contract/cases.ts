@@ -488,7 +488,10 @@ const DIFFS: ContractCase = {
   files: {
     ...DIFF_FILES,
     "f.json": DIFF_FINDINGS,
-    "revisions.json": changes({ ...REVISION, label: "main" }, { ...REVISION, revisionId: "2222222", branch: "topic", label: "" }),
+    "revisions.json": changes(
+      { ...REVISION, label: "stash@{0} {{x}}" },
+      { ...REVISION, revisionId: "2222222", branch: "topic", label: "" }
+    ),
     "folders.json": changes({ folder: "./before/", label: "変更前" }, { folder: "after" }),
     "mixed.json": changes(REVISION, { folder: "after", label: "作業ツリー" }),
     ...Object.fromEntries(

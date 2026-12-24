@@ -498,7 +498,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 }
 ````
 
-- `originalUriBaseIds`の`BEFORE`と`AFTER`は、比べた2つの状態。`CRITERIA`はパスのレビューと同じ。`description.text`は人が読むための名前で(`main (a1b2c3d)`、`r1234`など)、省略できる
+- `originalUriBaseIds`の`BEFORE`と`AFTER`は、比べた2つの状態。`CRITERIA`はパスのレビューと同じ。`description.text`は人が読むための名前で(`main (a1b2c3d)`、`r1234`など)、省略できる。`{`と`}`は`{{`と`}}`と書く(`stash@{0}`は`stash@{{0}}`)
 - 状態がフォルダなら、`uri`にそのフォルダのワークスペースからの相対パスに`/`を付けたものを、`uriBaseId`に`%SRCROOT%`を書く。ワークスペースそのものは`./`。今の作業ツリーや、バージョン管理を使わずに並べて置いた2つのフォルダがこれに当たる
 - 状態がリビジョンなら、レビューの間だけ一時フォルダに取り出すので、`uri`と`uriBaseId`を書かない(§3.4.3は、`originalUriBaseIds`の要素の`uri`を省くことを認める)。リビジョンは、変更前なら`properties.reviewRun.baseRevision`に、変更後なら`versionControlProvenance`の1要素に、`repositoryUri`、`revisionId`、`branch`で書く。`uri`のある状態には、リビジョンを書かない
 - `repositoryUri`はリポジトリの絶対URI。結果ファイルを人に渡せるように、書き手は、ホストの前の認証情報(ユーザー名、パスワード、トークン)を除き、`ssh`のURIではユーザー名だけを残す。`file`のURIとWindowsの絶対パスは、`file:///`とリポジトリのフォルダの名前だけにする(`file:///home/me/app`は`file:///app`)。読み手は、除いていない`repositoryUri`もそのまま読む
@@ -519,6 +519,7 @@ SARIFの`region`とVS Codeの`Range`の変換は、行と列からそれぞれ1�
 - `version`が`2.1.0`でないか、`properties.reviewRun.formatVersion`が無いか、対応していないバージョンである
 - この文書で書くと決めた項目が欠けているか、型が違う。`runs`、`invocations`、指摘の`locations`の要素が1つでない
 - `columnKind`が`utf16CodeUnits`でない
+- 文に`{0}`のような置き場所があり、対応する`arguments`の要素が無い
 - `automationDetails.guid`、指摘の`guid`、返信の`id`の形が違うか、重なる
 - 観点の`id`が空か重なる。観点のある実行の指摘に`ruleId`が無い。指摘の`ruleId`が`tool.driver.rules`に無いか、`ruleIndex`が別の観点を指す
 - `informationUri`か`helpUri`が`http`か`https`の絶対URIでない

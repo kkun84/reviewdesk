@@ -1585,7 +1585,7 @@ class SarifWriter {
 
     static [object] StateJson([DiffState]$state) {
         $json = if ($state -is [FolderState]) { [SarifWriter]::FolderLocation($state.Folder) } else { [Json]::Object() }
-        if ($null -ne $state.Label) { $json.Add('description', [Json]::Defined(@('text', $state.Label))) }
+        if ($null -ne $state.Label) { $json.Add('description', [SarifWriter]::Message($state.Label)) }
         return $json
     }
 
@@ -2054,8 +2054,7 @@ class SarifReader {
     [object] ReadState([object]$bases, [string]$name, [string]$revisionPath, [object]$revision) {
         $path = "runs[0].originalUriBaseIds.$name"
         $source = $this.Reader.Object([Reader]::Field($bases, $name), $path)
-        $description = $this.Reader.OptionalObject([Reader]::Field($source, 'description'), "$path.description")
-        $label = if ($null -eq $description) { $null } else { $this.Reader.String([Reader]::Field($description, 'text'), "$path.description.text") }
+        $label = $this.OptionalMessage([Reader]::Field($source, 'description'), "$path.description")
         $uri = [Reader]::Field($source, 'uri')
         $folder = if ([Reader]::IsMissing($uri)) { $null } else { $this.ReadFolder($uri, "$path.uri") }
         if ($this.Reader.Failed()) { return $null }

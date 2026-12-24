@@ -194,6 +194,8 @@ const EDITED: Readonly<Record<keyof Reference["fullResults"], ReadonlyArray<read
     [1, { "artifacts/3/properties/reviewRun/previous/uri": "../old.ts" }],
     [1, { "artifacts/3/properties/reviewRun/previous/index": 5 }],
     [1, { "versionControlProvenance/0/repositoryUri": "相対" }],
+    [1, { "originalUriBaseIds/BEFORE/description": { text: "stash@{0}" } }],
+    [0, { "originalUriBaseIds/BEFORE/description": { text: "{0}の{{変更}}と{x}", arguments: ["main"] } }],
     [0, { "artifacts/6/roles": ["added", "analysisTarget"], "artifacts/6/properties": undefined }]
   ],
   folders: [

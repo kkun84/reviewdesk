@@ -593,6 +593,29 @@ describe("parseSarifの差分の状態", () => {
     assert(parsed.run.kind === "diff")
     expect(parsed.run.diff.before).not.toHaveProperty("label")
   })
+
+  it("状態の名前の{と}を{{と}}にして書き、元の名前に戻して読む", () => {
+    const run = diffRun(["modified"])
+    assert(run.kind === "diff")
+    const named = checkedRun({ ...run, diff: { ...run.diff, before: { ...run.diff.before, label: "stash@{0} {{x}}" } } })
+
+    expect(toSarif(named).runs[0]?.originalUriBaseIds).toMatchObject({ BEFORE: { description: { text: "stash@{{0}} {{{{x}}}}" } } })
+    expect(parseSarif(renderSarif(named))).toStrictEqual({ ok: true, run: named })
+  })
+
+  it("状態の名前の{0}をargumentsの要素に置き換え、要素が無ければ拒む", () => {
+    const description: ReadonlyArray<Key> = ["runs", 0, "originalUriBaseIds", "BEFORE", "description"]
+    const run = diffRun(["modified"])
+
+    expect(edited(run, description, { text: "{0} {main}", arguments: ["main"] })).toMatchObject({
+      ok: true,
+      run: { diff: { before: { label: "main {main}" } } }
+    })
+    expect(edited(run, description, { text: "stash@{0}" })).toStrictEqual({
+      ok: false,
+      reason: "runs[0].originalUriBaseIds.BEFORE.description.arguments: {0}に対応する要素がありません"
+    })
+  })
 })
 
 describe("レビューしたファイル", () => {
