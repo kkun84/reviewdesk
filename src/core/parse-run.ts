@@ -614,11 +614,10 @@ const readFinding = (value: unknown, path: string, artifacts: Artifacts, rules: 
   })
 
 const readLabel = (json: JsonObject, path: string): Read<{ readonly label?: string }> =>
-  Result.gen(function* () {
-    const description = yield* optional(json["description"], (v) => object(v, `${path}.description`))
-
-    return description === undefined ? {} : { label: yield* string(description["text"], `${path}.description.text`) }
-  })
+  Result.map(
+    optional(json["description"], (v) => readMessage(v, `${path}.description`)),
+    (label) => (label === undefined ? {} : { label })
+  )
 
 const readFolder = (uri: string, path: string): Read<string> =>
   Result.flatMap(uriToPath(uri === "./" ? uri : uri.replace(/\/$/u, ""), path), (folder) =>

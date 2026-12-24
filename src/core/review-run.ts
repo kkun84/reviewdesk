@@ -360,7 +360,7 @@ const locationOf = (side: DiffSide | undefined, path: string) => ({ uri: pathToU
 
 const stateJson = (state: DiffState) => ({
   ...(state.folder === undefined ? {} : { uri: folderUri(state.folder), uriBaseId: SOURCE_ROOT }),
-  ...(state.label === undefined ? {} : { description: { text: state.label } })
+  ...(state.label === undefined ? {} : { description: { text: escapeBraces(state.label) } })
 })
 
 interface ProvenanceJson extends Revision {

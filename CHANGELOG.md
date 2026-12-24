@@ -122,5 +122,6 @@
 - マルチルートのワークスペースで、1つのフォルダの履歴を読めないと、他のフォルダの履歴も「レビュー履歴」に出ないのを直す([#139](https://github.com/kkun84/reviewdesk/pull/139))
 - VS Codeの「修正案を適用」で、エディタが変更を受け付けなかった時に何も知らせないのを直す。「現在のファイルを開く」と「修正案を適用」で、ファイルを開けない時は、開けないファイルを通知に出す([#139](https://github.com/kkun84/reviewdesk/pull/139))
 - レビューの概要で、レビュー時点の中身が結果ファイルに無い観点の名前が、押しても何も開かないリンクになるのを直す([#139](https://github.com/kkun84/reviewdesk/pull/139))
+- **Breaking:** 差分のレビューで、比べた状態の名前に`{`か`}`がある時(`stash@{0}`など)、結果ファイルにSARIFの決まりどおり`{{`と`}}`で書くように直す。直す前に作った、名前に`{0}`のような文字がある結果ファイルは、理由を示して開かない([#143](https://github.com/kkun84/reviewdesk/pull/143))
 
 [Unreleased]: https://github.com/kkun84/reviewdesk/commits/main/

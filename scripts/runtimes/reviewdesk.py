@@ -1380,7 +1380,7 @@ def region_json(region):
 
 def state_json(state):
     folder = {"uri": folder_uri(state.folder), "uriBaseId": SOURCE_ROOT} if isinstance(state, FolderState) else {}
-    return dict(folder, **defined(description=None if state.label is None else {"text": state.label}))
+    return dict(folder, **defined(description=message_json(state.label)))
 
 
 def revision_json(revision):
@@ -1922,12 +1922,6 @@ def read_folder_uri(value, path):
 
 
 @steps
-def read_label(json_value, path):
-    description = yield optional(field(json_value, "description"), as_object, path + ".description")
-    return None if description is None else (yield as_string(field(description, "text"), path + ".description.text"))
-
-
-@steps
 def read_result_revision(value, path):
     return (yield read_revision((yield as_object(value, path)), path))
 
@@ -1937,7 +1931,7 @@ def read_result_state(bases, side, clash, read_state_revision):
     """uriのある状態をフォルダとして、無い状態をリビジョンとして読む。clashは、フォルダの時には書けないリビジョンの場所である。"""
     path = "{}.originalUriBaseIds.{}".format(RUN, STATE_BASES[side])
     json_value = yield as_object(field(bases, STATE_BASES[side]), path)
-    label = yield read_label(json_value, path)
+    label = yield optional(field(json_value, "description"), read_message, path + ".description")
     folder = yield optional(field(json_value, "uri"), read_folder_uri, path + ".uri")
     if folder is None:
         return RevisionState(label, (yield read_state_revision()))
