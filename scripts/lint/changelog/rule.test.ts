@@ -23,6 +23,8 @@ describe("changesUserFacing", () => {
     "package.nls.ja.json",
     "l10n/bundle.l10n.ja.json",
     "skills/swarm-review/SKILL.md",
+    "skills/reviewdesk-record/schemas/findings.schema.json",
+    "scripts/runtimes/reviewdesk.py",
     "src/entrypoints/web/viewer.html",
     "src/entrypoints/extension/commands.ts",
     "src/layers/web/viewer/header.ts",
@@ -44,6 +46,7 @@ describe("changesUserFacing", () => {
     "src/services/record-run.ts",
     "README.md",
     "scripts/build.ts",
+    "scripts/runtimes-contract/cases.ts",
     "pnpm-lock.yaml"
   ])("%sの変更だけでは、利用者に見えるとは言えない", (path) => {
     expect(changesUserFacing(path, same)).toBe(false)

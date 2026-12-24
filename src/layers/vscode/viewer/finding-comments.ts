@@ -5,8 +5,8 @@ import { stateOf, type ReviewRun } from "../../../core/review-run.ts"
 import { placeFindings, type PlacedFinding } from "../../../core/run-view.ts"
 import { folderKeyOf } from "../workspace.ts"
 import { anchorsOf, workspaceUriOf, type Anchors } from "./anchors.ts"
-import { parseDocumentUri, resolveLocation, SCHEME } from "./document-uri.ts"
-import { createThread, rangeDecorations, updateThread, type FindingTarget } from "./finding-thread.ts"
+import { isReviewDocument, parseDocumentUri, resolveLocation } from "./document-uri.ts"
+import { commentController, createThread, rangeDecorations, updateThread, type FindingTarget } from "./finding-thread.ts"
 import type { RunCache } from "./run-cache.ts"
 
 const placedCache = new WeakMap<ReviewRun, Map<number, ReadonlyArray<PlacedFinding>>>()
@@ -123,13 +123,6 @@ const locate = (cache: RunCache, uri: vscode.Uri): Located | undefined => {
   return artifact === undefined ? undefined : { artifact, source: ref.source, folder: folderKeyOf(ref.source), run }
 }
 
-const commentController = (): vscode.CommentController => {
-  const controller = vscode.comments.createCommentController("reviewdesk", vscode.l10n.t("Reviewdesk"))
-  controller.options = { placeHolder: vscode.l10n.t("Write a reply. To close as not planned, write the reason.") }
-
-  return controller
-}
-
 const affectsFile = (targetUri: string, changedKeys: ReadonlySet<string>): boolean => {
   const target = uriKey(targetUri)
 
@@ -156,7 +149,7 @@ const disposeThreads = (
 }
 
 const isOpenDocument = (key: string): boolean =>
-  vscode.workspace.textDocuments.some((document) => document.uri.scheme === SCHEME && document.uri.toString() === key)
+  vscode.workspace.textDocuments.some((document) => isReviewDocument(document) && document.uri.toString() === key)
 
 const matchingDocuments = (
   cache: RunCache,
@@ -166,7 +159,7 @@ const matchingDocuments = (
   const matched: Array<{ readonly uri: vscode.Uri; readonly found: Located }> = []
 
   for (const document of vscode.workspace.textDocuments) {
-    if (document.uri.scheme !== SCHEME) continue
+    if (!isReviewDocument(document)) continue
 
     const found = locate(cache, document.uri)
 
@@ -209,7 +202,7 @@ const sharePrepare = (
 
 const decorateVisible = (cache: RunCache, ranges: ReturnType<typeof rangeDecorations>): void => {
   for (const editor of vscode.window.visibleTextEditors) {
-    if (editor.document.uri.scheme !== SCHEME) continue
+    if (!isReviewDocument(editor.document)) continue
 
     const found = locate(cache, editor.document.uri)
     ranges.show(editor, found === undefined ? [] : placedOf(found.run, found.artifact))
@@ -350,7 +343,7 @@ export const findingComments = (cache: RunCache): FindingComments => {
     }
 
     for (const document of vscode.workspace.textDocuments) {
-      if (document.uri.scheme === SCHEME) void prepare(document.uri)
+      if (isReviewDocument(document)) void prepare(document.uri)
     }
 
     decorate()
@@ -358,10 +351,10 @@ export const findingComments = (cache: RunCache): FindingComments => {
 
   const disposable = vscode.Disposable.from(
     vscode.workspace.onDidOpenTextDocument((document) => {
-      if (document.uri.scheme === SCHEME) void prepare(document.uri)
+      if (isReviewDocument(document)) void prepare(document.uri)
     }),
     vscode.workspace.onDidCloseTextDocument((document) => {
-      if (document.uri.scheme === SCHEME) hide(document.uri)
+      if (isReviewDocument(document)) hide(document.uri)
     }),
     vscode.window.onDidChangeVisibleTextEditors(decorate),
     cache.onDidChange(refresh),

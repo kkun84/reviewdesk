@@ -122,7 +122,7 @@ test("返信欄が空でも「Close as Completed」でクローズでき、「Re
   })
 
   await test.step("見出しの「Reopen」で再オープンできる", async () => {
-    await thread.getByRole("button", { name: "Reopen" }).dispatchEvent("click")
+    await thread.getByRole("button", { name: "Reopen" }).click()
     await expect(workbench.treeItem(view, /1 needs action ·/u)).toBeVisible()
     await expect(thread.getByText("Reopened", { exact: true })).toBeVisible()
     expect(await savedResult(workspace)).toStrictEqual({ reasons: [], replies: [{ state: "completed" }, { state: "open" }] })

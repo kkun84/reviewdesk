@@ -29,8 +29,9 @@ const mutations = mutationsOf(Object.values(reference.fullResults))
 const workspaces = [
   ...cases.map(({ steps, ...workspace }) => ({ ...workspace, calls: steps.map(([, ...argv]) => argv) })),
   {
-    files: Object.fromEntries(mutations.map(({ text }, index) => [`${index}.sarif`, text])),
-    calls: mutations.map((_, index) => ["findings", "--result", `${index}.sarif`])
+    name: "値を1つずつ変えた結果ファイル",
+    files: Object.fromEntries(mutations.map(({ file, text }) => [file, text])),
+    calls: mutations.map(({ file }) => ["findings", "--result", file])
   }
 ]
 
@@ -49,9 +50,7 @@ const EMPTY: Finished = { observed: { outcomes: [], files: [], folders: [] }, wr
 
 const of = (finished: ReadonlyArray<Finished> | undefined, index: number): Finished => finished?.[index] ?? EMPTY
 
-const names = cases.map(({ name }, index) => [name, index] as const)
-
-const labeled = (finished: Finished) => finished.observed.outcomes.map((outcome, at) => [at, mutations[at]?.path, outcome])
+const names = workspaces.map(({ name }, index) => [name, index] as const)
 
 const observedSteps = (steps: ReadonlyArray<ExpectedStep>, { observed }: Finished) =>
   steps.map(([, ...argv], at) => [observed.outcomes[at]?.exitCode, ...argv])
@@ -65,11 +64,10 @@ afterAll(() => rm(folder, { recursive: true, force: true }))
 
 describe.each(runtimes.map(({ name }) => name))("%sの実装", (name) => {
   it.each(names)("%sで、出力と終了コードと残すファイルとフォルダがNode.jsと同じ", (_name, index) => {
-    expect(of(actual.get(name), index).observed).toStrictEqual(of(expected, index).observed)
-  })
-
-  it("値を1つずつ変えた結果ファイルを、Node.jsと同じく受け入れるか、同じ理由で拒む", () => {
-    expect(labeled(of(actual.get(name), cases.length))).toStrictEqual(labeled(of(expected, cases.length)))
+    expect(
+      of(actual.get(name), index).observed,
+      "Node.jsの実装(src)と結果が違います。srcの振る舞いを変えたら、scripts/runtimesのreviewdesk.pyとreviewdesk.ps1の両方を同じ変更で直してください。Windowsのほかでは、PATHにpwshが無いとreviewdesk.ps1を確かめません"
+    ).toStrictEqual(of(expected, index).observed)
   })
 })
 

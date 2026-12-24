@@ -80,8 +80,13 @@ jobs:
         run: |
           pnpm package
           echo "vsix=$(ls -- *.vsix)" >> "$GITHUB_OUTPUT"
-      - name: shellcheck and actionlint
-        run: shellcheck scripts/*.sh scripts/runtimes/*.sh && actionlint
+      # verminは、利用者のPythonが最低の3.8でも動くよう、新しい版にしか無い構文と標準ライブラリの関数を止める。
+      # 引数の値の型が分からない時のメソッド(removeprefixなど)は見つけられない。止める範囲を狭める「# novm」のコメントは効かなくする。
+      - name: shellcheck, vermin, and actionlint
+        run: |
+          shellcheck scripts/*.sh scripts/runtimes/*.sh
+          vermin --target=3.8- --violations --eval-annotations --no-parse-comments --no-tips scripts/runtimes/reviewdesk.py
+          actionlint
       # 製品とE2Eに届くかと、Nixの環境が変わるかを、変わったファイルの一覧から決める。
       # HEADはPRのマージコミットで、1つ目の親がmainである。
       - name: Decide which jobs the changes need

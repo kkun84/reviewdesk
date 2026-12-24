@@ -1,4 +1,5 @@
 import { defineRule, eslintCompatPlugin } from "@oxlint/plugins"
+import { noLanguageModelApi } from "./no-language-model-api.ts"
 import { noUntranslatedText } from "./no-untranslated-text.ts"
 
 const noCurrentDate = defineRule({
@@ -20,5 +21,5 @@ const noCurrentDate = defineRule({
 
 export default eslintCompatPlugin({
   meta: { name: "reviewdesk" },
-  rules: { "no-current-date": noCurrentDate, "no-untranslated-text": noUntranslatedText }
+  rules: { "no-current-date": noCurrentDate, "no-language-model-api": noLanguageModelApi, "no-untranslated-text": noUntranslatedText }
 })

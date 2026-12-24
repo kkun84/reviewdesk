@@ -5,10 +5,10 @@
 - 上流のコミット: `63dbb09f73438e550a6991dc6d778f979ffbf183`
 - 写した元: 上流の`skills/install-anti-slop/assets/anti-slop/`。上流の`src/`からテストのファイル(`*.test.ts`)を除いたものと同じ内容です
 - `LICENSE`: 上流のリポジトリの直下のMITライセンスをそのまま置いています。`vendor/eslint-stylistic/`には、ESLint Stylisticのライセンスと、その写しの記録が上流のまま入っています
-- 読み込み: `.oxlintrc.json`の`jsPlugins`が、汎用のルールを`index.ts`から、Effect用のルールを`effect/index.ts`から読みます。ルールが使う`@oxlint/plugins`は、oxlintと同じバージョンに固定しています
+- 読み込み: `.oxlintrc.json`の`jsPlugins`が、汎用のルールを`index.ts`から、Effect用のルールを`effect/index.ts`から読みます
 
 ## 更新の仕方
 
 1. 上流の新しいコミットを取得し、`skills/install-anti-slop/assets/anti-slop/`の中身でこのディレクトリを置き換える。`LICENSE`とこのファイルは残す
-2. このファイルと`scripts/vendored-lint.test.ts`のコミットとハッシュを書き換える
+2. このファイルのコミットと、`scripts/vendored-lint.test.ts`のハッシュを書き換える
 3. 増えたルールと変わったルールを`.oxlintrc.json`に反映し、`pnpm check`を通す

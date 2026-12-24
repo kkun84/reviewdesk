@@ -122,9 +122,6 @@ const readRegionIn = (value: unknown, path: string, contents: string): Read<Regi
 
 const PLACEHOLDER = /\{\{|\}\}|\{(\d+)\}/gu
 
-const fillPlaceholders = (text: string, values: ReadonlyArray<string>): string =>
-  text.replaceAll(PLACEHOLDER, (match, at: string | undefined) => (at === undefined ? match.slice(1) : (values[Number(at)] ?? match)))
-
 const readMessage = (value: unknown, path: string, format: "text" | "markdown" = "text"): Read<string> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
@@ -139,7 +136,9 @@ const readMessage = (value: unknown, path: string, format: "text" | "markdown" =
       return yield* fail(`${path}.arguments`, `${missing[0]}に対応する要素がありません`)
     }
 
-    return fillPlaceholders(text, values)
+    return text.replaceAll(PLACEHOLDER, (match, at: string | undefined) =>
+      at === undefined ? match.slice(1) : (values[Number(at)] ?? match)
+    )
   })
 
 const readBody = (help: JsonObject, path: string): Read<string> =>
@@ -620,26 +619,22 @@ const readFinding = (value: unknown, path: string, artifacts: Artifacts, rules: 
     return finding
   })
 
-const readLabel = (json: JsonObject, path: string): Read<{ readonly label?: string }> =>
+const readFolder = (value: unknown, path: string): Read<string> =>
   Result.gen(function* () {
-    const description = yield* optional(json["description"], (v) => object(v, `${path}.description`))
+    const uri = yield* nonEmptyString(value, path)
+    const folder = yield* uriToPath(uri === "./" ? uri : uri.replace(/\/$/u, ""), path)
 
-    return description === undefined ? {} : { label: fillPlaceholders(yield* string(description["text"], `${path}.description.text`), []) }
+    return isWorkspacePath(folder) ? folder : yield* fail(path, `ワークスペース内のフォルダを指す相対パスではありません(${folder})`)
   })
-
-const readFolder = (uri: string, path: string): Read<string> =>
-  Result.flatMap(uriToPath(uri === "./" ? uri : uri.replace(/\/$/u, ""), path), (folder) =>
-    isWorkspacePath(folder) ? Result.succeed(folder) : fail(path, `ワークスペース内のフォルダを指す相対パスではありません(${folder})`)
-  )
 
 const readState = (bases: JsonObject, name: string): Read<{ readonly label?: string; readonly folder?: string }> =>
   Result.gen(function* () {
     const path = `${RUN}.originalUriBaseIds.${name}`
     const json = yield* object(bases[name], path)
-    const label = yield* readLabel(json, path)
-    const uri = yield* optional(json["uri"], (v) => nonEmptyString(v, `${path}.uri`))
+    const label = yield* optional(json["description"], (v) => readMessage(v, `${path}.description`))
+    const folder = yield* optional(json["uri"], (v) => readFolder(v, `${path}.uri`))
 
-    return uri === undefined ? label : { ...label, folder: yield* readFolder(uri, `${path}.uri`) }
+    return { ...(label === undefined ? {} : { label }), ...(folder === undefined ? {} : { folder }) }
   })
 
 const readCriteriaFolder = (bases: JsonObject): Read<string> =>
@@ -647,7 +642,7 @@ const readCriteriaFolder = (bases: JsonObject): Read<string> =>
     const path = `${RUN}.originalUriBaseIds.${CRITERIA_BASE}`
     const json = yield* object(bases[CRITERIA_BASE], path)
 
-    return yield* readFolder(yield* nonEmptyString(json["uri"], `${path}.uri`), `${path}.uri`)
+    return yield* readFolder(json["uri"], `${path}.uri`)
   })
 
 const statusOf = (role: ChangeRole, previous: Previous | undefined) =>

@@ -210,6 +210,13 @@
         ]
       }
     },
+    // 拡張機能を、特定のモデルやエージェント製品に依存させない。下のno-restricted-propertiesは変数の名前しか見ないので、vscodeから読んだ物を追う規則で止める。
+    {
+      "files": ["src/layers/**", "src/entrypoints/**"],
+      "rules": {
+        "reviewdesk/no-language-model-api": "error"
+      }
+    },
     // 画面に出す文を、VS Codeの表示言語に合わせて訳す。見つけるのは直に書いた文だけで、変数で渡した文や、coreとservicesが返した文は見つからない。
     {
       "files": ["src/layers/vscode/**", "src/entrypoints/extension/**"],
@@ -421,16 +428,6 @@
             "message": "型付きのエラーを握りつぶさない。エラーはそのまま返し、別のエラーや値に移す時はcatchTagで種類を名指しする。利用者への通知に変えるのはsrc/entrypoints/extension/commands.tsだけ"
           },
           {
-            "object": "vscode",
-            "property": "lm",
-            "message": "拡張機能は、特定のモデルやエージェント製品に依存しないよう、Language Model APIとチャットを使わない。レビューはスキルがエージェントに行わせる"
-          },
-          {
-            "object": "vscode",
-            "property": "chat",
-            "message": "拡張機能は、特定のモデルやエージェント製品に依存しないよう、Language Model APIとチャットを使わない。レビューはスキルがエージェントに行わせる"
-          },
-          {
             "property": "toLocaleString",
             "message": "人に見せる日時は、src/core/local-time.tsのlocalTimeLabelで、閲覧しているPCのローカル時刻にする。toLocaleStringなどは月と日の並びが地域で変わり、toISOStringはUTCになる"
           },
@@ -524,16 +521,6 @@
             "object": "Effect",
             "property": "exit",
             "message": "型付きのエラーを握りつぶさない。エラーはそのまま返し、別のエラーや値に移す時はcatchTagで種類を名指しする。利用者への通知に変えるのはsrc/entrypoints/extension/commands.tsだけ"
-          },
-          {
-            "object": "vscode",
-            "property": "lm",
-            "message": "拡張機能は、特定のモデルやエージェント製品に依存しないよう、Language Model APIとチャットを使わない。レビューはスキルがエージェントに行わせる"
-          },
-          {
-            "object": "vscode",
-            "property": "chat",
-            "message": "拡張機能は、特定のモデルやエージェント製品に依存しないよう、Language Model APIとチャットを使わない。レビューはスキルがエージェントに行わせる"
           },
           {
             "property": "toLocaleString",

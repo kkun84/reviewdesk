@@ -362,10 +362,14 @@ const ruleJson = (rule: Rule, document: CriterionDocument | undefined) => {
 
 const locationOf = (side: DiffSide | undefined, path: string) => ({ uri: pathToUri(path), uriBaseId: baseIdOf(side) })
 
-const stateJson = (state: DiffState) => ({
-  ...(state.folder === undefined ? {} : { uri: folderUri(state.folder), uriBaseId: SOURCE_ROOT }),
-  ...(state.label === undefined ? {} : { description: { text: escapeBraces(state.label) } })
-})
+const stateJson = (state: DiffState) => {
+  const description = messageOf(state.label)
+
+  return {
+    ...(state.folder === undefined ? {} : { uri: folderUri(state.folder), uriBaseId: SOURCE_ROOT }),
+    ...(description === undefined ? {} : { description })
+  }
+}
 
 interface ProvenanceJson extends Revision {
   readonly mappedTo: { readonly uriBaseId: string }

@@ -93,11 +93,7 @@ export const ALLOWED_ACTOR_ACTIONS = {
 
 export const TEXT_REQUIRED_ACTIONS = ["comment", "dismiss"] as const satisfies ReadonlyArray<ResponseActionKind>
 
-const isAmong = (actions: ReadonlyArray<ResponseActionKind>, action: ResponseActionKind): boolean => actions.includes(action)
-
 export const allowedActions = (state: FindingState): ReadonlyArray<ResponseActionKind> => ALLOWED_RESPONSE_ACTIONS[state]
-
-export const requiresText = (action: ResponseActionKind): boolean => isAmong(TEXT_REQUIRED_ACTIONS, action)
 
 export const replyText = (reply: Reply): string => (reply.action === "dismiss" ? reply.reason : reply.text)
 
@@ -120,7 +116,7 @@ export type ReplyValidationError =
   | { readonly kind: "InvalidTime"; readonly time: string }
   | { readonly kind: "EmptyAuthor" }
   | { readonly kind: "AgentCannotDismiss" }
-  | { readonly kind: "EmptyText"; readonly action: ResponseActionKind }
+  | { readonly kind: "EmptyText"; readonly action: (typeof TEXT_REQUIRED_ACTIONS)[number] }
 
 interface InvalidTransition {
   readonly kind: "InvalidTransition"
@@ -190,22 +186,13 @@ export const createReply = (input: ReplyInput): Result.Result<Reply, ReplyValida
 }
 
 const transitionFrom = (state: FindingState, action: ResponseActionKind): Result.Result<void, InvalidTransition> =>
-  isAmong(allowedActions(state), action) ? Result.void : Result.fail({ kind: "InvalidTransition", from: state, action })
+  allowedActions(state).includes(action) ? Result.void : Result.fail({ kind: "InvalidTransition", from: state, action })
 
 export const canRespond = (state: FindingState, input: ResponseInput): boolean =>
   Result.isSuccess(draftOf(input)) && Result.isSuccess(transitionFrom(state, input.action))
 
-const agentExplains = ({ author, action, text }: ResponseInput): Result.Result<void, ReplyValidationError> =>
-  author.kind === "agent" && !isNonEmptyText(text) ? Result.fail({ kind: "EmptyText", action }) : Result.void
-
 export const respondToFinding = (state: FindingState, input: ReplyInput): Result.Result<Reply, ResponseError> =>
-  Result.gen(function* () {
-    const reply = yield* createReply(input)
-    yield* agentExplains(input)
-    yield* transitionFrom(state, reply.action)
-
-    return reply
-  })
+  Result.flatMap(createReply(input), (reply) => Result.map(transitionFrom(state, reply.action), () => reply))
 
 export const appendReply = (replies: ReadonlyArray<Reply>, reply: Reply): Result.Result<ReadonlyArray<Reply>, BeforeLastReply> => {
   const last = sortReplies(replies).at(-1)
@@ -226,13 +213,6 @@ const reachable = (state: FindingState): string =>
 
 const transitionMessage = ({ from }: InvalidTransition): string => `状態が${from}の指摘は、${reachable(from)}にだけ変えられます`
 
-const EMPTY_TEXT_MESSAGES = {
-  comment: "状態を変えない返信の文が空です",
-  complete: "エージェントは、何をどう直したかを返信の文に書いてください",
-  reopen: "エージェントは、再オープンする理由を返信の文に書いてください",
-  dismiss: "予定なしとしてクローズする理由が空です"
-} as const satisfies Readonly<Record<ResponseActionKind, string>>
-
 export const responseErrorMessage = (error: ResponseError): string => {
   if (error.kind === "InvalidId") return `${UUID_V4_EXPECTED}(${error.id})`
 
@@ -244,7 +224,9 @@ export const responseErrorMessage = (error: ResponseError): string => {
     return "エージェントの返信では、状態をnot_plannedにできません。予定なしとしてクローズすると決めるのは利用者だけです"
   }
 
-  if (error.kind === "EmptyText") return EMPTY_TEXT_MESSAGES[error.action]
+  if (error.kind === "EmptyText") {
+    return error.action === "dismiss" ? "予定なしとしてクローズする理由が空です" : "状態を変えない返信の文が空です"
+  }
 
   if (error.kind === "BeforeLastReply") {
     return `返信の時刻(${error.time})が、この指摘の最後の返信の時刻(${error.last})より前です。時計が合っているかを確かめてください`

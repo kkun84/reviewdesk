@@ -67,7 +67,7 @@ export const defineCommand = <Id extends CommandId, A>(
     vscode.commands.registerCommand(id, (...raw: ReadonlyArray<unknown>) =>
       runtime.runPromise(
         Schema.decodeUnknownEffect(args)(raw[0]).pipe(
-          Effect.mapError((issue) => new InvalidCommandArguments({ command: id, detail: String(issue) })),
+          Effect.mapError((issue) => new InvalidCommandArguments({ detail: String(issue) })),
           Effect.flatMap(run),
           reportFailures(id),
           Effect.annotateLogs({ useCase })

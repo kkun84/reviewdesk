@@ -14,10 +14,10 @@ import {
   createReply,
   replyState,
   replyText,
-  requiresText,
   RESPONSE_ACTION_KINDS,
   respondToFinding,
   responseErrorMessage,
+  TEXT_REQUIRED_ACTIONS,
   type AuthorKind,
   type FindingState,
   type Reply,
@@ -113,9 +113,6 @@ describe("createReply", () => {
   })
 })
 
-const blank = (kind: AuthorKind, state: FindingState, action: ResponseActionKind) =>
-  respondToFinding(state, input({ author: RESPONSE_AUTHORS[kind], action, text: " " }))
-
 describe("respondToFinding", () => {
   const TRANSITIONS: Readonly<Record<FindingState, Readonly<Record<AuthorKind, ReadonlyArray<ResponseActionKind>>>>> = {
     open: { person: ["comment", "complete", "dismiss"], agent: ["comment", "complete"] },
@@ -133,16 +130,6 @@ describe("respondToFinding", () => {
         Object.entries(byKind).flatMap(([kind, actions]) => actions.map((action) => [state, kind, action]))
       )
     )
-  })
-
-  it("エージェントは、文を書かずに完了にも再オープンにもできない。人はできる", () => {
-    expect([blank("agent", "open", "complete"), blank("agent", "completed", "reopen")]).toStrictEqual([
-      Result.fail({ kind: "EmptyText", action: "complete" }),
-      Result.fail({ kind: "EmptyText", action: "reopen" })
-    ])
-    expect(
-      [blank("person", "open", "complete"), blank("person", "completed", "reopen")].map((reply) => Result.isSuccess(reply))
-    ).toStrictEqual([true, true])
   })
 
   it.each(labeled(ALLOWED_CASES))("%sは、許可の表で許されるので書け、指摘をその返信の状態にする", (_label, { state, kind, action }) => {
@@ -183,12 +170,10 @@ describe("返信の操作と状態", () => {
   })
 
   it("文が必要なのは、状態を変えない返信と予定なしとしてのクローズだけ", () => {
-    expect((["comment", "complete", "reopen", "dismiss"] as const).map((action) => requiresText(action))).toStrictEqual([
-      true,
-      false,
-      false,
-      true
-    ])
+    const refused = RESPONSE_ACTION_KINDS.filter((action) => Result.isFailure(createReply(input({ action, text: " " }))))
+
+    expect(refused).toStrictEqual(["comment", "dismiss"])
+    expect(TEXT_REQUIRED_ACTIONS).toStrictEqual(refused)
   })
 })
 
@@ -201,8 +186,6 @@ describe("responseErrorMessage", () => {
       { kind: "AgentCannotDismiss" },
       { kind: "EmptyText", action: "comment" },
       { kind: "EmptyText", action: "dismiss" },
-      { kind: "EmptyText", action: "complete" },
-      { kind: "EmptyText", action: "reopen" },
       { kind: "InvalidTransition", from: "open", action: "reopen" },
       { kind: "InvalidTransition", from: "completed", action: "dismiss" },
       { kind: "InvalidTransition", from: "not_planned", action: "complete" },
@@ -216,8 +199,6 @@ describe("responseErrorMessage", () => {
       "エージェントの返信では、状態をnot_plannedにできません。予定なしとしてクローズすると決めるのは利用者だけです",
       "状態を変えない返信の文が空です",
       "予定なしとしてクローズする理由が空です",
-      "エージェントは、何をどう直したかを返信の文に書いてください",
-      "エージェントは、再オープンする理由を返信の文に書いてください",
       "状態がopenの指摘は、completed、not_plannedにだけ変えられます",
       "状態がcompletedの指摘は、openにだけ変えられます",
       "状態がnot_plannedの指摘は、openにだけ変えられます",

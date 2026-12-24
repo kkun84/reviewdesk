@@ -10,7 +10,7 @@ python-inventory/
     naming.md                命名
     error-handling.md        エラー処理
     resource.md              リソースの解放
-    security/sql-injection.md  SQLインジェクション。サブフォルダの観点IDは security/sql-injection になる
+    security/sql-injection.md  SQLインジェクション。サブフォルダに置いた観点
   src/inventory/             ファイルとフォルダのレビューの対象
     repository.py            4観点の問題を全部含む
     report.py                命名、エラー処理、リソースの問題を含む

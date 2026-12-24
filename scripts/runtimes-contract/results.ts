@@ -4,7 +4,7 @@ import { ROOT, type ContractCase, type ExpectedStep, type Files } from "./cases.
 export type Reference = typeof import("../runtimes-reference.ts")
 
 interface Mutation {
-  readonly path: string
+  readonly file: string
   readonly text: string
   readonly lacksRequired: boolean
 }
@@ -74,7 +74,7 @@ export const mutationsOf = (texts: ReadonlyArray<string>): ReadonlyArray<Mutatio
 
   return Arr.dedupeWith(nodes, (left, right) => left.pattern === right.pattern).flatMap(({ json, path, value, pattern }) =>
     replacementsFor(value).map((replacement, at) => ({
-      path: path.join("/"),
+      file: `${path.join(".")}-${at}.sarif`,
       text: JSON.stringify(replaced(json, path, replacement)),
       lacksRequired: at < REMOVED_AND_WRONG_TYPE && REQUIRED.has(pattern)
     }))
@@ -202,7 +202,8 @@ const EDITED: Readonly<Record<keyof Reference["fullResults"], ReadonlyArray<read
     [1, { "versionControlProvenance/0/repositoryUri": "相対" }],
     [1, { versionControlProvenance: [] }],
     [1, { versionControlProvenance: [SOME_REVISION, SOME_REVISION] }],
-    [0, { "originalUriBaseIds/AFTER/description": { text: "stash@{{0}} {0} {{{{" } }],
+    [1, { "originalUriBaseIds/AFTER/description": { text: "stash@{0}" } }],
+    [0, { "originalUriBaseIds/AFTER/description": { text: "{0}の{{変更}}と{x}", arguments: ["作業ツリー"] } }],
     [0, { "artifacts/6/roles": ["added", "analysisTarget"], "artifacts/6/properties": undefined }]
   ],
   folders: [
@@ -419,32 +420,23 @@ const sampledCase = (reference: Reference): ContractCase => {
   }
 }
 
-const REPLIES: ReadonlyArray<ReadonlyArray<string>> = ["open", "completed", "not_planned", undefined].flatMap((state) =>
-  ["書いた。", "", " \u3000"].map((message) =>
-    ["--author", "a", "--message", message].concat(state === undefined ? [] : ["--state", state])
-  )
-)
-
-const ALLOWED = new Set([
-  "open 書いた。",
-  "open completed 書いた。",
-  ...["completed", "not_planned"].flatMap((state) => [`${state} 書いた。`, `${state} open 書いた。`])
-])
+const ALLOWED = new Set(["open", "open completed", "completed", "completed open", "not_planned", "not_planned open"])
 
 const responseCase = ({ resultsInState }: Reference): ContractCase => {
   const cases = Object.entries(resultsInState).flatMap(([current, text]) =>
-    REPLIES.map((args) => {
-      const [, , , message = "", , state] = args
-      const label = [current, ...(state === undefined ? [] : [state]), message].join(" ")
-
-      return { text, args, exitCode: ALLOWED.has(label) ? (0 as const) : (1 as const) }
-    })
+    [[], ["open"], ["completed"], ["not_planned"]].map((next) => ({
+      text,
+      args: next.flatMap((state) => ["--state", state]),
+      exitCode: ALLOWED.has([current, ...next].join(" ")) ? (0 as const) : (1 as const)
+    }))
   )
 
   return {
     name: "状態ごとに許される返信",
     files: numbered(cases.map(({ text }) => text)),
-    steps: cases.map(({ text, args, exitCode }, index) => replyTo(exitCode, `r/${index}.reviewdesk.sarif`, guidsOf(text)[0] ?? "", ...args))
+    steps: cases.map(({ text, args, exitCode }, index) =>
+      replyTo(exitCode, `r/${index}.reviewdesk.sarif`, guidsOf(text)[0] ?? "", ...REPLY, ...args)
+    )
   }
 }
 

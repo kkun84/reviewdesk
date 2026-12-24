@@ -615,15 +615,21 @@ describe("parseSarifの差分の状態", () => {
 })
 
 describe("差分の状態の名前", () => {
-  it("状態の名前の{と}を{{と}}にして書き、戻して読む。{と}のまま書いた結果ファイルの名前は、そのまま読む", () => {
+  it("指摘の文と同じく、{と}を{{と}}にして書き、argumentsの値を入れて読み、値の無い{0}を拒む", () => {
     const diff = diffRun(["modified"])
     assert(diff.kind === "diff")
-    const BEFORE_TEXT: ReadonlyArray<Key> = ["runs", 0, "originalUriBaseIds", "BEFORE", "description", "text"]
+    const BEFORE_LABEL: ReadonlyArray<Key> = ["runs", 0, "originalUriBaseIds", "BEFORE", "description"]
     const labeled = checkedRun({ ...diff, diff: { ...diff.diff, before: { ...diff.diff.before, label: "stash@{0} {{x}}" } } })
 
     expect(toSarif(labeled).runs[0]?.originalUriBaseIds).toMatchObject({ BEFORE: { description: { text: "stash@{{0}} {{{{x}}}}" } } })
     expect(parseSarif(renderSarif(labeled))).toStrictEqual({ ok: true, run: labeled })
-    expect(edited(diff, BEFORE_TEXT, "stash@{0} {main}")).toMatchObject({ run: { diff: { before: { label: "stash@{0} {main}" } } } })
+    expect(edited(diff, BEFORE_LABEL, { text: "{0} {main}", arguments: ["main"] })).toMatchObject({
+      run: { diff: { before: { label: "main {main}" } } }
+    })
+    expect(edited(diff, BEFORE_LABEL, { text: "stash@{0}" })).toStrictEqual({
+      ok: false,
+      reason: "runs[0].originalUriBaseIds.BEFORE.description.arguments: {0}に対応する要素がありません"
+    })
   })
 })
 

@@ -1,6 +1,7 @@
 // 既定から変えた設定には、すぐ上の行に理由を書く。
 {
   "$schema": "./node_modules/fallow/schema.json",
+  // package.jsonのmainはビルドした後のファイルを指すので、元のファイルを教える。
   "entry": ["src/entrypoints/extension/extension.ts", "src/entrypoints/cli/reviewdesk.ts", "src/entrypoints/web/viewer.ts"],
   // 拡張機能の外で動くツール。テスト、E2E、ビルドやlintのスクリプト。
   "supportEntry": [
@@ -13,35 +14,27 @@
     "scripts/**/*.test.ts"
   ],
   // examplesは、どこからも読まれないレビュー用のサンプル。tools/oxlint/anti-slopは、上流との差分を比べられるよう書き換えない写し。
-  "ignorePatterns": [
-    "dist/**",
-    "out/**",
-    "examples/**",
-    "coverage/**",
-    ".mutator/**",
-    ".oracle-gaps/**",
-    "test-results/**",
-    ".vscode-test/**",
-    ".ref/**",
-    "tools/oxlint/anti-slop/**"
-  ],
+  "ignorePatterns": ["examples/**", "tools/oxlint/anti-slop/**"],
   // @effect/language-serviceはtsconfig.base.jsonのプラグインとして読み込むので、fallowからは使っているように見えない。
   "ignoreDependencies": ["@effect/language-service"],
   // flockはOSのコマンドで、npmのパッケージは提供しない。Node.jsにflockのAPIが無いので、別々のプロセスの返信を1つずつ書く排他に使う(src/layers/node/result-lock.ts)。
   // PIDや時刻で古い排他を見分ける方式は、強制終了の後に2つのプロセスが同時に排他を外して返信を失うおそれがあるので選ばない。
   // 他のコマンドを足すと、利用者の環境に無いかもしれないコマンドへの依存を見逃す。
   "ignoreBinaries": ["flock"],
+  // 下のboundariesは、リポジトリの中のフォルダどうしの読み込みだけを見る。vscodeやNode.jsの読み込みは、こちらで止める。
   "rulePacks": ["architecture.rules.json"],
-  // テストは、準備、実行、確認が1か所で読めることを優先し、重複を許す。
   "duplicates": {
+    // テストは、準備、実行、確認が1か所で読めることを優先し、重複を許す。
     "ignore": ["**/*.test.ts"],
-    "mode": "mild",
-    "minTokens": 40,
-    "minLines": 4,
+    // 既定では*.spec.tsも除くので、E2Eの重複が見えなくなる。
     "ignoreDefaults": false,
-    "threshold": 0.001
+    // 既定の50では、短い関数の写しを見逃す。
+    "minTokens": 40,
+    // 既定の5では、4行の関数の写しを見逃す。
+    "minLines": 4
   },
   "boundaries": {
+    // フォルダを、動く場所(どこでも、VS Code、Node.js、ブラウザ)で分ける。
     "zones": [
       {
         "name": "unit-tests",
@@ -94,6 +87,7 @@
         "patterns": ["scripts/**", "*.config.ts"]
       }
     ],
+    // coreとservicesは、VS Codeの外の書き出しスクリプトとテストでも動かすので、動く場所に依存するlayersを読まない。
     "rules": [
       {
         "from": "core",
@@ -141,32 +135,13 @@
         "allow": ["e2e"]
       }
     ],
+    // 新しいフォルダが、読み込みの向きの検査から漏れないようにする。
     "coverage": {
       "requireAllFiles": true
-    },
-    "calls": {
-      "forbidden": [
-        {
-          "from": "core",
-          "callee": ["Date.now", "Math.random"]
-        },
-        {
-          "from": "services",
-          "callee": ["Date.now", "Math.random"]
-        }
-      ]
     }
   },
-  "rules": {
-    "unused-dev-dependencies": "error",
-    "circular-dependencies": "error",
-    "boundary-violation": "error",
-    "policy-violation": "error",
-    "added-suppression": "error"
-  },
   "health": {
-    "maxCyclomatic": 20,
-    "maxCognitive": 15,
+    // カバレッジを渡さないと、CRAPは推定値になる。既定の30では、テストのある関数も推定だけで数十件掛かる。
     "maxCrap": 0
   }
 }

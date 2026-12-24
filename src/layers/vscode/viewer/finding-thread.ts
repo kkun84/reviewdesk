@@ -1,16 +1,23 @@
 import * as vscode from "vscode"
 import type { Anchor } from "../../../core/anchor.ts"
-import type { ThreadMark } from "../../../core/contribution-names.ts"
 import { fixDiff } from "../../../core/fix.ts"
 import { replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
 import { criterionOf, lineSpan, stateOf, type Finding, type Level, type ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
+import { COMMENT_CONTROLLER, type ThreadMark } from "../contribution-names.ts"
 
 export interface FindingTarget {
   readonly source: string
   readonly folder: string | undefined
   readonly guid: string
   readonly run: ReviewRun
+}
+
+export const commentController = (): vscode.CommentController => {
+  const controller = vscode.comments.createCommentController(COMMENT_CONTROLLER, vscode.l10n.t("Reviewdesk"))
+  controller.options = { placeHolder: vscode.l10n.t("Write a reply. To close as not planned, write the reason.") }
+
+  return controller
 }
 
 const toRange = (range: TextRange): vscode.Range =>

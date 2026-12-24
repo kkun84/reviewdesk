@@ -19,16 +19,14 @@ export const openSnapshot = Effect.fnUntraced(function* (cache: RunCache, target
     catch: (error) => new FileAccessFailed({ path: target.source, detail: String(error) })
   })
 
-  return yield* opened
-    ? Effect.void
-    : Effect.fail(new InvalidCommandArguments({ command: "reviewdesk.open", detail: "no such file in the review" }))
+  return yield* opened ? Effect.void : Effect.fail(new InvalidCommandArguments({ detail: "no such file in the review" }))
 })
 
 export const openOverviewOf = Effect.fnUntraced(function* (uri: vscode.Uri) {
   const overview = overviewOf(uri)
 
   if (overview === undefined) {
-    return yield* new InvalidCommandArguments({ command: "reviewdesk.openFileOverview", detail: "not a file of a review result" })
+    return yield* new InvalidCommandArguments({ detail: "not a file of a review result" })
   }
 
   return yield* Effect.tryPromise({

@@ -86,7 +86,9 @@ describe("main", () => {
       ["reply", "--result", "r.sarif", "--author", "a", "--message", "m"],
       ["reply", "--result", "r.sarif", "--finding", "g", "--message", "m"],
       ["reply", "--result", "r.sarif", "--finding", "g", "--author", "a", "--state", "done", "--message", "m"],
-      ["reply", "--result", "r.sarif", "--finding", "g", "--author", "a"]
+      ["reply", "--result", "r.sarif", "--finding", "g", "--author", "a"],
+      ["reply", "--result", "r.sarif", "--finding", "g", "--author", "a", "--message", ""],
+      ["reply", "--result", "r.sarif", "--finding", "g", "--author", "a", "--state", "completed", "--message", " \u3000"]
     ]
 
     const results = await Promise.all(cases.map((argv) => cli(...argv)))

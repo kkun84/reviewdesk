@@ -32,6 +32,7 @@
         pkgs.git
         pkgs.python3 # 書き出しスクリプトのPythonの実装を、テストが動かす。
         pkgs.shellcheck
+        pkgs.vermin # 書き出しスクリプトのPythonの実装が、READMEに書いた最低の版で動くかを調べる。
         pkgs.actionlint
       ];
     in

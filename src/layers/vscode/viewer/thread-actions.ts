@@ -10,7 +10,7 @@ export const openCurrent = Effect.fnUntraced(function* (target: FindingTarget) {
   const place = yield* currentPlace(target)
 
   if (place === undefined) {
-    return yield* new InvalidCommandArguments({ command: "reviewdesk.openCurrent", detail: "the file is not in the workspace" })
+    return yield* new InvalidCommandArguments({ detail: "the file is not in the workspace" })
   }
 
   return yield* Effect.promise(async () => {
@@ -22,10 +22,7 @@ export const applyFix = Effect.fnUntraced(function* (target: FindingTarget) {
   const place = fixPlace(target)
 
   if (place === undefined) {
-    return yield* new InvalidCommandArguments({
-      command: "reviewdesk.applyFix",
-      detail: "the finding has no suggested change in the workspace"
-    })
+    return yield* new InvalidCommandArguments({ detail: "the finding has no suggested change in the workspace" })
   }
 
   const document = yield* Effect.promise(() => Promise.resolve(vscode.workspace.openTextDocument(place.uri)))
@@ -57,7 +54,5 @@ export const showCriterion = Effect.fnUntraced(function* ({ run, guid, source }:
     catch: (error) => new FileAccessFailed({ path: source, detail: String(error) })
   })
 
-  return yield* opened
-    ? Effect.void
-    : Effect.fail(new InvalidCommandArguments({ command: "reviewdesk.openCriterion", detail: "the finding has no criterion" }))
+  return yield* opened ? Effect.void : Effect.fail(new InvalidCommandArguments({ detail: "the finding has no criterion" }))
 })

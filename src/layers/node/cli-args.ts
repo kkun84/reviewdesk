@@ -69,7 +69,7 @@ export const parseOptions = (args: ReadonlyArray<string>, allowed: ReadonlyArray
     const { option, value, length } = token.success
     const earlier = options.get(option) ?? []
 
-    if (value === "" && option !== "message") return Result.fail(`--${option}の値が空です`)
+    if (value === "") return Result.fail(`--${option}の値が空です`)
 
     if (earlier.length > 0 && !isMultiple(option)) return Result.fail(`--${option}は1回だけ指定できます`)
 

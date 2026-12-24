@@ -1,7 +1,7 @@
 #!/usr/bin/env python3
 """Reviewdeskの結果ファイルを検証、保存、読み取り、返信するスクリプト。
 
-Node.jsが無い環境で動かすための、Python 3の標準ライブラリだけを使う実装である。
+Node.jsが無い環境で動かすための、Python 3.8以降の標準ライブラリだけを使う実装である。
 基準はsrc/のTypeScriptの実装で、scripts/runtimes-contract.test.tsが、同じ入力に同じ結果を返すことを確かめる。
 失敗は例外にせず、OkとErrの値で返す。ファイルを読み書きするのは、ファイルの節から後の関数だけである。
 """
@@ -353,9 +353,9 @@ SHARED_FOLDER = re.compile(r"//[^/]+/[^/]")
 URI_CHARACTERS = "[!-~\u00a1-\U0010ffff]"
 ABSOLUTE_URI = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:" + URI_CHARACTERS + r"+\Z")
 HTTP_URI = re.compile(r"[Hh][Tt][Tt][Pp][Ss]?://(?![/?#])" + URI_CHARACTERS + r"+\Z")
-HTTP_USER = re.compile(r"\A(https?://)[^/?#]*@", re.IGNORECASE)
+USER_OUTSIDE_SSH = re.compile(r"\A((?!(?:[a-z0-9+.-]*\+)?ssh:)[a-z][a-z0-9+.-]*://)[^/?#]*@", re.IGNORECASE)
 PASSWORD = re.compile(r"\A([a-z][a-z0-9+.-]*://[^/?#:@]*):[^/?#]*@", re.IGNORECASE)
-LOCAL_FOLDERS = re.compile(r"\Afile:(?:[^/]*/)+(?=[^/])", re.IGNORECASE)
+LOCAL_FOLDERS = re.compile(r"\A(?:file:|(?=[a-z]:[\\/]))(?:[^\\/]*[\\/])+(?=[^\\/])", re.IGNORECASE)
 BROKEN_PERCENT = re.compile(r"%(?![0-9A-Fa-f]{2})")
 
 
@@ -402,7 +402,7 @@ def is_http_uri(text):
 
 def public_uri(uri):
     """認証情報と、手元のフォルダの絶対パスを除く。"""
-    return LOCAL_FOLDERS.sub("file:///", PASSWORD.sub(r"\1@", HTTP_USER.sub(r"\1", uri)))
+    return LOCAL_FOLDERS.sub("file:///", PASSWORD.sub(r"\1@", USER_OUTSIDE_SSH.sub(r"\1", uri)))
 
 
 def path_to_uri(path):
@@ -1945,15 +1945,6 @@ def read_folder_uri(value, path):
 
 
 @steps
-def read_label(json_value, path):
-    description = yield optional(field(json_value, "description"), as_object, path + ".description")
-    if description is None:
-        return None
-    text = yield as_string(field(description, "text"), path + ".description.text")
-    return PLACEHOLDER.sub(lambda found: found.group()[1:] if found.group(1) is None else found.group(), text)
-
-
-@steps
 def read_result_revision(value, path):
     return (yield read_revision((yield as_object(value, path)), path))
 
@@ -1963,7 +1954,7 @@ def read_result_state(bases, side, clash, read_state_revision):
     """uriのある状態をフォルダとして、無い状態をリビジョンとして読む。clashは、フォルダの時には書けないリビジョンの場所である。"""
     path = "{}.originalUriBaseIds.{}".format(RUN, STATE_BASES[side])
     json_value = yield as_object(field(bases, STATE_BASES[side]), path)
-    label = yield read_label(json_value, path)
+    label = yield optional(field(json_value, "description"), read_message, path + ".description")
     folder = yield optional(field(json_value, "uri"), read_folder_uri, path + ".uri")
     if folder is None:
         return RevisionState(label, (yield read_state_revision()))
@@ -2347,10 +2338,6 @@ def finding_view(run, finding, currents):
 # 返信を足した結果ファイル。知らない項目と、前からある返信の書き方を保つ
 
 
-class MissingText(NamedTuple):
-    pass
-
-
 def raw_replies_by_id(result):
     replies = raw_replies(result)
     items = replies if isinstance(replies, list) else []
@@ -2383,10 +2370,8 @@ def add_reply(log, run, guid, new_reply):
         yield Err("guid: 結果ファイルにこの指摘がありません({})".format(guid))
     reply = make_reply(new_reply)
     if isinstance(reply, Err):
-        field_name, problem = reply.error
-        yield Err(MissingText() if field_name == "message.text" else problem)
-    if new_reply.author_kind == "agent" and is_blank(new_reply.text):
-        yield Err(MissingText())
+        _, problem = reply.error
+        yield Err(problem)
     replies = yield append_reply(run.findings[target].replies, reply.value)
     findings = list(run.findings)
     findings[target] = findings[target]._replace(replies=replies)
@@ -3107,8 +3092,7 @@ def write_reply(cwd, request, file):
         new_reply = NewReply(reply_id, now, request.author, "agent", request.action, request.text)
         added = add_reply(log, run, request.guid, new_reply)
         if isinstance(added, Err):
-            is_text = isinstance(added.error, MissingText)
-            yield Err(added.error if is_text else "{}に返信を書き込めません: {}".format(file, added.error))
+            yield Err("{}に返信を書き込めません: {}".format(file, added.error))
         latest, (log, run) = yield read_result(cwd, file)
         if latest == text:
             break
@@ -3170,7 +3154,7 @@ def parse_options(args, allowed):
     at = 0
     while at < len(args):
         option, value, length = yield read_token(args, at, allowed)
-        if value == "" and option != "message":
+        if value == "":
             yield Err("--{}の値が空です".format(option))
         if option in options and option not in MULTIPLE_OPTIONS:
             yield Err("--{}は1回だけ指定できます".format(option))
@@ -3243,6 +3227,8 @@ def reply_request(options, cwd):
         yield Err("--stateはopenかcompletedのどちらかです({})".format(state))
     if text is None:
         yield Err("--messageで返信の文を指定してください")
+    if is_blank(text):
+        yield Err("--messageに返信の文を書いてください")
     return ReplyRequest(locate_path(cwd, result, workspace_path), guid, author, STATE_ACTIONS[state], text)
 
 
@@ -3257,8 +3243,6 @@ COMMANDS = {
 def explain(error):
     if isinstance(error, AccessFailed):
         return "{}を読み書きできません: {}".format(error.path, error.detail)
-    if isinstance(error, MissingText):
-        return "--messageに返信の文を書いてください"
     if isinstance(error, Problems):
         return "\n".join(["誤りがあります。直してから、もう一度同じコマンドを実行してください:", *error.errors])
     return error

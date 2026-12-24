@@ -34,7 +34,10 @@ describe("publicUri", () => {
     ["http://a:p@ss@example.com", "http://example.com"],
     ["ssh://git:secret@example.com/app.git", "ssh://git@example.com/app.git"],
     ["SSH://git:secret@example.com/app.git", "SSH://git@example.com/app.git"],
-    ["svn+ssh://me:p:w@example.com/app", "svn+ssh://me@example.com/app"]
+    ["svn+ssh://me:p:w@example.com/app", "svn+ssh://me@example.com/app"],
+    ["git+https://token@example.com/app", "git+https://example.com/app"],
+    ["svn://me:secret@example.com/app", "svn://example.com/app"],
+    ["sftp://me@example.com/app", "sftp://example.com/app"]
   ])("%sから、認証情報を除く", (uri, expected) => {
     expect(publicUri(uri)).toBe(expected)
   })
@@ -43,7 +46,11 @@ describe("publicUri", () => {
     ["file:///home/me/app", "file:///app"],
     ["file:///C:/Users/me/app/", "file:///app/"],
     ["FILE://host/share/app", "file:///app"],
-    ["file:///app", "file:///app"]
+    ["file:///app", "file:///app"],
+    ["file:///C:\\Users\\me\\app", "file:///app"],
+    ["file:C:\\Users\\me\\app", "file:///app"],
+    ["C:/Users/me/app", "file:///app"],
+    ["c:\\Users\\me\\app", "file:///app"]
   ])("%sから、手元のフォルダの場所を除いて名前だけを残す", (uri, expected) => {
     expect(publicUri(uri)).toBe(expected)
   })

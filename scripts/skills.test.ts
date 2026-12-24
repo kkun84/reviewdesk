@@ -3,6 +3,7 @@ import { resolve } from "node:path"
 import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { parse } from "yaml"
+import { nodeScript } from "./skill-scripts.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
 
@@ -47,6 +48,15 @@ describe("スキル", () => {
       manual,
       "エージェントが自分の判断で読み込むと、利用者が頼んでいないのにサブエージェントを多数動かしたりコードを直したりするので、disable-model-invocationはtrueにします。reviewdesk-recordに付けると、swarm-reviewから使えなくなります"
     ).toStrictEqual(["reviewdesk-respond", "swarm-review"])
+  })
+
+  it("配る書き出しスクリプトは縮めず、中身を読めるようにする", async () => {
+    const { contents } = await nodeScript()
+
+    expect(
+      contents,
+      "scripts/skill-scripts.tsのnodeScriptのminifyは、falseのままにします。動かす前に、エージェントや利用者が、中身を読んで何をするかを確かめます"
+    ).toContain("const parseFindingsFile = ")
   })
 
   it.each(folders)("%sは、特定のエージェント製品の名前や、製品に固有のツールの名前を書かない", (folder) => {

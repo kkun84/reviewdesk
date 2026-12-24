@@ -2,38 +2,48 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 
-const REMEDY = "すぐ上の行に、外す理由を//のコメントで1行書く。理由が無いと、後から読む人が、外したままでよいかを判断できない"
+type Config = { readonly file: string; readonly needsReason: RegExp; readonly otherForms: ReadonlyArray<RegExp> }
+
+const OXLINT: Config = {
+  file: ".oxlintrc.json",
+  needsReason: /^ {4}(?:\{|"[^"]+": "off",?)$/,
+  otherForms: [
+    /^ {4}"[^"]+": "off"(?!,?$)/,
+    /^ {4}"[^"]+": (?:"allow"|0\b|\[(?:"off"|"allow"|0\b))/,
+    /^ {6}(?:"off"|"allow"|0),$/,
+    /^ {4}\{.*"files":/
+  ]
+}
+
+const FALLOW: Config = {
+  file: ".fallowrc.json",
+  needsReason: /^(?: {2}"(?!\$schema")[^"]+": (?!\{$)| {4}"[^"]+": )/,
+  otherForms: []
+}
+
+const REMEDY = "すぐ上の行に、既定から変える理由を//のコメントで1行書く。理由が無いと、後から読む人が、変えたままでよいかを判断できない"
 
 const FORM = '規則は"規則の名前": "off"の1行で外し、overridesの項目は{の後で改行する。この形だけが、理由の有無を確かめられる'
 
-const NEEDS_REASON = /^ {4}(?:\{|"[^"]+": "off",?)$/
-
-const OTHER_FORMS = [
-  /^ {4}"[^"]+": "off"(?!,?$)/,
-  /^ {4}"[^"]+": (?:"allow"|0\b|\[(?:"off"|"allow"|0\b))/,
-  /^ {6}(?:"off"|"allow"|0),$/,
-  /^ {4}\{.*"files":/
-]
-
-const problems = (config: string): ReadonlyArray<string> => {
-  const lines = config.split("\n")
+const problems = ({ file, needsReason, otherForms }: Config, text: string): ReadonlyArray<string> => {
+  const lines = text.split("\n")
 
   return lines.flatMap((line, at) => {
-    const place = `.oxlintrc.json:${at + 1}: ${line.trim()}`
+    const place = `${file}:${at + 1}: ${line.trim()}`
 
-    if (OTHER_FORMS.some((form) => form.test(line))) return [`${place} は、決めた形で書いていない。${FORM}`]
+    if (otherForms.some((form) => form.test(line))) return [`${place} は、決めた形で書いていない。${FORM}`]
 
-    return NEEDS_REASON.test(line) && !/^ {4}\/\/ ./.test(lines[at - 1] ?? "") ? [`${place} に理由が無い。${REMEDY}`] : []
+    return needsReason.test(line) && !/^ {2,4}\/\/ ./.test(lines[at - 1] ?? "") ? [`${place} に理由が無い。${REMEDY}`] : []
   })
 }
 
-describe("oxlintの設定の理由", () => {
-  it("規則を外す行とoverridesの各項目には、すぐ上に理由のコメントがある", () => {
-    expect(problems(readFileSync(resolve(import.meta.dirname, "../../.oxlintrc.json"), "utf8"))).toStrictEqual([])
+describe("lintの設定の理由", () => {
+  it.each([OXLINT, FALLOW])("$fileで既定から変えた設定には、すぐ上に理由のコメントがある", (config) => {
+    expect(problems(config, readFileSync(resolve(import.meta.dirname, "../..", config.file), "utf8"))).toStrictEqual([])
   })
 
-  it("理由の無い行を、場所と直し方とともに示す", () => {
-    const config = [
+  it("oxlintの理由の無い行を、場所と直し方とともに示す", () => {
+    const text = [
       '  "rules": {',
       '    "max-lines": "off",',
       "    // 理由",
@@ -43,7 +53,7 @@ describe("oxlintの設定の理由", () => {
       "    {"
     ]
 
-    expect(problems(config.join("\n"))).toStrictEqual([
+    expect(problems(OXLINT, text.join("\n"))).toStrictEqual([
       `.oxlintrc.json:2: "max-lines": "off", に理由が無い。${REMEDY}`,
       `.oxlintrc.json:7: { に理由が無い。${REMEDY}`
     ])
@@ -58,9 +68,30 @@ describe("oxlintの設定の理由", () => {
     '    "no-console": [0]',
     '      "off",',
     '    { "files": ["src/core/fix.ts"], "rules": { "no-console": "off" } },'
-  ])("理由があっても、理由を確かめられない形(%s)では外せない", (line) => {
-    expect(problems(["    // 理由", line].join("\n"))).toStrictEqual([
+  ])("理由があっても、理由を確かめられない形(%s)ではoxlintの規則を外せない", (line) => {
+    expect(problems(OXLINT, ["    // 理由", line].join("\n"))).toStrictEqual([
       `.oxlintrc.json:2: ${line.trim()} は、決めた形で書いていない。${FORM}`
+    ])
+  })
+
+  it("fallowの理由の無い設定を、1つずつ示す", () => {
+    const text = [
+      "{",
+      '  "$schema": "./node_modules/fallow/schema.json",',
+      "  // 理由",
+      '  "entry": ["src/main.ts"],',
+      '  "ignoreBinaries": ["flock"],',
+      '  "health": {',
+      '    "maxCrap": 0',
+      "  },",
+      '  "rules": { "unused-exports": "off" }',
+      "}"
+    ]
+
+    expect(problems(FALLOW, text.join("\n"))).toStrictEqual([
+      `.fallowrc.json:5: "ignoreBinaries": ["flock"], に理由が無い。${REMEDY}`,
+      `.fallowrc.json:7: "maxCrap": 0 に理由が無い。${REMEDY}`,
+      `.fallowrc.json:9: "rules": { "unused-exports": "off" } に理由が無い。${REMEDY}`
     ])
   })
 })

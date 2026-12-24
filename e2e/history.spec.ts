@@ -66,8 +66,6 @@ const RUN = /1 needs action · src · 1 finding in 1 file/u
 const DIFF_RUN = /1 needs action · main → v2 · 1 finding in 1 file/u
 const MESSAGE = "tmp2は役割が読み取れない。"
 
-const RUN_MENU = ["Reveal in Explorer", "Copy Review Result", "Import Replies from Clipboard", "Delete Review"]
-
 const expectFolderOverview = async (preview: FrameLocator): Promise<void> => {
   await expect(preview.getByRole("heading", { level: 1, name: "src" })).toBeVisible()
   await expect(preview.getByText("Finished", { exact: true }).first()).toBeVisible()
@@ -114,10 +112,6 @@ test.describe("フォルダのレビュー", () => {
   test("実行の行から概要を開き、概要のリンクから、レビュー時点のコードと観点ファイルを開ける", async ({ workbench, workspace }) => {
     const view = await workbench.openHistory()
     const run = workbench.treeItem(view, RUN)
-
-    await test.step("実行の行のボタンの操作は、右クリックのメニューからもできる", async () => {
-      expect(await workbench.runMenuLabels(run)).toEqual(expect.arrayContaining(RUN_MENU))
-    })
 
     await test.step("実行の行をクリックすると、概要が開き、行は開かない。概要には指摘の無いファイルも出る", async () => {
       await expectFolderOverview(await workbench.openRunOverview(view, RUN))

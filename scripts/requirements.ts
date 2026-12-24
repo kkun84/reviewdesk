@@ -76,7 +76,7 @@ export const REQUIREMENTS = [
     id: "NEED-NO-LANGUAGE-MODEL-API",
     category: "need",
     statement: "拡張機能はLanguage Model APIを使わず、特定のモデルやエージェント製品に依存したくない",
-    verifications: [byOwner]
+    verifications: [byOwner, { kind: "lint", source: "oxlint", rule: "reviewdesk/no-language-model-api", files: "src/layers/**" }]
   },
   {
     id: "NEED-MECHANICAL-RULES",
@@ -123,7 +123,8 @@ export const REQUIREMENTS = [
     useCases: ["findings.list"],
     verifications: [
       { kind: "test", file: "src/layers/node/cli-contract.test.ts" },
-      { kind: "test", file: "src/services/result-file.test.ts" }
+      { kind: "test", file: "src/services/result-file.test.ts" },
+      { kind: "test", file: "scripts/runtimes-contract.test.ts" }
     ]
   },
   {
@@ -145,6 +146,7 @@ export const REQUIREMENTS = [
       { kind: "type", module: "src/core/finding-response.ts" },
       { kind: "test", file: "src/services/finding-response-contract.test.ts" },
       { kind: "test", file: "src/layers/web/viewer/viewer-response-contract.test.ts" },
+      { kind: "test", file: "scripts/runtimes-contract.test.ts" },
       { kind: "test", file: "scripts/use-cases.test.ts" },
       { kind: "e2e", file: "e2e/respond.spec.ts" }
     ]
@@ -189,11 +191,7 @@ export const REQUIREMENTS = [
     useCases: ["run.reveal", "run.delete"],
     verifications: [
       { kind: "e2e", file: "e2e/history.spec.ts" },
-      {
-        kind: "unverified",
-        reason:
-          "エクスプローラーで表示(run.reveal)は、OSのウィンドウを起動する操作を確かめていない。E2Eはメニューに出ることだけを確かめている"
-      }
+      { kind: "e2e", file: "e2e/respond.spec.ts" }
     ]
   },
   {
@@ -219,7 +217,8 @@ export const REQUIREMENTS = [
     statement: "拡張機能も書き出しスクリプトも、外と通信しない",
     verifications: [
       { kind: "lint", source: "architecture", rule: "ARCH-NETWORK-001" },
-      { kind: "lint", source: "oxlint", rule: "no-restricted-globals", files: "src/**" }
+      { kind: "lint", source: "oxlint", rule: "no-restricted-globals", files: "src/**" },
+      { kind: "test", file: "scripts/runtimes.test.ts" }
     ]
   },
   {
@@ -299,16 +298,23 @@ export const REQUIREMENTS = [
     id: "NFR-COMPAT-BROWSER",
     category: "non-functional",
     statement: "HTMLのビューアは、実際のブラウザで動く",
-    verifications: [{ kind: "unverified", reason: "実ブラウザで開くE2Eは無い。HtmlSceneのテストで、画面の部品と操作を確かめている" }]
+    verifications: [
+      { kind: "e2e", file: "e2e/viewer.spec.ts" },
+      { kind: "unverified", reason: "E2Eで開くのは、VS Codeに入っているChromiumだけ。FirefoxとSafariでは確かめていない" }
+    ]
   },
   {
     id: "NFR-A11Y-VIEWER",
     category: "non-functional",
     statement: "HTMLのビューアは、コントラスト比4.5以上、ARIAの属性、キーボード操作を満たす",
     verifications: [
+      { kind: "e2e", file: "e2e/viewer.spec.ts" },
+      { kind: "test", file: "src/layers/web/viewer/viewer-focus.test.ts" },
+      { kind: "test", file: "src/layers/web/viewer/viewer.test.ts" },
       {
         kind: "unverified",
-        reason: "コントラスト比はscripts/build.tsが確かめる。ARIAの属性とキーボード操作は、テストが一部だけを確かめている"
+        reason:
+          "キーボードだけで全ての操作ができることと、スクリーンリーダーでの読み上げは確かめていない。ARIAの属性は、テストのある部品だけを確かめている"
       }
     ]
   },
@@ -328,10 +334,23 @@ export const REQUIREMENTS = [
     verifications: [
       { kind: "test", file: "src/layers/node/file-store-concurrency.test.ts" },
       { kind: "test", file: "src/services/result-file-concurrency.test.ts" },
+      { kind: "test", file: "scripts/runtimes-reply-lock.test.ts" },
       {
         kind: "unverified",
         reason:
           "拡張機能のwriteFileによるその場の書き換えと、FileSystemWatcherの読み直しが、実際のエディタで競合する場合は確かめていない。E2Eは1つずつ書いている"
+      }
+    ]
+  },
+  {
+    id: "NFR-CONC-PROCESSES",
+    category: "non-functional",
+    statement: "書き出しスクリプトのreplyを、別々のプロセスから同時に動かしても、成功と返した返信を失わない",
+    verifications: [
+      { kind: "test", file: "scripts/runtimes-reply-lock.test.ts" },
+      {
+        kind: "unverified",
+        reason: "排他に使うflockに対応しないファイルシステムと、macOSのPowerShellでは確かめていない"
       }
     ]
   }

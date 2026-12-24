@@ -10,10 +10,7 @@ const ANTI_SLOP = resolve(REPO_ROOT, "tools/oxlint/anti-slop")
 
 const OWN_FILES: ReadonlySet<string> = new Set(["LICENSE", "UPSTREAM.md"])
 
-const COPIED = {
-  commit: "63dbb09f73438e550a6991dc6d778f979ffbf183",
-  sha256: "953156b599565c5ee6c70696e9e0bbdf0bd1c786d4821b0fd4d00229f2917306"
-}
+const COPIED_SHA256 = "953156b599565c5ee6c70696e9e0bbdf0bd1c786d4821b0fd4d00229f2917306"
 
 const contentHash = (): string => {
   const files = readdirSync(ANTI_SLOP, { recursive: true, withFileTypes: true })
@@ -37,11 +34,11 @@ const ruleNames = (folder: string): ReadonlyArray<string> =>
 const PackageJson = Schema.fromJsonString(Schema.Struct({ devDependencies: Schema.Record(Schema.String, Schema.String) }))
 
 describe("写して使うanti-slop", () => {
-  it("上流のコミットから写した時の内容のままである", () => {
+  it("UPSTREAM.mdに書いた上流のコミットから写した時の内容のままである", () => {
     expect(
       contentHash(),
-      `上流のコミット${COPIED.commit}との差分を比べられるよう、写したファイルは書き換えません。規則を外すなら.oxlintrc.jsonで外します。上流から写し直したなら、COPIEDのコミットとハッシュを新しい値にします`
-    ).toBe(COPIED.sha256)
+      "上流との差分を比べられるよう、写したファイルは書き換えません。規則を外すなら.oxlintrc.jsonで外します。上流から写し直したなら、UPSTREAM.mdのコミットと、このテストのCOPIED_SHA256を新しい値にします"
+    ).toBe(COPIED_SHA256)
   })
 
   it.each([
@@ -56,6 +53,8 @@ describe("写して使うanti-slop", () => {
   it("規則が使う@oxlint/pluginsは、oxlintと同じバージョンである", () => {
     const { devDependencies } = Schema.decodeSync(PackageJson)(readFileSync(resolve(REPO_ROOT, "package.json"), "utf8"))
 
-    expect(devDependencies["@oxlint/plugins"]).toBe(devDependencies["oxlint"])
+    expect(devDependencies["@oxlint/plugins"], "package.jsonの@oxlint/pluginsとoxlintを、同じバージョンにします").toBe(
+      devDependencies["oxlint"]
+    )
   })
 })

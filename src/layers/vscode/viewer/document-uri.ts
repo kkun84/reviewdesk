@@ -1,11 +1,9 @@
 import * as vscode from "vscode"
-import { SCHEME } from "../../../core/contribution-names.ts"
 import { criteriaOf, criterionOf, type Criterion, type DiffPair, type DiffSide, type ReviewRun } from "../../../core/review-run.ts"
 import { isAbsolutePath, joinPath } from "../../../core/paths.ts"
 import { workspaceFileOf } from "../../../core/replies.ts"
 import { pairView } from "../../../core/run-view.ts"
-
-export { SCHEME }
+import { SCHEME } from "../contribution-names.ts"
 
 type Segment = DiffSide | "files" | "criteria"
 
@@ -37,6 +35,8 @@ const decodeSource = (authority: string): string | undefined =>
 
 export const fileUri = (source: string, location: FileLocation): vscode.Uri =>
   vscode.Uri.from({ scheme: SCHEME, authority: encodeSource(source), path: `/${location.segment}/${location.path}` })
+
+export const isReviewDocument = ({ uri }: vscode.TextDocument): boolean => uri.scheme === SCHEME
 
 export const parseDocumentUri = (uri: vscode.Uri): DocumentRef | undefined => {
   const source = uri.scheme === SCHEME ? decodeSource(uri.authority) : undefined

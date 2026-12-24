@@ -1,4 +1,5 @@
 import { beforeEach, describe, expect, it } from "vitest"
+import { FORMAT_VERSION } from "../../../src/core/review-run.ts"
 import { gitIn } from "../shared/git.ts"
 import { useTempDir } from "../shared/temp-dir.ts"
 import { run } from "./cli.ts"
@@ -21,13 +22,15 @@ const writeChangelog = (...entries: ReadonlyArray<string>): string =>
 const manifest = (vscode: string, commands: ReadonlyArray<string> = [], lint = ""): string =>
   JSON.stringify({ contributes: { commands }, engines: { vscode }, scripts: { lint } })
 
+const runModel = (version: number): string => `export const FORMAT_VERSION = ${version}\n`
+
 const PULL_REQUEST = "https://github.com/kkun84/reviewdesk/pull/7"
 
 beforeEach(() => {
   writeChangelog(LINKED)
   dir.write("package.nls.json", "{}")
   dir.write("package.json", manifest("^1.150.0"))
-  dir.write("src/core/review-run.ts", "export const FORMAT_VERSION = 2\n")
+  dir.write("src/core/review-run.ts", runModel(FORMAT_VERSION))
   git("init", "--quiet", "--initial-branch", "main")
   commit("最初")
   git("update-ref", "refs/remotes/origin/main", "HEAD")
@@ -171,7 +174,7 @@ describe("Changelog: none", () => {
 describe("互換性の無い変更", () => {
   it.each([
     ["engines.vscode(^1.150.0から^1.151.0)", "package.json", manifest("^1.151.0")],
-    ["FORMAT_VERSION(2から3)", "src/core/review-run.ts", "export const FORMAT_VERSION = 3\n"]
+    [`FORMAT_VERSION(${FORMAT_VERSION}から${FORMAT_VERSION + 1})`, "src/core/review-run.ts", runModel(FORMAT_VERSION + 1)]
   ])("%sの変更は、増えた項目のどれかが**Breaking:**で始まるまで失敗にする", (change, path, content) => {
     dir.write(path, content)
     commit("新しくする", "Changelog: none")

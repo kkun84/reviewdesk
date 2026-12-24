@@ -88,6 +88,9 @@ const ARGUMENTS: ContractCase = {
     [2, "reply", "--result", "r", "--finding", "g", "--author", "a", "--state", "done"],
     [2, "reply", "--result", "r", "--finding", "g", "--author", "a", "--state", "done", "--message", "m"],
     [2, "reply", "--result", "r", "--finding", "g", "--author", "", "--message", "m"],
+    [2, "reply", "--result", "r", "--finding", "g", "--author", "a", "--message", ""],
+    [2, "reply", "--result", "r", "--finding", "g", "--author", "a", "--message", " \u3000"],
+    [2, "reply", "--result", "r", "--finding", "g", "--author", "a", "--state", "completed", "--message", " \u3000"],
     [0, "validate", "--findings=f.json"],
     [0, "validate", "--findings", "./日本 語.json"],
     [0, "validate", "--findings", `${ROOT}/f.json`],
@@ -465,7 +468,23 @@ const DIFF_FINDINGS = ruled(
 
 const diffArgs = (changesFile: string, ...more: ReadonlyArray<string>) => ["--diff", "d.patch", "--changes", changesFile, ...more]
 
-const EXTRACTED = ["--before-dir", "before", "--after-dir", "after"]
+const saveDiff = (changesFile: string, ...more: ReadonlyArray<string>): ExpectedStep => [
+  0,
+  "save",
+  "--start-time",
+  START,
+  "--findings",
+  "f.json",
+  ...diffArgs(changesFile, ...more)
+]
+
+const PRIVATE_URIS = [
+  ["HTTPS://user:p@ss@example.com/@scope/app.git?a@b", "file:///C:/Users/me/app/"],
+  ["ssh://git:secret@example.com:22/a@b", "file://host/share/app"],
+  ["git+https://TOKEN@example.com/a", "file:///C:\\Users\\me\\app"],
+  ["svn+ssh://git:secret@example.com/a", "file:C:\\Users\\me\\app"],
+  ["svn://user:secret@example.com/a", "C:/Users/me/app"]
+] as const
 
 const DIFFS: ContractCase = {
   name: "差分の状態と変更",
@@ -475,30 +494,19 @@ const DIFFS: ContractCase = {
     "revisions.json": changes({ ...REVISION, label: "main" }, { ...REVISION, revisionId: "2222222", branch: "topic", label: "" }),
     "folders.json": changes({ folder: "./before/", label: "変更前" }, { folder: "after" }),
     "mixed.json": changes(REVISION, { folder: "after", label: "作業ツリー" }),
-    "private.json": changes(
-      { repositoryUri: "HTTPS://user:p@ss@example.com/@scope/app.git?a@b", revisionId: "1", label: "stash@{0} {{x}}" },
-      { repositoryUri: "file:///C:/Users/me/app/", revisionId: "2" }
-    ),
-    "private-ssh.json": changes(
-      { repositoryUri: "ssh://git:secret@example.com:22/a@b", revisionId: "1" },
-      { repositoryUri: "file://host/share/app", revisionId: "2" }
+    ...Object.fromEntries(
+      PRIVATE_URIS.map(([before, after], index) => [
+        `private${index}.json`,
+        changes({ repositoryUri: before, revisionId: "1", label: "stash@{0} {{x}}" }, { repositoryUri: after, revisionId: "2" })
+      ])
     ),
     "svn.json": changes({ repositoryUri: "svn://日本/repo", revisionId: "10" }, { folder: "after" }, [MAIN_CHANGE])
   },
   steps: [
-    [
-      0,
-      "save",
-      "--start-time",
-      START,
-      ...diffArgs("revisions.json", "--before-dir", "before", "--after-dir", `${ROOT}/after`),
-      "--findings",
-      "f.json"
-    ],
-    [0, "save", "--start-time", START, ...diffArgs("private.json", ...EXTRACTED), "--findings", "f.json"],
-    [0, "save", "--start-time", START, ...diffArgs("private-ssh.json", ...EXTRACTED), "--findings", "f.json"],
-    [0, "save", "--start-time", START, ...diffArgs("folders.json"), "--findings", "f.json"],
-    [0, "save", "--start-time", START, ...diffArgs("mixed.json", "--before-dir", "before"), "--findings", "f.json"],
+    saveDiff("revisions.json", "--before-dir", "before", "--after-dir", `${ROOT}/after`),
+    ...PRIVATE_URIS.map((_, index) => saveDiff(`private${index}.json`, "--before-dir", "before", "--after-dir", "after")),
+    saveDiff("folders.json"),
+    saveDiff("mixed.json", "--before-dir", "before"),
     [0, "save", "--start-time", START, ...diffArgs("mixed.json", "--before-dir", "before"), "--unfinished-criterion", "rc/naming.md"],
     [0, "validate", ...diffArgs("folders.json")],
     [0, "validate", ...diffArgs("folders.json"), "--findings", "f.json"],

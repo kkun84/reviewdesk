@@ -1,6 +1,5 @@
 import { spawnSync } from "node:child_process"
 import { readFileSync } from "node:fs"
-import { fileURLToPath } from "node:url"
 import { Schema } from "effect"
 
 const PackageJson = Schema.fromJsonString(Schema.Struct({ packageManager: Schema.optional(Schema.String) }))
@@ -17,15 +16,6 @@ const foundPnpm = found.stdout
   .split("\n")
   .map((line) => line.trim())
   .reduce((last, line) => (versionLine.test(line) ? line : last), "")
-
-const repository = fileURLToPath(new URL("../", import.meta.url))
-
-if (process.env["WSL_DISTRO_NAME"] !== undefined && repository.startsWith("/mnt/")) {
-  process.stderr.write(
-    `リポジトリがWindowsのファイルシステム(${repository})にあります。WSLからの読み書きが遅いので、WSLのファイルシステム(~/reviewdeskなど)にgit cloneし直してください。\n`
-  )
-  process.exitCode = 1
-}
 
 const problems: string[] = []
 

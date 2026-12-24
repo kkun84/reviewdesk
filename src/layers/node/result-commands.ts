@@ -5,7 +5,7 @@ import { replyJson } from "../../core/review-run.ts"
 import type { Entropy, FileStore } from "../../services/ports.ts"
 import { listFindings, replyToFinding, type Replied, type ReplyRequest } from "../../services/result-file.ts"
 import { valueOf, type CliOption, type CliOptions } from "./cli-args.ts"
-import { run, usage, type CliResult } from "./cli-result.ts"
+import { EMPTY_MESSAGE, run, usage, type CliResult } from "./cli-result.ts"
 import { withResultLock } from "./result-lock.ts"
 
 export const FINDINGS_OPTIONS: ReadonlyArray<CliOption> = ["result"]
@@ -55,6 +55,8 @@ const readReply = (options: CliOptions): Result.Result<ReplyRequest, string> => 
   if (state !== undefined && !isState(state)) return Result.fail(`--stateはopenかcompletedのどちらかです(${state})`)
 
   if (text === undefined) return Result.fail("--messageで返信の文を指定してください")
+
+  if (text.trim() === "") return Result.fail(EMPTY_MESSAGE)
 
   return Result.succeed({
     resultFile,

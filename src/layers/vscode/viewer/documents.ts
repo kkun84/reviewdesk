@@ -2,7 +2,8 @@ import * as vscode from "vscode"
 import { Effect } from "effect"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents } from "../../../core/run-view.ts"
-import { parseDocumentUri, resolveCriterion, resolveLocation, runLocations, SCHEME, type DocumentRef } from "./document-uri.ts"
+import { SCHEME } from "../contribution-names.ts"
+import { isReviewDocument, parseDocumentUri, resolveCriterion, resolveLocation, runLocations, type DocumentRef } from "./document-uri.ts"
 import { findingComments, type FindingComments } from "./finding-comments.ts"
 import { overviewEditor } from "./overview-editor.ts"
 import { loadResultUri } from "./result-uri.ts"
@@ -85,7 +86,7 @@ const collectChanged = (cache: RunCache, shownRuns: Map<string, ReviewRun | unde
   const openKeys = new Set<string>()
 
   for (const document of vscode.workspace.textDocuments) {
-    if (document.uri.scheme !== SCHEME) continue
+    if (!isReviewDocument(document)) continue
 
     const key = document.uri.toString()
     openKeys.add(key)
@@ -178,7 +179,7 @@ export const reviewDocuments = (cache: RunCache): ReviewDocuments => {
     disposable: vscode.Disposable.from(
       vscode.workspace.registerFileSystemProvider(SCHEME, provider, { isCaseSensitive: true, isReadonly: true }),
       vscode.workspace.onDidCloseTextDocument((document) => {
-        if (document.uri.scheme === SCHEME) shownRuns.delete(document.uri.toString())
+        if (isReviewDocument(document)) shownRuns.delete(document.uri.toString())
       }),
       overviewEditor(cache),
       subscription,

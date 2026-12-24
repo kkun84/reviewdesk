@@ -2,9 +2,9 @@ import { readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
-import { RUN_ROW, SCHEME, THREAD_MARKS } from "../src/core/contribution-names.ts"
 import { FINDING_STATES } from "../src/core/finding-response.ts"
 import { RESULT_EXTENSIONS } from "../src/core/review-run.ts"
+import { COMMENT_CONTROLLER, RUN_ROW, SCHEME, THREAD_MARKS } from "../src/layers/vscode/contribution-names.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
 
@@ -84,11 +84,12 @@ describe("package.jsonとコードの両方に書く名前", () => {
   it.each([
     ["resourceScheme", [SCHEME]],
     ["viewItem", [RUN_ROW]],
+    ["commentController", [COMMENT_CONTROLLER]],
     ["commentThread", [...FINDING_STATES, ...THREAD_MARKS]]
   ])("メニューのwhenで%sと比べる語は、コードが付ける語と過不足なく同じ", (key, words) => {
     expect(
       comparedWith(key),
-      "コードが付けない語と比べるボタンは、いつも出ません。package.jsonのwhenを、src/core/contribution-names.tsとFINDING_STATESの語に合わせ、どのwhenも使わない語は一覧から消します"
+      "コードが付けない語と比べるボタンは、いつも出ません。package.jsonのwhenを、src/layers/vscode/contribution-names.tsとFINDING_STATESの語に合わせ、どのwhenも使わない語は一覧から消します"
     ).toStrictEqual(words.toSorted())
   })
 })

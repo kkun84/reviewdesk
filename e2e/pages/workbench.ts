@@ -24,15 +24,9 @@ const recordRemovedLabels = (selector: string): string => `(() => {
 
 const isLabels = Schema.is(Schema.Array(Schema.String))
 
-const openRunMenu = async (window: Page, run: Locator): Promise<Locator> => {
-  await run.click({ button: "right" })
-
-  return window.getByRole("menu").getByRole("menuitem")
-}
-
 export const chooseFromRunMenu = async (window: Page, run: Locator, label: RunMenuLabel): Promise<void> => {
-  const items = await openRunMenu(window, run)
-  await items.filter({ hasText: label }).click({ delay: MENU_CLICK_DELAY_MS })
+  await run.click({ button: "right" })
+  await window.getByRole("menu").getByRole("menuitem", { name: label }).click({ delay: MENU_CLICK_DELAY_MS })
 }
 
 export class Workbench {
@@ -67,17 +61,10 @@ export class Workbench {
   }
 
   async openHistory(): Promise<Locator> {
-    const activityBar = this.window.locator(".part.activitybar")
-    const icon = activityBar.getByRole("tab", { name: /^Reviewdesk/u })
-    const overflow = activityBar.getByRole("tab", { name: "Additional Views" })
-    await expect(icon.or(overflow).first()).toBeVisible()
-
-    if (await icon.isVisible()) {
-      await icon.click()
-    } else {
-      await overflow.click()
-      await this.window.getByRole("menuitemcheckbox", { name: "Reviewdesk" }).click({ delay: MENU_CLICK_DELAY_MS })
-    }
+    await this.window
+      .locator(".part.activitybar")
+      .getByRole("tab", { name: /^Reviewdesk/u })
+      .click()
 
     const view = this.window.locator(".part.sidebar")
     await expect(view.getByRole("heading", { name: /Review History/u })).toBeVisible()
@@ -170,7 +157,7 @@ export class Workbench {
   }
 
   async rewriteReply(thread: Locator, text: string): Promise<void> {
-    await thread.locator(".review-thread-reply-button").dispatchEvent("click")
+    await this.reply(thread, "")
     await this.window.keyboard.press("ControlOrMeta+A")
     await this.window.keyboard.type(text)
   }
@@ -187,16 +174,6 @@ export class Workbench {
 
   notification(text: string | RegExp): Locator {
     return this.window.locator(".notifications-toasts").getByText(text)
-  }
-
-  async runMenuLabels(run: Locator): Promise<ReadonlyArray<string>> {
-    const items = await openRunMenu(this.window, run)
-    await expect(items.first()).toBeVisible()
-    const labels = await items.allInnerTexts()
-    await this.window.keyboard.press("Escape")
-    await expect(items).toHaveCount(0)
-
-    return labels.map((label) => label.trim())
   }
 
   private get dialog(): Locator {

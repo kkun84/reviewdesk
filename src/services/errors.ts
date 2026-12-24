@@ -20,10 +20,7 @@ export class InvalidFindings extends Schema.TaggedError<InvalidFindings, { reado
 
 export class InvalidCommandArguments extends Schema.TaggedError<InvalidCommandArguments, { readonly brand: unique symbol }>()(
   "InvalidCommandArguments",
-  {
-    command: Schema.String,
-    detail: Schema.String
-  }
+  { detail: Schema.String }
 ) {}
 
 export class NotARun extends Schema.TaggedError<NotARun, { readonly brand: unique symbol }>()("NotARun", {

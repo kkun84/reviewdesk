@@ -18,7 +18,7 @@ describe("プルリクエストの変更から、動かすジョブを決める"
 
   it.each([
     "README.md",
-    "scripts/lint/no-comments/README.md",
+    "tools/oxlint/anti-slop/UPSTREAM.md",
     "examples/ts-web/src/api.ts",
     "src/core/fix.test.ts",
     "scripts/ci-steps.test.ts",

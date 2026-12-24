@@ -128,7 +128,7 @@ afterAll(() => rm(folder, { recursive: true, force: true }))
 
 describe("利用者と同じ起動のしかた", () => {
   it("Node.jsで、日本語と空白と記号の引数を渡して、保存、一覧、返信ができる", () => {
-    expect(expected.steps.map(({ exitCode }) => exitCode)).toStrictEqual([0, 0, 0, 1])
+    expect(expected.steps.map(({ exitCode }) => exitCode)).toStrictEqual([0, 0, 0, 2])
     expect(expected.steps[2]?.stdout).toContain(JSON.stringify(MESSAGE))
   })
 

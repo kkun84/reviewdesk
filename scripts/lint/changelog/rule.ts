@@ -4,7 +4,8 @@ import { parse } from "yaml"
 export const USER_FACING_FILES: ReadonlyArray<RegExp> = [
   /^package\.nls(?:\.[\w-]+)?\.json$/u,
   /^l10n\//u,
-  /^skills\/[^/]+\/SKILL\.md$/u,
+  /^skills\//u,
+  /^scripts\/runtimes\//u,
   /^src\/entrypoints\/.*(?<!\.test\.ts)$/u,
   /^src\/layers\/vscode\/.*(?<!\.test\.ts)$/u,
   /^src\/layers\/web\/.*(?<!\.test\.ts)$/u,

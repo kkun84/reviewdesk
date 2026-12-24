@@ -488,14 +488,14 @@ class Paths {
     static [regex]$SharedFolder = [regex]::new('\A//[^/]+/[^/]')
     static [regex]$AbsoluteUri = [regex]::new('\A[A-Za-z][A-Za-z0-9+.-]*:[!-~\u00A1-\uFFFF]+\z')
     static [regex]$HttpUri = [regex]::new('\A[Hh][Tt][Tt][Pp][Ss]?://(?![/?#])[!-~\u00A1-\uFFFF]+\z')
-    static [regex]$HttpUser = [regex]::new('\A(https?://)[^/?#]*@', 'IgnoreCase, CultureInvariant')
+    static [regex]$UserOutsideSsh = [regex]::new('\A((?!(?:[a-z0-9+.-]*\+)?ssh:)[a-z][a-z0-9+.-]*://)[^/?#]*@', 'IgnoreCase, CultureInvariant')
     static [regex]$Password = [regex]::new('\A([a-z][a-z0-9+.-]*://[^/?#:@]*):[^/?#]*@', 'IgnoreCase, CultureInvariant')
-    static [regex]$LocalFolders = [regex]::new('\Afile:(?:[^/]*/)+(?=[^/])', 'IgnoreCase, CultureInvariant')
+    static [regex]$LocalFolders = [regex]::new('\A(?:file:|(?=[a-z]:[\\/]))(?:[^\\/]*[\\/])+(?=[^\\/])', 'IgnoreCase, CultureInvariant')
     static [regex]$BrokenPercent = [regex]::new('%(?![0-9A-Fa-f]{2})')
 
     # 認証情報と、手元のフォルダの絶対パスを除く。
     static [string] PublicUri([string]$uri) {
-        $anonymous = [Paths]::Password.Replace([Paths]::HttpUser.Replace($uri, '$1'), '$1@')
+        $anonymous = [Paths]::Password.Replace([Paths]::UserOutsideSsh.Replace($uri, '$1'), '$1@')
         return [Paths]::LocalFolders.Replace($anonymous, 'file:///')
     }
 
@@ -1059,7 +1059,6 @@ class Reply {
     static [string[]]$Kinds = @('person', 'agent')
     static [regex]$UuidV4 = [regex]::new('\A[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}\z')
     static [string]$UuidV4Expected = '小文字の16進数のUUID v4(8-4-4-4-12の形式で、3つ目のグループが4で始まるもの)ではありません'
-    static [string]$EmptyText = '状態を変えない返信の文が空です'
 
     [string]$Id
     [string]$Time
@@ -1080,7 +1079,7 @@ class Reply {
             return @('state', 'エージェントの返信では、状態をnot_plannedにできません。予定なしとしてクローズすると決めるのは利用者だけです')
         }
         if ($isNotPlanned -and [Reply]::IsBlank($text)) { return @('message.text', '予定なしとしてクローズする理由が空です') }
-        if ($null -eq $state -and [Reply]::IsBlank($text)) { return @('message.text', [Reply]::EmptyText) }
+        if ($null -eq $state -and [Reply]::IsBlank($text)) { return @('message.text', '状態を変えない返信の文が空です') }
         return $null
     }
 
@@ -1791,17 +1790,7 @@ class SarifReader {
         $source = $this.Reader.Object($value, $path)
         $text = $this.Reader.String([Reader]::Field($source, $format), "$path.$format")
         $values = $this.Reader.Strings([Reader]::Field($source, 'arguments'), "$path.arguments")
-        if ($this.Reader.Failed()) { return $null }
-        foreach ($found in [SarifReader]::Placeholder.Matches($text)) {
-            if ($found.Groups[1].Success -and [Text]::ToNumber($found.Groups[1].Value) -ge $values.Length) {
-                return $this.Reader.Fail("$path.arguments", "$($found.Value)に対応する要素がありません")
-            }
-        }
-        return [SarifReader]::Filled($text, $values)
-    }
-
-    # 二重の波括弧を1つに戻し、{0}の形を対応する値に置き換える。対応する値の無い{0}は、そのまま残す。
-    static [string] Filled([string]$text, [object[]]$values) {
+        if ($this.Reader.Failed() -or $text.IndexOfAny([char[]]'{}') -lt 0) { return $text }
         $out = [Text.StringBuilder]::new()
         $start = 0
         foreach ($found in [SarifReader]::Placeholder.Matches($text)) {
@@ -1809,7 +1798,8 @@ class SarifReader {
             $start = $found.Index + $found.Length
             if (-not $found.Groups[1].Success) { $null = $out.Append($found.Value[0]); continue }
             $at = [Text]::ToNumber($found.Groups[1].Value)
-            $null = $out.Append($(if ($at -lt $values.Length) { [string]$values[$at] } else { $found.Value }))
+            if ($at -ge $values.Length) { return $this.Reader.Fail("$path.arguments", "$($found.Value)に対応する要素がありません") }
+            $null = $out.Append([string]$values[$at])
         }
         return $out.Append($text, $start, $text.Length - $start).ToString()
     }
@@ -2076,9 +2066,7 @@ class SarifReader {
     [object] ReadState([object]$bases, [string]$name, [string]$revisionPath, [object]$revision) {
         $path = "runs[0].originalUriBaseIds.$name"
         $source = $this.Reader.Object([Reader]::Field($bases, $name), $path)
-        $description = $this.Reader.OptionalObject([Reader]::Field($source, 'description'), "$path.description")
-        $label = if ($null -eq $description) { $null } else { $this.Reader.String([Reader]::Field($description, 'text'), "$path.description.text") }
-        if ($null -ne $label) { $label = [SarifReader]::Filled($label, @()) }
+        $label = $this.OptionalMessage([Reader]::Field($source, 'description'), "$path.description")
         $uri = [Reader]::Field($source, 'uri')
         $folder = if ([Reader]::IsMissing($uri)) { $null } else { $this.ReadFolder($uri, "$path.uri") }
         if ($this.Reader.Failed()) { return $null }
@@ -2812,6 +2800,7 @@ class ResultLock {
     }
 
     # 他のプロセスが開けないように開く。Windowsでは閉じると消える。ほかのOSの.NETはflockを取る。
+    # ただし、ファイルシステムがflockに対応しないか、DOTNET_SYSTEM_IO_DISABLEFILELOCKINGが設定してあると、.NETは誤りを返さず、排他の無いまま開く。
     [bool] TryOpen() {
         $options = if ([Store]::IsWindows) { [IO.FileOptions]::DeleteOnClose } else { [IO.FileOptions]::None }
         $this.Stream = [IO.FileStream]::new($this.Path, [IO.FileMode]::OpenOrCreate, [IO.FileAccess]::ReadWrite, [IO.FileShare]::None, 1, $options)
@@ -3102,7 +3091,7 @@ class Arguments {
         if ($equals -lt 0 -and ($at + 1 -ge $given.Length -or [Arguments]::IsOption($given[$at + 1], $allowed))) { $null = $this.Reader.Stop("${name}の値がありません"); return 0 }
         $value = if ($equals -lt 0) { $given[$at + 1] } else { $arg.Substring($equals + 1) }
         $option = $name.Substring(2)
-        if ($value.Length -eq 0 -and -not [Text]::Same($option, 'message')) { $null = $this.Reader.Stop("${name}の値が空です"); return 0 }
+        if ($value.Length -eq 0) { $null = $this.Reader.Stop("${name}の値が空です"); return 0 }
         if (-not $this.Options.Contains($option)) {
             $this.Options.Add($option, [string[]]@($value))
         } elseif ([Text]::IsOneOf($option, [Arguments]::Multiple)) {
@@ -3168,6 +3157,7 @@ class Arguments {
         if ($null -eq $this.First('author')) { $null = $this.Reader.Stop('--authorでエージェントの名前を指定してください') }
         if ($null -ne $state -and -not [Text]::IsOneOf($state, [Reply]::States)) { $null = $this.Reader.Stop("--stateはopenかcompletedのどちらかです($state)") }
         if ($null -eq $this.First('message')) { $null = $this.Reader.Stop('--messageで返信の文を指定してください') }
+        if ([Reply]::IsBlank($this.First('message'))) { $null = $this.Reader.Stop('--messageに返信の文を書いてください') }
     }
 }
 
@@ -3219,7 +3209,7 @@ class ResultFile {
         return [Json]::Text([Json]::With($this.Log, 'runs', $runs)) + "`n"
     }
 
-    # 指摘に返信を足す。失敗の値は、誤りの文か、文が空であることを表す[Reply]::EmptyTextである。
+    # 指摘に返信を足す。
     [void] AddReply([Reader]$reader, [string]$guid, [Reply]$reply) {
         foreach ($finding in $this.Run.Findings) {
             if (-not [Text]::Same($finding.Guid, $guid)) { continue }
@@ -3421,9 +3411,7 @@ class Commands {
             $isKnown = $false
             foreach ($finding in $result.Run.Findings) { if ([Text]::Same($finding.Guid, $guid)) { $isKnown = $true } }
             $reply = if ($isKnown) { $this.NewReply($checked, $id, $arguments) }
-            if ($isKnown -and [Reply]::IsBlank($arguments.First('message'))) { $null = $checked.Stop([Reply]::EmptyText) }
             if (-not $checked.Failed()) { $result.AddReply($checked, $guid, $reply) }
-            if ([Text]::Same($checked.Failure, [Reply]::EmptyText)) { return $this.Reader.Stop('--messageに返信の文を書いてください') }
             if ($checked.Failed()) { return $this.Reader.Stop("${file}に返信を書き込めません: $($checked.Failure)") }
             $latest = [ResultFile]::Read($this.Store, $file)
             if ($this.Reader.Failed()) { return $null }

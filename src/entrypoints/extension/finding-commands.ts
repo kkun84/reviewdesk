@@ -12,9 +12,9 @@ import { defineCommand } from "./commands.ts"
 const CommentReplyArgs = Schema.Struct({ thread: Schema.Unknown, text: Schema.String })
 
 export const findingCommands = (cache: RunCache, comments: FindingComments) => {
-  const targetOf = (command: CommandId, { thread }: Pick<typeof CommentReplyArgs.Type, "thread">) =>
+  const targetOf = ({ thread }: Pick<typeof CommentReplyArgs.Type, "thread">) =>
     Effect.fromNullishOr([...comments.targets].find(([known]) => known === thread)?.[1]).pipe(
-      Effect.mapError(() => new InvalidCommandArguments({ command, detail: "not a finding thread" }))
+      Effect.mapError(() => new InvalidCommandArguments({ detail: "not a finding thread" }))
     )
 
   const replyOn = (target: FindingTarget, action: ResponseActionKind, text: string) =>
@@ -22,14 +22,14 @@ export const findingCommands = (cache: RunCache, comments: FindingComments) => {
 
   const reply = <Action extends ResponseActionKind>(action: Action) =>
     defineCommand(RESPONSE_COMMANDS[action], "finding.respond", CommentReplyArgs, (args) =>
-      targetOf(RESPONSE_COMMANDS[action], args).pipe(Effect.flatMap((target) => replyOn(target, action, args.text)))
+      targetOf(args).pipe(Effect.flatMap((target) => replyOn(target, action, args.text)))
     )
 
   const onThread = <Id extends CommandId>(
     id: Id,
     useCase: (typeof COMMAND_USE_CASES)[Id],
     run: (target: FindingTarget) => Effect.Effect<unknown, CommandError>
-  ) => defineCommand(id, useCase, Schema.Unknown, (thread) => targetOf(id, { thread }).pipe(Effect.flatMap(run)))
+  ) => defineCommand(id, useCase, Schema.Unknown, (thread) => targetOf({ thread }).pipe(Effect.flatMap(run)))
 
   return [
     reply("comment"),

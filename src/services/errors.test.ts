@@ -20,7 +20,7 @@ describe("エラーの型", () => {
     ["FileAccessFailed", new FileAccessFailed({ path: "a.c", detail: "d" }), { path: "a.c", detail: "d" }],
     ["InvalidTarget", new InvalidTarget({ detail: "d" }), { detail: "d" }],
     ["InvalidFindings", new InvalidFindings({ errors: ["e"] }), { errors: ["e"] }],
-    ["InvalidCommandArguments", new InvalidCommandArguments({ command: "c", detail: "d" }), { command: "c", detail: "d" }],
+    ["InvalidCommandArguments", new InvalidCommandArguments({ detail: "d" }), { detail: "d" }],
     ["NotARun", new NotARun({ file: "r.sarif" }), { file: "r.sarif" }],
     ["UnexpectedFailure", new UnexpectedFailure({ command: "c" }), { command: "c" }],
     ["InvalidResultFile", new InvalidResultFile({ file: "r.sarif", detail: "d" }), { file: "r.sarif", detail: "d" }],

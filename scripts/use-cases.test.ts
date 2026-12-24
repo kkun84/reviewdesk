@@ -173,11 +173,9 @@ describe("ユースケースと、それを実装する画面やツール", () =
     }
   )
 
-  it("GitHub Actionsでは、スキルでレビューし、reviewdogで投稿する", () => {
+  it("GitHub Actionsでは、レビューコメントをreviewdogで投稿する", () => {
     const bodies = new Map(actionSteps().map(({ name, body }) => [name, body]))
 
-    expect(bodies.get("Review")).toContain("skills/swarm-review")
-    expect(bodies.get("Review")).toContain("skills/reviewdesk-record")
     expect(bodies.get("Post review comments")).toContain("reviewdog ")
   })
 

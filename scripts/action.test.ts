@@ -85,12 +85,13 @@ const runReview = ({ name = "pull_request", head = git("rev-parse", "HEAD"), cre
   return { status, stdout, output: readFileSync(join(dir.root(), "output"), "utf8") }
 }
 
-const argumentAfter = (option: string): string | undefined => {
+const argumentsAfter = (option: string): ReadonlyArray<string> => {
   const given = readFileSync(join(dir.root(), "arguments"), "utf8").split("\n")
-  const at = given.indexOf(option)
 
-  return at === -1 ? undefined : given[at + 1]
+  return given.filter((_, at) => given[at - 1] === option)
 }
+
+const SKILL_FOLDERS = ["skills/swarm-review", "skills/reviewdesk-record"].map((folder) => join(REPO_ROOT, folder))
 
 describe.skipIf(process.platform === "win32")("action.ymlのレビュー", () => {
   beforeEach(() => {
@@ -115,21 +116,26 @@ describe.skipIf(process.platform === "win32")("action.ymlのレビュー", () =>
     expect({ status, output }).toStrictEqual({ status: 1, output: "" })
   })
 
-  it("エージェントに、SKILL.mdとスキルのフォルダを読ませ、git pushを拒む", () => {
+  it("エージェントに、レビューと保存の両方のスキルを読ませ、git pushを拒む", () => {
     runReview({})
+    const [prompt = ""] = argumentsAfter("-p")
 
     expect(
-      argumentAfter("-p"),
-      "copilotの-pでは、/swarm-reviewと書いてもスキルが呼ばれません。プロンプトにSKILL.mdの絶対パスを書き、読ませます"
-    ).toContain(join(REPO_ROOT, "skills/swarm-review/SKILL.md"))
+      SKILL_FOLDERS.filter((folder) => !prompt.includes(`${folder}/SKILL.md`)),
+      "copilotの-pでは、/swarm-reviewと書いてもスキルが呼ばれず、結果を保存するreviewdesk-recordが無ければレビューも始まりません。プロンプトに両方のSKILL.mdの絶対パスを書き、読ませます"
+    ).toStrictEqual([])
     expect(
-      argumentAfter("--add-dir"),
-      "スキルを読めないエージェントは、結果ファイルを手で作ることがあります。copilotの引数に--add-dirでスキルのフォルダを渡します"
-    ).toBe(join(REPO_ROOT, "skills/swarm-review"))
+      argumentsAfter("--add-dir"),
+      "エージェントは、ワークスペースの外では、--add-dirで渡したフォルダしか読めません。両方のスキルのフォルダを、1つずつ渡します"
+    ).toStrictEqual(SKILL_FOLDERS)
     expect(
-      argumentAfter("--deny-tool"),
+      prompt,
+      "スキルを読めないエージェントが、結果ファイルを手で作ったことがあります。後の検査は、ファイルが1つ増えたかだけを見て、中身を見ません。プロンプトで、手で作らずに止まるように伝えます"
+    ).toContain("結果ファイルを手で作らずに")
+    expect(
+      argumentsAfter("--deny-tool"),
       "エージェントはプルリクエストの中身を読み、他のツールを確認なしで使います。copilotの引数に--deny-toolを付け、git pushを拒みます"
-    ).toBe("shell(git push)")
+    ).toStrictEqual(["shell(git push)"])
   })
 
   it.each(["issue_comment", "pull_request_target", "workflow_dispatch", "workflow_run"])(

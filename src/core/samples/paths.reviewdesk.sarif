@@ -11,7 +11,7 @@
           "informationUri": "https://github.com/kkun84/reviewdesk",
           "rules": [
             {
-              "id": "naming.md",
+              "id": "review-criteria/naming.md",
               "shortDescription": {
                 "text": "命名規則"
               },
@@ -25,7 +25,7 @@
               }
             },
             {
-              "id": "security/input.md",
+              "id": "review-criteria/security/input.md",
               "shortDescription": {
                 "text": "入力検証"
               },
@@ -55,7 +55,7 @@
                 "text": "この観点のレビューを終えていません"
               },
               "associatedRule": {
-                "id": "security/input.md",
+                "id": "review-criteria/security/input.md",
                 "index": 1
               }
             }
@@ -64,7 +64,7 @@
       ],
       "originalUriBaseIds": {
         "CRITERIA": {
-          "uri": "docs/review%20criteria/",
+          "uri": "./",
           "uriBaseId": "%SRCROOT%"
         }
       },
@@ -115,7 +115,7 @@
       "results": [
         {
           "guid": "0f8fad5b-d9cb-469f-a165-70867728950e",
-          "ruleId": "naming.md",
+          "ruleId": "review-criteria/naming.md",
           "ruleIndex": 0,
           "level": "warning",
           "message": {
@@ -141,7 +141,7 @@
         },
         {
           "guid": "a3bb189e-8bf9-4c8a-9f3b-1d2e3f405162",
-          "ruleId": "naming.md",
+          "ruleId": "review-criteria/naming.md",
           "ruleIndex": 0,
           "level": "note",
           "message": {
