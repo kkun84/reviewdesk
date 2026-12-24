@@ -1,22 +1,30 @@
 import { expect, test } from "./fixtures.ts"
 import { reviewedWorkspace } from "./review-runs.ts"
 
+const sixtyLines = Array.from({ length: 60 }, (_, at) => `int value_${at + 1};\n`).join("")
+
+const LINE_10 = "10行目の指摘。"
+const LINE_50 = "50行目の指摘。"
+
 const files = await reviewedWorkspace({
   files: {
     "review-criteria/naming.md": "---\nshortDescription: 命名規則\nfullDescription: 変数名が役割を表すかを見る。\n---\n# 命名規則\n",
-    "src/long.c": Array.from({ length: 60 }, (_, at) => `int value_${at + 1};\n`).join(""),
+    "src/long.c": sixtyLines,
+    "src/pair.c": sixtyLines,
     "src/short.c": "int tmp2;\n"
   },
   targets: ["src"],
   findings: {
     "review-criteria/naming.md": [
       { file: "src/long.c", startLine: 60, message: "value_60は役割が読み取れない。" },
+      { file: "src/pair.c", startLine: 10, message: LINE_10 },
+      { file: "src/pair.c", startLine: 50, message: LINE_50 },
       { file: "src/short.c", startLine: 1, message: "tmp2は役割が読み取れない。" }
     ]
   }
 })
 
-const RUN = /2 findings in 2 files/u
+const RUN = /4 findings in 3 files/u
 
 test.use({ files })
 
@@ -61,6 +69,18 @@ test("指摘の無い部分は、最初に開いた時だけ畳まれ、開い�
   })
 
   await test.step("短いファイルは畳まない。戻っても、開いた部分は開いたまま", reopenLongFileTwice)
+
+  await test.step("前後の指摘に移動しても、指摘の無い部分は畳まれたまま", async () => {
+    await workbench.treeItem(view, /^pair\.c/u).click()
+    await expect(code).toContainText("int value_7;")
+    await expect(code).not.toContainText("int value_6;")
+    await workbench.commentThread(LINE_10).getByRole("button", { name: "Go to Next Finding" }).click()
+    await expect(workbench.commentThread(LINE_50).locator(":focus")).toHaveCount(1)
+    await expect(code).toContainText("int value_47;")
+    await expect(code).not.toContainText("int value_46;")
+    await longFile.click()
+    await expectOpenedTop()
+  })
 
   await test.step("ウィンドウを読み込み直して、一覧から選び直しても、開いた部分は開いたまま", async () => {
     await workbench.reloadWindow()
