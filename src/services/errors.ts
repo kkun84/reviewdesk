@@ -36,9 +36,15 @@ export class MissingReplyText extends Schema.TaggedError<MissingReplyText, { rea
   notPlanned: Schema.Boolean
 }) {}
 
+export class WrongWorkspace extends Schema.TaggedError<WrongWorkspace, { readonly brand: unique symbol }>()("WrongWorkspace", {
+  folder: Schema.String
+}) {}
+
 export type RecordError = FileAccessFailed | InvalidTarget | InvalidFindings
 
-export type ResultFileError = FileAccessFailed | InvalidResultFile
+type ResultFileError = FileAccessFailed | InvalidResultFile
+
+export type FindingListError = ResultFileError | WrongWorkspace
 
 export type ReplyError = ResultFileError | ReplyRejected | MissingReplyText
 

@@ -1,5 +1,14 @@
 import { describe, expect, it } from "vitest"
-import { FileAccessFailed, ImportRejected, InvalidFindings, InvalidResultFile, InvalidTarget, MissingReplyText, NotARun } from "./errors.ts"
+import {
+  FileAccessFailed,
+  ImportRejected,
+  InvalidFindings,
+  InvalidResultFile,
+  InvalidTarget,
+  MissingReplyText,
+  NotARun,
+  WrongWorkspace
+} from "./errors.ts"
 
 describe("エラーの型", () => {
   it.each([
@@ -9,7 +18,8 @@ describe("エラーの型", () => {
     ["NotARun", new NotARun({ file: "r.sarif" }), { file: "r.sarif" }],
     ["InvalidResultFile", new InvalidResultFile({ file: "r.sarif", detail: "d" }), { file: "r.sarif", detail: "d" }],
     ["ImportRejected", new ImportRejected({ file: "r.sarif", detail: "d" }), { file: "r.sarif", detail: "d" }],
-    ["MissingReplyText", new MissingReplyText({ notPlanned: true }), { notPlanned: true }]
+    ["MissingReplyText", new MissingReplyText({ notPlanned: true }), { notPlanned: true }],
+    ["WrongWorkspace", new WrongWorkspace({ folder: "packages/app" }), { folder: "packages/app" }]
   ])("%sは、catchTagで受けられる名前と、渡した項目を持つ", (tag, error, fields) => {
     expect(error._tag).toBe(tag)
     expect(error).toMatchObject(fields)

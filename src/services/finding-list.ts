@@ -1,16 +1,10 @@
-import { Effect, Option, Schema } from "effect"
+import { Effect, Option } from "effect"
 import { joinPath } from "../core/paths.ts"
 import { findingViews, openCount, type CurrentFiles, type FindingView } from "../core/replies.ts"
 import type { ReviewRun } from "../core/review-run.ts"
-import type { ResultFileError } from "./errors.ts"
+import { WrongWorkspace, type FindingListError } from "./errors.ts"
 import { FileStore } from "./ports.ts"
 import { loadRun, readCurrentFile } from "./result-file.ts"
-
-export class WrongWorkspace extends Schema.TaggedError<WrongWorkspace, { readonly brand: unique symbol }>()("WrongWorkspace", {
-  folder: Schema.String
-}) {}
-
-export type FindingListError = ResultFileError | WrongWorkspace
 
 interface FindingList {
   readonly open: number

@@ -171,10 +171,6 @@
     "reason": "artifactIndexは解析の時にartifactsの範囲内と確かめているので、artifactはundefinedにならない",
     "where": "src/core/replies.ts:126:34 \"\" -> \"Stryker was here!\""
   },
-  "1rmxyl2uvck": {
-    "reason": "タグを空にすると、タグで分けるcli-result.tsがプロジェクト全体の型検査で落ちる",
-    "where": "src/services/finding-list.ts:9:109 \"WrongWorkspace\" -> \"\""
-  },
   "1rqygeeufzn": {
     "reason": "{{と}}の一致ではatがundefinedで、Number(undefined)はNaNになり、NaNとの大小比較は常に偽なので、条件をtrueにしても見つかる要素は変わらない",
     "where": "src/core/parse-run.ts:124:70 at !== undefined -> true"

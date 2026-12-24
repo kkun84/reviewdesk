@@ -4,7 +4,8 @@ import { renderSarif } from "../core/review-run.ts"
 import { testLayer } from "../layers/test/index.ts"
 import { findingGuid, sampleRun, toRun } from "../layers/test/runs.ts"
 import { InvalidResultFile } from "./errors.ts"
-import { listFindings, WrongWorkspace } from "./finding-list.ts"
+import { WrongWorkspace } from "./errors.ts"
+import { listFindings } from "./finding-list.ts"
 
 const RESULT = ".review-history/20261213-073503-e688.reviewdesk.sarif"
 const guid = findingGuid(0)
