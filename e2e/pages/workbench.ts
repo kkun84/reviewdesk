@@ -114,6 +114,14 @@ export class Workbench {
     return this.window.locator(".editor-group-container.active .monaco-editor .view-lines").first()
   }
 
+  async scrollUp(): Promise<void> {
+    await this.window
+      .locator(".editor-group-container.active .monaco-editor")
+      .first()
+      .hover({ position: { x: 100, y: 30 } })
+    await this.window.mouse.wheel(0, -40)
+  }
+
   get collapsedFolds(): Locator {
     return this.window.locator(".editor-group-container.active .monaco-editor .codicon-folding-manual-collapsed")
   }
