@@ -61,7 +61,7 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 | `src`で`JSON.parse`を`core/json-reader.ts`の外で使わない                                                               | oxlintの`no-restricted-properties`                                                                |
 | `src`で`as`による型の決め付けをしない                                                                                  | oxlintの`typescript/consistent-type-assertions`                                                   |
 
-決まりを破りたくなったら、規則を避けずに、設定を変える理由を[docs/lint-history.md](docs/lint-history.md)に書いてから設定を直します。新しい決まりは、文章で足す前に、型、lint、テストで止められないかを考えます。
+決まりを破りたくなったら、規則を避けずに設定を直します。理由と、採用しなかった案は、プルリクエストの説明に書きます。新しい決まりは、文章で足す前に、型、lint、テストで止められないかを考えます。
 
 ## ツールでは止められない決まり
 

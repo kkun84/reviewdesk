@@ -400,13 +400,14 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
   - `test`は、`pnpm check`の中で、破ると失敗するファイルを指す。`scripts/budget.ts`のような検査のスクリプトも含む
   - `validation-only`は、人が判断するしかない要求だけに使う。自動で確かめられるのにまだ確かめていないものは、`unverified`に理由を書いて残す
   - 台帳は`src`から読まない。ビルドの成果物に入れないためである
-- 自作のlintを6つ持つ
+- 自作のlintを7つ持つ
   - `ja-space`は、和文と英数字の間の半角空白を検出し、直す
   - `no-suppress`は、lintや型検査、ミューテーションテストを黙らせるコメントを禁止する
   - `no-comments`は、TypeScriptとJavaScriptのソースのコメントを全て禁止する
   - `pnpm-policy`は、供給網対策のpnpmの設定が消えたり緩められたりしていないかを検査する
   - `errors-as-values`は、`core`と`services`の`throw`と`try`を禁止する
-  - `require-catch-binding`は、エラーを受けない`catch`を禁止する。受けたエラーを使わない`catch`は、oxlintの`no-unused-vars`が止める
+  - `require-catch-binding`は、エラーを受けない`catch`を禁止する
+  - `doc-size`は、文書の大きさの上限を守らせる
 
 ## 開発環境
 

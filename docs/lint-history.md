@@ -1,6 +1,6 @@
 # lintの設定と、その理由
 
-このリポジトリのlintの設定のうち、既定から変えたものと、その理由を記録します。カスタムlintの理由は、各ルールのREADME.mdにあります。
+このリポジトリのlintの設定のうち、既定から変えたものと、これまでの理由です。カスタムlintの理由は、各ルールのREADME.mdにあります。
 
 - [ja-space](../scripts/lint/ja-space/README.md)
 - [no-suppress](../scripts/lint/no-suppress/README.md)
@@ -9,7 +9,7 @@
 - [errors-as-values](../scripts/lint/errors-as-values/README.md)
 - [require-catch-binding](../scripts/lint/require-catch-binding/README.md)
 
-設定を変える時は、ここに理由を書き足します。lintに掛かる書き方を別の書き方で避けるのではなく、設定を変えるべきかをここで判断します。
+設定を変える理由は、プルリクエストの説明に書きます。lintに掛かる書き方を別の書き方で避けず、設定を変えるべきかを判断します。
 
 ## oxlint([oxlint.config.ts](../oxlint.config.ts))
 
