@@ -126,7 +126,7 @@ describe("Viewerで差分のレビューを見る", () => {
         .toHaveText("変更が大きいため、変更前との行ごとの比較を省き、変更後のコードだけを表示しています。")
         .expect(HtmlLocator.role("columnheader"))
         .toHaveCount(2)
-        .click(button("指摘のない1494行"))
+        .click(button("非表示1494行"))
         .expect(Locator.className("num"))
         .toHaveCount(1500)
         .expect(Locator.className("flagged"))

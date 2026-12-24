@@ -60,7 +60,7 @@ describe("Viewerの描き直し", () => {
   it.effect("開いた、指摘の無い部分は、ファイルを切り替えて戻っても、指摘をクローズしても、開いたまま", () =>
     Effect.gen(function* () {
       const play = yield* opened
-      const fold = button(/^指摘のない/u)
+      const fold = button(/^(非表示\d+行|折りたたみ)$/u)
 
       yield* play.expect(fold).toHaveAttribute("aria-expanded", "false")
       yield* play.click(fold)

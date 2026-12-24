@@ -38,7 +38,7 @@ const FoldToggle = (h: H, fold: string, texts: Texts, lineCount: number, opened:
     .class("fold")
     .attrs({ type: "button", "aria-expanded": opened ? "true" : "false" })
     .on("click", ViewerMessage.ToggledFold({ fold }))
-    .children(texts.folded(lineCount))
+    .children(opened ? texts.fold : texts.hiddenLines(lineCount))
 
 const CodePane = (h: H, texts: Texts, model: Loaded) => {
   const {
