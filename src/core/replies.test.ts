@@ -341,7 +341,7 @@ describe("editParsedReply", () => {
   const dismissed = added(added(sample, guid, commenting), guid, dismissing)
   const editing = { time: "2026-12-13T06:00:00.000Z", text: "外部の仕様に合わせている。" }
 
-  it("文を書き換え、書いた時から最新までの文を並べ、予定なしの理由も新しい文にし、ほかは変えない", () => {
+  it("文を書き換え、投稿した時から最新までの文を並べ、予定なしの理由も新しい文にし、ほかは変えない", () => {
     const { text, run, reply } = Result.getOrThrow(editedText(dismissed, dismissing.id, editing))
 
     const written = {

@@ -1468,9 +1468,9 @@ describe("parseSarifの編集した返信", () => {
   const VERSIONS_AT = "runs[0].results[0].properties.reviewRun.replies[0].versions"
   const FIRST = version("2026-12-12T00:00:00.000Z", "前の理由")
   const LAST = "仕様どおりなので直さない。{0}も文字のまま"
-  const MISMATCH = ": 返信を書いた時から最新までの文を2つ以上並べ、最初のtimeUtcを返信のtimeUtcと、最後の文を返信の文と同じにしてください"
+  const MISMATCH = ": 要素を2つ以上にし、最初のtimeUtcを返信のtimeUtcと、最後のmessage.textを返信のmessage.textと同じにしてください"
 
-  it("書いた時から最新までの文を往復する", () => {
+  it("投稿した時から最新までの文を往復する", () => {
     const parsed = edited(REPLIED, VERSIONS, [FIRST, version("2026-12-12T01:00:00.000Z", LAST)])
     assert(parsed.ok)
 
@@ -1487,7 +1487,7 @@ describe("parseSarifの編集した返信", () => {
     [
       "前の文より前の時刻",
       [FIRST, version("2026-12-11T02:00:00.000Z", LAST)],
-      "[1].timeUtc: 編集の時刻(2026-12-11T02:00:00.000Z)が、この返信を最後に書いた時刻(2026-12-12T00:00:00.000Z)より後ではありません。時計が合っているかを確かめてください"
+      "[1].timeUtc: 編集の時刻(2026-12-11T02:00:00.000Z)が、この返信の最後の更新時刻(2026-12-12T00:00:00.000Z)以前です。時計が合っているかを確かめてください"
     ],
     ["文が1つだけの配列", [version("2026-12-12T00:00:00.000Z", LAST)], MISMATCH],
     ["返信と違う最初の時刻", [version("2026-12-12T00:30:00.000Z", "前"), version("2026-12-12T01:00:00.000Z", LAST)], MISMATCH],

@@ -159,7 +159,7 @@ describe("saveReplyEdit", () => {
 
       expect(yield* Effect.flip(saveReplyEdit({ ...request, text: "" }))).toStrictEqual(new MissingReplyText({ notPlanned: true }))
       expect(yield* Effect.flip(saveReplyEdit({ ...request, editor: agent, text: "x" }))).toStrictEqual(
-        new ReplyRejected({ file: RESULT, detail: "suzukiが書いた返信は、ほかの人には編集できません" })
+        new ReplyRejected({ file: RESULT, detail: "この返信を編集できるのは、投稿したsuzukiだけです" })
       )
       expect(yield* readResultText(RESULT)).toBe(before)
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))

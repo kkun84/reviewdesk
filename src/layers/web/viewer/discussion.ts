@@ -21,7 +21,8 @@ const Versions = (h: H, texts: Texts, list: string, { author, versions = [] }: R
       versions
         .map(({ time, text }, at) => {
           const version = `${list}-${at}`
-          const label = [author.name, " · ", Time(h, time), ` · ${texts.versionChange(at, versions.length - 1)}`]
+          const [beforeTime, afterTime] = texts.versionLabel(author.name, at, versions.length - 1)
+          const label = [beforeTime, Time(h, time), afterTime]
 
           return h.li.key(version).children(
             popoverButton(h, version, "toggle").children(...label),
@@ -34,7 +35,7 @@ const Versions = (h: H, texts: Texts, list: string, { author, versions = [] }: R
                   .children(
                     ...label,
                     " · ",
-                    popoverButton(h, version, "hide").children(texts.backToList),
+                    popoverButton(h, version, "hide").children(texts.back),
                     " · ",
                     popoverButton(h, list, "hide").children(texts.close)
                   ),

@@ -100,10 +100,10 @@ export type HistoryView = "list" | number
 const historyLink = (label: string, id: string, view?: HistoryView): string =>
   `[${label}](command:${SHOW_HISTORY_COMMAND}?${encodeURIComponent(JSON.stringify([{ id, view }]))})`
 
-const versionChange = (at: number, last: number): string => {
-  if (at === 0) return vscode.l10n.t("Created")
+const versionLabel = (name: string, time: string, at: number, last: number): string => {
+  if (at === 0) return vscode.l10n.t("{0} posted on {1}", name, time)
 
-  return at === last ? vscode.l10n.t("Edited (most recent)") : vscode.l10n.t({ message: "Edited", comment: "reply version" })
+  return at === last ? vscode.l10n.t("{0} edited on {1} (most recent)", name, time) : vscode.l10n.t("{0} edited on {1}", name, time)
 }
 
 const historyList = (id: string, labels: ReadonlyArray<string>): string =>
@@ -116,12 +116,12 @@ const historyLines = ({ id, author, versions = [] }: Reply, view: HistoryView): 
   const close = historyLink(vscode.l10n.t("Close"), id)
 
   const labels = versions.map(({ time }, at) =>
-    [plainText(author.name), localTimeLabel(new Date(time)), versionChange(at, versions.length - 1)].join(" · ")
+    versionLabel(plainText(author.name), localTimeLabel(new Date(time)), at, versions.length - 1)
   )
 
   return view === "list"
     ? [`${vscode.l10n.t("Edited")} · ${close}`, historyList(id, labels), "---"]
-    : [`${historyLink(vscode.l10n.t("Back to List"), id, "list")} · ${close}\\\n${labels[view]}`]
+    : [`${historyLink(vscode.l10n.t("Back"), id, "list")} · ${close}\\\n${labels[view]}`]
 }
 
 const replyBody = (reply: Reply, view?: HistoryView): vscode.MarkdownString => {

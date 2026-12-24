@@ -969,11 +969,11 @@ def make_reply(new_reply):
     return Ok(Reply(*new_reply)) if problem is None else Err(problem)
 
 
-VERSIONS_MISMATCH = "返信を書いた時から最新までの文を2つ以上並べ、最初のtimeUtcを返信のtimeUtcと、最後の文を返信の文と同じにしてください"
+VERSIONS_MISMATCH = "要素を2つ以上にし、最初のtimeUtcを返信のtimeUtcと、最後のmessage.textを返信のmessage.textと同じにしてください"
 
 
 def versions_problem(reply, versions):
-    """編集した返信の、書いた時から最新までの文の誤りを、versionsからの位置と文の組で返す。"""
+    """編集した返信の、投稿した時から最新までの文の誤りを、versionsからの位置と文の組で返す。"""
     last = reply.time
     for at, (time_utc, text) in enumerate(versions):
         if utc_millis(time_utc) is None:
@@ -984,7 +984,7 @@ def versions_problem(reply, versions):
         if utc_millis(time_utc) < utc_millis(last):
             return (
                 "[{}].timeUtc".format(at),
-                "編集の時刻({})が、この返信を最後に書いた時刻({})より後ではありません。時計が合っているかを確かめてください".format(
+                "編集の時刻({})が、この返信の最後の更新時刻({})以前です。時計が合っているかを確かめてください".format(
                     time_utc, last
                 ),
             )

@@ -1137,7 +1137,7 @@ class Reply {
         return $reply
     }
 
-    # 編集した返信の、書いた時から最新までの文を確かめる。結果ファイルにそのまま残すので、読んだ値は持たない。
+    # 編集した返信の、投稿した時から最新までの文を確かめる。結果ファイルにそのまま残すので、読んだ値は持たない。
     static [void] CheckVersions([Reader]$reader, [object]$value, [string]$path, [Reply]$reply) {
         $items = $reader.OptionalArray($value, $path)
         $times = [Collections.Generic.List[string]]::new()
@@ -1162,14 +1162,14 @@ class Reply {
                 return
             }
             if ($writtenAt -lt [Clock]::Millis($last)) {
-                $null = $reader.Fail("${path}[$at].timeUtc", "編集の時刻($($times[$at]))が、この返信を最後に書いた時刻($last)より後ではありません。時計が合っているかを確かめてください")
+                $null = $reader.Fail("${path}[$at].timeUtc", "編集の時刻($($times[$at]))が、この返信の最後の更新時刻($last)以前です。時計が合っているかを確かめてください")
                 return
             }
             $last = $times[$at]
         }
         $count = $times.get_Count()
         if ($count -lt 2 -or -not [Text]::Same($times[0], $reply.Time) -or -not [Text]::Same($texts[$count - 1], $reply.Text)) {
-            $null = $reader.Fail($path, '返信を書いた時から最新までの文を2つ以上並べ、最初のtimeUtcを返信のtimeUtcと、最後の文を返信の文と同じにしてください')
+            $null = $reader.Fail($path, '要素を2つ以上にし、最初のtimeUtcを返信のtimeUtcと、最後のmessage.textを返信のmessage.textと同じにしてください')
         }
     }
 

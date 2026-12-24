@@ -339,14 +339,14 @@ export const responseErrorMessage = (error: ResponseError): string => {
   }
 
   if (error.kind === "BeforeLastEdit") {
-    return `編集の時刻(${error.time})が、この返信を最後に書いた時刻(${error.last})より後ではありません。時計が合っているかを確かめてください`
+    return `編集の時刻(${error.time})が、この返信の最後の更新時刻(${error.last})以前です。時計が合っているかを確かめてください`
   }
 
   if (error.kind === "VersionsMismatch") {
-    return "返信を書いた時から最新までの文を2つ以上並べ、最初のtimeUtcを返信のtimeUtcと、最後の文を返信の文と同じにしてください"
+    return "要素を2つ以上にし、最初のtimeUtcを返信のtimeUtcと、最後のmessage.textを返信のmessage.textと同じにしてください"
   }
 
-  if (error.kind === "NotAuthor") return `${error.author}が書いた返信は、ほかの人には編集できません`
+  if (error.kind === "NotAuthor") return `この返信を編集できるのは、投稿した${error.author}だけです`
 
   return transitionMessage(error)
 }

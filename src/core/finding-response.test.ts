@@ -210,9 +210,9 @@ describe("responseErrorMessage", () => {
       "状態がcompletedの指摘は、openにだけ変えられます",
       "状態がnot_plannedの指摘は、openにだけ変えられます",
       "返信の時刻(2026-12-13T00:00:00.000Z)が、この指摘の最後の返信の時刻(2026-12-13T01:00:00.000Z)より前です。時計が合っているかを確かめてください",
-      "編集の時刻(2026-12-13T00:00:00.000Z)が、この返信を最後に書いた時刻(2026-12-13T01:00:00.000Z)より後ではありません。時計が合っているかを確かめてください",
-      "返信を書いた時から最新までの文を2つ以上並べ、最初のtimeUtcを返信のtimeUtcと、最後の文を返信の文と同じにしてください",
-      "suzukiが書いた返信は、ほかの人には編集できません"
+      "編集の時刻(2026-12-13T00:00:00.000Z)が、この返信の最後の更新時刻(2026-12-13T01:00:00.000Z)以前です。時計が合っているかを確かめてください",
+      "要素を2つ以上にし、最初のtimeUtcを返信のtimeUtcと、最後のmessage.textを返信のmessage.textと同じにしてください",
+      "この返信を編集できるのは、投稿したsuzukiだけです"
     ])
   })
 })
@@ -225,7 +225,7 @@ describe("editReply", () => {
   const editor = RESPONSE_AUTHORS.person
   const editedOnce = Result.getOrThrow(editReply(writtenReply(), { editor, time: LATER, text: "見て直した。" }))
 
-  it("文を新しくし、返信の時刻と状態は変えず、書いた時から最新までの文を、それぞれの時刻とともに古い順に並べる", () => {
+  it("文を新しくし、返信の時刻と状態は変えず、投稿した時から最新までの文を、それぞれの時刻とともに古い順に並べる", () => {
     const twice = Result.getOrThrow(editReply(editedOnce, { editor, time: LATEST, text: "直した。" }))
 
     expect([replyText(twice), twice.time, twice.id, twice.action]).toStrictEqual(["直した。", TIME, ID, "comment"])
