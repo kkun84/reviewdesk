@@ -1,7 +1,9 @@
 import * as vscode from "vscode"
+import { Effect } from "effect"
 import { foldedLines } from "../../../core/folding.ts"
 import { lineSpan, type LineSpan } from "../../../core/review-run.ts"
 import type { RunStore } from "../../../services/run-store.ts"
+import type { FindingComments } from "./finding-comments.ts"
 import { placedIn, reviewedFileAt } from "./reviewed-file.ts"
 
 const openTabUris = (): ReadonlyArray<string> =>
@@ -15,36 +17,36 @@ const foldLines = async (editor: vscode.TextEditor, folds: ReadonlyArray<LineSpa
   const { selection } = editor
   editor.selections = folds.map(({ startLine, endLine }) => new vscode.Selection(Math.max(0, startLine - 2), 0, endLine, 0))
   await vscode.commands.executeCommand("editor.createFoldingRangeFromSelection")
-  await vscode.commands.executeCommand("workbench.action.collapseAllComments")
-  await vscode.commands.executeCommand("workbench.action.expandUnresolvedComments")
   editor.selection = selection
   editor.revealRange(selection, vscode.TextEditorRevealType.InCenter)
 }
 
-export const snapshotFolder = (store: RunStore): (() => Promise<void>) => {
+export const snapshotFolder = (store: RunStore, comments: FindingComments): Effect.Effect<void> => {
   const folded = new Set(openTabUris())
 
-  return async () => {
+  return Effect.gen(function* () {
     const editor = vscode.window.activeTextEditor
 
     if (editor === undefined || folded.has(editor.document.uri.toString())) return
 
-    const reviewed = reviewedFileAt(store, editor.document.uri)
+    const { uri, lineCount } = editor.document
+    const reviewed = reviewedFileAt(store, uri)
 
     if (reviewed === undefined) return
 
     const folds = foldedLines(
-      editor.document.lineCount,
+      lineCount,
       placedIn(reviewed).map(({ finding }) => lineSpan(finding.region))
     )
 
     if (folds.length === 0) return
 
-    await waitForFolds()
+    yield* Effect.promise(waitForFolds)
 
     if (vscode.window.activeTextEditor !== editor) return
 
-    folded.add(editor.document.uri.toString())
-    await foldLines(editor, folds)
-  }
+    folded.add(uri.toString())
+    yield* Effect.promise(() => foldLines(editor, folds))
+    yield* comments.recreate(uri)
+  })
 }
