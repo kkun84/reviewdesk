@@ -30,7 +30,7 @@ on:
   workflow_dispatch:
 
 # プルリクエストでは、新しいpushで古い実行を止める。mainではコミットごとに別のグループにして、
-# どのコミットの実行も止めず、全部のコミットのプレリリースを出す。
+# どのコミットの実行も止めず、検査を通った全部のコミットのプレリリースを出す。
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -39,6 +39,44 @@ permissions:
   contents: read
 
 jobs:
+  # mainに入ったコミットに、検査を待たずにタグを付ける。GitHubは、.github/workflowsがmainと違うコミットへの
+  # タグとReleaseの作成をGITHUB_TOKENには許さないので、このコミットがmainの先頭であるうちに付ける。
+  # 書き込みの権限を持つので、リポジトリのコードを動かさない。
+  tag:
+    name: tag
+    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    permissions:
+      contents: write
+    outputs:
+      tag: ${{ steps.tag.outputs.tag }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 0
+      - name: Tag the commit
+        id: tag
+        env:
+          GH_TOKEN: ${{ github.token }}
+          GH_REPO: ${{ github.repository }}
+        run: |
+          version="$(gh api "repos/{owner}/{repo}/contents/package.json?ref=$GITHUB_SHA" -H "Accept: application/vnd.github.raw+json" --jq .version)"
+          tag="v${version%.0}.$(git rev-list --count --first-parent "$GITHUB_SHA")"
+          if gh api "repos/{owner}/{repo}/git/refs" -f "ref=refs/tags/$tag" -f "sha=$GITHUB_SHA" --silent 2> "$RUNNER_TEMP/error.txt" ||
+            [ "$(gh api "repos/{owner}/{repo}/git/ref/tags/$tag" --jq .object.sha)" = "$GITHUB_SHA" ]; then
+            echo "tag=$tag" >> "$GITHUB_OUTPUT"
+            exit 0
+          fi
+          cat "$RUNNER_TEMP/error.txt" >&2
+          latest="$(gh api "repos/{owner}/{repo}/contents/.github" --jq '.[] | select(.name == "workflows").sha')"
+          if grep -q "Resource not accessible by integration" "$RUNNER_TEMP/error.txt" && [ "$(git rev-parse "$GITHUB_SHA:.github/workflows")" != "$latest" ]; then
+            echo "::notice title=${tag}のプレリリースは出しません::タグを付ける前に、.github/workflowsを変える変更がmainに入りました。GitHubは、この状態でのタグの作成をGITHUB_TOKENには許しません。このコミットの変更は、次のプレリリースに入ります。"
+            exit 0
+          fi
+          exit 1
+
   check:
     name: check (Linux)
     runs-on: ubuntu-24.04
@@ -240,7 +278,7 @@ jobs:
   # リリースノートには、CHANGELOG.mdのUnreleasedのうち前のプレリリースに無かった項目と、
   # GitHubが作るプルリクエストの一覧を載せる。
   # タグはコミットごとに違うので、続けてマージしても並べて待たせずに出せる。
-  # 同じタグが既にあれば、再実行とみなして何もしない。
+  # 同じタグのReleaseが既にあれば、再実行とみなして何もしない。
   # リリースノートを作るジョブ。プルリクエストでも動かし、依存関係の入れ忘れやスクリプトの誤りを
   # マージの前に見つける。プルリクエストでは、マージした時に出るリリースノートをジョブの概要に書く。
   # 1分で終わる軽いジョブなので、単価が3分の1のubuntu-slimで動かす。ubuntu-slimは特権の無いコンテナでNixを入れられないので、
@@ -260,7 +298,7 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # バージョンを数えるのと、前のプレリリースのタグを探すのに、全ての履歴とタグが必要。
+          # バージョンを数えるのと、前のプレリリースを探すのに、全ての履歴とタグが必要。
           fetch-depth: 0
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
@@ -273,6 +311,7 @@ jobs:
       - name: Release notes
         id: notes
         env:
+          GH_TOKEN: ${{ github.token }}
           VSIX: ${{ needs.check.outputs.vsix }}
         run: |
           tag="v$(node scripts/release-version.ts)"
@@ -280,7 +319,9 @@ jobs:
             echo "::error::.vsixのファイル名($VSIX)がタグ($tag)と合いません"
             exit 1
           fi
-          previous="$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2> /dev/null || true)"
+          gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName' > "$RUNNER_TEMP/released.txt"
+          git tag --list 'v*' --merged HEAD^ --sort=-version:refname > "$RUNNER_TEMP/tags.txt"
+          previous="$(grep -m 1 -Fxf "$RUNNER_TEMP/released.txt" "$RUNNER_TEMP/tags.txt" || true)"
           mkdir -p "$RUNNER_TEMP/release-notes"
           notes="$RUNNER_TEMP/release-notes/notes.md"
           if [ -n "$previous" ]; then
@@ -307,8 +348,8 @@ jobs:
   # 検査を通った.vsixとreviewdesk-viewer.htmlと、release-notesのジョブが作ったリリースノートだけを使う。
   prerelease:
     name: prerelease
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [check, windows, nix, release-notes]
+    if: needs.tag.outputs.tag != ''
+    needs: [tag, check, windows, nix, release-notes]
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
@@ -335,8 +376,4 @@ jobs:
             echo "${TAG}のプレリリースは出してあります"
             exit 0
           fi
-          if [ -n "$PREVIOUS" ]; then
-            gh release create "$TAG" "$VSIX" reviewdesk-viewer.html --prerelease --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md --generate-notes --notes-start-tag "$PREVIOUS"
-          else
-            gh release create "$TAG" "$VSIX" reviewdesk-viewer.html --prerelease --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md --generate-notes
-          fi
+          gh release create "$TAG" "$VSIX" reviewdesk-viewer.html --verify-tag --prerelease --title "$TAG" --notes-file notes.md --generate-notes ${PREVIOUS:+--notes-start-tag "$PREVIOUS"}
