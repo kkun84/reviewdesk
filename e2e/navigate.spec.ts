@@ -97,8 +97,7 @@ test.describe("フォルダのレビュー", () => {
     await workbench.openRunFile(view, /5 need action · src/u, /^main\.c/u)
     await expectNavigation(workbench)
 
-    await workbench.commentThread(LINE_40).getByRole("button", { name: "Go to Previous Finding" }).click()
-    await expect(workbench.commentThread(WHOLE).locator(":focus")).toHaveCount(1)
+    await moverIn(workbench)("Go to Previous Finding", LINE_40, WHOLE)
 
     await workbench.treeItem(view, /^single\.c/u).click()
     const single = workbench.commentThread("1件だけの指摘。")
