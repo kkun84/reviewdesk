@@ -1,29 +1,32 @@
 import { randomBytes } from "node:crypto"
 import * as vscode from "vscode"
 import { Effect, Schema } from "effect"
-import { filesWithFindings } from "../../../core/run-view.ts"
-import type { RunEntry } from "../../../services/history.ts"
-import { openCriterion, openTarget, OVERVIEW_VIEW_TYPE } from "./open.ts"
-import { loadResultUri } from "./result-uri.ts"
-import type { RunCache } from "./run-cache.ts"
-import { firstLine, overviewHtml } from "./run-overview.ts"
-import { watchResultFile } from "./watch.ts"
+import { resultId } from "../../../core/review-run.ts"
+import type { RunContent } from "../../../services/history.ts"
+import type { RunStore } from "../../../services/run-store.ts"
+import type { Runner } from "../index.ts"
+import type { LogView } from "../logger.ts"
+import { OVERVIEW_VIEW_TYPE } from "./open.ts"
+import { linkCommand, overviewHtml } from "./run-overview.ts"
 
 const isOverviewMessage = Schema.is(Schema.Union([Schema.Struct({ file: Schema.Finite }), Schema.Struct({ criterion: Schema.Finite })]))
 
-export const overviewEditor = (cache: RunCache): vscode.Disposable => {
-  const load = async (uri: vscode.Uri): Promise<void> => {
-    await Effect.runPromise(loadResultUri(uri, cache, true))
-  }
+const displayFile = (uri: vscode.Uri): string => {
+  if (vscode.workspace.getWorkspaceFolder(uri) !== undefined) return vscode.workspace.asRelativePath(uri, false)
 
+  return uri.scheme === "file" ? uri.fsPath : uri.toString()
+}
+
+export const overviewEditor = (
+  store: RunStore,
+  { run, start }: Runner,
+  watchFile: (uri: vscode.Uri) => Effect.Effect<void, never, LogView>
+): vscode.Disposable => {
   const provider: vscode.CustomReadonlyEditorProvider = {
     openCustomDocument: async (uri) => {
-      await load(uri)
-
-      const watcher = watchResultFile(uri, () => {
-        cache.invalidate(uri.toString())
-        void load(uri)
-      })
+      const source = uri.toString()
+      await run(store.load(source))
+      const watcher = start(watchFile(uri))
 
       return {
         uri,
@@ -36,49 +39,35 @@ export const overviewEditor = (cache: RunCache): vscode.Disposable => {
       const source = document.uri.toString()
       const nonce = randomBytes(16).toString("hex")
       let rendered = ""
-      let lastEntry: RunEntry | undefined
+      let shown: RunContent | undefined
       webviewPanel.webview.options = { enableScripts: true, localResourceRoots: [] }
 
-      const render = async (): Promise<void> => {
-        const entry = cache.entry(source) ?? (await Effect.runPromise(loadResultUri(document.uri, cache)))
+      const render = Effect.gen(function* () {
+        const content = store.content(source) ?? (yield* store.load(source))
 
-        if (entry === lastEntry) return
+        if (content === shown) return
 
-        lastEntry = entry
-        const html = overviewHtml(entry, nonce)
+        shown = content
+        const html = overviewHtml({ ...content, id: resultId(document.uri.path), file: displayFile(document.uri) }, nonce)
 
         if (html !== rendered) {
           rendered = html
           webviewPanel.webview.html = html
         }
-      }
+      })
 
-      await render()
+      await run(render)
 
-      const subscription = cache.onDidChange(() => {
-        void render()
+      const subscription = store.onDidChange(() => {
+        start(render)
       })
 
       const messages = webviewPanel.webview.onDidReceiveMessage((raw) => {
-        const received: unknown = raw
+        const message: unknown = raw
+        const shownRun = store.run(source)
+        const link = shownRun === undefined || !isOverviewMessage(message) ? undefined : linkCommand(shownRun, source, message)
 
-        const run = cache.run(source)
-
-        if (run === undefined || !isOverviewMessage(received)) return
-
-        if ("criterion" in received) {
-          const rule = run.rules[received.criterion]
-
-          if (rule !== undefined) void openCriterion(source, run, rule.id)
-
-          return
-        }
-
-        const file = filesWithFindings(run)[received.file]
-
-        if (file !== undefined) {
-          void openTarget(run, { source, artifact: file.artifact, pair: file.pair, line: firstLine(file) })
-        }
+        if (link !== undefined) void vscode.commands.executeCommand(link.command, link.target)
       })
 
       webviewPanel.onDidDispose(() => {

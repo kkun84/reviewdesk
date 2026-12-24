@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest"
 import { replyFrom } from "../layers/test/runs.ts"
-import { findingTable, toCsv, toTsv } from "./finding-table.ts"
+import { findingTable, toTsv } from "./finding-table.ts"
 import type { FindingView } from "./replies.ts"
 
 const view = (overrides: Partial<FindingView>): FindingView => ({
@@ -94,24 +94,11 @@ describe("findingTable", () => {
 
     expect(row?.slice(5)).toStrictEqual(["オープン", "", "", ""])
   })
-})
+  it("観点の無い指摘は、観点の列を空にする", () => {
+    const { criterion: _, ...unruled } = view({})
+    const [, row] = findingTable([unruled])
 
-describe("toCsv", () => {
-  it("ExcelがUTF-8と分かるようにBOMを付け、全てのセルを二重引用符で囲んでCRLFで区切る", () => {
-    expect(
-      toCsv([
-        ["a", "b"],
-        ["c", "d"]
-      ])
-    ).toBe('﻿"a","b"\r\n"c","d"\r\n')
-  })
-
-  it("二重引用符を重ね、改行とカンマはセルの中に残す", () => {
-    expect(toCsv([['"x", y\nz']])).toBe('﻿"""x"", y\nz"\r\n')
-  })
-
-  it("Excelが式として読む文字で始まるセルは、先頭に'を付けて文字にする", () => {
-    expect(toCsv([["=1+1", "+a", "-b", "@c", "\td", "\re", "f=g"]])).toBe(`﻿"'=1+1","'+a","'-b","'@c","'\td","'\re","f=g"\r\n`)
+    expect(row?.[2]).toBe("")
   })
 })
 

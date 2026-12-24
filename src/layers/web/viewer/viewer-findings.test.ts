@@ -1,12 +1,11 @@
 import { describe, it } from "@effect/vitest"
 import { Effect } from "effect"
-import { HtmlCommand } from "effect/ui/html"
-import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
+import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import { renderSarif } from "../../../core/review-run.ts"
 import { findingGuid, toRun } from "../../test/runs.ts"
-import { focused, nth, pasteBox, show } from "./locators.ts"
-import { Viewer } from "./viewer.ts"
+import { nth } from "./testing/locators.ts"
+import { pastedScene } from "./testing/scenes.ts"
 
 const finding = (file: number, level: "error" | "warning" | "note", startLine: number, lines = 0) => ({
   criterion: 0,
@@ -33,12 +32,9 @@ describe("Viewerでファイルの指摘を見る", () => {
 
   it.effect("指摘には行と状態を添え、ファイルの先頭に、行の順に並べた指摘へのリンクを出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* pastedScene(renderSarif(run))
 
-      s.type(pasteBox, renderSarif(run))
-        .click(show)
-        .resolve(HtmlCommand.Focus, focused)
-        .expect(HtmlLocator.role("link"))
+      s.expect(HtmlLocator.role("link"))
         .toHaveCount(2)
         .expect(HtmlLocator.role("link", { name: "3行目 エラー" }))
         .toHaveAttribute("href", `#finding-${findingGuid(1)}`)
@@ -55,12 +51,9 @@ describe("Viewerでファイルの指摘を見る", () => {
 
   it.effect("指摘の範囲の行に印を付け、指摘を範囲の最後の行の下に出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* pastedScene(renderSarif(run))
 
-      s.type(pasteBox, renderSarif(run))
-        .click(show)
-        .resolve(HtmlCommand.Focus, focused)
-        .expect(Locator.className("flagged"))
+      s.expect(Locator.className("flagged"))
         .toHaveCount(4)
         .expect(nth(Locator.className("flagged"), 0))
         .toHaveText("3line 3")
@@ -88,12 +81,9 @@ describe("Viewerで差分のレビューを見る", () => {
         })
       )
 
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* pastedScene(diffSarif)
 
-      s.type(pasteBox, diffSarif)
-        .click(show)
-        .resolve(HtmlCommand.Focus, focused)
-        .expect(Locator.text("// before/a.c"))
+      s.expect(Locator.text("// before/a.c"))
         .toExist()
         .expect(Locator.tag("mark"))
         .toHaveText("after")
@@ -130,12 +120,9 @@ describe("Viewerで差分のレビューを見る", () => {
         artifacts: run.artifacts.map(({ side, path }) => ({ side, path, contents: contents[side ?? "after"] }))
       }
 
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* pastedScene(renderSarif(rewritten))
 
-      s.type(pasteBox, renderSarif(rewritten))
-        .click(show)
-        .resolve(HtmlCommand.Focus, focused)
-        .expect(Locator.className("skipped"))
+      s.expect(Locator.className("skipped"))
         .toHaveText("変更が大きいため、変更前との行ごとの比較を省き、変更後のコードだけを表示しています。")
         .expect(HtmlLocator.role("columnheader"))
         .toHaveCount(2)

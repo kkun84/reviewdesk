@@ -1,11 +1,6 @@
-import { extname } from "node:path"
 import { parseSync } from "oxc-parser"
 import type { LocatedFinding } from "../shared/files.ts"
 import { lineColumnAt } from "../shared/text.ts"
-
-const SCRIPT_EXTENSIONS: ReadonlySet<string> = new Set([".ts", ".tsx", ".mts", ".cts", ".js", ".jsx", ".mjs", ".cjs"])
-
-export const isScriptFile = (path: string): boolean => SCRIPT_EXTENSIONS.has(extname(path).toLowerCase())
 
 const at = (source: string, index: number, message: string): LocatedFinding => ({ ...lineColumnAt(source, index), message })
 

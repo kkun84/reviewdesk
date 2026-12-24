@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { findComments, isScriptFile } from "./rule.ts"
+import { findComments } from "./rule.ts"
 
 describe("findComments", () => {
   it("行コメントを位置付きで見つける", () => {
@@ -29,25 +29,5 @@ describe("findComments", () => {
   it("構文の誤りは、検査できないことを違反として返す", () => {
     const [finding] = findComments("a.ts", "const = 1\n")
     expect(finding?.message).toMatch(/^cannot parse: /)
-  })
-})
-
-describe("isScriptFile", () => {
-  it("TypeScriptとJavaScriptだけを対象にする", () => {
-    expect(["a.ts", "a.TSX", "a.mts", "a.cjs", "a.mjs", "a.js"].map((path) => isScriptFile(path))).toStrictEqual([
-      true,
-      true,
-      true,
-      true,
-      true,
-      true
-    ])
-    expect(["a.json", "a.jsonc", "a.yml", "a.md", "a.pkl"].map((path) => isScriptFile(path))).toStrictEqual([
-      false,
-      false,
-      false,
-      false,
-      false
-    ])
   })
 })

@@ -2,9 +2,8 @@ import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { Component } from "effect/ui"
 import { HtmlCommand } from "effect/ui/html"
-import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { CHOSEN_NAME, CHOSEN_TEXT, DEFAULT_NAME, OTHER_NAME, otherSarif, pickedFile } from "../../test/viewer-files.ts"
-import { FileProblem, MAX_FILE_BYTES } from "./file-io.ts"
+import { FileProblem, MAX_FILE_BYTES } from "./viewer-files.ts"
 import {
   alert,
   button,
@@ -14,27 +13,23 @@ import {
   focused,
   headerStatus,
   importFile,
+  main,
   openAnotherFile,
   pasteBox,
   replyBox,
   text,
   title
-} from "./locators.ts"
-import { Viewer } from "./viewer.ts"
-import { DownloadResult, ReadResultFile, ViewerMessage } from "./viewer-model.ts"
+} from "./testing/locators.ts"
+import { chosenScene, startScene } from "./testing/scenes.ts"
+import { DownloadResult, ReadResultFile } from "./viewer-commands.ts"
+import { ViewerMessage } from "./viewer-model.ts"
 
 const question = text(`ダウンロードもコピーもしていない返信と、書きかけの返信は消えます。${OTHER_NAME}を開きますか?`)
-
-const opened = (s: HtmlScene.Steps<typeof Viewer>, shown: string = CHOSEN_TEXT) =>
-  s
-    .change(chooseFile, { files: [pickedFile] })
-    .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: CHOSEN_NAME, text: shown, purpose: "open" }))
-    .resolve(HtmlCommand.Focus, focused)
 
 describe("Viewerで結果ファイルを開く", () => {
   it.effect("選んだ結果ファイルを読み込んで表示し、ダウンロードでは元のファイル名を使う", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* startScene
 
       s.change(chooseFile, { files: [pickedFile] })
         .expectExact(ReadResultFile.make({ file: pickedFile, purpose: "open" }))
@@ -52,7 +47,7 @@ describe("Viewerで結果ファイルを開く", () => {
 
   it.effect("開始画面の中身の外の余白にドロップした結果ファイルも、ブラウザに開かせずに読み込む", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* startScene
 
       s.drop(dropArea, { files: [pickedFile] })
       expect(s.defaultPrevented).toBe(true)
@@ -66,11 +61,11 @@ describe("Viewerで結果ファイルを開く", () => {
 
   it.effect("ファイルを選ばずに閉じた時は、表示も書きかけの返信も変えない", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const start = yield* startScene
+      const s = yield* chosenScene()
 
-      s.type(pasteBox, "貼りかけ").change(chooseFile, { files: [] }).expectNone().expect(pasteBox).toHaveValue("貼りかけ")
-      opened(s)
-        .type(replyBox, "書きかけ")
+      start.type(pasteBox, "貼りかけ").change(chooseFile, { files: [] }).expectNone().expect(pasteBox).toHaveValue("貼りかけ")
+      s.type(replyBox, "書きかけ")
         .change(openAnotherFile, { files: [] })
         .expectNone()
         .change(importFile, { files: [] })
@@ -86,10 +81,10 @@ describe("Viewerで結果ファイルを開く", () => {
 
   it.effect("2つ以上のファイルのドロップと、上限より大きいファイルは、読み込まずに理由を出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* startScene
       const large = new File([new Uint8Array(MAX_FILE_BYTES + 1)], "large.reviewdesk.sarif")
 
-      s.drop(HtmlLocator.role("main"), { files: [pickedFile, pickedFile] })
+      s.drop(main, { files: [pickedFile, pickedFile] })
         .expectNone()
         .expect(alert)
         .toHaveText("2個のファイルが渡されました。結果ファイルは1つずつ開いてください。")
@@ -104,10 +99,9 @@ describe("Viewerで結果ファイルを開く", () => {
 describe("Viewerで開けないファイルから今の表示を守る", () => {
   it.effect("UTF-8でないファイルと、Reviewdeskの結果でないファイルは、理由を出し、表示と書きかけの返信を残す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* chosenScene()
 
-      opened(s)
-        .type(replyBox, "書きかけ")
+      s.type(replyBox, "書きかけ")
         .drop(title, { files: [pickedFile] })
         .resolve(ReadResultFile, ViewerMessage.FailedReadFile({ problem: FileProblem.NotUtf8({ name: "a.sarif" }), purpose: "open" }))
         .expect(alert)
@@ -125,10 +119,9 @@ describe("Viewerで開けないファイルから今の表示を守る", () => {
 
   it.effect("未保存の返信がある時は、ドロップしたファイルを開く前に確認し、続けるか消して開くかを選べる", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* chosenScene()
 
-      opened(s)
-        .type(replyBox, "書きかけ")
+      s.type(replyBox, "書きかけ")
         .drop(title, { files: [pickedFile] })
         .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: otherSarif, purpose: "open" }))
         .resolve(HtmlCommand.Focus, focused)
@@ -153,10 +146,9 @@ describe("Viewerで開けないファイルから今の表示を守る", () => {
 
   it.effect("確認を表示している間に読めないファイルを渡した時は、古い確認を消して理由だけを出し、返信を残す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* chosenScene()
 
-      opened(s)
-        .type(replyBox, "書きかけ")
+      s.type(replyBox, "書きかけ")
         .drop(title, { files: [pickedFile] })
         .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: otherSarif, purpose: "open" }))
         .resolve(HtmlCommand.Focus, focused)
@@ -177,27 +169,30 @@ describe("Viewerで開けないファイルから今の表示を守る", () => {
 })
 
 describe("Viewerでダウンロードする結果ファイルの名前", () => {
-  it.effect("Reviewdeskの結果の名前でないファイルを開いた時は、名前を.reviewdesk.sarifで終わる名前に整えてダウンロードする", () =>
-    Effect.gen(function* () {
-      const cases = [
-        ["run1.sarif", "run1.reviewdesk.sarif"],
-        ["run1.JSON", "run1.reviewdesk.sarif"],
-        ["run1.reviewdesk.json", "run1.reviewdesk.sarif"],
-        ["run1.txt", "run1.txt.reviewdesk.sarif"],
-        [".sarif", DEFAULT_NAME],
-        [CHOSEN_NAME, CHOSEN_NAME]
-      ] as const
+  it.effect(
+    "Reviewdeskの結果の名前でないファイルを開いた時は、名前を.reviewdesk.sarifで終わる名前に整え、結果の名前ならそのままダウンロードする",
+    () =>
+      Effect.gen(function* () {
+        const cases = [
+          ["run1.sarif", "run1.reviewdesk.sarif"],
+          ["run1.JSON", "run1.reviewdesk.sarif"],
+          ["run1.reviewdesk.JSON", "run1.reviewdesk.sarif"],
+          ["run1.reviewdesk.json", "run1.reviewdesk.json"],
+          ["run1.txt", "run1.txt.reviewdesk.sarif"],
+          [".sarif", DEFAULT_NAME],
+          [CHOSEN_NAME, CHOSEN_NAME]
+        ] as const
 
-      for (const [chosen, downloaded] of cases) {
-        const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+        for (const [chosen, downloaded] of cases) {
+          const s = yield* startScene
 
-        s.change(chooseFile, { files: [pickedFile] })
-          .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: chosen, text: CHOSEN_TEXT, purpose: "open" }))
-          .resolve(HtmlCommand.Focus, focused)
-          .click(downloadButton)
-          .expectExact(DownloadResult.make({ text: CHOSEN_TEXT, name: downloaded }))
-          .resolve(DownloadResult, Component.noop)
-      }
-    })
+          s.change(chooseFile, { files: [pickedFile] })
+            .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: chosen, text: CHOSEN_TEXT, purpose: "open" }))
+            .resolve(HtmlCommand.Focus, focused)
+            .click(downloadButton)
+            .expectExact(DownloadResult.make({ text: CHOSEN_TEXT, name: downloaded }))
+            .resolve(DownloadResult, Component.noop)
+        }
+      })
   )
 })

@@ -6,7 +6,7 @@ import { renderSarif } from "../core/review-run.ts"
 import { TestFiles, testLayer } from "../layers/test/index.ts"
 import { findingGuid, replyFrom, sampleRun } from "../layers/test/runs.ts"
 import { ImportRejected, InvalidResultFile, MissingReplyText, ReplyRejected } from "./errors.ts"
-import { exportTable, importReplies, listFindings, readResultText, replyToFinding } from "./result-file.ts"
+import { importReplies, listFindings, readResultText, replyToFinding } from "./result-file.ts"
 
 const RESULT = ".review-history/20261213-073503-e688.reviewdesk.sarif"
 const NOW = Date.parse("2026-12-14T01:02:03.000Z")
@@ -58,26 +58,6 @@ describe("listFindings", () => {
   )
 })
 
-describe("exportTable", () => {
-  it.effect("指摘の一覧をCSVにして書き出し、指摘の数を返す", () =>
-    Effect.gen(function* () {
-      const exported = yield* exportTable(RESULT, "review.csv")
-      const files = yield* (yield* TestFiles).read
-      const csv = new TextDecoder("utf-8", { ignoreBOM: true }).decode(files.get("review.csv"))
-
-      expect(exported).toStrictEqual({ rows: 1 })
-      expect([...files.keys()]).toStrictEqual([RESULT, "review.csv"])
-      expect(csv.startsWith("\uFEFF")).toBe(true)
-      expect(
-        csv
-          .trimEnd()
-          .split("\r\n")
-          .map((line) => line.split('","')[1])
-      ).toStrictEqual(["行", "42"])
-    }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
-  )
-})
-
 describe("replyToFinding", () => {
   it.effect("今の時刻で返信を足し、同じ結果ファイルを置き換える", () =>
     Effect.gen(function* () {
@@ -93,7 +73,7 @@ describe("replyToFinding", () => {
         text: "直した。"
       })
 
-      expect(replied).toStrictEqual({ open: 0, guid, reply })
+      expect(replied).toStrictEqual({ open: 0, guid, reply, run })
       expect(names).toStrictEqual([RESULT])
       expect(run.findings).toStrictEqual([{ ...sampleRun.findings[0], replies: [reply] }])
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
@@ -175,7 +155,7 @@ describe("importReplies", () => {
       const imported = yield* importReplies(RESULT, answered)
       const { run, names } = yield* writtenRun
 
-      expect(imported).toStrictEqual({ added: 1, open: 0 })
+      expect(imported).toStrictEqual({ added: 1, open: 0, run })
       expect(names).toStrictEqual([RESULT])
       expect(run.findings.map((written) => written.replies)).toStrictEqual([[reply]])
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
@@ -183,7 +163,10 @@ describe("importReplies", () => {
 
   it.effect("取り込み済みの返信は足さない", () =>
     Effect.gen(function* () {
-      expect(yield* importReplies(RESULT, answered)).toStrictEqual({ added: 0, open: 0 })
+      const imported = yield* importReplies(RESULT, answered)
+      const { run } = yield* writtenRun
+
+      expect(imported).toStrictEqual({ added: 0, open: 0, run })
     }).pipe(Effect.provide(layer(answered)))
   )
 

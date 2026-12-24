@@ -1,10 +1,8 @@
 import { Result, Schema } from "effect"
-import { afterEach, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { CLI_USE_CASES } from "./cli.ts"
-import { FailureOutput, SUCCESS_OUTPUTS } from "./cli-contract.ts"
-import { inWorkspace, releaseFakes, SCENARIOS, type Scenario } from "./cli-scenarios.ts"
-
-afterEach(releaseFakes)
+import { FailureOutput, SUCCESS_OUTPUTS } from "./testing/cli-contract.ts"
+import { inWorkspace, SCENARIOS, type Scenario } from "./testing/cli-scenarios.ts"
 
 const EXACT = { onExcessProperty: "error" } as const
 

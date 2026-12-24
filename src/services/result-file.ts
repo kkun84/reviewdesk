@@ -1,5 +1,4 @@
-import { DateTime, Effect, Result, Semaphore } from "effect"
-import { findingTable, toCsv } from "../core/finding-table.ts"
+import { DateTime, Effect, Result } from "effect"
 import { parseSarif } from "../core/parse-run.ts"
 import type { AuthorInput, Reply, ResponseActionKind } from "../core/finding-response.ts"
 import {
@@ -35,7 +34,7 @@ interface FindingList {
   readonly findings: ReadonlyArray<FindingView>
 }
 
-interface ReplyRequest {
+export interface ReplyRequest {
   readonly resultFile: string
   readonly guid: string
   readonly author: AuthorInput
@@ -43,19 +42,17 @@ interface ReplyRequest {
   readonly text: string
 }
 
-export interface Replied {
+interface Replied {
   readonly open: number
   readonly guid: string
   readonly reply: Reply
-}
-
-export interface Exported {
-  readonly rows: number
+  readonly run: ReviewRun
 }
 
 interface Imported {
   readonly added: number
   readonly open: number
+  readonly run: ReviewRun
 }
 
 export const readResultText = Effect.fn("readResultText")(function* (file: string) {
@@ -67,8 +64,6 @@ export const readResultText = Effect.fn("readResultText")(function* (file: strin
 const replace = Effect.fn("replace")(function* (file: string, text: string) {
   yield* (yield* FileStore).replace(file, new TextEncoder().encode(text))
 })
-
-const replyCount = (run: ReviewRun): number => run.findings.reduce((sum, finding) => sum + finding.replies.length, 0)
 
 const parsedRun = (file: string, text: string): Effect.Effect<ReviewRun, InvalidResultFile> => {
   const parsed = parseSarif(text)
@@ -102,29 +97,6 @@ export const listFindings = Effect.fn("listFindings")(function* (file: string) {
   return { open: openCount(run), findings: findingViews(run, yield* currentFiles(run)) } satisfies FindingList
 }) satisfies (file: string) => Effect.Effect<FindingList, ResultFileError, FileStore>
 
-export const exportTable = Effect.fn("exportTable")(function* (file: string, output: string) {
-  const table = findingTable(findingViews(yield* loadRun(file)))
-
-  yield* replace(output, toCsv(table))
-
-  return { rows: table.length - 1 } satisfies Exported
-})
-
-interface RepliedRun extends Replied {
-  readonly run: ReviewRun
-}
-
-const queues = new Map<string, Semaphore.Semaphore>()
-
-const inQueue = <A, E, R>(file: string, effect: Effect.Effect<A, E, R>): Effect.Effect<A, E, R | FileStore> =>
-  Effect.gen(function* () {
-    const key = (yield* FileStore).locate(file)
-    const queue = queues.get(key) ?? Semaphore.makeUnsafe(1)
-    queues.set(key, queue)
-
-    return yield* Semaphore.withPermits(queue, 1)(effect)
-  })
-
 const parsedResult = (file: string, text: string): Effect.Effect<ParsedLog, InvalidResultFile> => {
   const parsed = parseRunLog(text)
 
@@ -148,7 +120,7 @@ const rejected = (file: string, failure: ReplyFailure): MissingReplyText | Reply
     ? new MissingReplyText({ notPlanned: failure.action === "dismiss" })
     : new ReplyRejected({ file, detail: replyFailureMessage(failure) })
 
-const addReplyTo = Effect.fn("addReplyTo")(function* (request: ReplyRequest) {
+export const replyToFinding = Effect.fn("replyToFinding")(function* (request: ReplyRequest) {
   const file = request.resultFile
   const text = yield* readResultText(file)
   const parsed = yield* parsedResult(file, text)
@@ -162,20 +134,10 @@ const addReplyTo = Effect.fn("addReplyTo")(function* (request: ReplyRequest) {
 
   const run = yield* commit(file, updated.success, (detail) => new ReplyRejected({ file, detail }))
 
-  return { open: openCount(run), guid: request.guid, reply: updated.success.reply, run } satisfies RepliedRun
-})
-
-export const writeReply = Effect.fn("writeReply")(function* (request: ReplyRequest) {
-  return yield* inQueue(request.resultFile, addReplyTo(request))
-}) satisfies (request: ReplyRequest) => Effect.Effect<RepliedRun, ReplyError, FileStore | Entropy>
-
-export const replyToFinding = Effect.fn("replyToFinding")(function* (request: ReplyRequest) {
-  const { open, guid, reply } = yield* writeReply(request)
-
-  return { open, guid, reply } satisfies Replied
+  return { open: openCount(run), guid: request.guid, reply: updated.success.reply, run } satisfies Replied
 }) satisfies (request: ReplyRequest) => Effect.Effect<Replied, ReplyError, FileStore | Entropy>
 
-const mergeInto = Effect.fn("mergeInto")(function* (file: string, incoming: string) {
+export const importReplies = Effect.fn("importReplies")(function* (file: string, incoming: string) {
   const text = yield* readResultText(file)
   const before = yield* parsedResult(file, text)
   const merged = mergeParsedReplies(before, incoming)
@@ -186,9 +148,5 @@ const mergeInto = Effect.fn("mergeInto")(function* (file: string, incoming: stri
 
   const run = yield* commit(file, merged.success, (detail) => new ImportRejected({ file, detail }))
 
-  return { added: replyCount(run) - replyCount(before.run), open: openCount(run) } satisfies Imported
-})
-
-export const importReplies = Effect.fn("importReplies")(function* (file: string, incoming: string) {
-  return yield* inQueue(file, mergeInto(file, incoming))
+  return { added: merged.success.added, open: openCount(run), run } satisfies Imported
 }) satisfies (file: string, incoming: string) => Effect.Effect<Imported, ImportError, FileStore>

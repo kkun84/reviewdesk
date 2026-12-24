@@ -16,7 +16,7 @@ pre-commit:
       run: pnpm -s exec rumdl check --fix {staged_files}
       stage_fixed: true
     - name: ja-space
-      glob: "**/*.{md,ts,tsx,js,yml,yaml,toml,nix,json,html}"
+      glob: "**/*.{md,ts,tsx,js,mjs,yml,yaml,sh,py,ps1,json,jsonc,html,css}"
       run: node scripts/lint/ja-space/cli.ts --fix {staged_files}
       stage_fixed: true
 

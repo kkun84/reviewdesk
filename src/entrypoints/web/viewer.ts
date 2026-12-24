@@ -1,8 +1,9 @@
 import { Effect, Layer } from "effect"
 import { BrowserHost } from "effect/ui/html"
+import { languageOf } from "../../layers/web/viewer/texts.ts"
 import { Viewer } from "../../layers/web/viewer/viewer.ts"
 
-const language = navigator.language.toLowerCase().startsWith("ja") ? "ja" : "en"
+const language = languageOf(navigator.language)
 
 document.documentElement.lang = language
 

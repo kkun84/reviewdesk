@@ -1,99 +1,100 @@
 import * as vscode from "vscode"
-import { anchorIn } from "../../../core/anchor.ts"
-import { criterionFileOf, criterionFileText } from "../../../core/front-matter.ts"
+import { Effect } from "effect"
+import { artifactLocation, criterionLocation, pairLocations } from "../../../core/document-ref.ts"
 import { localTimeLabel } from "../../../core/local-time.ts"
 import { baseName } from "../../../core/paths.ts"
 import { criterionOf, type ReviewRun } from "../../../core/review-run.ts"
-import { artifactContents } from "../../../core/run-view.ts"
-import { resolveIn } from "../file-store.ts"
-import { folderKeyOf } from "../workspace.ts"
-import {
-  artifactLocation,
-  criterionLocation,
-  fileUri,
-  pairLocations,
-  parseDocumentUri,
-  resolveCriterion,
-  resolveLocation,
-  workspacePathOf
-} from "./document-uri.ts"
+import { FileAccessFailed, NotARun } from "../../../services/errors.ts"
+import type { RunStore } from "../../../services/run-store.ts"
+import { InvalidCommandArguments } from "../command-errors.ts"
+import { fileUri, parseDocumentUri } from "./document-uri.ts"
 
 export const OVERVIEW_VIEW_TYPE = "reviewdesk.overview"
 
-interface OpenTarget {
+export const OPEN_COMMAND = "reviewdesk.open"
+
+export const OPEN_CRITERION_COMMAND = "reviewdesk.openOverviewCriterion"
+
+export interface SnapshotTarget {
   readonly source: string
   readonly artifact?: number | undefined
   readonly pair?: number | undefined
   readonly line?: number | undefined
 }
 
-const showOptions = (line: number | undefined): vscode.TextDocumentShowOptions => {
-  if (line === undefined) return { preview: true }
-
-  const at = Math.max(0, line - 1)
-
-  return { preview: true, selection: new vscode.Range(at, 0, at, 0) }
+export interface CriterionTarget {
+  readonly source: string
+  readonly criterion: string
 }
+
+export const attemptOpen = <A>(path: string, open: () => PromiseLike<A>): Effect.Effect<A, FileAccessFailed> =>
+  Effect.tryPromise({ try: open, catch: (error) => new FileAccessFailed({ path, detail: String(error) }) })
+
+export const lineStart = (line: number): vscode.Range => new vscode.Range(line, 0, line, 0)
+
+const showOptions = (line: number | undefined): vscode.TextDocumentShowOptions =>
+  line === undefined ? { preview: true } : { preview: true, selection: lineStart(Math.max(0, line - 1)) }
 
 const reviewLabel = (run: ReviewRun, path: string): string =>
   vscode.l10n.t("{0} (review {1})", baseName(path), localTimeLabel(new Date(run.startTime)))
 
-const openArtifact = async (run: ReviewRun, target: OpenTarget, at: number): Promise<boolean> => {
+type Opening = () => Thenable<unknown>
+
+const artifactOpening = (run: ReviewRun, { source, line }: SnapshotTarget, at: number): Opening | undefined => {
   const location = artifactLocation(run, at)
 
-  if (location === undefined) {
-    return false
-  }
-
-  await vscode.commands.executeCommand(
-    "vscode.open",
-    fileUri(target.source, location),
-    showOptions(target.line),
-    reviewLabel(run, location.path)
-  )
-
-  return true
+  return location === undefined
+    ? undefined
+    : () => vscode.commands.executeCommand("vscode.open", fileUri(source, location), showOptions(line), reviewLabel(run, location.path))
 }
 
-const openPair = async (run: ReviewRun, target: OpenTarget, at: number): Promise<boolean> => {
+const pairOpening = (run: ReviewRun, { source, line }: SnapshotTarget, at: number): Opening | undefined => {
   const pair = run.kind === "diff" ? run.diff.pairs[at] : undefined
 
-  if (pair === undefined) {
-    return false
-  }
+  if (pair === undefined) return undefined
 
   const { before, after } = pairLocations(run, pair)
-  await vscode.commands.executeCommand(
-    "vscode.diff",
-    fileUri(target.source, before),
-    fileUri(target.source, after),
-    reviewLabel(run, after.path),
-    showOptions(target.line)
-  )
 
-  return true
+  return () =>
+    vscode.commands.executeCommand(
+      "vscode.diff",
+      fileUri(source, before),
+      fileUri(source, after),
+      reviewLabel(run, after.path),
+      showOptions(line)
+    )
 }
 
-export const openTarget = (run: ReviewRun, target: OpenTarget): Promise<boolean> => {
-  if (target.pair === undefined) {
-    return target.artifact === undefined ? Promise.resolve(false) : openArtifact(run, target, target.artifact)
-  }
+export const criterionOpening = (run: ReviewRun, source: string, criterion: string, viewColumn: vscode.ViewColumn): Opening | undefined =>
+  criterionOf(run, criterion) === undefined
+    ? undefined
+    : () => vscode.window.showTextDocument(fileUri(source, criterionLocation(criterion)), { preview: true, viewColumn })
 
-  return openPair(run, target, target.pair)
+const openingOf = (run: ReviewRun, target: SnapshotTarget): Opening | undefined => {
+  if (target.pair !== undefined) return pairOpening(run, target, target.pair)
+
+  return target.artifact === undefined ? undefined : artifactOpening(run, target, target.artifact)
 }
 
-export const openCriterion = async (
+export const openWith = (
   source: string,
-  run: ReviewRun,
-  ruleId: string,
-  viewColumn: vscode.ViewColumn = vscode.ViewColumn.Active
-): Promise<boolean> => {
-  if (criterionOf(run, ruleId) === undefined) return false
+  opening: Opening | undefined
+): Effect.Effect<unknown, FileAccessFailed | InvalidCommandArguments> =>
+  opening === undefined
+    ? Effect.fail(new InvalidCommandArguments({ detail: `no such file in the review ${source}` }))
+    : attemptOpen(source, opening)
 
-  await vscode.window.showTextDocument(fileUri(source, criterionLocation(ruleId)), { preview: true, viewColumn })
+export const shownRun = (store: RunStore, source: string): Effect.Effect<ReviewRun, NotARun> => {
+  const run = store.run(source)
 
-  return true
+  return run === undefined ? Effect.fail(new NotARun({ file: source })) : Effect.succeed(run)
 }
+
+export const openSnapshot = (store: RunStore, target: SnapshotTarget) =>
+  Effect.flatMap(shownRun(store, target.source), (run) => openWith(target.source, openingOf(run, target)))
+
+export const openOverviewCriterion = (store: RunStore, { source, criterion }: CriterionTarget) =>
+  Effect.flatMap(shownRun(store, source), (run) => openWith(source, criterionOpening(run, source, criterion, vscode.ViewColumn.Active)))
 
 const overviewArguments = (uri: vscode.Uri) => [uri, OVERVIEW_VIEW_TYPE, { preview: true }]
 
@@ -103,45 +104,10 @@ export const overviewCommand = (uri: vscode.Uri): vscode.Command => ({
   arguments: overviewArguments(uri)
 })
 
-export const openOverview = async (uri: vscode.Uri): Promise<void> => {
-  await vscode.commands.executeCommand("vscode.openWith", ...overviewArguments(uri))
-}
+export const openOverview = Effect.fn("openOverview")(function* (uri: vscode.Uri) {
+  const ref = parseDocumentUri(uri) ?? (yield* new InvalidCommandArguments({ detail: `not a file of a review result: ${uri.toString()}` }))
 
-export const runSourceOf = (uri: vscode.Uri): string | undefined => parseDocumentUri(uri)?.source
-
-export const overviewOf = (uri: vscode.Uri): vscode.Uri | undefined => {
-  const source = runSourceOf(uri)
-
-  return source === undefined ? undefined : vscode.Uri.parse(source)
-}
-
-interface WorkspaceFile {
-  readonly uri: vscode.Uri
-  readonly snapshot: string
-}
-
-export const workspaceFileOf = (run: ReviewRun, uri: vscode.Uri): WorkspaceFile | undefined => {
-  const ref = parseDocumentUri(uri)
-
-  if (ref?.kind !== "file") return undefined
-
-  const folder = folderKeyOf(ref.source)
-  const path = workspacePathOf(run, ref)
-  const criterion = resolveCriterion(run, ref)
-
-  if (folder === undefined || path === undefined) return undefined
-
-  return {
-    uri: resolveIn(vscode.Uri.parse(folder), path),
-    snapshot:
-      criterion === undefined ? artifactContents(run, resolveLocation(run, ref) ?? null) : criterionFileText(criterionFileOf(criterion))
-  }
-}
-
-export const openWorkspaceFile = async (file: WorkspaceFile, line: number | undefined): Promise<void> => {
-  const document = await vscode.workspace.openTextDocument(file.uri)
-  const anchor = line === undefined ? undefined : anchorIn(file.snapshot, document.getText(), line + 1, line + 1)
-  const at = anchor?.kind === "current" ? anchor.startLine - 1 : undefined
-
-  await vscode.window.showTextDocument(document, at === undefined ? {} : { selection: new vscode.Range(at, 0, at, 0) })
-}
+  yield* attemptOpen(ref.source, () =>
+    vscode.commands.executeCommand("vscode.openWith", ...overviewArguments(vscode.Uri.parse(ref.source)))
+  )
+})

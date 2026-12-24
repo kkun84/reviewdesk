@@ -3,12 +3,12 @@ import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { USE_CASES } from "../src/core/use-cases.ts"
 import { CLI_USE_CASES } from "../src/layers/node/cli.ts"
-import { NESTED_KEYS, SUCCESS_KEYS } from "../src/layers/node/cli-contract.ts"
-import { SCENARIOS } from "../src/layers/node/cli-scenarios.ts"
+import { NESTED_KEYS, SUCCESS_KEYS } from "../src/layers/node/testing/cli-contract.ts"
+import { SCENARIOS } from "../src/layers/node/testing/cli-scenarios.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
 
-const SKILLS = ["skills/swarm-review/SKILL.md", "skills/reviewdesk-respond/SKILL.md"]
+const SKILLS = ["skills/reviewdesk-record/SKILL.md", "skills/reviewdesk-respond/SKILL.md"]
 
 const read = (path: string): string => readFileSync(resolve(REPO_ROOT, path), "utf8")
 

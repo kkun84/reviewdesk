@@ -2,7 +2,7 @@ import type { Html } from "effect/ui/html"
 import type { Renderer } from "effect/ui"
 import { Reason } from "./parts.ts"
 import type { Texts } from "./texts.ts"
-import { FileProblem, FilePurpose } from "./file-io.ts"
+import { FileProblem, FilePurpose } from "./viewer-files.ts"
 import { ViewerMessage } from "./viewer-model.ts"
 
 type H = Html.H<typeof ViewerMessage.Type>

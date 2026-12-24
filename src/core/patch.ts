@@ -1,6 +1,7 @@
 import { Result } from "effect"
 import { fail, type Read } from "./json-reader.ts"
 import { isSafeRelativePath, normalizePath } from "./paths.ts"
+import { decodeText } from "./text.ts"
 
 export type ChangedLines = ReadonlyMap<string, ReadonlyArray<number>>
 
@@ -27,17 +28,17 @@ const unquote = (quoted: string, path: string): Read<string> => {
   let at = 1
 
   while (at < quoted.length) {
-    const char = quoted.charAt(at)
+    const char = String.fromCodePoint(quoted.codePointAt(at) ?? 0)
 
     if (char === '"') {
       return at === quoted.length - 1
-        ? Result.succeed(new TextDecoder().decode(new Uint8Array(bytes)))
+        ? Result.mapError(decodeText(new Uint8Array(bytes)), (detail) => `${path}: ${detail}`)
         : fail(path, "引用符の後に文字があります")
     }
 
     if (char !== "\\") {
       bytes.push(...encoder.encode(char))
-      at += 1
+      at += char.length
       continue
     }
 
