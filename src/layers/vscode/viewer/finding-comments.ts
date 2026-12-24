@@ -24,13 +24,6 @@ interface OpenedDocument {
   readonly threads: DocumentThreads
 }
 
-const commentController = (): vscode.CommentController => {
-  const controller = vscode.comments.createCommentController("reviewdesk", vscode.l10n.t("Reviewdesk"))
-  controller.options = { placeHolder: vscode.l10n.t("Write a reply. To close as not planned, write the reason.") }
-
-  return controller
-}
-
 const decorateVisible = (store: RunStore, ranges: ReturnType<typeof rangeDecorations>): void => {
   for (const editor of vscode.window.visibleTextEditors) {
     if (!isReviewed(editor.document)) continue
@@ -51,7 +44,7 @@ const findShown = <A>(
   })
 
 export const findingComments = (store: RunStore, { run, start }: Runner, report: Report): FindingComments => {
-  const controller = commentController()
+  const controller = vscode.comments.createCommentController("reviewdesk", vscode.l10n.t("Reviewdesk"))
   const documents = new Map<string, OpenedDocument>()
   const ranges = rangeDecorations()
 
