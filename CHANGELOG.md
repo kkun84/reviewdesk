@@ -53,6 +53,7 @@
 - 差分のレビューで、バージョン管理を使わずに、ワークスペースの中の2つのフォルダを比べる([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - スキルの書き出しスクリプトを、Node.jsが無い環境でも、LinuxとmacOSではPython 3.8以降、WindowsではPowerShellで動かす([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - VS Codeの指摘のコメントで、自分の返信を「編集」で書き直せる。クローズや再オープンの時に書いたコメントも編集できる。編集前の文は結果ファイルに残り、VS CodeとHTMLのビューアで返信の「編集済み」を押すと、編集履歴から選んで読める。同じ返信を別々に編集した結果を取り込むと、最後に編集した文になる([#163](https://github.com/kkun84/reviewdesk/pull/163))
+- VS Codeの指摘のコメントの見出しに、ファイルの中で何件中の何件目かと、前後の指摘に移動する↑↓のボタンを表示する([#150](https://github.com/kkun84/reviewdesk/pull/150))
 
 ### Changed
 

@@ -16,7 +16,7 @@ const ReplyHistoryArgs = Schema.Struct({
   view: Schema.optionalKey(Schema.Union([Schema.Literal("list"), Schema.Finite]))
 })
 
-export const findingCommands = (store: RunStore, { targetOf, replyAt, showHistory, stopEditing }: FindingComments) => {
+export const findingCommands = (store: RunStore, { targetOf, replyAt, showHistory, stopEditing, move }: FindingComments) => {
   const respond = (action: ResponseActionKind) => (reply: typeof CommentReplyArgs.Type) =>
     Effect.flatMap(targetOf(reply), (target) => respondTo(store, target, action, reply.text))
 
@@ -41,6 +41,8 @@ export const findingCommands = (store: RunStore, { targetOf, replyAt, showHistor
     defineCommand("reviewdesk.applyFix", "fix.apply", Schema.Unknown, (thread) => Effect.flatMap(targetOf({ thread }), applyFix)),
     defineCommand("reviewdesk.openCriterion", "criterion.open", Schema.Unknown, (thread) =>
       Effect.flatMap(targetOf({ thread }), openCriterion)
-    )
+    ),
+    defineCommand("reviewdesk.previousFinding", "finding.navigate", Schema.Unknown, (thread) => move({ thread }, "previous")),
+    defineCommand("reviewdesk.nextFinding", "finding.navigate", Schema.Unknown, (thread) => move({ thread }, "next"))
   ]
 }

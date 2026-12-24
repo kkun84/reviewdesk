@@ -2,7 +2,7 @@ import type * as vscode from "vscode"
 import type { Anchor } from "../../../core/anchor.ts"
 import type { Reply } from "../../../core/finding-response.ts"
 import { stateOf, type ReviewRun } from "../../../core/review-run.ts"
-import type { PlacedFinding } from "../../../core/run-view.ts"
+import { numberFindings, type PlacedFinding } from "../../../core/run-view.ts"
 import type { Anchors } from "./anchors.ts"
 import { createThread, replyOf, showHistory, stopEditing, updateThread, type FindingTarget, type HistoryView } from "./finding-thread.ts"
 import { placedIn, type ReviewedFile } from "./reviewed-file.ts"
@@ -36,6 +36,7 @@ export interface DocumentThreads {
   readonly replyAt: (argument: CommentArgument) => ShownReply | undefined
   readonly showHistory: (id: string, view?: HistoryView) => void
   readonly stopEditing: (thread: vscode.CommentThread, comment: vscode.Comment) => void
+  readonly threadOf: (argument: ThreadArgument) => vscode.CommentThread | undefined
   readonly show: (reviewed: ReviewedFile, anchors: Anchors) => { readonly expanded: boolean }
   readonly hide: () => void
 }
@@ -60,6 +61,7 @@ export const documentThreads = (controller: vscode.CommentController, uri: vscod
     shown: () => shown,
     hasAll: (reviewed) => placedIn(reviewed).every(({ finding }) => threads.has(finding.guid)),
     targetOf: (argument) => find(argument)?.target,
+    threadOf: (argument) => find(argument)?.thread,
     replyAt: (argument) =>
       [...threads.values()]
         .flatMap(({ thread, target }) => thread.comments.map((comment) => ({ thread, comment, reply: replyOf(comment), target })))
@@ -78,16 +80,17 @@ export const documentThreads = (controller: vscode.CommentController, uri: vscod
       const next = new Map<string, ShownThread>()
       let expanded = false
 
-      for (const placed of placedIn(reviewed)) {
-        const { guid } = placed.finding
+      for (const numbered of numberFindings(placedIn(reviewed))) {
+        const { finding } = numbered.placed
+        const { guid } = finding
         const kept = threads.get(guid)
         const anchor = anchors.get(guid) ?? kept?.anchor
-        const thread = kept?.thread ?? createThread(controller, uri, run, placed, anchor)
+        const thread = kept?.thread ?? createThread(controller, uri, run, numbered, anchor)
 
-        if (kept === undefined) expanded ||= stateOf(placed.finding) === "open"
-        else updateThread(thread, run, placed, anchor)
+        if (kept === undefined) expanded ||= stateOf(finding) === "open"
+        else updateThread(thread, run, numbered, anchor)
 
-        next.set(guid, { thread, target: { source, folder, guid, run }, placed, anchor })
+        next.set(guid, { thread, target: { source, folder, guid, run }, placed: numbered.placed, anchor })
       }
 
       replace(next, run)

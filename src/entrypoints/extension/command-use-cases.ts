@@ -20,6 +20,8 @@ export const COMMAND_USE_CASES = {
   "reviewdesk.openCurrent": "workspace-file.open",
   "reviewdesk.applyFix": "fix.apply",
   "reviewdesk.openCriterion": "criterion.open",
+  "reviewdesk.previousFinding": "finding.navigate",
+  "reviewdesk.nextFinding": "finding.navigate",
   "reviewdesk.copyRun": "run.share",
   "reviewdesk.importRun": "run.import-replies"
 } as const satisfies Readonly<Record<`reviewdesk.${string}`, UseCaseId>>
