@@ -15,6 +15,8 @@ const foldLines = async (editor: vscode.TextEditor, folds: ReadonlyArray<LineSpa
   const { selection } = editor
   editor.selections = folds.map(({ startLine, endLine }) => new vscode.Selection(Math.max(0, startLine - 2), 0, endLine, 0))
   await vscode.commands.executeCommand("editor.createFoldingRangeFromSelection")
+  await vscode.commands.executeCommand("workbench.action.collapseAllComments")
+  await vscode.commands.executeCommand("workbench.action.expandUnresolvedComments")
   editor.selection = selection
   editor.revealRange(selection, vscode.TextEditorRevealType.InCenter)
 }
