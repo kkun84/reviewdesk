@@ -26,6 +26,12 @@ const isVendored = (root: string, file: string): boolean => {
   return VENDORED_DIRS.some((dir) => path.startsWith(dir + sep))
 }
 
+const isBundledSkillScript = (root: string, file: string): boolean => {
+  const [top, , folder] = relative(root, file).split(sep)
+
+  return top === "skills" && folder === "scripts"
+}
+
 const LOCKFILES: ReadonlySet<string> = new Set(["pnpm-lock.yaml", "package-lock.json", "yarn.lock", "bun.lockb"])
 
 export const isLockfileName = (name: string): boolean => LOCKFILES.has(name) || name.endsWith(".lock")
@@ -62,7 +68,7 @@ export const listFiles = (paths: ReadonlyArray<string>, root: string): ReadonlyA
     collect(resolve(path), out)
   }
 
-  return out.filter((file) => !isVendored(root, file))
+  return out.filter((file) => !isVendored(root, file) && !isBundledSkillScript(root, file))
 }
 
 export const report = (name: string, lines: ReadonlyArray<string>, remedy = ""): CliRun =>
