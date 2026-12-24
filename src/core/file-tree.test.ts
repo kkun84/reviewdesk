@@ -40,7 +40,7 @@ oracleProperty(
     law: {
       statement:
         "階層にしても全てのファイルがちょうど1回ずつ現れ、同じ階層ではフォルダが先、それぞれ名前の順に並ぶ。フォルダを1つだけ持つフォルダは、その先と1つの節にまとまる",
-      authority: "docs/design.md「ビューア」のフォルダのまとめ方",
+      authority: "VS Codeのエクスプローラーの既定の並び(explorer.sortOrder)と、フォルダのまとめ方(explorer.compactFolders)",
       limits: "同じパスが2回ある時の並びは確かめない。実行の中でファイルのパスは重ならないため"
     },
     owns: ["src/core/file-tree.ts#buildTree"],

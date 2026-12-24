@@ -72,25 +72,30 @@ export const loadResultUri = (uri: vscode.Uri, cache?: RunCache, publish = false
     )
   })
 
-export const replyAtSource = (cache: RunCache, source: string, guid: string, action: ResponseActionKind, text: string) =>
-  Effect.gen(function* () {
-    const uri = vscode.Uri.parse(source)
-    const location = atUri(uri)
+export const replyAtSource = Effect.fnUntraced(function* (
+  cache: RunCache,
+  source: string,
+  guid: string,
+  action: ResponseActionKind,
+  text: string
+) {
+  const uri = vscode.Uri.parse(source)
+  const location = atUri(uri)
 
-    const replied = yield* location.provide(
-      writeReply({
-        resultFile: location.file,
-        guid,
-        author: personAuthor(),
-        action,
-        text
-      })
-    )
-
-    const entry: RunEntry = { status: "complete", id: resultId(uri.path), file: displayFile(uri), run: replied.run }
-
-    yield* Effect.sync(() => {
-      cache.invalidate(source)
-      cache.put(source, entry)
+  const replied = yield* location.provide(
+    writeReply({
+      resultFile: location.file,
+      guid,
+      author: personAuthor(),
+      action,
+      text
     })
+  )
+
+  const entry: RunEntry = { status: "complete", id: resultId(uri.path), file: displayFile(uri), run: replied.run }
+
+  yield* Effect.sync(() => {
+    cache.invalidate(source)
+    cache.put(source, entry)
   })
+})

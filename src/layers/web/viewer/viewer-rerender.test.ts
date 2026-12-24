@@ -4,8 +4,8 @@ import { TestClock } from "effect/testing"
 import type { View } from "effect/ui"
 import { HtmlLocator, HtmlPlay } from "effect/ui/html/testing"
 import { Locator, TestHost } from "effect/ui/testing"
-import { SECOND_FINDING, severalSarif } from "../../test/viewer-files.ts"
-import { button, nameBox, nth, pasteBox, replyBox, show, text } from "./locators.ts"
+import { CHOSEN_NAME, ofOtherRun, OTHER_NAME, replyTo, SECOND_FINDING, severalSarif } from "../../test/viewer-files.ts"
+import { button, chooseFile, headerStatus, nameBox, nth, openAnotherFile, pasteBox, replyBox, show, text } from "./locators.ts"
 import { Viewer } from "./viewer.ts"
 import { CopyTarget, isLoaded, load, ViewerMessage, type Loaded } from "./viewer-model.ts"
 
@@ -85,6 +85,78 @@ describe("Viewerの描き直し", () => {
       yield* play.click(inFinding(1, close))
       yield* play.expect(button("a.c 2 対応済み")).toExist()
       yield* play.expect(text("要対応の指摘1件")).toExist()
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
+  )
+})
+
+const notSaved = text("返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして保存してください。")
+const severalReplied = replyTo(severalSarif, "00000301-0000-4000-8000-000000000000", "comment", "sato", "直しました。")
+
+describe("Viewerの知らせ", () => {
+  it.effect("返信、取り込み、コピーの知らせは、先に置いてある知らせの場所に出る", () =>
+    Effect.gen(function* () {
+      const play = yield* opened
+      const places = () => HtmlLocator.role("status").all(play.root.container).length
+      const before = places()
+
+      const expectSamePlaces = () => {
+        expect(
+          places(),
+          'role="status"の要素は、知らせが無い時も空のまま置き、中身だけを出し入れします。知らせと一緒に足した要素は、スクリーンリーダーが読み上げないことがあります'
+        ).toBe(before)
+      }
+
+      yield* play.type(nameBox, "suzuki")
+      yield* play.click(inFinding(1, close))
+      yield* play.expect(notSaved).toExist()
+      expectSamePlaces()
+
+      play.root.send(ViewerMessage.ReadFile({ name: OTHER_NAME, text: severalReplied, purpose: "import" }))
+      yield* play.expect(headerStatus).toHaveText(`${OTHER_NAME}から返信を1件取り込みました。`)
+      expectSamePlaces()
+
+      play.root.send(ViewerMessage.Copied({ target: CopyTarget.Result() }))
+      yield* play.expect(headerStatus).toHaveText("コピーしました。")
+      yield* play.expect(notSaved).toBeAbsent()
+      expectSamePlaces()
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
+  )
+})
+
+const codePane = Locator.className("code-pane")
+
+const openedPane = Effect.gen(function* () {
+  const play = yield* HtmlPlay.make(Viewer, { language: "ja" })
+  yield* play.change(chooseFile, { files: [new File([severalSarif], CHOSEN_NAME)] })
+
+  return { play, pane: () => Locator.get(play.root.container, codePane) }
+})
+
+describe("Viewerのコードの欄(main.code-pane)のスクロール。keyを実行のguidと選んだファイルだけで決めて守る", () => {
+  it.effect("名前を入力しても、コードの欄の要素を作り直さず、スクロールの位置を保つ", () =>
+    Effect.gen(function* () {
+      const { play, pane } = yield* openedPane
+      const before = pane()
+
+      yield* play.type(nameBox, "suzuki")
+      expect(pane()).toBe(before)
+    }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
+  )
+
+  it.effect("別のファイルか別の実行を開くと、前のスクロールの位置が残らないように、コードの欄の要素を作り直す", () =>
+    Effect.gen(function* () {
+      const { play, pane } = yield* openedPane
+      const first = pane()
+
+      yield* play.click(button(/^b\.c/u))
+      const second = pane()
+      expect(second).not.toBe(first)
+
+      yield* play.click(button(/^a\.c/u))
+      const third = pane()
+      yield* play.change(openAnotherFile, { files: [new File([ofOtherRun(severalSarif)], OTHER_NAME)] })
+      yield* play.expect(button(/^a\.c/u)).toHaveAttribute("aria-current", "true")
+      expect(pane()).not.toBe(third)
     }).pipe(Effect.scoped, Effect.provide(TestHost.layer()))
   )
 })

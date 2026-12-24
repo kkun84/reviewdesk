@@ -113,6 +113,9 @@ describe("createReply", () => {
   })
 })
 
+const blank = (kind: AuthorKind, state: FindingState, action: ResponseActionKind) =>
+  respondToFinding(state, input({ author: RESPONSE_AUTHORS[kind], action, text: " " }))
+
 describe("respondToFinding", () => {
   const TRANSITIONS: Readonly<Record<FindingState, Readonly<Record<AuthorKind, ReadonlyArray<ResponseActionKind>>>>> = {
     open: { person: ["comment", "complete", "dismiss"], agent: ["comment", "complete"] },
@@ -130,6 +133,16 @@ describe("respondToFinding", () => {
         Object.entries(byKind).flatMap(([kind, actions]) => actions.map((action) => [state, kind, action]))
       )
     )
+  })
+
+  it("エージェントは、文を書かずに完了にも再オープンにもできない。人はできる", () => {
+    expect([blank("agent", "open", "complete"), blank("agent", "completed", "reopen")]).toStrictEqual([
+      Result.fail({ kind: "EmptyText", action: "complete" }),
+      Result.fail({ kind: "EmptyText", action: "reopen" })
+    ])
+    expect(
+      [blank("person", "open", "complete"), blank("person", "completed", "reopen")].map((reply) => Result.isSuccess(reply))
+    ).toStrictEqual([true, true])
   })
 
   it.each(labeled(ALLOWED_CASES))("%sは、許可の表で許されるので書け、指摘をその返信の状態にする", (_label, { state, kind, action }) => {
@@ -188,6 +201,8 @@ describe("responseErrorMessage", () => {
       { kind: "AgentCannotDismiss" },
       { kind: "EmptyText", action: "comment" },
       { kind: "EmptyText", action: "dismiss" },
+      { kind: "EmptyText", action: "complete" },
+      { kind: "EmptyText", action: "reopen" },
       { kind: "InvalidTransition", from: "open", action: "reopen" },
       { kind: "InvalidTransition", from: "completed", action: "dismiss" },
       { kind: "InvalidTransition", from: "not_planned", action: "complete" },
@@ -201,6 +216,8 @@ describe("responseErrorMessage", () => {
       "エージェントの返信では、状態をnot_plannedにできません。予定なしとしてクローズすると決めるのは利用者だけです",
       "状態を変えない返信の文が空です",
       "予定なしとしてクローズする理由が空です",
+      "エージェントは、何をどう直したかを返信の文に書いてください",
+      "エージェントは、再オープンする理由を返信の文に書いてください",
       "状態がopenの指摘は、completed、not_plannedにだけ変えられます",
       "状態がcompletedの指摘は、openにだけ変えられます",
       "状態がnot_plannedの指摘は、openにだけ変えられます",
@@ -271,7 +288,7 @@ oracleProperty(
     id: "replies/agent-cannot-dismiss",
     law: {
       statement: "エージェントの予定なしとしてのクローズは、指摘の状態や返信の文に関わらず断られ、新しい結果ファイルの文を返さない",
-      authority: "docs/review-run-format.md「返信と状態」、skills/reviewdesk-respond/SKILL.md",
+      authority: "要求NEED-HUMAN-DISMISSES(指摘を予定なしとしてクローズすると決めるのは、利用者だけ)",
       limits: "返信の履歴は、1件ずつの返信として正しいものだけを並べる。状態遷移の決まりは履歴に課さない"
     },
     owns: ["src/core/replies.ts#addReply", "src/core/finding-response.ts#respondToFinding"],
@@ -335,7 +352,7 @@ oracleProperty(
     law: {
       statement:
         "指摘が予定なしとしてクローズされている時だけ、SARIFのsuppressionsに1件の抑制を書き、その理由は最後に予定なしとした返信の文になる",
-      authority: "SARIF 2.1.0 §3.27.23 suppressionsと§3.35 suppression、docs/review-run-format.md「返信と状態」",
+      authority: "SARIF 2.1.0 §3.27.23 suppressionsと§3.35 suppression、標本src/core/samples/replies.reviewdesk.sarif",
       limits: "返信の履歴は、1件ずつの返信として正しいものだけを並べる。状態遷移の決まりは履歴に課さない"
     },
     owns: ["src/core/review-run.ts#stateOf", "src/core/review-run.ts#notPlannedReason", "src/core/review-run.ts#suppressionsJson"],
@@ -433,7 +450,7 @@ oracleProperty(
     law: {
       statement:
         "対応を求める指摘を完了にすると、対応を求める指摘の数が1つ減り、状態を変えない返信では数が変わらない。完了にできない指摘は断る",
-      authority: "docs/review-run-format.md「返信と状態」",
+      authority: "要件FUNC-RESPOND(指摘に、状態と書いた人に応じて許される対応だけを、返信として書き足す)",
       limits: "読める実行の、1件の指摘への1件の返信を確かめる"
     },
     owns: ["src/core/replies.ts#addReply", "src/core/replies.ts#openCount"],
@@ -577,7 +594,7 @@ oracleProperty(
     law: {
       statement:
         "同じ実行の結果ファイルの返信を取り込むと、取り込む順と組み方と繰り返しによらず、idで重ねない全ての返信が時刻とidの順に並び、状態も同じになる",
-      authority: "docs/review-run-format.md「返信と状態」、docs/design.md「ビューア」の結果ファイルの取り込み",
+      authority: "要件FUNC-RUN-SHARE(実行の結果を渡し、書き足された返信を取り込む)",
       limits: "同じidの返信は同じ内容にする。内容の違う同じidの競合は、別のテストで確かめる。状態遷移の決まりは、取り込んだ履歴に課さない"
     },
     owns: ["src/core/replies.ts#mergeReplies", "src/core/replies.ts#mergeReplyLists"],

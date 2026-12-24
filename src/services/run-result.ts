@@ -21,11 +21,11 @@ export const checkedStartTime = (startTime: string, now: DateTime.Utc): Effect.E
     return Effect.fail(new InvalidTarget({ detail: `--start-timeが${UTC_DATE_TIME_EXPECTED}(${startTime})` }))
   }
 
-  const time = new Date(startTime)
+  const time = DateTime.makeUnsafe(startTime)
 
-  return time.getTime() > DateTime.toEpochMillis(now)
+  return DateTime.isGreaterThan(time, now)
     ? Effect.fail(new InvalidTarget({ detail: `--start-timeが現在時刻より後です(${startTime})` }))
-    : Effect.succeed(time)
+    : Effect.succeed(DateTime.toDateUtc(time))
 }
 
 const newResultFile = Effect.fn("newResultFile")(function* (historyFolder: string, time: Date) {

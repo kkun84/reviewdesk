@@ -122,6 +122,9 @@ const readRegionIn = (value: unknown, path: string, contents: string): Read<Regi
 
 const PLACEHOLDER = /\{\{|\}\}|\{(\d+)\}/gu
 
+const fillPlaceholders = (text: string, values: ReadonlyArray<string>): string =>
+  text.replaceAll(PLACEHOLDER, (match, at: string | undefined) => (at === undefined ? match.slice(1) : (values[Number(at)] ?? match)))
+
 const readMessage = (value: unknown, path: string, format: "text" | "markdown" = "text"): Read<string> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
@@ -136,9 +139,7 @@ const readMessage = (value: unknown, path: string, format: "text" | "markdown" =
       return yield* fail(`${path}.arguments`, `${missing[0]}に対応する要素がありません`)
     }
 
-    return text.replaceAll(PLACEHOLDER, (match, at: string | undefined) =>
-      at === undefined ? match.slice(1) : (values[Number(at)] ?? match)
-    )
+    return fillPlaceholders(text, values)
   })
 
 const readBody = (help: JsonObject, path: string): Read<string> =>
@@ -560,6 +561,8 @@ interface FindingLocation {
   readonly region: Region
 }
 
+const FINDING_BEFORE_CHANGE = `変更前のファイル(${STATE_BASES.before})を指しています。差分のレビューの指摘は、変更後のファイル(${STATE_BASES.after})に付けてください`
+
 const readLocation = (json: JsonObject, path: string, artifacts: Artifacts): Read<FindingLocation> =>
   Result.gen(function* () {
     const locationPath = `${path}.locations[0]`
@@ -569,6 +572,10 @@ const readLocation = (json: JsonObject, path: string, artifacts: Artifacts): Rea
     const referencePath = `${physicalPath}.artifactLocation`
     const entry = yield* readReference(physical["artifactLocation"], referencePath, artifacts, true)
     const snapshot = yield* snapshotAt(artifacts, entry, `${referencePath}.index`)
+
+    if (artifacts.entries[entry]?.side === "before") {
+      return yield* fail(referencePath, FINDING_BEFORE_CHANGE)
+    }
 
     return { entry, snapshot, region: yield* readRegionIn(physical["region"], `${physicalPath}.region`, snapshot.contents) }
   })
@@ -617,7 +624,7 @@ const readLabel = (json: JsonObject, path: string): Read<{ readonly label?: stri
   Result.gen(function* () {
     const description = yield* optional(json["description"], (v) => object(v, `${path}.description`))
 
-    return description === undefined ? {} : { label: yield* string(description["text"], `${path}.description.text`) }
+    return description === undefined ? {} : { label: fillPlaceholders(yield* string(description["text"], `${path}.description.text`), []) }
   })
 
 const readFolder = (uri: string, path: string): Read<string> =>
@@ -646,6 +653,11 @@ const readCriteriaFolder = (bases: JsonObject): Read<string> =>
 const statusOf = (role: ChangeRole, previous: Previous | undefined) =>
   role === "added" ? (previous === undefined ? "added" : "copied") : role
 
+const previousSnapshot = (artifacts: Artifacts, previous: Previous, path: string): Read<Snapshot> =>
+  Result.flatMap(snapshotAt(artifacts, previous.index, `${path}.index`), (snapshot) =>
+    Result.map(resolveReference(artifacts, { file: previous.path, base: STATE_BASES.before, at: previous.index }, path), () => snapshot)
+  )
+
 const readPair = (artifacts: Artifacts, entry: Entry, at: number): Read<ReadonlyArray<DiffPair>> =>
   Result.gen(function* () {
     const after = artifacts.internal[at]
@@ -656,7 +668,7 @@ const readPair = (artifacts: Artifacts, entry: Entry, at: number): Read<Readonly
     }
 
     const previousPath = `${RUN}.artifacts[${at}].properties.reviewRun.previous`
-    const before = entry.previous === undefined ? null : (yield* snapshotAt(artifacts, entry.previous.index, `${previousPath}.index`)).index
+    const before = entry.previous === undefined ? null : (yield* previousSnapshot(artifacts, entry.previous, previousPath)).index
     const pair = diffPair(statusOf(role, entry.previous), before, after.index)
 
     return pair === undefined ? yield* fail(previousPath, `${role}ですが、変更前のファイルの情報がありません`) : [pair]
@@ -713,9 +725,9 @@ const readAfter = (bases: JsonObject, run: JsonObject): Read<DiffState> =>
         : yield* fail(`${RUN}.versionControlProvenance`, `originalUriBaseIds.${STATE_BASES.after}にuriがある時は書けません`)
     }
 
-    const provenance = yield* array(run["versionControlProvenance"], `${RUN}.versionControlProvenance`)
+    const provenance = yield* single(run["versionControlProvenance"], `${RUN}.versionControlProvenance`)
 
-    return { ...label, revision: yield* readRevision(provenance[0], `${RUN}.versionControlProvenance[0]`) }
+    return { ...label, revision: yield* readRevision(provenance, `${RUN}.versionControlProvenance[0]`) }
   })
 
 const readDiff = (run: JsonObject, bases: JsonObject, artifacts: Artifacts): Read<DiffInfo> =>
@@ -839,6 +851,8 @@ const problemPath = (problem: RunProblem): string => {
   if (problem.kind === "MissingRule" || problem.kind === "UnknownRule") return `${RUN}.results[${problem.finding}].ruleId`
 
   if (problem.kind === "DuplicateGuid") return `${RUN}.results[${problem.finding}].guid`
+
+  if (problem.kind === "SuccessfulButUnfinished") return `${INVOCATION}.executionSuccessful`
 
   if (problem.kind === "UnknownCriterion") {
     return problem.where === "unfinished" ? `${NOTIFICATIONS}[${problem.at}].associatedRule.id` : `${DRIVER}.rules`

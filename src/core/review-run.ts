@@ -202,6 +202,7 @@ export type RunProblem =
   | { readonly kind: "UnknownRule"; readonly finding: number; readonly id: string }
   | { readonly kind: "DuplicateGuid"; readonly finding: number }
   | { readonly kind: "UnknownCriterion"; readonly where: "documents" | "unfinished"; readonly at: number; readonly id: string }
+  | { readonly kind: "SuccessfulButUnfinished" }
 
 const isCriterionFile = (path: string): boolean => isSafeRelativePath(path) || isAbsolutePath(path)
 
@@ -274,7 +275,8 @@ const criteriaProblems = (run: RunInput): ReadonlyArray<RunProblem> => {
   return [
     ...empty,
     ...unknownRules(run, documents, (id, at) => ({ kind: "UnknownCriterion", where: "documents", at, id })),
-    ...unknownRules(run, run.criteria.unfinished, (id, at) => ({ kind: "UnknownCriterion", where: "unfinished", at, id }))
+    ...unknownRules(run, run.criteria.unfinished, (id, at) => ({ kind: "UnknownCriterion", where: "unfinished", at, id })),
+    ...(run.successful && run.criteria.unfinished.length > 0 ? [{ kind: "SuccessfulButUnfinished" as const }] : [])
   ]
 }
 
@@ -306,6 +308,8 @@ export const runProblemMessage = (problem: RunProblem): string => {
   if (problem.kind === "MissingRule") return "観点のある実行ですが、指摘にruleIdがありません"
 
   if (problem.kind === "DuplicateGuid") return "前の指摘と同じです"
+
+  if (problem.kind === "SuccessfulButUnfinished") return "終えていない観点の通知があるのに、trueになっています。falseにしてください"
 
   return `tool.driver.rulesにありません(${problem.id})`
 }
@@ -360,7 +364,7 @@ const locationOf = (side: DiffSide | undefined, path: string) => ({ uri: pathToU
 
 const stateJson = (state: DiffState) => ({
   ...(state.folder === undefined ? {} : { uri: folderUri(state.folder), uriBaseId: SOURCE_ROOT }),
-  ...(state.label === undefined ? {} : { description: { text: state.label } })
+  ...(state.label === undefined ? {} : { description: { text: escapeBraces(state.label) } })
 })
 
 interface ProvenanceJson extends Revision {

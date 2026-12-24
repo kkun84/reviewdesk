@@ -81,6 +81,6 @@ export const TopBar = (h: H, texts: Texts, run: ReviewRun, model: Loaded) =>
     model.discarding !== null && Discard(h, texts, model.discarding.name),
     model.fileProblem !== null && FileProblemAlert(h, texts, model.fileProblem),
     model.failure !== null && h.p.class("notice").attr("role", "alert").children(texts.respondFailed, Reason(h, model.failure)),
-    model.unsaved && model.discarding === null && h.p.class("notice").attr("role", "status").children(texts.notSaved),
+    h.div.attr("role", "status").children(model.unsaved && model.discarding === null && h.p.class("notice").children(texts.notSaved)),
     CopyFailed(h, texts, model)
   )

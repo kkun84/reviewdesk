@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { Effect } from "effect"
+import { Effect, Ref } from "effect"
 import { replyText } from "../core/finding-response.ts"
 import { inTemporaryStore } from "../layers/node/temporary-store.ts"
 import { findingGuid, sampleSarif } from "../layers/test/runs.ts"
@@ -16,21 +16,19 @@ const IMPORTED = 5
 const guid = findingGuid(0)
 const agent = { name: "Copilot", kind: "agent" as const }
 
-const seed = (file: string) =>
-  Effect.gen(function* () {
-    yield* (yield* FileStore).replace(file, new TextEncoder().encode(sampleSarif))
-  })
+const seed = Effect.fnUntraced(function* (file: string) {
+  yield* (yield* FileStore).replace(file, new TextEncoder().encode(sampleSarif))
+})
 
 const textOf = (at: number): string => `返信${at}`
 
 const reply = (file: string, at: number) => replyToFinding({ resultFile: file, guid, author: agent, action: "comment", text: textOf(at) })
 
-const replyTexts = (file: string) =>
-  Effect.gen(function* () {
-    const loaded = yield* loadRun(file)
+const replyTexts = Effect.fnUntraced(function* (file: string) {
+  const loaded = yield* loadRun(file)
 
-    return loaded.findings.flatMap((finding) => finding.replies.map((one) => replyText(one)))
-  })
+  return loaded.findings.flatMap((finding) => finding.replies.map((one) => replyText(one)))
+})
 
 const folderNames = Effect.gen(function* () {
   return (yield* (yield* FileStore).list(FOLDER)).map((entry) => entry.name)
@@ -114,5 +112,42 @@ describe("結果ファイルへの返信の連続と並行", () => {
     expect(texts.toSorted()).toStrictEqual(submitted.slice(0, IMPORTED).toSorted())
     expect(names).toHaveLength(2)
     expect(names.filter((name) => name.endsWith(".tmp"))).toStrictEqual([])
+  })
+})
+
+describe("別のプロセスの返信", () => {
+  const answeredWith = Effect.fnUntraced(function* (at: number) {
+    yield* seed(OTHER)
+    yield* reply(OTHER, at)
+
+    return yield* readResultText(OTHER)
+  })
+
+  const answeredAfterFirstRead = Effect.fnUntraced(function* (answered: string) {
+    const store = yield* FileStore
+    const pending = yield* Ref.make([answered])
+
+    const answer = Effect.flatMap(Ref.getAndSet(pending, []), (texts) =>
+      Effect.forEach(texts, (text) => store.replace(RESULT, new TextEncoder().encode(text)))
+    )
+
+    return { ...store, read: (path: string) => (path === RESULT ? Effect.tap(store.read(path), () => answer) : store.read(path)) }
+  })
+
+  it.each([
+    ["返信", Effect.asVoid(reply(RESULT, 2))],
+    ["取り込み", Effect.flatMap(answeredWith(2), (incoming) => Effect.asVoid(importReplies(RESULT, incoming)))]
+  ] as const)("%sが結果ファイルを読んでから書くまでに、別のプロセスが書いた返信も残る", async (_, write) => {
+    const texts = await inTemporaryStore(
+      Effect.gen(function* () {
+        const answered = yield* answeredWith(1)
+        yield* seed(RESULT)
+        yield* write.pipe(Effect.provideService(FileStore, yield* answeredAfterFirstRead(answered)))
+
+        return yield* replyTexts(RESULT)
+      })
+    )
+
+    expect(texts.toSorted()).toStrictEqual([textOf(1), textOf(2)])
   })
 })

@@ -61,15 +61,14 @@ const saved = (overrides: Partial<SaveOptions>, test: TestOptions) =>
     return { result, run: parsed.run, text }
   }).pipe(Effect.provide(testLayer(test)))
 
-const withoutWrites = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
-  Effect.gen(function* () {
-    const store = yield* TestFiles
-    const before = yield* store.state
-    const result = yield* effect
-    expect(yield* store.state).toStrictEqual(before)
+const withoutWrites = Effect.fnUntraced(function* <A, E, R>(effect: Effect.Effect<A, E, R>) {
+  const store = yield* TestFiles
+  const before = yield* store.state
+  const result = yield* effect
+  assert.deepStrictEqual(yield* store.state, before)
 
-    return result
-  })
+  return result
+})
 
 const refused = (overrides: Partial<SaveOptions>, test: TestOptions) =>
   Effect.gen(function* () {
@@ -252,7 +251,7 @@ describe("saveRunの指摘ファイルの誤り", () => {
       expect(failure).toStrictEqual(
         invalid(
           "/tmp/broken.json: findings[0].startLine: 1以上の整数ではありません",
-          "/tmp/broken.json: findings[1].message: 文字列ではありません",
+          "/tmp/broken.json: findings[1].message: この項目がありません(文字列が要ります)",
           "/tmp/none.json: 指摘ファイルがありません",
           "/tmp/binary.json: 指摘ファイルがバイナリです",
           "/tmp/sjis.json: UTF-8として読めないバイト列があります",
@@ -440,7 +439,7 @@ describe("saveRunの差分", () => {
 
       expect(broken).toStrictEqual(
         invalid(
-          `${CHANGES}: before: オブジェクトではありません`,
+          `${CHANGES}: before: この項目がありません(オブジェクトが要ります)`,
           `${PATCH}: 1行目: ハンクの前に、---と+++の行がありません`,
           `${FINDINGS}: オブジェクトではありません`
         )
@@ -485,7 +484,9 @@ describe("validateRun", () => {
       const files = { ...DIFF_FILES, [CHANGES]: "{}", [FINDINGS]: findingsFile([at("main.c", 9)]) }
       const subject: SaveOptions["subject"] = { kind: "paths", targets: ["v2"] }
 
-      expect(yield* validated({ subject: DIFF }, { files })).toStrictEqual(invalid(`${CHANGES}: before: オブジェクトではありません`))
+      expect(yield* validated({ subject: DIFF }, { files })).toStrictEqual(
+        invalid(`${CHANGES}: before: この項目がありません(オブジェクトが要ります)`)
+      )
       expect(yield* validated({ findings: input() }, { files })).toStrictEqual({ findings: 1 })
       expect(yield* validated({ subject, findings: input() }, { files })).toStrictEqual(
         invalid(`${FINDINGS}: findings[0]: ワークスペースのmain.cがありません(main.c)`)

@@ -1,0 +1,324 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "reviewdesk",
+          "version": "0.1.0",
+          "fullName": "reviewdesk 0.1.0",
+          "rules": [
+            {
+              "id": "review-criteria/naming.md",
+              "shortDescription": {
+                "text": "命名規則"
+              },
+              "fullDescription": {
+                "text": "変数や関数の名前から、その役割が読み取れるかを見る。"
+              },
+              "helpUri": "https://example.com/review-guide/naming",
+              "help": {
+                "text": "変数や関数の名前から、その役割が読み取れるかを見る。",
+                "markdown": "```markdown\n# 命名規則\n\n変数名は役割を表す。\n\n```"
+              }
+            }
+          ]
+        }
+      },
+      "automationDetails": {
+        "guid": "6fa459ea-ee8a-4ca4-894e-db77e160355e"
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "startTimeUtc": "2026-12-11T08:13:00.000Z",
+          "endTimeUtc": "2026-12-11T08:21:40.000Z",
+          "toolExecutionNotifications": []
+        }
+      ],
+      "originalUriBaseIds": {
+        "CRITERIA": {
+          "uri": "./",
+          "uriBaseId": "%SRCROOT%"
+        },
+        "BEFORE": {
+          "description": {
+            "text": "main (a1b2c3d)"
+          }
+        },
+        "AFTER": {
+          "description": {
+            "text": "feature/rename (e5f6a7b)"
+          }
+        }
+      },
+      "versionControlProvenance": [
+        {
+          "repositoryUri": "https://github.com/example/app.git",
+          "revisionId": "e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0c1d2e3f4",
+          "branch": "feature/rename",
+          "mappedTo": {
+            "uriBaseId": "AFTER"
+          }
+        }
+      ],
+      "columnKind": "utf16CodeUnits",
+      "artifacts": [
+        {
+          "location": {
+            "uri": "src/added.c",
+            "uriBaseId": "AFTER"
+          },
+          "roles": ["analysisTarget", "added"],
+          "contents": {
+            "text": "int x;\n"
+          }
+        },
+        {
+          "location": {
+            "uri": "src/copied.c",
+            "uriBaseId": "AFTER"
+          },
+          "roles": ["analysisTarget", "added"],
+          "contents": {
+            "text": "int b;\n"
+          },
+          "properties": {
+            "reviewRun": {
+              "previous": {
+                "uri": "src/util.c",
+                "uriBaseId": "BEFORE",
+                "index": 6
+              }
+            }
+          }
+        },
+        {
+          "location": {
+            "uri": "src/new%20name.c",
+            "uriBaseId": "AFTER"
+          },
+          "roles": ["analysisTarget", "renamed"],
+          "contents": {
+            "text": "int n;\n"
+          },
+          "properties": {
+            "reviewRun": {
+              "previous": {
+                "uri": "src/old.c",
+                "uriBaseId": "BEFORE",
+                "index": 5
+              }
+            }
+          }
+        },
+        {
+          "location": {
+            "uri": "src/unchanged.c",
+            "uriBaseId": "AFTER"
+          },
+          "roles": ["resultFile", "unmodified"],
+          "contents": {
+            "text": "int u;\n"
+          }
+        },
+        {
+          "location": {
+            "uri": "src/util.c",
+            "uriBaseId": "AFTER"
+          },
+          "roles": ["analysisTarget", "modified"],
+          "contents": {
+            "text": "int b;\n"
+          },
+          "properties": {
+            "reviewRun": {
+              "previous": {
+                "uri": "src/util.c",
+                "uriBaseId": "BEFORE",
+                "index": 6
+              }
+            }
+          }
+        },
+        {
+          "location": {
+            "uri": "src/old.c",
+            "uriBaseId": "BEFORE"
+          },
+          "contents": {
+            "text": "int c;\n"
+          }
+        },
+        {
+          "location": {
+            "uri": "src/util.c",
+            "uriBaseId": "BEFORE"
+          },
+          "contents": {
+            "text": "int a;\n"
+          }
+        },
+        {
+          "location": {
+            "uri": "src/gone.c",
+            "uriBaseId": "BEFORE"
+          },
+          "roles": ["analysisTarget", "deleted"]
+        },
+        {
+          "location": {
+            "uri": "src/plain.c",
+            "uriBaseId": "AFTER"
+          },
+          "roles": ["analysisTarget", "modified"],
+          "properties": {
+            "reviewRun": {
+              "previous": {
+                "uri": "src/plain.c",
+                "uriBaseId": "BEFORE"
+              }
+            }
+          }
+        }
+      ],
+      "results": [
+        {
+          "guid": "7c9e6679-7425-40de-944b-e07fc1f90ae7",
+          "ruleId": "review-criteria/naming.md",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "xは役割が読み取れない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/added.c",
+                  "uriBaseId": "AFTER",
+                  "index": 0
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "suppressions": []
+        },
+        {
+          "guid": "16fd2706-8baf-433b-82eb-8c7fada847da",
+          "ruleId": "review-criteria/naming.md",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "bは役割が読み取れない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/copied.c",
+                  "uriBaseId": "AFTER",
+                  "index": 1
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "suppressions": []
+        },
+        {
+          "guid": "886313e1-3b8a-4372-9b90-0c9aee199e5d",
+          "ruleId": "review-criteria/naming.md",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "nは役割が読み取れない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/new%20name.c",
+                  "uriBaseId": "AFTER",
+                  "index": 2
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "suppressions": []
+        },
+        {
+          "guid": "6ba7b810-9dad-41d1-80b4-00c04fd430c8",
+          "ruleId": "review-criteria/naming.md",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "uは役割が読み取れない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/unchanged.c",
+                  "uriBaseId": "AFTER",
+                  "index": 3
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "suppressions": []
+        },
+        {
+          "guid": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "ruleId": "review-criteria/naming.md",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "bは役割が読み取れない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/util.c",
+                  "uriBaseId": "AFTER",
+                  "index": 4
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "suppressions": []
+        }
+      ],
+      "properties": {
+        "reviewRun": {
+          "baseRevision": {
+            "repositoryUri": "https://github.com/example/app.git",
+            "revisionId": "a1b2c3d4e5f6a7b8c9d0e1f2a3b4c5d6e7f8a9b0",
+            "branch": "main"
+          }
+        }
+      }
+    }
+  ],
+  "properties": {
+    "reviewRun": {
+      "formatVersion": 3
+    }
+  }
+}

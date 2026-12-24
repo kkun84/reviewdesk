@@ -1,4 +1,4 @@
-import * as vscode from "vscode"
+import type * as vscode from "vscode"
 import { ManagedRuntime } from "effect"
 import { initializeCommentStyle } from "../../layers/vscode/comment-style.ts"
 import { vscodeLayer } from "../../layers/vscode/index.ts"

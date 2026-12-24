@@ -102,6 +102,15 @@ describe("matchLines", () => {
     expect(commonCount(runs)).toBe(count)
   })
 
+  it("100万歩を超えても、一致する行をたどるだけで両方の終わりに着いた差分は、求まった答えを捨てずに返す", () => {
+    const same = repeated(1_100_000)
+
+    expect(matchLines(["old", ...same], ["new", ...same])).toStrictEqual({
+      kind: "complete",
+      runs: [{ before: 1, after: 1, length: 1_100_000 }]
+    })
+  })
+
   it("10万行のファイルで離れた2か所を1行ずつ直した差分を、打ち切らずに対応付ける", () => {
     const before = numbered("line", 100_000)
 

@@ -32,9 +32,15 @@ updates:
       github-actions:
         patterns: ["*"]
 
+  # VS Codeのマイナーが上がる更新では、e2e (Linux)が落ちる。人がengines.vscodeを上げ、CHANGELOG.mdに項目を足す。
   - package-ecosystem: nix
     directory: "/"
     schedule:
       interval: weekly
     cooldown:
       default-days: 7
+    ignore:
+      # 次のチャンネル(nixos-YY.MM)への切り替えはcooldownを通らないので、人が7日以上前のコミットを指定して上げる。
+      # 切り替えはYY.MM、同じチャンネルの中の更新は0.0.0-0.Nの番号で比べられるので、切り替えだけが止まる。
+      - dependency-name: nixpkgs
+        versions: [">= 1"]

@@ -10,9 +10,6 @@ inputs:
   criteria:
     description: 観点のファイルかフォルダ。ワークスペースからの相対パスで、複数なら空白で区切る
     default: review-criteria
-  base:
-    description: マージ先のコミット。このコミットとHEADの分岐点からHEADまでの変更をレビューする
-    default: ${{ github.event.pull_request.base.sha }}
   copilot-token:
     description: Copilot CLIが使うトークン。Copilotの利用分はこのトークンの所有者か、リポジトリの所有者に請求される
     default: ${{ github.token }}
@@ -25,6 +22,7 @@ inputs:
   max-ai-credits:
     description: 1回のレビューで使うAIクレジットの上限。空なら上限なし
     default: ""
+  # Dependabotは入力の既定を更新しないので、copilot-versionとreviewdog-versionは手で上げる。
   copilot-version:
     description: "@github/copilotのバージョン"
     default: 1.0.120
@@ -67,15 +65,16 @@ runs:
       id: review
       shell: bash
       env:
-        BASE: ${{ inputs.base }}
+        BASE: ${{ github.event.pull_request.base.sha }}
+        PULL_REQUEST_HEAD: ${{ github.event.pull_request.head.sha }}
         CRITERIA: ${{ inputs.criteria }}
         MODEL: ${{ inputs.model }}
         MAX_AI_CREDITS: ${{ inputs.max-ai-credits }}
         COPILOT_GITHUB_TOKEN: ${{ inputs.copilot-token }}
       run: |
         set -euo pipefail
-        if [ -z "$BASE" ]; then
-          echo "::error::マージ先のコミットが分かりません。pull_requestで動かすか、baseを指定してください"
+        if [ "$GITHUB_EVENT_NAME" != pull_request ]; then
+          echo "::error::${GITHUB_EVENT_NAME}では動きません。pull_request以外のイベントでは、フォークから外部の人が書いた変更を、書き込みの権限のトークンを持つエージェントに読ませるか、レビューコメントを投稿できずに終わります。ワークフローのonをpull_requestに変えてください"
           exit 1
         fi
         if ! merge_base=$(git merge-base "$BASE" HEAD); then
@@ -83,6 +82,10 @@ runs:
           exit 1
         fi
         head=$(git rev-parse HEAD)
+        if [ "$head" != "$PULL_REQUEST_HEAD" ]; then
+          echo "::error::取り出したコミット(${head})が、プルリクエストの先頭(${PULL_REQUEST_HEAD})ではありません。既定のマージコミットでは、指摘の行番号がプルリクエストの差分と合いません。actions/checkoutのrefに、式github.event.pull_request.head.shaを指定してください"
+          exit 1
+        fi
         artifact="$RUNNER_TEMP/reviewdesk"
         mkdir -p "$artifact"
         history=.review-history

@@ -1,0 +1,177 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "reviewdesk",
+          "version": "0.1.0",
+          "fullName": "reviewdesk 0.1.0",
+          "informationUri": "https://github.com/kkun84/reviewdesk",
+          "rules": [
+            {
+              "id": "naming.md",
+              "shortDescription": {
+                "text": "命名規則"
+              },
+              "fullDescription": {
+                "text": "変数や関数の名前から、その役割が読み取れるかを見る。"
+              },
+              "helpUri": "https://example.com/review-guide/naming",
+              "help": {
+                "text": "変数や関数の名前から、その役割が読み取れるかを見る。",
+                "markdown": "```markdown\n# 命名規則\n\n変数名は役割を表す。\n\n```"
+              }
+            },
+            {
+              "id": "security/input.md",
+              "shortDescription": {
+                "text": "入力検証"
+              },
+              "fullDescription": {
+                "text": "外からの値を、使う前に検証しているかを見る。{{0}}のような置き場所も文字のまま書く。"
+              },
+              "help": {
+                "text": "外からの値を、使う前に検証しているかを見る。{{0}}のような置き場所も文字のまま書く。",
+                "markdown": "````markdown\n# 入力検証\n\n外からの値を検証する。\n\n```c\nif (n < 0) {{ return -1; }}\n```\n\n````"
+              }
+            }
+          ]
+        }
+      },
+      "automationDetails": {
+        "guid": "3f2504e0-4f89-41d3-9a0c-0305e82c3301"
+      },
+      "invocations": [
+        {
+          "executionSuccessful": false,
+          "startTimeUtc": "2026-12-11T08:13:00.000Z",
+          "endTimeUtc": "2026-12-11T08:21:40.000Z",
+          "toolExecutionNotifications": [
+            {
+              "level": "error",
+              "message": {
+                "text": "この観点のレビューを終えていません"
+              },
+              "associatedRule": {
+                "id": "security/input.md",
+                "index": 1
+              }
+            }
+          ]
+        }
+      ],
+      "originalUriBaseIds": {
+        "CRITERIA": {
+          "uri": "docs/review%20criteria/",
+          "uriBaseId": "%SRCROOT%"
+        }
+      },
+      "columnKind": "utf16CodeUnits",
+      "artifacts": [
+        {
+          "location": {
+            "uri": "src/app/main.c",
+            "uriBaseId": "%SRCROOT%"
+          },
+          "roles": ["analysisTarget"],
+          "contents": {
+            "text": "int main(void) {\n  int tmp2 = 0;\n  return tmp2;\n}\n"
+          }
+        },
+        {
+          "location": {
+            "uri": "src/lib/util.c",
+            "uriBaseId": "%SRCROOT%"
+          },
+          "roles": ["resultFile"],
+          "contents": {
+            "text": "int f(int a) {\n  if (a) { return 1; }\n  return 0;\n}\n"
+          }
+        },
+        {
+          "location": {
+            "uri": "README.md",
+            "uriBaseId": "%SRCROOT%"
+          },
+          "roles": ["analysisTarget"]
+        },
+        {
+          "location": {
+            "uri": "src/app",
+            "uriBaseId": "%SRCROOT%"
+          },
+          "roles": ["analysisTarget", "directory"]
+        },
+        {
+          "location": {
+            "uri": "src/app/%E8%A8%AD%E5%AE%9A%20%E5%80%A4.c",
+            "uriBaseId": "%SRCROOT%"
+          },
+          "roles": ["analysisTarget"]
+        }
+      ],
+      "results": [
+        {
+          "guid": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "ruleId": "naming.md",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "変数名tmp2は役割が読み取れない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/main.c",
+                  "uriBaseId": "%SRCROOT%",
+                  "index": 0
+                },
+                "region": {
+                  "startLine": 2,
+                  "startColumn": 7,
+                  "endColumn": 11
+                }
+              }
+            }
+          ],
+          "suppressions": []
+        },
+        {
+          "guid": "a3bb189e-8bf9-4c8a-9f3b-1d2e3f405162",
+          "ruleId": "naming.md",
+          "ruleIndex": 0,
+          "level": "note",
+          "message": {
+            "text": "関数名fは、if (a) {{ return 1; }}の役割を表していない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/lib/util.c",
+                  "uriBaseId": "%SRCROOT%",
+                  "index": 1
+                },
+                "region": {
+                  "startLine": 1,
+                  "startColumn": 5,
+                  "endLine": 4,
+                  "endColumn": 2
+                }
+              }
+            }
+          ],
+          "suppressions": []
+        }
+      ]
+    }
+  ],
+  "properties": {
+    "reviewRun": {
+      "formatVersion": 3
+    }
+  }
+}

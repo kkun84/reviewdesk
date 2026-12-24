@@ -28,7 +28,7 @@ export const alert = HtmlLocator.role("alert")
 
 export const downloadButton = button("レビュー結果をダウンロード")
 
-export const headerStatus = Locator.inside(HtmlLocator.role("banner"), Locator.className("status"))
+export const headerStatus = Locator.inside(HtmlLocator.role("banner"), nth(HtmlLocator.role("status"), 0))
 
 export const openAnotherFile = HtmlLocator.label("別のレビュー結果を開く")
 

@@ -1,6 +1,6 @@
 import { access, rename, rm } from "node:fs/promises"
 import { join } from "node:path"
-import type { FrameLocator, Locator } from "@playwright/test"
+import type { FrameLocator } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
 import type { Workbench } from "./pages/workbench.ts"
 import { reviewedWorkspace } from "./review-runs.ts"
@@ -66,15 +66,7 @@ const RUN = /1 needs action · src · 1 finding in 1 file/u
 const DIFF_RUN = /1 needs action · main → v2 · 1 finding in 1 file/u
 const MESSAGE = "tmp2は役割が読み取れない。"
 
-const expectRunMenu = async (workbench: Workbench, run: Locator): Promise<void> => {
-  const menu = await workbench.openContextMenu(run)
-
-  for (const name of ["Reveal in Explorer", "Copy Review Result", "Import Replies from Clipboard", "Delete Review"]) {
-    await expect(menu.getByRole("menuitem", { name })).toBeVisible()
-  }
-
-  await workbench.closeContextMenu()
-}
+const RUN_MENU = ["Reveal in Explorer", "Copy Review Result", "Import Replies from Clipboard", "Delete Review"]
 
 const expectFolderOverview = async (preview: FrameLocator): Promise<void> => {
   await expect(preview.getByRole("heading", { level: 1, name: "src" })).toBeVisible()
@@ -123,7 +115,9 @@ test.describe("フォルダのレビュー", () => {
     const view = await workbench.openHistory()
     const run = workbench.treeItem(view, RUN)
 
-    await test.step("実行の行のボタンの操作は、右クリックのメニューからもできる", () => expectRunMenu(workbench, run))
+    await test.step("実行の行のボタンの操作は、右クリックのメニューからもできる", async () => {
+      expect(await workbench.runMenuLabels(run)).toEqual(expect.arrayContaining(RUN_MENU))
+    })
 
     await test.step("実行の行をクリックすると、概要が開き、行は開かない。概要には指摘の無いファイルも出る", async () => {
       await expectFolderOverview(await workbench.openRunOverview(view, RUN))
@@ -387,6 +381,9 @@ const putResult = async (workspace: string, name: string, content: string): Prom
 test.describe("結果ファイルの変化", () => {
   const welcome = /Type \/swarm-review in the chat/u
 
+  const heldFolder =
+    "履歴フォルダごと消せないか、消しても一覧が空になりません。watch.tsのwatchFolderが履歴フォルダを基点に監視すると、Windowsではフォルダが開いたままになります。基点をワークスペースフォルダにします"
+
   test("履歴フォルダが無い所に結果ファイルを置くと一覧に出て、増やすと増え、1つ消すと減り、フォルダごと消すと空になる。読み直しのボタンは無い", async ({
     workbench,
     workspace
@@ -404,8 +401,8 @@ test.describe("結果ファイルの変化", () => {
     await rm(join(workspace, ".review-history/20261214-010000-0001.reviewdesk.sarif"))
     await expect(workbench.treeItem(view, RUN)).toHaveCount(1)
 
-    await removeFolder(join(workspace, ".review-history"))
-    await expect(view.getByText(welcome)).toBeVisible()
+    await expect(removeFolder(join(workspace, ".review-history")), heldFolder).resolves.toBeUndefined()
+    await expect(view.getByText(welcome), heldFolder).toBeVisible()
   })
 })
 
@@ -416,7 +413,7 @@ const fileExists = (path: string): Promise<boolean> =>
   )
 
 test.describe("実行の削除", () => {
-  test.use({ files: folderRun, settings: { "window.dialogStyle": "custom" } })
+  test.use({ files: folderRun })
 
   test("確認でキャンセルすると、結果ファイルも履歴の行も残り、削除すると、どちらも消える", async ({ workbench, workspace }) => {
     const view = await workbench.openHistory()
@@ -424,9 +421,7 @@ test.describe("実行の削除", () => {
     const result = join(workspace, resultPathOf(folderRun))
 
     await test.step("キャンセルする", async () => {
-      await workbench.contextMenu(run, "Delete Review")
-      await expect(workbench.dialog).toContainText("Delete the review")
-      await workbench.answerDialog("Cancel")
+      await workbench.cancelDeletingReview(run)
       await expect(run).toHaveCount(1)
       expect(await fileExists(result)).toBe(true)
     })

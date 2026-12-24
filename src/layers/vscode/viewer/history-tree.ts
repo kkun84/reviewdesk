@@ -1,9 +1,10 @@
 import * as vscode from "vscode"
 import { Equal } from "effect"
+import { RUN_ROW } from "../../../core/contribution-names.ts"
 import { buildTree, type TreeNode } from "../../../core/file-tree.ts"
 import { HistoryRows, type HistoryRow } from "../../../core/history-rows.ts"
 import { historyFolderWarning } from "../settings.ts"
-import { overviewCommand } from "./open.ts"
+import { overviewCommand, type CommandValidDuringReload } from "./open.ts"
 import type { RunCache } from "./run-cache.ts"
 import { runView, type FileView, type RunStatus, type RunView } from "./run-row.ts"
 
@@ -36,14 +37,18 @@ const runIcon = (status: RunStatus): vscode.ThemeIcon => {
   return new vscode.ThemeIcon("pass", new vscode.ThemeColor("testing.iconPassed"))
 }
 
-const runItem = (key: string, run: RunView): vscode.TreeItem => {
-  const item = new vscode.TreeItem(
+class RunItem extends vscode.TreeItem {
+  declare command?: CommandValidDuringReload
+}
+
+const runItem = (key: string, run: RunView): RunItem => {
+  const item = new RunItem(
     run.label,
     run.files.length > 0 ? vscode.TreeItemCollapsibleState.Collapsed : vscode.TreeItemCollapsibleState.None
   )
 
   item.id = key
-  item.contextValue = "run"
+  item.contextValue = RUN_ROW
   item.description = run.description
   item.iconPath = runIcon(run.status)
   item.command = overviewCommand(vscode.Uri.parse(run.source))

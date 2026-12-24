@@ -59,6 +59,10 @@
     "reason": "Effect.fnのspan名で、動作には効かない",
     "where": "src/services/result-file.ts:80:40 \"importReplies\" -> \"\""
   },
+  "18rqgvupr1b": {
+    "reason": "スキームがASCIIの絶対URIだけを受け取るので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/uri.ts:5:19 /^(https?:\\/\\/)[^/?#]*@/iu -> /^(https?:\\/\\/)[^/?#]*@/i"
+  },
   "19mzcqmsf84": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/run-id.ts:9:21 /(\\d{4})(\\d{2})(\\d{2})-(\\d{2})(\\d{2})(\\d{2})-/u -> /(\\d{4})(\\d{2})(\\d{2})-(\\d{2})(\\d{2})(\\d{2})-/"
@@ -127,6 +131,14 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/result-file.ts:178:29 \"mergeInto\" -> \"\""
   },
+  "1isnvkbhd5x": {
+    "reason": "観点の文書はrulesの要素から作るので、rulesに無い観点の文書は読み込みでは現れず、この場所には届かない",
+    "where": "src/core/parse-run.ts:858:99 `${DRIVER}.rules` -> ``"
+  },
+  "1jpzjevikfq": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/history.ts:27:39 \"loadEntry\" -> \"\""
+  },
   "1jsji5yx9kc": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/record-run.ts:46:38 \"validateRun\" -> \"\""
@@ -166,6 +178,10 @@
   "1pv523pr8v9": {
     "reason": "読めない値を捨てて既定値にするだけで、誤りの場所の文字列は使われない",
     "where": "src/core/replies.ts:53:48 \"replies\" -> \"\""
+  },
+  "1qdfxamg1j6": {
+    "reason": "スキームがASCIIの絶対URIだけを受け取るので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/uri.ts:9:23 /^file:(?:[^/]*\\/)+(?=[^/])/iu -> /^file:(?:[^/]*\\/)+(?=[^/])/i"
   },
   "1qttbopv2dy": {
     "reason": "項目の行でない時は、keyとrawのどちらかが空なので、既定値や条件を片方だけ変えても、項目として加えない",
@@ -335,6 +351,10 @@
     "reason": "値がundefinedの項目はJSONに書かれないので、出力は変わらない",
     "where": "src/core/replies.ts:293:11 finding.ruleId === undefined -> false"
   },
+  "2cz172qeqot": {
+    "reason": "観点の文書はrulesの要素から作るので、rulesに無い観点の文書は読み込みでは現れず、この場所には届かない",
+    "where": "src/core/parse-run.ts:858:12 problem.where === \"unfinished\" -> true"
+  },
   "2czh7zaptnt": {
     "reason": "最後の行の次の行は無いが、空の文字列もこの文字列も「+++ 」で始まらないので、ファイルの見出しかどうかは変わらない",
     "where": "src/core/patch.ts:134:38 \"\" -> \"Stryker was here!\""
@@ -346,10 +366,6 @@
   "2deaag322fr": {
     "reason": "パターンに文字クラスも量指定子もなく、uフラグの有無で一致は変わらない",
     "where": "src/core/text.ts:5:79 /\\r\\n|\\r|\\n/u -> /\\r\\n|\\r|\\n/"
-  },
-  "2dv7yghq3z": {
-    "reason": "観点の文書はrulesの要素から作るので、rulesに無い観点の文書は読み込みでは現れず、この場所には届かない",
-    "where": "src/core/parse-run.ts:844:99 `${DRIVER}.rules` -> ``"
   },
   "2e0ovmqse3y": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
@@ -374,10 +390,6 @@
   "2ynx5gt59q": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/walk.ts:9:24 \"walk\" -> \"\""
-  },
-  "31wk3gkwi7": {
-    "reason": "観点の文書はrulesの要素から作るので、rulesに無い観点の文書は読み込みでは現れず、この場所には届かない",
-    "where": "src/core/parse-run.ts:844:12 problem.where === \"unfinished\" -> true"
   },
   "47i8h1iqj9": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
@@ -482,6 +494,14 @@
   "pxslfxx06x": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/run-snapshots.ts:30:40 \"takeSnapshots\" -> \"\""
+  },
+  "s13p8g52dn": {
+    "reason": "スキームがASCIIの絶対URIだけを受け取るので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/uri.ts:7:18 /^([a-z][a-z0-9+.-]*:\\/\\/[^/?#:@]*):[^/?#]*@/iu -> /^([a-z][a-z0-9+.-]*:\\/\\/[^/?#:@]*):[^/?#]*@/i"
+  },
+  "u2fp9azrzn": {
+    "reason": "指摘のartifactIndexは読み手が範囲を検査済みなので、artifacts[at]は必ずあり、空の文字列の既定値には届かない。型を満たすためだけの既定値",
+    "where": "src/core/run-view.ts:44:42 \"\" -> \"Stryker was here!\""
   },
   "v8cdz9qdik": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",

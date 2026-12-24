@@ -13,13 +13,18 @@ const workflows = existsSync(join(root, ".github/workflows"))
 
 const findings = [
   ...checkWorkspace(read("pnpm-workspace.yaml") ?? ""),
-  ...checkPackageJson(read("package.json") ?? "{}"),
+  ...checkPackageJson(read("package.json") ?? "{}", read(".node-version")?.trim() ?? ""),
   ...checkNpmrc(read(".npmrc") ?? ""),
   ...["package.json", "lefthook.yml", ...workflows].flatMap((file) => checkCommands(file, read(file) ?? ""))
 ]
 
 if (findings.length > 0) {
-  console.error(findings.join("\n"))
+  console.error(
+    [
+      ...findings,
+      "An install that fails is not a reason to relax these settings or to override them on the command line: report it to the repository owner instead."
+    ].join("\n")
+  )
   process.exitCode = 1
 } else {
   console.log("pnpm-policy: no violations found")

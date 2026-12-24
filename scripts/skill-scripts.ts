@@ -10,6 +10,11 @@ interface Source {
   readonly platform: "node" | "browser"
 }
 
+interface Bundle {
+  readonly code: string
+  readonly imports: ReadonlyArray<string>
+}
+
 interface SkillScript {
   readonly name: string
   readonly contents: string
@@ -27,7 +32,7 @@ const PackageJson = Schema.fromJsonString(Schema.Struct({ version: Schema.String
 
 export const repositoryPath = (relative: string): string => fileURLToPath(new URL(`../${relative}`, import.meta.url))
 
-export const bundleCode = async (source: Source): Promise<string> => {
+export const bundle = async (source: Source): Promise<Bundle> => {
   const build = await rolldown({
     input: repositoryPath(source.input),
     platform: source.platform,
@@ -44,10 +49,18 @@ export const bundleCode = async (source: Source): Promise<string> => {
       codeSplitting: false
     })
 
-    return output[0].code
+    const [chunk] = output
+
+    return { code: chunk.code, imports: [...chunk.imports, ...chunk.dynamicImports] }
   } finally {
     await build.close()
   }
+}
+
+export const bundleCode = async (source: Source): Promise<string> => {
+  const { code } = await bundle(source)
+
+  return code
 }
 
 const readPort = async (name: string, version: string): Promise<SkillScript> => {

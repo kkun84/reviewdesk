@@ -91,8 +91,8 @@ describe("parseDiffSpec", () => {
 
 describe("parseDiffSpecの変更前と変更後", () => {
   it.each([
-    [{ repositoryUri: REPOSITORY }, FOLDER, "c.json: before.revisionId: 文字列ではありません"],
-    [{ revisionId: "a1b2c3d" }, FOLDER, "c.json: before.repositoryUri: 文字列ではありません"],
+    [{ repositoryUri: REPOSITORY }, FOLDER, "c.json: before.revisionId: この項目がありません(文字列が要ります)"],
+    [{ revisionId: "a1b2c3d" }, FOLDER, "c.json: before.repositoryUri: この項目がありません(文字列が要ります)"],
     [
       { ...BEFORE, repositoryUri: "git@github.com:example/app.git" },
       FOLDER,
@@ -100,7 +100,7 @@ describe("parseDiffSpecの変更前と変更後", () => {
     ],
     [{ ...BEFORE, branch: "" }, FOLDER, "c.json: before.branch: 空の文字列です"],
     [{ ...BEFORE, label: 1 }, FOLDER, "c.json: before.label: 文字列ではありません"],
-    [BEFORE, { label: "作業ツリー" }, "c.json: after.repositoryUri: 文字列ではありません"],
+    [BEFORE, { label: "作業ツリー" }, "c.json: after.repositoryUri: この項目がありません(文字列が要ります)"],
     [BEFORE, { folder: ".", label: 1 }, "c.json: after.label: 文字列ではありません"],
     ["main", FOLDER, "c.json: before: オブジェクトではありません"],
     [BEFORE, ".", "c.json: after: オブジェクトではありません"],
@@ -123,7 +123,7 @@ describe("parseDiffSpecの変更前と変更後", () => {
     ]).toStrictEqual([
       ["c.json: オブジェクトではありません"],
       ["c.json: 知らない項目があります(unknown)"],
-      ["c.json: changes: 配列ではありません"]
+      ["c.json: changes: この項目がありません(配列が要ります)"]
     ])
   })
 })

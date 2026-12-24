@@ -36,6 +36,28 @@ describe("json-reader", () => {
     expect(failure(oneOf("x", ["a"], "k"))).toBe("k: aではありません")
   })
 
+  it("書き忘れた項目は、形の誤りと区別して、要る値を示す", () => {
+    const missing = [
+      object(undefined, "a"),
+      array(undefined, "a"),
+      nonEmptyString(undefined, "a"),
+      boolean(undefined, "a"),
+      positiveInteger(undefined, "a"),
+      index(undefined, "a"),
+      oneOf(undefined, ["x", "y"], "a")
+    ]
+
+    expect(missing.map((read) => failure(read))).toStrictEqual([
+      "a: この項目がありません(オブジェクトが要ります)",
+      "a: この項目がありません(配列が要ります)",
+      "a: この項目がありません(文字列が要ります)",
+      "a: この項目がありません(真偽値が要ります)",
+      "a: この項目がありません(1以上の整数が要ります)",
+      "a: この項目がありません(0以上の整数が要ります)",
+      "a: この項目がありません(xかyが要ります)"
+    ])
+  })
+
   it("日時はSARIFの日時の形(UTCのISO 8601)だけを受け取る", () => {
     const expected = "t: UTCの日時(2026-12-13T07:35:03.000Zの形)ではありません"
     expect(["2026-12-13T07:35:03Z", "2026-12-13T07:35:03.000Z"].map((text) => utcDateTime(text, "t"))).toStrictEqual([

@@ -43,7 +43,7 @@ describe("listRuns", () => {
       ])
       expect(runs[0]).toMatchObject({ file: RUN, run: { kind: "paths" } })
       expect(runs[2]).toMatchObject({ reason: "test" })
-      expect(runs[3]).toMatchObject({ reason: "runs[0].tool: オブジェクトではありません" })
+      expect(runs[3]).toMatchObject({ reason: "runs[0].tool: この項目がありません(オブジェクトが要ります)" })
     }).pipe(Effect.provide(testLayer({ files, failingPaths: [".review-history/20261208-090000-0004.reviewdesk.sarif"] })))
   )
 

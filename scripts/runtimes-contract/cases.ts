@@ -465,6 +465,8 @@ const DIFF_FINDINGS = ruled(
 
 const diffArgs = (changesFile: string, ...more: ReadonlyArray<string>) => ["--diff", "d.patch", "--changes", changesFile, ...more]
 
+const EXTRACTED = ["--before-dir", "before", "--after-dir", "after"]
+
 const DIFFS: ContractCase = {
   name: "差分の状態と変更",
   files: {
@@ -473,6 +475,14 @@ const DIFFS: ContractCase = {
     "revisions.json": changes({ ...REVISION, label: "main" }, { ...REVISION, revisionId: "2222222", branch: "topic", label: "" }),
     "folders.json": changes({ folder: "./before/", label: "変更前" }, { folder: "after" }),
     "mixed.json": changes(REVISION, { folder: "after", label: "作業ツリー" }),
+    "private.json": changes(
+      { repositoryUri: "HTTPS://user:p@ss@example.com/@scope/app.git?a@b", revisionId: "1", label: "stash@{0} {{x}}" },
+      { repositoryUri: "file:///C:/Users/me/app/", revisionId: "2" }
+    ),
+    "private-ssh.json": changes(
+      { repositoryUri: "ssh://git:secret@example.com:22/a@b", revisionId: "1" },
+      { repositoryUri: "file://host/share/app", revisionId: "2" }
+    ),
     "svn.json": changes({ repositoryUri: "svn://日本/repo", revisionId: "10" }, { folder: "after" }, [MAIN_CHANGE])
   },
   steps: [
@@ -485,6 +495,8 @@ const DIFFS: ContractCase = {
       "--findings",
       "f.json"
     ],
+    [0, "save", "--start-time", START, ...diffArgs("private.json", ...EXTRACTED), "--findings", "f.json"],
+    [0, "save", "--start-time", START, ...diffArgs("private-ssh.json", ...EXTRACTED), "--findings", "f.json"],
     [0, "save", "--start-time", START, ...diffArgs("folders.json"), "--findings", "f.json"],
     [0, "save", "--start-time", START, ...diffArgs("mixed.json", "--before-dir", "before"), "--findings", "f.json"],
     [0, "save", "--start-time", START, ...diffArgs("mixed.json", "--before-dir", "before"), "--unfinished-criterion", "rc/naming.md"],

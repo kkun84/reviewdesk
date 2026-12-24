@@ -13,7 +13,7 @@ const valid = [
 describe("checkWorkspace", () => {
   it("overridesのバージョンが完全に固定されていなければ指摘する", () => {
     expect(checkWorkspace(`${valid}\noverrides:\n  "a>b": 1.0.0\n  c: ">=2.0.0"`)).toStrictEqual([
-      'pnpm-workspace.yaml: overrides c must be an exact version, not ">=2.0.0"'
+      'pnpm-workspace.yaml: overrides c must be an exact version, not ">=2.0.0", because a range can bring in an unreviewed release when the lockfile is rebuilt'
     ])
   })
 
@@ -26,18 +26,15 @@ describe("checkWorkspace", () => {
   })
 
   it("minimumReleaseAgeを緩めたら指摘する", () => {
-    expect(checkWorkspace(valid.replace("10080", "10079"))).toStrictEqual(["pnpm-workspace.yaml: minimumReleaseAge must be >= 10080"])
-  })
-
-  it("許可していない除外を指摘する", () => {
-    expect(checkWorkspace(`${valid}\nminimumReleaseAgeExclude:\n  - foo\n  - "@mizchi/mutator@0.5.9"`)).toStrictEqual([
-      'pnpm-workspace.yaml: minimumReleaseAgeExclude must not exclude "foo"',
-      'pnpm-workspace.yaml: minimumReleaseAgeExclude must not exclude "@mizchi/mutator@0.5.9"'
+    expect(checkWorkspace(valid.replace("10080", "10079"))).toStrictEqual([
+      "pnpm-workspace.yaml: minimumReleaseAge must be >= 10080, because most hijacked releases are taken down within days"
     ])
   })
 
-  it("許可した除外は通す", () => {
-    expect(checkWorkspace(`${valid}\nminimumReleaseAgeExclude:\n  - "@mizchi/mutator@0.5.8"`)).toStrictEqual([])
+  it("公開からの日数の決まりに例外を作ったら指摘する", () => {
+    expect(checkWorkspace(`${valid}\nminimumReleaseAgeExclude:\n  - "@mizchi/mutator@0.5.8"`)).toStrictEqual([
+      "pnpm-workspace.yaml: minimumReleaseAgeExclude is not allowed"
+    ])
   })
 
   it("許可していないパッケージのビルドを指摘する", () => {
@@ -46,23 +43,35 @@ describe("checkWorkspace", () => {
 })
 
 describe("checkPackageJson", () => {
+  const engines = { node: "^24.1.0" }
+
   it("pnpmの設定があれば指摘する", () => {
-    expect(checkPackageJson('{"pnpm": {}}')).toHaveLength(1)
-    expect(checkPackageJson('{"name": "x"}')).toStrictEqual([])
+    expect(checkPackageJson(JSON.stringify({ engines, pnpm: {} }), "24.1.0")).toHaveLength(1)
+    expect(checkPackageJson(JSON.stringify({ engines, name: "x" }), "24.1.0")).toStrictEqual([])
   })
+
+  it.each([{ node: "24.1.0" }, { node: "^24.0.0" }, { node: ">=24.1.0" }, {}])(
+    "engines(%j)のnodeが、.node-versionを下限にした^の範囲でなければ指摘する",
+    (wrong) => {
+      expect(checkPackageJson(JSON.stringify({ engines: wrong }), "24.1.0")).toStrictEqual([
+        expect.stringContaining('engines.node must be "^24.1.0"')
+      ])
+    }
+  )
 
   it("依存のバージョンが完全に固定されていなければ指摘する", () => {
     const source = JSON.stringify({
+      engines,
       dependencies: { a: "1.2.3", b: "^1.2.3" },
       devDependencies: { c: "1.0.0-beta.1", d: "~2.0.0", e: "latest" },
       optionalDependencies: { f: "3.0.0+build.5" },
       peerDependencies: { g: "^4.0.0" }
     })
 
-    expect(checkPackageJson(source)).toStrictEqual([
-      'package.json: dependencies b must be an exact version, not "^1.2.3"',
-      'package.json: devDependencies d must be an exact version, not "~2.0.0"',
-      'package.json: devDependencies e must be an exact version, not "latest"'
+    expect(checkPackageJson(source, "24.1.0")).toStrictEqual([
+      'package.json: dependencies b must be an exact version, not "^1.2.3", because a range can bring in an unreviewed release when the lockfile is rebuilt',
+      'package.json: devDependencies d must be an exact version, not "~2.0.0", because a range can bring in an unreviewed release when the lockfile is rebuilt',
+      'package.json: devDependencies e must be an exact version, not "latest", because a range can bring in an unreviewed release when the lockfile is rebuilt'
     ])
   })
 })

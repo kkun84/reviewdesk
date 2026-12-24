@@ -55,7 +55,7 @@ export const anchorsOf = (folder: string | undefined, run: ReviewRun, artifact: 
   )
 }
 
-export interface CurrentPlace {
+interface CurrentPlace {
   readonly uri: vscode.Uri
   readonly line: number
 }
@@ -87,7 +87,7 @@ export const currentPlace = (target: FindingTarget) => {
   )
 }
 
-export interface FixPlace {
+interface FixPlace {
   readonly uri: vscode.Uri
   readonly file: string
   readonly snapshot: string

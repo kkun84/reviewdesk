@@ -24,6 +24,9 @@ const typeLabels: Readonly<Record<ChangeType, string>> = {
 const isChangeType = (value: string): value is ChangeType => changeTypes.some((type) => type === value)
 
 const releaseHeading = /^## \[\d+\.\d+\.\d+\] - \d{4}-\d{2}-\d{2}$/u
+const japanese = /[\p{Script=Hiragana}\p{Script=Katakana}\p{Script=Han}]/u
+const changeLink = String.raw`\[[^\]]+\]\(https://github\.com/[\w.-]+/[\w.-]+/(?:pull/\d+|commit/[0-9a-f]+)\)`
+const changeLinksAtEnd = new RegExp(String.raw`\(${changeLink}(?:、${changeLink})*\)$`, "u")
 const linkDefinition = /^\[[^\]]+\]: https:\/\/\S+$/u
 
 interface State {
@@ -70,6 +73,8 @@ const readEntry = (state: State, entry: string, at: string): void => {
   if (entry.trim() === "") state.problems.push(`${at}: 空の項目があります`)
 
   if (state.section !== "unreleased") return
+
+  if (entry.trim() !== "" && !japanese.test(entry)) state.problems.push(`${at}: 項目は、利用者が読む日本語で書きます: ${entry}`)
   const group = state.groups.at(-1)
 
   if (group === undefined) {
@@ -114,6 +119,9 @@ export const newChanges = (current: ReadonlyArray<ChangeGroup>, previous: Readon
 
     return entries.length === 0 ? [] : [{ type: group.type, entries }]
   })
+
+export const unlinkedEntries = (groups: ReadonlyArray<ChangeGroup>): ReadonlyArray<string> =>
+  groups.flatMap(({ entries }) => entries.filter((entry) => !changeLinksAtEnd.test(entry)))
 
 export const formatNotes = (changes: ReadonlyArray<ChangeGroup>): string => {
   if (changes.length === 0) {

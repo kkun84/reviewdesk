@@ -68,8 +68,15 @@ const powershell = (command: string): Runtime => ({
 
 const isWindows = process.platform === "win32"
 
+export const PATH = process.env["PATH"] ?? ""
+
+export const environmentWith = (path: string): NodeJS.ProcessEnv => ({
+  ...Object.fromEntries(Object.entries(process.env).filter(([name]) => name.toUpperCase() !== "PATH" && (name !== "TZ" || !isWindows))),
+  PATH: path
+})
+
 export const isOnPath = async (command: string): Promise<boolean> => {
-  const files = (process.env["PATH"] ?? "").split(delimiter).map((folder) => join(folder, isWindows ? `${command}.exe` : command))
+  const files = PATH.split(delimiter).map((folder) => join(folder, isWindows ? `${command}.exe` : command))
 
   const found = await Promise.all(
     files.map((file) =>

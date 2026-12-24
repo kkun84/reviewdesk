@@ -1,0 +1,217 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "reviewdesk",
+          "version": "0.1.0",
+          "fullName": "reviewdesk 0.1.0",
+          "rules": [
+            {
+              "id": "review-criteria/naming.md",
+              "shortDescription": {
+                "text": "命名規則"
+              },
+              "fullDescription": {
+                "text": "変数や関数の名前から、その役割が読み取れるかを見る。"
+              },
+              "helpUri": "https://example.com/review-guide/naming",
+              "help": {
+                "text": "変数や関数の名前から、その役割が読み取れるかを見る。",
+                "markdown": "```markdown\n# 命名規則\n\n変数名は役割を表す。\n\n```"
+              }
+            }
+          ]
+        }
+      },
+      "automationDetails": {
+        "guid": "550e8400-e29b-41d4-a716-446655440000"
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "startTimeUtc": "2026-12-11T08:13:00.000Z",
+          "endTimeUtc": "2026-12-11T08:21:40.000Z",
+          "toolExecutionNotifications": []
+        }
+      ],
+      "originalUriBaseIds": {
+        "CRITERIA": {
+          "uri": "./",
+          "uriBaseId": "%SRCROOT%"
+        }
+      },
+      "columnKind": "utf16CodeUnits",
+      "artifacts": [
+        {
+          "location": {
+            "uri": "src/app/main.c",
+            "uriBaseId": "%SRCROOT%"
+          },
+          "roles": ["analysisTarget"],
+          "contents": {
+            "text": "int main(void) {\n  int tmp2 = 0;\n  return tmp2;\n}\n"
+          }
+        }
+      ],
+      "results": [
+        {
+          "guid": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "ruleId": "review-criteria/naming.md",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "変数名tmp2は役割が読み取れない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/main.c",
+                  "uriBaseId": "%SRCROOT%",
+                  "index": 0
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "suppressions": [
+            {
+              "kind": "external",
+              "status": "accepted",
+              "justification": "外部の仕様書の{名前}に合わせている。"
+            }
+          ],
+          "properties": {
+            "reviewRun": {
+              "replies": [
+                {
+                  "id": "9b2d6c1e-3f4a-4b5c-8d6e-7f8091a2b3c4",
+                  "timeUtc": "2026-12-12T01:00:00.000Z",
+                  "author": {
+                    "name": "GitHub Copilot",
+                    "kind": "agent"
+                  },
+                  "message": {
+                    "text": "変数名をcountに変えた。"
+                  },
+                  "state": "completed"
+                },
+                {
+                  "id": "5e8a1f3c-7b2d-4c9e-a1f0-3b5d7e9f1a2c",
+                  "timeUtc": "2026-12-12T02:00:00.000Z",
+                  "author": {
+                    "name": "suzuki",
+                    "kind": "person"
+                  },
+                  "message": {
+                    "text": ""
+                  },
+                  "state": "open"
+                },
+                {
+                  "id": "1c3e5a7b-9d2f-4e6a-b8c0-d2e4f6a8b0c2",
+                  "timeUtc": "2026-12-12T02:30:00.000Z",
+                  "author": {
+                    "name": "suzuki",
+                    "kind": "person"
+                  },
+                  "message": {
+                    "text": "外部の仕様書の{名前}に合わせている。"
+                  },
+                  "state": "not_planned"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "guid": "16fd2706-8baf-433b-82eb-8c7fada847da",
+          "ruleId": "review-criteria/naming.md",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "戻り値の変数名tmp2は役割が読み取れない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/main.c",
+                  "uriBaseId": "%SRCROOT%",
+                  "index": 0
+                },
+                "region": {
+                  "startLine": 3
+                }
+              }
+            }
+          ],
+          "suppressions": [],
+          "properties": {
+            "reviewRun": {
+              "replies": [
+                {
+                  "id": "2d4f6b8c-1e3a-4f5b-9c7d-8e0f2a4b6c8d",
+                  "timeUtc": "2026-12-12T01:10:00.000Z",
+                  "author": {
+                    "name": "suzuki",
+                    "kind": "person"
+                  },
+                  "message": {
+                    "text": "他の関数も同じ名前か確かめてほしい。"
+                  }
+                },
+                {
+                  "id": "7a9c1e3f-5b7d-4a9c-8e1f-3a5c7e9b1d3f",
+                  "timeUtc": "2026-12-12T01:20:00.000Z",
+                  "author": {
+                    "name": "GitHub Copilot",
+                    "kind": "agent"
+                  },
+                  "message": {
+                    "text": "変数名をcountに変えた。他の関数には無かった。"
+                  },
+                  "state": "completed"
+                }
+              ]
+            }
+          }
+        },
+        {
+          "guid": "886313e1-3b8a-4372-9b90-0c9aee199e5d",
+          "ruleId": "review-criteria/naming.md",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "関数の役割を名前から読み取れない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/app/main.c",
+                  "uriBaseId": "%SRCROOT%",
+                  "index": 0
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "suppressions": []
+        }
+      ]
+    }
+  ],
+  "properties": {
+    "reviewRun": {
+      "formatVersion": 3
+    }
+  }
+}

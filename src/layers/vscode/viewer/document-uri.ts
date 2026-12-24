@@ -1,10 +1,11 @@
 import * as vscode from "vscode"
+import { SCHEME } from "../../../core/contribution-names.ts"
 import { criteriaOf, criterionOf, type Criterion, type DiffPair, type DiffSide, type ReviewRun } from "../../../core/review-run.ts"
 import { isAbsolutePath, joinPath } from "../../../core/paths.ts"
 import { workspaceFileOf } from "../../../core/replies.ts"
 import { pairView } from "../../../core/run-view.ts"
 
-export const SCHEME = "reviewdesk"
+export { SCHEME }
 
 type Segment = DiffSide | "files" | "criteria"
 

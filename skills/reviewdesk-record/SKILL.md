@@ -84,7 +84,7 @@ powershell -NoProfile -ExecutionPolicy Bypass -File <このスキルのフォル
 ```
 
 - `before`と`after`には、リビジョンなら`repositoryUri`と`revisionId`を、フォルダなら`folder`を書く。`branch`と`label`は省略できる。`label`はビューアに出す名前
-- `repositoryUri`は絶対URIで書く。`git@host:owner/app.git`は`ssh://git@host/owner/app.git`に直し、パスワードやトークンが入っていれば取り除く。リモートの無いリポジトリは`file:///`で始まるURIにする
+- `repositoryUri`は絶対URIで書く。`git@host:owner/app.git`は`ssh://git@host/owner/app.git`に直す。リモートの無いリポジトリは`file:///`で始まるURIにする
 - `changes[]`のパスは、それぞれの状態のフォルダからの相対パス
 
 作り終えたら、`--findings`を付けずに`validate`を実行し、差分と変更の一覧に誤りが無いことを確かめる。

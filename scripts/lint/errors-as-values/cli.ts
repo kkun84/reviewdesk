@@ -20,7 +20,7 @@ export const run = (args: ReadonlyArray<string>): CliRun =>
     REPO_ROOT,
     isInScope,
     findThrows,
-    "src/coreとsrc/servicesでは例外を使わない。失敗は、coreではResultで、servicesでは型付きのエラーで返す。外の関数が投げる例外は、coreではResult.tryで、servicesではEffect.tryで包む"
+    "src/coreとsrc/servicesでは例外を使わない。どの関数が投げるかが型に表れず、受け忘れると拡張機能が止まる。失敗は、coreではResultで、servicesでは型付きのエラーで返す。外の関数が投げる例外は、coreではResult.tryで、servicesではEffect.tryで包む"
   )
 
 if (import.meta.main) {

@@ -4,11 +4,12 @@ export type RequirementCategory = "need" | "functional" | "non-functional"
 
 export type Verification =
   | { readonly kind: "type"; readonly module: string }
-  | { readonly kind: "lint"; readonly source: "architecture" | "oxlint" | "custom"; readonly rule: string }
+  | { readonly kind: "lint"; readonly source: "architecture" | "custom"; readonly rule: string }
+  | { readonly kind: "lint"; readonly source: "oxlint"; readonly rule: string; readonly files: string }
   | { readonly kind: "test"; readonly file: string }
   | { readonly kind: "e2e"; readonly file: string }
   | { readonly kind: "unverified"; readonly reason: string }
-  | { readonly kind: "validation-only"; readonly doc: string; readonly heading: string }
+  | { readonly kind: "validation-only" }
 
 type Verifications = readonly [Verification, ...Array<Verification>]
 
@@ -32,66 +33,62 @@ export const ID_PREFIX = {
   "non-functional": "NFR-"
 } as const satisfies Readonly<Record<RequirementCategory, string>>
 
-const DESIGN = "docs/design.md"
-
-const purpose = { kind: "validation-only", doc: DESIGN, heading: "## 目的" } as const
-
-const rejected = { kind: "validation-only", doc: DESIGN, heading: "## 採用しなかったもの" } as const
+const byOwner = { kind: "validation-only" } as const
 
 export const REQUIREMENTS = [
   {
     id: "NEED-PARALLEL-REVIEW",
     category: "need",
     statement: "レビュー観点のMarkdownを多数使うコードレビューを、観点ごとのサブエージェントで並列に行いたい",
-    verifications: [purpose]
+    verifications: [byOwner]
   },
   {
     id: "NEED-PERSIST-REVIEW",
     category: "need",
     statement: "レビュー結果を、実行1回につき1つのファイルとして履歴に保存し、後から読み取り専用で見たい",
-    verifications: [purpose]
+    verifications: [byOwner]
   },
   {
     id: "NEED-STABLE-VIEW",
     category: "need",
     statement: "元のファイルを編集しても、位置ずれなくレビュー時点の指摘を見たい",
-    verifications: [purpose]
+    verifications: [byOwner]
   },
   {
     id: "NEED-RESPOND",
     category: "need",
     statement: "対応を求める指摘への対応と、何をしたかの記録を、エージェントに任せたい",
-    verifications: [purpose]
+    verifications: [byOwner]
   },
   {
     id: "NEED-HUMAN-DISMISSES",
     category: "need",
     statement: "指摘を予定なしとしてクローズすると決めるのは、利用者だけにしたい",
-    verifications: [purpose]
+    verifications: [byOwner]
   },
   {
     id: "NEED-PR-COMMENTS",
     category: "need",
     statement: "GitHubのプルリクエストで、変更された行へのレビューコメントとして指摘を受け取りたい",
-    verifications: [purpose]
+    verifications: [byOwner]
   },
   {
     id: "NEED-NO-LANGUAGE-MODEL-API",
     category: "need",
     statement: "拡張機能はLanguage Model APIを使わず、特定のモデルやエージェント製品に依存したくない",
-    verifications: [purpose]
+    verifications: [byOwner]
   },
   {
     id: "NEED-MECHANICAL-RULES",
     category: "need",
     statement: "規約は、文書に書く前に、型、lint、境界検査、テストで守らせたい",
-    verifications: [purpose]
+    verifications: [byOwner]
   },
   {
     id: "NEED-READABLE-FORMAT",
     category: "need",
     statement: "結果の形式は、標準のSARIFで、中身をテキストエディタで確かめられるものにしたい",
-    verifications: [rejected]
+    verifications: [byOwner]
   },
   {
     id: "FUNC-REVIEW-RUN",
@@ -112,9 +109,10 @@ export const REQUIREMENTS = [
     useCases: ["review.post-pull-request"],
     verifications: [
       { kind: "test", file: "scripts/use-cases.test.ts" },
+      { kind: "test", file: "scripts/action.test.ts" },
       {
         kind: "unverified",
-        reason: "action.ymlをActionsで動かして投稿まで確かめるテストは無い。ステップ名とユースケースの対応だけを確かめている"
+        reason: "action.ymlをActionsで動かして投稿まで確かめるテストは無い。レビューのステップを、偽のCopilot CLIで動かしているだけ"
       }
     ]
   },
@@ -221,7 +219,7 @@ export const REQUIREMENTS = [
     statement: "拡張機能も書き出しスクリプトも、外と通信しない",
     verifications: [
       { kind: "lint", source: "architecture", rule: "ARCH-NETWORK-001" },
-      { kind: "lint", source: "oxlint", rule: "no-restricted-globals" }
+      { kind: "lint", source: "oxlint", rule: "no-restricted-globals", files: "src/**" }
     ]
   },
   {
@@ -261,7 +259,10 @@ export const REQUIREMENTS = [
     id: "NFR-L10N-COMPLETE",
     category: "non-functional",
     statement: "拡張機能の文言に、過不足なく翻訳がある",
-    verifications: [{ kind: "test", file: "scripts/l10n.test.ts" }]
+    verifications: [
+      { kind: "test", file: "scripts/l10n.test.ts" },
+      { kind: "lint", source: "oxlint", rule: "reviewdesk/no-untranslated-text", files: "src/layers/vscode/**" }
+    ]
   },
   {
     id: "NFR-L10N-PALETTE",
@@ -274,10 +275,9 @@ export const REQUIREMENTS = [
     category: "non-functional",
     statement: "層の向きを守り、coreはVS CodeとNode.jsの組み込みモジュールと、effect以外の外部パッケージを使わない",
     verifications: [
-      { kind: "lint", source: "architecture", rule: "ARCH-LAYER-001" },
+      { kind: "lint", source: "oxlint", rule: "no-restricted-imports", files: "src/core/**" },
       { kind: "lint", source: "architecture", rule: "ARCH-LAYER-002" },
-      { kind: "lint", source: "architecture", rule: "ARCH-LAYER-003" },
-      { kind: "lint", source: "architecture", rule: "ARCH-EXTERNAL-001" }
+      { kind: "lint", source: "architecture", rule: "ARCH-LAYER-003" }
     ]
   },
   {
@@ -306,7 +306,10 @@ export const REQUIREMENTS = [
     category: "non-functional",
     statement: "HTMLのビューアは、コントラスト比4.5以上、ARIAの属性、キーボード操作を満たす",
     verifications: [
-      { kind: "unverified", reason: "アクセシビリティの自動検査は無い。ARIAの属性の一部をHtmlSceneのテストで確かめているだけ" }
+      {
+        kind: "unverified",
+        reason: "コントラスト比はscripts/build.tsが確かめる。ARIAの属性とキーボード操作は、テストが一部だけを確かめている"
+      }
     ]
   },
   {

@@ -82,26 +82,12 @@ jobs:
           echo "vsix=$(ls -- *.vsix)" >> "$GITHUB_OUTPUT"
       - name: shellcheck and actionlint
         run: shellcheck scripts/*.sh scripts/runtimes/*.sh && actionlint
-      # PRの変更が、製品とE2Eに届かないファイルだけなら、E2Eを動かさない。
-      # 下の一覧に無いファイルが1つでもあれば動かすので、新しい種類のファイルは動かす側になる。
-      # nix flake checkは、Nixの開発環境か.github/actionsが変わる時に動かす。Dependabotのflake.lockの更新も、マージの前に確かめる。
-      # HEADはPRのマージコミットで、1つ目の親がmainである。移動は、元と先の両方を変更として数える。
-      # gitは日本語や引用符のあるパスを引用符で囲んで書き出し、一覧の^と$が合わなくなるので、-zで囲ませず、NUL区切りで読む。
+      # 製品とE2Eに届くかと、Nixの環境が変わるかを、変わったファイルの一覧から決める。
+      # HEADはPRのマージコミットで、1つ目の親がmainである。
       - name: Decide which jobs the changes need
         id: changes
         if: github.event_name == 'pull_request'
-        run: |
-          git diff -z --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
-          if grep -zqvE '^(docs|examples|scripts/lint|scripts/mutation-summary|\.github/settings)/|^[^/]+\.md$|^(src|scripts)/.*\.test\.ts$|^mutator\.[a-z]+\.json$|^\.github/(dependabot|workflows/(mutation|security))\.yml$' "$RUNNER_TEMP/changed.txt"; then
-            echo "e2e=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "e2e=false" >> "$GITHUB_OUTPUT"
-          fi
-          if grep -zqE '^flake\.(nix|lock)$|^\.github/actions/' "$RUNNER_TEMP/changed.txt"; then
-            echo "nix=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "nix=false" >> "$GITHUB_OUTPUT"
-          fi
+        run: node scripts/ci-changes.ts >> "$GITHUB_OUTPUT"
       # zipに包まずそのまま残し、実行の画面からそのままダウンロードできるようにする。
       # archive: falseでは1ステップ1ファイルで、成果物の名前はファイル名になる。
       # 既定の90日残すと、GitHub Proの成果物の保存容量(1GB)を超えるので、14日で消す。mainのものはReleasesに残る。
@@ -135,7 +121,7 @@ jobs:
       - name: Install
         run: pnpm install --frozen-lockfile
       - name: E2E with the minimum supported VS Code
-        run: xvfb-run -a pnpm test:e2e
+        run: pnpm test:e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:

@@ -28,11 +28,17 @@
         "ignoreEffectSuggestionsInTscExitCode": false,
         "ignoreEffectWarningsInTscExitCode": false,
         "ignoreEffectErrorsInTscExitCode": false,
+        // Effect.genを包んで返すだけの関数を、Effect.fnUntracedに直させる。既定のspanだけでは、withSpanを付けた関数しか報告しない。
+        "effectFn": ["span", "untraced"],
         "overrides": [
+          // 時刻はDateTimeとClockから取り、テストではTestClockで固定する。
+          { "include": ["src/services/**/*.ts"], "options": { "diagnosticSeverity": { "globalDate": "error" } } },
           { "include": ["src/**/*.ts"], "options": { "diagnosticSeverity": { "floatingEffect": "error" } } },
+          // HTMLのビューアが使うeffect/uiは、全てが安定していないAPIである。この層の外へは出さない。
           { "include": ["src/layers/web/**/*.ts"], "options": { "diagnosticSeverity": { "apiStabilityLeak": "off" } } }
         ],
         "diagnosticSeverity": {
+          // Effect v4の安定していないAPIを使っている。
           "unstableApiUsage": "off",
           "experimentalApiUsage": "off",
           "anyUnknownInErrorContext": "error",

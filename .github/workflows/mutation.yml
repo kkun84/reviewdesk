@@ -15,6 +15,7 @@ name: Mutation
 
 on:
   schedule:
+    # Actionsのキャッシュは7日使われないと消える。全件をこれより空けると、前回の判定を使えず、毎回最初から動かすことになる。
     - cron: "43 18 * * 6"
     - cron: "43 19 1 * *"
   workflow_dispatch:

@@ -212,16 +212,22 @@ def field(json_value, key):
     return json_value.get(key, MISSING)
 
 
+def mismatch(value, path, expected, otherwise=None):
+    if value is MISSING:
+        return fail(path, "この項目がありません({}が要ります)".format(expected))
+    return fail(path, otherwise or expected + "ではありません")
+
+
 def as_object(value, path):
-    return Ok(value) if isinstance(value, dict) else fail(path, "オブジェクトではありません")
+    return Ok(value) if isinstance(value, dict) else mismatch(value, path, "オブジェクト")
 
 
 def as_array(value, path):
-    return Ok(value) if isinstance(value, list) else fail(path, "配列ではありません")
+    return Ok(value) if isinstance(value, list) else mismatch(value, path, "配列")
 
 
 def as_string(value, path):
-    return Ok(value) if isinstance(value, str) else fail(path, "文字列ではありません")
+    return Ok(value) if isinstance(value, str) else mismatch(value, path, "文字列")
 
 
 @steps
@@ -231,7 +237,7 @@ def non_empty_string(value, path):
 
 
 def as_boolean(value, path):
-    return Ok(value) if isinstance(value, bool) else fail(path, "真偽値ではありません")
+    return Ok(value) if isinstance(value, bool) else mismatch(value, path, "真偽値")
 
 
 def is_integer(value, minimum):
@@ -241,11 +247,11 @@ def is_integer(value, minimum):
 
 
 def positive_integer(value, path):
-    return Ok(value) if is_integer(value, 1) else fail(path, "1以上の整数ではありません")
+    return Ok(value) if is_integer(value, 1) else mismatch(value, path, "1以上の整数")
 
 
 def as_index(value, path):
-    return Ok(value) if is_integer(value, 0) else fail(path, "0以上の整数ではありません")
+    return Ok(value) if is_integer(value, 0) else mismatch(value, path, "0以上の整数")
 
 
 def optional(value, read, *args):
@@ -255,9 +261,8 @@ def optional(value, read, *args):
 def one_of(value, choices, path):
     if isinstance(value, str) and value in choices:
         return Ok(value)
-    if len(choices) == 1:
-        return fail(path, choices[0] + "ではありません")
-    return fail(path, "、".join(choices) + "のどれでもありません")
+    otherwise = "、".join(choices) + ("ではありません" if len(choices) == 1 else "のどれでもありません")
+    return mismatch(value, path, "か".join(choices), otherwise)
 
 
 @steps
@@ -348,6 +353,9 @@ SHARED_FOLDER = re.compile(r"//[^/]+/[^/]")
 URI_CHARACTERS = "[!-~\u00a1-\U0010ffff]"
 ABSOLUTE_URI = re.compile(r"[A-Za-z][A-Za-z0-9+.-]*:" + URI_CHARACTERS + r"+\Z")
 HTTP_URI = re.compile(r"[Hh][Tt][Tt][Pp][Ss]?://(?![/?#])" + URI_CHARACTERS + r"+\Z")
+HTTP_USER = re.compile(r"\A(https?://)[^/?#]*@", re.IGNORECASE)
+PASSWORD = re.compile(r"\A([a-z][a-z0-9+.-]*://[^/?#:@]*):[^/?#]*@", re.IGNORECASE)
+LOCAL_FOLDERS = re.compile(r"\Afile:(?:[^/]*/)+(?=[^/])", re.IGNORECASE)
 BROKEN_PERCENT = re.compile(r"%(?![0-9A-Fa-f]{2})")
 
 
@@ -390,6 +398,11 @@ def is_absolute_uri(text):
 
 def is_http_uri(text):
     return HTTP_URI.match(text) is not None
+
+
+def public_uri(uri):
+    """認証情報と、手元のフォルダの絶対パスを除く。"""
+    return LOCAL_FOLDERS.sub("file:///", PASSWORD.sub(r"\1@", HTTP_USER.sub(r"\1", uri)))
 
 
 def path_to_uri(path):
@@ -1200,7 +1213,8 @@ def read_diff_state(value, path):
     label = (yield optional(field(json_value, "label"), as_string, path + ".label")) or None
     if "folder" not in json_value:
         yield only_keys(json_value, REVISION_STATE_KEYS, path)
-        return RevisionState(label, (yield read_revision(json_value, path)))
+        revision = yield read_revision(json_value, path)
+        return RevisionState(label, revision._replace(repository_uri=public_uri(revision.repository_uri)))
     if any(key in json_value for key in ("revisionId", "repositoryUri", "branch")):
         yield fail(path, "folderとリビジョンの項目は、どちらか一方だけを書きます")
     yield only_keys(json_value, FOLDER_STATE_KEYS, path)
@@ -1380,7 +1394,7 @@ def region_json(region):
 
 def state_json(state):
     folder = {"uri": folder_uri(state.folder), "uriBaseId": SOURCE_ROOT} if isinstance(state, FolderState) else {}
-    return dict(folder, **defined(description=None if state.label is None else {"text": state.label}))
+    return dict(folder, **defined(description=message_json(state.label)))
 
 
 def revision_json(revision):
@@ -1580,6 +1594,8 @@ DRIVER = RUN + ".tool.driver"
 INVOCATION = RUN + ".invocations[0]"
 NOTIFICATIONS = INVOCATION + ".toolExecutionNotifications"
 CRITERIA_PATH = "{}.originalUriBaseIds.{}".format(RUN, CRITERIA_BASE)
+SUCCESSFUL_BUT_UNFINISHED = "終えていない観点の通知があるのに、trueになっています。falseにしてください"
+FINDING_BEFORE_CHANGE = "変更前のファイル(BEFORE)を指しています。差分のレビューの指摘は、変更後のファイル(AFTER)に付けてください"
 PLACEHOLDER = re.compile(r"\{\{|\}\}|\{([0-9]+)\}")
 OUTSIDE_SNAPSHOT = "スナップショットの範囲外です。行と列は、スナップショットの行数と各行の長さ(UTF-16コード単位)の範囲内に収めてください"
 REVIEW_ROLES = ("added", "modified", "renamed")
@@ -1761,24 +1777,29 @@ def snapshot_at(entries, value, path):
     return snapshot
 
 
+def check_reference(entries, at, base, file, path):
+    entry = entries.entries[int(at)]
+    if entry.path == file and base_id_of(entry.side) == base:
+        return Ok(int(at))
+    return fail(path, "uriとuriBaseIdが、indexの指すartifacts[{}]と違います({} {})".format(number_text(at), base, file))
+
+
 @steps
 def read_reference(value, path, entries, indexed):
     json_value = yield as_object(value, path)
     base = yield as_string(field(json_value, "uriBaseId"), path + ".uriBaseId")
     file = yield uri_to_path((yield non_empty_string(field(json_value, "uri"), path + ".uri")), path + ".uri")
-    matching = [at for at, entry in enumerate(entries.entries) if entry.path == file and base_id_of(entry.side) == base]
     if not indexed and "index" not in json_value:
+        matching = [
+            at for at, entry in enumerate(entries.entries) if entry.path == file and base_id_of(entry.side) == base
+        ]
         if not matching:
             yield fail(path, "uriとuriBaseIdの指すファイルがartifactsにありません({} {})".format(base, file))
         return matching[0]
     at = yield as_index(field(json_value, "index"), path + ".index")
     if at >= len(entries.entries):
         yield fail(path + ".index", "artifactsの範囲外です")
-    if at not in matching:
-        yield fail(
-            path, "uriとuriBaseIdが、indexの指すartifacts[{}]と違います({} {})".format(number_text(at), base, file)
-        )
-    return int(at)
+    return (yield check_reference(entries, at, base, file, path))
 
 
 @steps
@@ -1898,6 +1919,8 @@ def read_finding(value, path, entries, rules):
     reference_path = physical_path + ".artifactLocation"
     entry = yield read_reference(field(physical, "artifactLocation"), reference_path, entries, True)
     snapshot = yield snapshot_at(entries, entry, reference_path + ".index")
+    if entries.entries[entry].side == "before":
+        yield fail(reference_path, FINDING_BEFORE_CHANGE)
     contents = entries.artifacts[snapshot].contents
     region = yield read_region_in(field(physical, "region"), physical_path + ".region", contents)
     guid = yield as_string(field(json_value, "guid"), path + ".guid")
@@ -1924,7 +1947,10 @@ def read_folder_uri(value, path):
 @steps
 def read_label(json_value, path):
     description = yield optional(field(json_value, "description"), as_object, path + ".description")
-    return None if description is None else (yield as_string(field(description, "text"), path + ".description.text"))
+    if description is None:
+        return None
+    text = yield as_string(field(description, "text"), path + ".description.text")
+    return PLACEHOLDER.sub(lambda found: found.group()[1:] if found.group(1) is None else found.group(), text)
 
 
 @steps
@@ -1965,8 +1991,8 @@ def read_after(bases, run):
 
     @steps
     def revision():
-        provenance = yield as_array(field(run, "versionControlProvenance"), path)
-        return (yield read_result_revision(provenance[0] if provenance else MISSING, path + "[0]"))
+        provenance = yield single(field(run, "versionControlProvenance"), path)
+        return (yield read_result_revision(provenance, path + "[0]"))
 
     return read_result_state(bases, "after", path if "versionControlProvenance" in run else None, revision)
 
@@ -1990,6 +2016,7 @@ def read_pair(entry, at, entries):
     if entry.previous is not None:
         index = MISSING if entry.previous.index is None else entry.previous.index
         before = yield snapshot_at(entries, index, path + ".index")
+        yield check_reference(entries, index, STATE_BASES["before"], entry.previous.path, path)
     pair = make_pair(status_of(role, entry.previous), before, after)
     return [pair] if pair else (yield fail(path, role + "ですが、変更前のファイルの情報がありません"))
 
@@ -2135,6 +2162,8 @@ def run_problems(run):
             for at, rule_id in enumerate(run.criteria.unfinished)
             if rule_id not in known
         ]
+        if run.successful and run.criteria.unfinished:
+            problems.append(INVOCATION + ".executionSuccessful: " + SUCCESSFUL_BUT_UNFINISHED)
     return problems + finding_problems(run)
 
 
@@ -2356,6 +2385,8 @@ def add_reply(log, run, guid, new_reply):
     if isinstance(reply, Err):
         field_name, problem = reply.error
         yield Err(MissingText() if field_name == "message.text" else problem)
+    if new_reply.author_kind == "agent" and is_blank(new_reply.text):
+        yield Err(MissingText())
     replies = yield append_reply(run.findings[target].replies, reply.value)
     findings = list(run.findings)
     findings[target] = findings[target]._replace(replies=replies)

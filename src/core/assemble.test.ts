@@ -89,7 +89,7 @@ oracleProperty(
     law: {
       statement:
         "指摘が付いたファイルのスナップショットを残し、そのファイルが変更の一覧にあれば、変更前と変更後の両側を残す。指摘の無いファイルは残さない",
-      authority: "docs/review-run-format.md「結果ファイル」と「各項目」",
+      authority: "要件FUNC-RUN-VIEW(レビュー時点のコードを指摘とともに見る)と、標本src/core/samples/diff.reviewdesk.sarif",
       limits: "パスを指定したレビュー(側の無いもの)と、copiedが同じ変更前のファイルを共有する場合は単体テストで確かめる"
     },
     owns: ["src/core/assemble.ts#planArtifacts"],

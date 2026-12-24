@@ -1,5 +1,6 @@
 import * as vscode from "vscode"
 import type { Anchor } from "../../../core/anchor.ts"
+import type { ThreadMark } from "../../../core/contribution-names.ts"
 import { fixDiff } from "../../../core/fix.ts"
 import { replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
 import { criterionOf, lineSpan, stateOf, type Finding, type Level, type ReviewRun } from "../../../core/review-run.ts"
@@ -112,9 +113,9 @@ const anchorLabel = (anchor?: Anchor): ReadonlyArray<string> =>
         deleted: [vscode.l10n.t("Outdated (file deleted)")]
       }[anchor.kind]
 
-const anchorContext = (finding: Finding, anchor?: Anchor): ReadonlyArray<string> => [
-  ...(anchor === undefined || anchor.kind === "deleted" ? [] : ["inWorkspace"]),
-  ...(finding.fix !== undefined && anchor?.kind === "current" ? ["fixable"] : [])
+const anchorContext = (finding: Finding, anchor?: Anchor): ReadonlyArray<ThreadMark> => [
+  ...(anchor === undefined || anchor.kind === "deleted" ? [] : (["inWorkspace"] as const)),
+  ...(finding.fix !== undefined && anchor?.kind === "current" ? (["fixable"] as const) : [])
 ]
 
 const sentComments = new WeakMap<vscode.CommentThread, string>()
@@ -135,7 +136,7 @@ const commentsOf = (run: ReviewRun, placed: PlacedFinding): Array<vscode.Comment
   ...placed.finding.replies.map((reply) => replyComment(reply))
 ]
 
-const criterionContext = (run: ReviewRun, finding: Finding): ReadonlyArray<string> =>
+const criterionContext = (run: ReviewRun, finding: Finding): ReadonlyArray<ThreadMark> =>
   criterionOf(run, finding.ruleId) === undefined ? [] : ["criterion"]
 
 const describeThread = (thread: vscode.CommentThread, run: ReviewRun, placed: PlacedFinding, anchor?: Anchor): void => {

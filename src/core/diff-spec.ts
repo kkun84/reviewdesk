@@ -24,7 +24,7 @@ import {
   type DiffStatus,
   type Revision
 } from "./review-run.ts"
-import { isAbsoluteUri } from "./uri.ts"
+import { isAbsoluteUri, publicUri } from "./uri.ts"
 
 export interface DiffSpec {
   readonly before: DiffState
@@ -79,7 +79,9 @@ const readDiffState = (value: unknown, path: string): Read<DiffState> =>
     if (json["folder"] === undefined) {
       yield* onlyKeys(json, REVISION_STATE_KEYS, path)
 
-      return { ...label, revision: yield* readRevision(json, path) }
+      const revision = yield* readRevision(json, path)
+
+      return { ...label, revision: { ...revision, repositoryUri: publicUri(revision.repositoryUri) } }
     }
 
     if (hasRevisionFields(json)) {

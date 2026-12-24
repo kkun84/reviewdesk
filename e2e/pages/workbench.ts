@@ -4,6 +4,10 @@ import { Schema } from "effect"
 
 const MENU_CLICK_DELAY_MS = 300
 
+type CommandWithoutButton = "Comments: Focus on Comments View" | "Developer: Reload Window" | "View: Reopen Editor With..."
+
+type RunMenuLabel = "Copy Review Result" | "Delete Review" | "Import Replies from Clipboard"
+
 const EDITOR_TABS_AND_EXPLORER_ROWS = ".tabs-container [role=tab], .explorer-folders-view [role=treeitem]"
 
 const recordRemovedLabels = (selector: string): string => `(() => {
@@ -20,6 +24,17 @@ const recordRemovedLabels = (selector: string): string => `(() => {
 
 const isLabels = Schema.is(Schema.Array(Schema.String))
 
+const openRunMenu = async (window: Page, run: Locator): Promise<Locator> => {
+  await run.click({ button: "right" })
+
+  return window.getByRole("menu").getByRole("menuitem")
+}
+
+export const chooseFromRunMenu = async (window: Page, run: Locator, label: RunMenuLabel): Promise<void> => {
+  const items = await openRunMenu(window, run)
+  await items.filter({ hasText: label }).click({ delay: MENU_CLICK_DELAY_MS })
+}
+
 export class Workbench {
   private readonly window: Page
 
@@ -32,6 +47,11 @@ export class Workbench {
     const input = this.window.locator(".quick-input-widget input.input")
     await expect(input).toBeVisible()
     await input.fill(text)
+  }
+
+  private async runCommandWithoutButton(command: CommandWithoutButton): Promise<void> {
+    await this.fillQuickInput("F1", `>${command}`)
+    await this.window.locator(".quick-input-list").getByText(command, { exact: true }).click()
   }
 
   async type(text: string): Promise<void> {
@@ -114,6 +134,10 @@ export class Workbench {
     return this.window.locator(".editor-group-container.active .monaco-editor .view-lines").first()
   }
 
+  cursorLine(line: number): Locator {
+    return this.window.locator(".statusbar").getByText(`Ln ${line}, Col 1`, { exact: true })
+  }
+
   get commentThreads(): Locator {
     return this.window.locator(".review-widget")
   }
@@ -127,9 +151,8 @@ export class Workbench {
   }
 
   async reloadWindow(): Promise<void> {
-    await this.fillQuickInput("F1", ">Developer: Reload Window")
     const reloaded = this.window.waitForEvent("domcontentloaded")
-    await this.window.locator(".quick-input-list").getByText("Developer: Reload Window", { exact: true }).click()
+    await this.runCommandWithoutButton("Developer: Reload Window")
     await reloaded
     await this.window.locator(".monaco-workbench").waitFor()
   }
@@ -166,34 +189,37 @@ export class Workbench {
     return this.window.locator(".notifications-toasts").getByText(text)
   }
 
-  async openContextMenu(item: Locator): Promise<Locator> {
-    await item.click({ button: "right" })
-
-    return this.window.getByRole("menu")
-  }
-
-  async closeContextMenu(): Promise<void> {
+  async runMenuLabels(run: Locator): Promise<ReadonlyArray<string>> {
+    const items = await openRunMenu(this.window, run)
+    await expect(items.first()).toBeVisible()
+    const labels = await items.allInnerTexts()
     await this.window.keyboard.press("Escape")
-    await expect(this.window.getByRole("menu")).toHaveCount(0)
+    await expect(items).toHaveCount(0)
+
+    return labels.map((label) => label.trim())
   }
 
-  async contextMenu(item: Locator, label: string): Promise<void> {
-    const menu = await this.openContextMenu(item)
-    await menu.getByRole("menuitem", { name: label }).click({ delay: MENU_CLICK_DELAY_MS })
-  }
-
-  get dialog(): Locator {
+  private get dialog(): Locator {
     return this.window.locator(".monaco-dialog-box")
   }
 
-  async answerDialog(button: string): Promise<void> {
+  private async answerDialog(button: string): Promise<void> {
     await this.dialog.getByRole("button", { name: button }).click()
     await expect(this.dialog).toHaveCount(0)
   }
 
-  async deleteReview(run: Locator): Promise<void> {
-    await this.contextMenu(run, "Delete Review")
+  private async askToDelete(run: Locator): Promise<void> {
+    await chooseFromRunMenu(this.window, run, "Delete Review")
     await expect(this.dialog).toContainText("Delete the review")
+  }
+
+  async cancelDeletingReview(run: Locator): Promise<void> {
+    await this.askToDelete(run)
+    await this.answerDialog("Cancel")
+  }
+
+  async deleteReview(run: Locator): Promise<void> {
+    await this.askToDelete(run)
     await this.answerDialog("Move to Trash")
 
     const permanent = this.dialog.getByRole("button", { name: "Delete Permanently" })
@@ -205,16 +231,12 @@ export class Workbench {
   }
 
   async reopenActiveEditorWith(editor: string): Promise<void> {
-    await this.fillQuickInput("F1", ">View: Reopen Editor With...")
-    const list = this.window.locator(".quick-input-list")
-    await list.getByText("View: Reopen Editor With...", { exact: true }).click()
-    await list.getByText(editor, { exact: true }).click()
+    await this.runCommandWithoutButton("View: Reopen Editor With...")
+    await this.window.locator(".quick-input-list").getByText(editor, { exact: true }).click()
   }
 
   async commentsPanelItem(text: string | RegExp): Promise<Locator> {
-    await this.window.keyboard.press("F1")
-    await this.window.keyboard.type("Focus on Comments View")
-    await this.window.keyboard.press("Enter")
+    await this.runCommandWithoutButton("Comments: Focus on Comments View")
 
     return this.window.locator(".part.panel").getByRole("treeitem").filter({ hasText: text })
   }

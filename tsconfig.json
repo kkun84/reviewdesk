@@ -1,4 +1,5 @@
 {
+  // DOMの型を、ブラウザで動くコードだけに見せるために分ける。互いを参照させると、参照される側のファイルが型検査されない。
   "files": [],
   "references": [{ "path": "./tsconfig.node.json" }, { "path": "./tsconfig.web.json" }]
 }

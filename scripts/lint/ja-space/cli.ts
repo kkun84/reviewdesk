@@ -10,7 +10,8 @@ const check = (file: FoundFile): ReadonlyArray<string> => {
   const display = relative(REPO_ROOT, file.path) || file.path
 
   return detectJaSpace(readFileSync(file.path, "utf8"), { mode: file.mode }).map(
-    (violation) => `${display}:${violation.line}:${violation.column}: remove the space between Japanese and ASCII (${violation.direction})`
+    (violation) =>
+      `${display}:${violation.line}:${violation.column}: remove the space between Japanese and ASCII (${violation.direction}), because the renderer decides the spacing (node scripts/lint/ja-space/cli.ts --fix)`
   )
 }
 

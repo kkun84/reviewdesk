@@ -1,4 +1,4 @@
-import { Result } from "effect"
+import { Predicate, Result } from "effect"
 
 export type JsonObject = Readonly<Record<string, unknown>>
 
@@ -6,16 +6,19 @@ export type Read<A> = Result.Result<A, string>
 
 export const fail = (path: string, expected: string): Read<never> => Result.fail(`${path}: ${expected}`)
 
+const mismatch = (value: unknown, path: string, expected: string, otherwise = `${expected}ではありません`): Read<never> =>
+  fail(path, value === undefined ? `この項目がありません(${expected}が要ります)` : otherwise)
+
 const accept = <A>(valid: boolean, value: A, path: string, expected: string): Read<A> =>
   valid ? Result.succeed(value) : fail(path, expected)
 
 export const parseJson = (text: string, path: string): Read<unknown> =>
   Result.try({ try: (): unknown => JSON.parse(text), catch: (error) => `${path}: JSONとして読めません(${String(error)})` })
 
-export const isObject = (value: unknown): value is JsonObject => typeof value === "object" && value !== null && !Array.isArray(value)
+export const isObject: (value: unknown) => value is JsonObject = Predicate.isReadonlyObject
 
 export const object = (value: unknown, path: string): Read<JsonObject> =>
-  isObject(value) ? Result.succeed(value) : fail(path, "オブジェクトではありません")
+  isObject(value) ? Result.succeed(value) : mismatch(value, path, "オブジェクト")
 
 export const onlyKeys = (json: JsonObject, allowed: ReadonlyArray<string>, path: string): Read<void> => {
   const unexpected = Object.keys(json).filter((key) => !allowed.includes(key))
@@ -24,10 +27,10 @@ export const onlyKeys = (json: JsonObject, allowed: ReadonlyArray<string>, path:
 }
 
 export const array = (value: unknown, path: string): Read<ReadonlyArray<unknown>> =>
-  Array.isArray(value) ? Result.succeed(value) : fail(path, "配列ではありません")
+  Array.isArray(value) ? Result.succeed(value) : mismatch(value, path, "配列")
 
 export const string = (value: unknown, path: string): Read<string> =>
-  typeof value === "string" ? Result.succeed(value) : fail(path, "文字列ではありません")
+  Predicate.isString(value) ? Result.succeed(value) : mismatch(value, path, "文字列")
 
 export const nonEmptyString = (value: unknown, path: string): Read<string> =>
   Result.flatMap(string(value, path), (text) => accept(text !== "", text, path, "空の文字列です"))
@@ -48,16 +51,16 @@ export const utcDateTime = (value: unknown, path: string): Read<string> =>
   Result.flatMap(string(value, path), (text) => accept(isUtcDateTime(text), text, path, UTC_DATE_TIME_EXPECTED))
 
 export const boolean = (value: unknown, path: string): Read<boolean> =>
-  typeof value === "boolean" ? Result.succeed(value) : fail(path, "真偽値ではありません")
+  Predicate.isBoolean(value) ? Result.succeed(value) : mismatch(value, path, "真偽値")
 
 const isInteger = (value: unknown, minimum: number): value is number =>
-  typeof value === "number" && Number.isInteger(value) && value >= minimum
+  Predicate.isNumber(value) && Number.isInteger(value) && value >= minimum
 
 export const positiveInteger = (value: unknown, path: string): Read<number> =>
-  isInteger(value, 1) ? Result.succeed(value) : fail(path, "1以上の整数ではありません")
+  isInteger(value, 1) ? Result.succeed(value) : mismatch(value, path, "1以上の整数")
 
 export const index = (value: unknown, path: string): Read<number> =>
-  isInteger(value, 0) ? Result.succeed(value) : fail(path, "0以上の整数ではありません")
+  isInteger(value, 0) ? Result.succeed(value) : mismatch(value, path, "0以上の整数")
 
 export const optional = <A>(value: unknown, read: (value: unknown) => Read<A>): Read<A | undefined> =>
   value === undefined ? Result.succeed(value) : read(value)
@@ -67,7 +70,7 @@ export const oneOf = <const A extends string>(value: unknown, choices: ReadonlyA
 
   const expected = choices.length === 1 ? `${choices.join("")}ではありません` : `${choices.join("、")}のどれでもありません`
 
-  return isChoice(value) ? Result.succeed(value) : fail(path, expected)
+  return isChoice(value) ? Result.succeed(value) : mismatch(value, path, choices.join("か"), expected)
 }
 
 const each = <A>(values: ReadonlyArray<unknown>, read: (value: unknown, at: number) => Read<A>): Read<ReadonlyArray<A>> => {

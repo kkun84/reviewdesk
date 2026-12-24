@@ -182,6 +182,10 @@ const REPLIES_PATH = "results/0/properties/reviewRun/replies"
 
 const NOTICES = "invocations/0/toolExecutionNotifications"
 
+const BEFORE_FILE = { uri: "src/app/main.c", uriBaseId: "BEFORE", index: 0 }
+
+const SOME_REVISION = { repositoryUri: "https://example.com/a", revisionId: "1" }
+
 const EDITED: Readonly<Record<keyof Reference["fullResults"], ReadonlyArray<readonly [exitCode: 0 | 1, edits: Edits]>>> = {
   revisions: [
     [1, { "originalUriBaseIds/BEFORE/uri": "before/" }],
@@ -193,12 +197,17 @@ const EDITED: Readonly<Record<keyof Reference["fullResults"], ReadonlyArray<read
     [1, { "artifacts/3/properties": undefined }],
     [1, { "artifacts/3/properties/reviewRun/previous/uri": "../old.ts" }],
     [1, { "artifacts/3/properties/reviewRun/previous/index": 5 }],
+    [1, { "artifacts/3/properties/reviewRun/previous/uri": "other.ts" }],
+    [1, { [`${PHYSICAL}/artifactLocation`]: BEFORE_FILE }],
     [1, { "versionControlProvenance/0/repositoryUri": "相対" }],
+    [1, { versionControlProvenance: [] }],
+    [1, { versionControlProvenance: [SOME_REVISION, SOME_REVISION] }],
+    [0, { "originalUriBaseIds/AFTER/description": { text: "stash@{{0}} {0} {{{{" } }],
     [0, { "artifacts/6/roles": ["added", "analysisTarget"], "artifacts/6/properties": undefined }]
   ],
   folders: [
-    [1, { versionControlProvenance: [{ repositoryUri: "https://example.com/a", revisionId: "1" }] }],
-    [1, { properties: { reviewRun: { baseRevision: { repositoryUri: "https://example.com/a", revisionId: "1" } } } }],
+    [1, { versionControlProvenance: [SOME_REVISION] }],
+    [1, { properties: { reviewRun: { baseRevision: SOME_REVISION } } }],
     [0, { "originalUriBaseIds/AFTER/uri": "./" }]
   ],
   paths: [
@@ -226,6 +235,7 @@ const EDITED: Readonly<Record<keyof Reference["fullResults"], ReadonlyArray<read
     ],
     [1, { "tool/driver/rules": [], [NOTICES]: [], "results/0/ruleId": undefined }],
     [1, { [`${NOTICES}/0/associatedRule`]: { id: "none" } }],
+    [1, { "invocations/0/executionSuccessful": true }],
     [1, { "originalUriBaseIds/CRITERIA": undefined }],
     [1, { "results/0/message": { text: "{0}と{1}", arguments: ["1つ目"] } }],
     [0, { "results/0/message": { text: "{1}と{0}と{{0}}と{x}", arguments: ["1つ目", "{1}"] } }],
@@ -418,14 +428,7 @@ const REPLIES: ReadonlyArray<ReadonlyArray<string>> = ["open", "completed", "not
 const ALLOWED = new Set([
   "open 書いた。",
   "open completed 書いた。",
-  "open completed ",
-  "open completed  \u3000",
-  ...["completed", "not_planned"].flatMap((state) => [
-    `${state} 書いた。`,
-    `${state} open 書いた。`,
-    `${state} open `,
-    `${state} open  \u3000`
-  ])
+  ...["completed", "not_planned"].flatMap((state) => [`${state} 書いた。`, `${state} open 書いた。`])
 ])
 
 const responseCase = ({ resultsInState }: Reference): ContractCase => {

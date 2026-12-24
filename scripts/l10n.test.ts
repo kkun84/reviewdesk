@@ -16,6 +16,8 @@ const sourceFiles = (): ReadonlyArray<string> =>
     entry.isFile() && entry.name.endsWith(".ts") && !entry.name.endsWith(".test.ts") ? [join(entry.parentPath, entry.name)] : []
   )
 
+const COUNTED = /\{\d\}(?:件|個|ファイル|行|か所|回|人|つ|日)/u
+
 const L10N_CALL = /\.l10n\.t$/u
 
 interface Used {
@@ -57,7 +59,10 @@ const usedIn = (file: string): Used => {
 describe("実行時の文言の翻訳", () => {
   const used = sourceFiles().map((file) => usedIn(file))
   const keys = new Set(used.flatMap((entry) => entry.keys))
-  const translated = Object.keys(readTexts("l10n/bundle.l10n.ja.json"))
+  const translations = readTexts("l10n/bundle.l10n.ja.json")
+  const translated = Object.keys(translations)
+  const counted = Object.entries(translations).filter(([, label]) => COUNTED.test(label))
+  const unpaired = counted.filter(([key, label]) => !counted.some(([other, same]) => other !== key && same === label))
 
   it("vscode.l10n.tの文言を読み取れる", () => {
     expect(keys).toContain("Reviewdesk")
@@ -70,6 +75,13 @@ describe("実行時の文言の翻訳", () => {
 
   it("vscode.l10n.tの文言は、全て日本語の翻訳がある", () => {
     expect([...keys].filter((key) => !translated.includes(key))).toStrictEqual([])
+  })
+
+  it("件数の入る英語の文言は、vscode.l10n.tが件数で文言を選ばないので、日本語の訳が同じ単数と複数の文言を対で持つ", () => {
+    expect(counted.map(([key]) => key)).toContain("{0} findings")
+    expect(unpaired, "英語の単数か複数の片方しか無い。もう片方の文言を、同じ日本語の訳で足し、件数が1かどうかで選んで渡す").toStrictEqual(
+      []
+    )
   })
 
   it("日本語の翻訳に、使っていない文言を残さない", () => {

@@ -30,7 +30,7 @@ oracleProperty(
     id: "position/round-trip",
     law: {
       statement: "エディタの範囲をSARIFのregionにして戻すと、元の範囲と同じになる",
-      authority: "docs/review-run-format.md「各項目」のregionとRangeの変換",
+      authority: "SARIF 2.1.0 §3.30 regionの行と列は1始まりで、VS CodeのPositionの行と列は0始まりであること",
       limits: "regionからエディタの範囲への変換で、同じ範囲を表す別のregion(endLineを省いたもの)が同じに戻ることは確かめない"
     },
     owns: ["src/core/position.ts#rangeToRegion", "src/core/position.ts#regionToRange"],

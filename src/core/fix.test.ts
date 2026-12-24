@@ -65,7 +65,7 @@ oracleProperty(
     id: "fix/apply",
     law: {
       statement: "修正案の置き換えをSARIFの規則どおりに適用すると、指摘の行だけが修正案の行に変わる",
-      authority: "SARIF 2.1.0 §3.57 replacementと§3.30 region、docs/review-run-format.md「修正案」",
+      authority: "SARIF 2.1.0 §3.57 replacementと§3.30 region",
       limits: "改行は1つのファイルで1種類だけの場合を確かめる。改行の無いファイルでは、修正案の行をLFでつなぐ"
     },
     owns: ["src/core/fix.ts#replaceLines", "src/core/fix.ts#applyReplacement"],
@@ -125,7 +125,7 @@ oracleProperty(
     id: "fix/round-trip",
     law: {
       statement: "書いた置き換えを読み直すと、元の修正案の行に戻る",
-      authority: "docs/review-run-format.md「修正案」",
+      authority: "標本src/core/samples/fixes.reviewdesk.sarif",
       limits: "空の1行への置き換えが、ファイル全体を消す置き換えと同じになる場合を除く"
     },
     owns: ["src/core/fix.ts#replaceLines", "src/core/fix.ts#linesOfReplacement"],

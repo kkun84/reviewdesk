@@ -1,7 +1,7 @@
 import { fileURLToPath } from "node:url"
 import { listFiles, PackageManager } from "@vscode/vsce"
 
-const expected = [
+const REQUIRED: ReadonlyArray<string> = [
   "dist/extension.js",
   "skills/reviewdesk-record/SKILL.md",
   "skills/reviewdesk-record/schemas/findings.schema.json",
@@ -16,6 +16,7 @@ const expected = [
   "skills/reviewdesk-respond/scripts/reviewdesk.py",
   "skills/reviewdesk-respond/scripts/reviewdesk.ps1",
   "skills/reviewdesk-respond/scripts/reviewdesk.sh",
+  "l10n/bundle.l10n.ja.json",
   "package.json",
   "package.nls.json",
   "package.nls.ja.json",
@@ -24,20 +25,24 @@ const expected = [
   "CHANGELOG.md"
 ]
 
-const isLocalization = (file: string): boolean => /^l10n\/bundle\.l10n(?:\.[\w-]+)?\.json$/u.test(file)
+const TRANSLATION = /^l10n\/bundle\.l10n\.[\w-]+\.json$/u
 
 const files = await listFiles({ cwd: fileURLToPath(new URL("../", import.meta.url)), packageManager: PackageManager.None })
-const unexpected = files.filter((file) => !expected.includes(file) && !isLocalization(file))
-const missing = expected.filter((file) => !files.includes(file))
+const unexpected = files.filter((file) => !REQUIRED.includes(file) && !TRANSLATION.test(file))
+const missing = REQUIRED.filter((file) => !files.includes(file))
 
 if (unexpected.length > 0) {
   console.error(`.vsixに許可していないファイルが入ります。.vscodeignoreを直してください:\n${unexpected.join("\n")}`)
   process.exitCode = 1
-} else if (missing.length > 0) {
+}
+
+if (missing.length > 0) {
   console.error(
-    `.vsixに入るはずのファイルがありません。pnpm buildを実行したか、.vscodeignoreが正しいかを確かめてください:\n${missing.join("\n")}`
+    `.vsixに必要なファイルが入りません。pnpm buildで作られるファイルかを確かめ、.vscodeignoreで除外を打ち消してください:\n${missing.join("\n")}`
   )
   process.exitCode = 1
-} else {
+}
+
+if (unexpected.length === 0 && missing.length === 0) {
   console.log(`.vsixの中身を確かめました(${files.length}ファイル)`)
 }

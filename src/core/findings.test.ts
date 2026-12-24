@@ -90,8 +90,8 @@ describe("parseFindingsFile", () => {
       "part.json: findings[3].message: 空の文字列です",
       "part.json: findings[4].level: error、warning、noteのどれでもありません",
       "part.json: findings[5]: オブジェクトではありません",
-      "part.json: findings[6].file: 文字列ではありません",
-      "part.json: findings[7].fix.description: 文字列ではありません",
+      "part.json: findings[6].file: この項目がありません(文字列が要ります)",
+      "part.json: findings[7].fix.description: この項目がありません(文字列が要ります)",
       "part.json: findings[8].fix.lines[0]: 1つの要素に改行を含められません。1行を1つの要素として書いてください",
       "part.json: findings[9].fix: 知らない項目があります(extra)",
       "part.json: findings[10]: 知らない項目があります(extra、category)"
@@ -101,7 +101,7 @@ describe("parseFindingsFile", () => {
   it("最上位の誤りを拒む", () => {
     expect(errorsOf("{")).toStrictEqual([expect.stringMatching(/^part\.json: JSONとして読めません/u)])
     expect(errorsOf("[]")).toStrictEqual(["part.json: オブジェクトではありません"])
-    expect(errorsOf("{}")).toStrictEqual(["part.json: findings: 配列ではありません"])
+    expect(errorsOf("{}")).toStrictEqual(["part.json: findings: この項目がありません(配列が要ります)"])
     expect(errorsOf(JSON.stringify({ findings: [], extra: 1 }))).toStrictEqual(["part.json: 知らない項目があります(extra)"])
   })
 })
@@ -132,7 +132,7 @@ describe("parseFindingsFileの観点", () => {
       { file: "/rules/../naming.md" },
       "criterion.file: 観点ファイルを、ワークスペースからの相対パスか絶対パスで書いてください(/rules/../naming.md)"
     ],
-    [{ title: "命名" }, "criterion.file: 文字列ではありません"],
+    [{ title: "命名" }, "criterion.file: この項目がありません(文字列が要ります)"],
     [{ file: "a.md", title: "" }, "criterion.title: 空の文字列です"],
     [{ file: "a.md", title: "あ".repeat(1025) }, "criterion.title: 1024文字を超えています"],
     [{ file: "a.md", label: "x" }, "criterion: 知らない項目があります(label)"]

@@ -6,6 +6,9 @@ export default defineConfig({
     environment: "node",
     isolate: false,
     env: { TZ: "Asia/Tokyo" },
+    unstubGlobals: true,
+    unstubEnvs: true,
+    restoreMocks: true,
     passWithNoTests: false,
     coverage: {
       provider: "v8",

@@ -30,7 +30,7 @@
         pkgs.nodejs_24
         pkgs.pnpm_12
         pkgs.git
-        pkgs.python3
+        pkgs.python3 # 書き出しスクリプトのPythonの実装を、テストが動かす。
         pkgs.shellcheck
         pkgs.actionlint
       ];

@@ -4,7 +4,7 @@
 
 - チャットで`/swarm-review`を送ると、観点1つにつきサブエージェントを1体起動し、同時に最大10体でレビューします。観点には、Markdownなどのファイル、フォルダ、エージェントスキルを使えます
 - 普段のレビューや、自分で用意したレビューのスキルの結果も、`/reviewdesk-record`で同じ形式に保存して見られます
-- 結果は実行1回を1つのファイル(`.review-history/<実行ID>.reviewdesk.sarif`)にして、ワークスペースに保存します。レビュー中の作業ファイルはOSの一時フォルダに置き、終わったら消します。形式はSARIF 2.1.0で、[docs/review-run-format.md](docs/review-run-format.md)にあります
+- 結果は実行1回を1つのファイル(`.review-history/<実行ID>.reviewdesk.sarif`)にして、ワークスペースに保存します。レビュー中の作業ファイルはOSの一時フォルダに置き、終わったら消します。形式はSARIF 2.1.0です([標本](src/core/samples))
 - 「レビュー履歴」ビューやエクスプローラーから結果ファイルを開くと、JSONではなくレビューの概要が開き、そこからレビュー時点のコードを読み取り専用で開いて指摘をコメントで見られます。元のファイルを編集しても、指摘の位置はずれません
 - 指摘のコメントに返信し、GitHubのissueと同じように、完了としてクローズ、予定なしとしてクローズ(理由を書く)、再オープンができます。返信と状態は結果ファイルに書き足します
 - エージェントが指摘に付けた修正案を、コメントで差分として見て、今のファイルにそのまま適用できます
@@ -50,7 +50,7 @@ helpUri: https://example.com/review-guide/naming
 | `fullDescription`  | 観点の説明。`description`でもよい                                                                                                                                                                    |
 | `helpUri`          | 観点を詳しく説明したページの、`http`か`https`のURI                                                                                                                                                   |
 
-どの項目も省けます。題と説明は、1024文字を超える分を切り詰めます。結果ファイルのどこに入るかは[docs/review-run-format.md](docs/review-run-format.md)にあります。
+どの項目も省けます。題と説明は、1024文字を超える分を切り詰めます。結果ファイルでは、SARIFの`rules[]`の`shortDescription`、`fullDescription`、`helpUri`に入ります。
 
 ### 既知の問題
 
@@ -83,7 +83,7 @@ jobs:
       - uses: kkun84/reviewdesk@<mainのコミットのハッシュ>
 ```
 
-- `actions/checkout`には、プルリクエストの先頭のコミット(`head.sha`)と、全ての履歴(`fetch-depth: 0`)を指定します。既定のマージコミットでは、指摘の行番号がプルリクエストの差分の行番号と合わなくなります。分岐点を求めるには、マージ先の履歴が必要です
+- `actions/checkout`には、プルリクエストの先頭のコミット(`head.sha`)と、全ての履歴(`fetch-depth: 0`)を指定します。既定のマージコミットでは、指摘の行番号がプルリクエストの差分の行番号と合わなくなるので、アクションは直し方を示して止まります。分岐点を求めるには、マージ先の履歴が必要です
 - プルリクエストを作った時だけ動かします。もう一度レビューする時は、Actionsの画面でジョブを再実行します。reviewdogは、前の実行で付けたコメントのうち、今回の結果に無く返信も無いものを消し、返信の付いたものは残します
 - `pull-requests: write`はレビューコメントの投稿に、`copilot-requests: write`は`GITHUB_TOKEN`でCopilot CLIを使うのに必要です
 
@@ -100,22 +100,21 @@ jobs:
 
 ### 入力
 
-| 入力                | 既定                                 | 内容                                                                           |
-| ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
-| `criteria`          | `review-criteria`                    | 観点のファイルかフォルダ。ワークスペースからの相対パスで、複数なら空白で区切る |
-| `base`              | `github.event.pull_request.base.sha` | マージ先のコミット。このコミットとHEADの分岐点からHEADまでの変更をレビューする |
-| `copilot-token`     | `github.token`                       | Copilot CLIが使うトークン                                                      |
-| `github-token`      | `github.token`                       | reviewdogがレビューコメントを投稿するトークン                                  |
-| `model`             | 空(Copilot CLIの既定)                | Copilot CLIのモデル                                                            |
-| `max-ai-credits`    | 空(上限なし)                         | 1回のレビューで使うAIクレジットの上限                                          |
-| `copilot-version`   | `1.0.120`                            | `@github/copilot`のバージョン                                                  |
-| `reviewdog-version` | `v0.21.3`                            | reviewdogのバージョン                                                          |
+| 入力                | 既定                  | 内容                                                                           |
+| ------------------- | --------------------- | ------------------------------------------------------------------------------ |
+| `criteria`          | `review-criteria`     | 観点のファイルかフォルダ。ワークスペースからの相対パスで、複数なら空白で区切る |
+| `copilot-token`     | `github.token`        | Copilot CLIが使うトークン                                                      |
+| `github-token`      | `github.token`        | reviewdogがレビューコメントを投稿するトークン                                  |
+| `model`             | 空(Copilot CLIの既定) | Copilot CLIのモデル                                                            |
+| `max-ai-credits`    | 空(上限なし)          | 1回のレビューで使うAIクレジットの上限                                          |
+| `copilot-version`   | `1.0.120`             | `@github/copilot`のバージョン                                                  |
+| `reviewdog-version` | `v0.21.3`             | reviewdogのバージョン                                                          |
 
 出力`result-file`は、ワークスペースに保存した結果ファイルのパスです。
 
 ### 安全のための注意
 
-エージェントは、プルリクエストの中身を読み、ツールを確認なしで使い(`--allow-all-tools`)、Copilot CLIのトークンを環境変数に持って動きます。フォークからのプルリクエストでは、`GITHUB_TOKEN`は読み取りの権限だけになり、`pull-requests: write`と`copilot-requests: write`が付きません。`pull_request_target`に変えると、外部の人が書いた変更をこの条件のエージェントに読ませることになるので、変えないでください。
+エージェントは、プルリクエストの中身を読み、ツールを確認なしで使い(`--allow-all-tools`)、Copilot CLIのトークンを環境変数に持って動きます。フォークからのプルリクエストでは、`GITHUB_TOKEN`は読み取りの権限だけになり、`pull-requests: write`と`copilot-requests: write`が付きません。`pull_request`以外のイベントでは、外部の人が書いた変更を、書き込みの権限のトークンを持つエージェントに読ませるか、レビューコメントを投稿できずに終わるので、アクションは動かずに止まります。
 
 ## 指摘への対応を記録する
 
@@ -161,13 +160,11 @@ VS Codeを使わずに結果を見られるよう、結果ファイルをブラ�
 | 言語とライブラリ | TypeScript 7、Effect 4                                                                                               |
 | ビルド           | rolldown(拡張機能とスキルのスクリプトはESM、HTMLのビューアは1つのHTML)                                               |
 | 型検査           | `@effect/tsgo`(Effectの診断を含む)                                                                                   |
-| lintと整形       | oxlint(型情報あり)、oxfmt、fallow、rumdl、カスタムlint 6種                                                           |
+| lintと整形       | oxlint(型情報あり)、oxfmt、fallow、rumdl、カスタムlint                                                               |
 | テスト           | Vitest(単体と結合)、TanStack Oracles(法則のテスト)、Playwright(実際のエディタでE2E)、mutator(ミューテーションテスト) |
 | パッケージ       | `@vscode/vsce`                                                                                                       |
 | 開発環境         | Nix flake(LinuxかWSL)、pnpm、lefthook、direnv(任意)                                                                  |
 | CI               | GitHub Actions(LinuxとWindows)、CodeQL、Dependabot                                                                   |
-
-採用しなかったものと、その理由は[docs/design.md](docs/design.md)にあります。
 
 ## 開発
 
@@ -175,7 +172,7 @@ VS Codeを使わずに結果を見られるよう、結果ファイルをブラ�
 nix develop          # またはdirenvで自動に
 pnpm install         # Gitのフック(lefthook)も入る
 pnpm check           # lint、型検査、テスト、ビルド、サイズの上限、.vsixの中身
-pnpm test:e2e        # E2E。LinuxではNixの`.#e2e`シェルの中でxvfb-run -aを付ける
+pnpm test:e2e        # E2E。LinuxではNixの`.#e2e`シェルの中で動かす
 pnpm mutation:diff   # origin/mainから変えた行だけのミューテーションテスト
 pnpm mutation        # ミューテーションテストを全件。レポートは.mutator/report/index.html
 pnpm oracle:gaps     # TanStack Oraclesの法則が見分けられない変異を数える。レポートは.oracle-gaps/summary.md
@@ -194,7 +191,6 @@ pnpm package         # プレリリースの.vsixを作る。バージョンはm
 - CIは、PRではミューテーションテストを動かしません。`src/core`か`src/services`かそのテストを変えたら、PRの前に手元の`pnpm mutation:diff`で見直します
 - 全件は`.github/workflows/mutation.yml`が、週1回動かします。手動でも動かせます。結果はキャッシュに残り、次の全件の実行が判定を再利用します
 - CIの全件の実行は、スコア、実行の内訳(全体の数、実行した数、判定を再利用した数、時間の上限で実行していない数)、状態ごとの数、検出できなかったミュータントの一覧をジョブの概要に書きます
-- 検出できなかったミュータントの扱いは、[AGENTS.md](AGENTS.md)の完了の条件と[docs/design.md](docs/design.md)のミューテーションテストの節にあります
 
 ## リリース
 
@@ -209,9 +205,7 @@ mainに変更が入るたびに、CIの検査を全部通った後で、[GitHub�
 
 ## 文書
 
-- [docs/review-run-format.md](docs/review-run-format.md): レビュー結果の保存形式
-- [docs/design.md](docs/design.md): 設計と、採用しなかったもの
-- [docs/lint-history.md](docs/lint-history.md): lintの設定を既定から変えた理由
+- [src/core/samples](src/core/samples): 結果ファイルの標本。形はSARIF 2.1.0の部分集合で、書き手と読み手がこの標本と同じ形を扱うことをテストが確かめる
 - [CHANGELOG.md](CHANGELOG.md): 利用者に関わる変更の一覧
 - [AGENTS.md](AGENTS.md): AIエージェント向けの指示
 - [examples/README.md](examples/README.md): 動作確認用のサンプル。Python、C言語、TypeScript、Markdownの文書の4種類

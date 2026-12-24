@@ -1,9 +1,18 @@
-// 既定から変えた設定の理由はdocs/lint-history.mdにある。
+// 既定から変えた設定には、すぐ上の行に理由を書く。
 {
   "$schema": "./node_modules/fallow/schema.json",
   "entry": ["src/entrypoints/extension/extension.ts", "src/entrypoints/cli/reviewdesk.ts", "src/entrypoints/web/viewer.ts"],
   // 拡張機能の外で動くツール。テスト、E2E、ビルドやlintのスクリプト。
-  "supportEntry": ["scripts/*.ts", "scripts/lint/*/cli.ts", "e2e/**/*.spec.ts", "*.config.ts", "src/**/*.test.ts", "scripts/**/*.test.ts"],
+  "supportEntry": [
+    "scripts/*.ts",
+    "scripts/lint/*/cli.ts",
+    "scripts/lint/oxlint-plugin/index.ts",
+    "e2e/**/*.spec.ts",
+    "*.config.ts",
+    "src/**/*.test.ts",
+    "scripts/**/*.test.ts"
+  ],
+  // examplesは、どこからも読まれないレビュー用のサンプル。tools/oxlint/anti-slopは、上流との差分を比べられるよう書き換えない写し。
   "ignorePatterns": [
     "dist/**",
     "out/**",
@@ -17,9 +26,10 @@
     "tools/oxlint/anti-slop/**"
   ],
   // @effect/language-serviceはtsconfig.base.jsonのプラグインとして読み込むので、fallowからは使っているように見えない。
-  // @oxlint/pluginsは.oxlintrc.jsonのjsPluginsが読む、tools/oxlint/anti-slopのルールが使う。
-  "ignoreDependencies": ["@effect/language-service", "@oxlint/plugins"],
-  // flockはOSのコマンドで、npmのパッケージは提供しない。
+  "ignoreDependencies": ["@effect/language-service"],
+  // flockはOSのコマンドで、npmのパッケージは提供しない。Node.jsにflockのAPIが無いので、別々のプロセスの返信を1つずつ書く排他に使う(src/layers/node/result-lock.ts)。
+  // PIDや時刻で古い排他を見分ける方式は、強制終了の後に2つのプロセスが同時に排他を外して返信を失うおそれがあるので選ばない。
+  // 他のコマンドを足すと、利用者の環境に無いかもしれないコマンドへの依存を見逃す。
   "ignoreBinaries": ["flock"],
   "rulePacks": ["architecture.rules.json"],
   // テストは、準備、実行、確認が1か所で読めることを優先し、重複を許す。
@@ -121,6 +131,7 @@
         "from": "entrypoints-web",
         "allow": ["layers-web", "core"]
       },
+      // layers-nodeのパスの拒否やシンボリックリンクの扱いは、実際のファイルでしか確かめられない。layers-vscodeは本物のVS Codeが要るので、E2Eで確かめる。
       {
         "from": "unit-tests",
         "allow": ["core", "services", "layers-test", "layers-node", "layers-web", "unit-tests"]

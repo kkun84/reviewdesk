@@ -1,4 +1,4 @@
-import { Result } from "effect"
+import type { Result } from "effect"
 import type { DiffFolders, DiffSpec } from "./diff-spec.ts"
 import type { FindingDraft } from "./findings.ts"
 import { joinPath } from "./paths.ts"

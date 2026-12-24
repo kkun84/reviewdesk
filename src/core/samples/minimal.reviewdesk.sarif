@@ -1,0 +1,41 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "reviewdesk",
+          "rules": []
+        }
+      },
+      "automationDetails": {
+        "guid": "f47ac10b-58cc-4372-a567-0e02b2c3d479"
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "startTimeUtc": "2026-12-11T08:13:00.000Z",
+          "endTimeUtc": "2026-12-11T08:21:40.000Z",
+          "toolExecutionNotifications": []
+        }
+      ],
+      "columnKind": "utf16CodeUnits",
+      "artifacts": [
+        {
+          "location": {
+            "uri": "./",
+            "uriBaseId": "%SRCROOT%"
+          },
+          "roles": ["analysisTarget", "directory"]
+        }
+      ],
+      "results": []
+    }
+  ],
+  "properties": {
+    "reviewRun": {
+      "formatVersion": 3
+    }
+  }
+}

@@ -315,6 +315,14 @@ class Reader {
 
     [object] Fail([string]$path, [string]$expected) { return $this.Stop("${path}: $expected") }
 
+    # 項目が無いか、型が違う時の失敗。
+    [object] Mismatch([object]$value, [string]$path, [string]$expected, [string]$otherwise) {
+        if ([Reader]::IsMissing($value)) { return $this.Fail($path, "この項目がありません(${expected}が要ります)") }
+        return $this.Fail($path, $otherwise)
+    }
+
+    [object] Mismatch([object]$value, [string]$path, [string]$expected) { return $this.Mismatch($value, $path, $expected, "${expected}ではありません") }
+
     static [object] Field([object]$json, [string]$key) {
         if ($json -is [Collections.IDictionary] -and $json.Contains($key)) { return $json[$key] }
         return [Reader]::Missing
@@ -333,14 +341,14 @@ class Reader {
 
     [object] Object([object]$value, [string]$path) {
         if ($this.Failed() -or $value -is [Collections.IDictionary]) { return $value }
-        return $this.Fail($path, 'オブジェクトではありません')
+        return $this.Mismatch($value, $path, 'オブジェクト')
     }
 
     # 失敗した時も空の配列を返すので、そのまま繰り返しに使える。
     [object] Array([object]$value, [string]$path) {
         if (-not $this.Failed()) {
             if ($value -is [array]) { return $value }
-            $null = $this.Fail($path, '配列ではありません')
+            $null = $this.Mismatch($value, $path, '配列')
         }
         return [object[]]@()
     }
@@ -353,7 +361,7 @@ class Reader {
     [object] String([object]$value, [string]$path) {
         if ($this.Failed()) { return $null }
         if ($value -is [string]) { return $value }
-        return $this.Fail($path, '文字列ではありません')
+        return $this.Mismatch($value, $path, '文字列')
     }
 
     [object] NonEmpty([object]$value, [string]$path) {
@@ -370,7 +378,7 @@ class Reader {
 
     [object] Boolean([object]$value, [string]$path) {
         if ($this.Failed() -or $value -is [bool]) { return $value }
-        return $this.Fail($path, '真偽値ではありません')
+        return $this.Mismatch($value, $path, '真偽値')
     }
 
     static [bool] IsInteger([object]$value, [long]$minimum) {
@@ -380,18 +388,18 @@ class Reader {
 
     [object] Positive([object]$value, [string]$path) {
         if ($this.Failed() -or [Reader]::IsInteger($value, 1)) { return $value }
-        return $this.Fail($path, '1以上の整数ではありません')
+        return $this.Mismatch($value, $path, '1以上の整数')
     }
 
     [object] Index([object]$value, [string]$path) {
         if ($this.Failed() -or [Reader]::IsInteger($value, 0)) { return $value }
-        return $this.Fail($path, '0以上の整数ではありません')
+        return $this.Mismatch($value, $path, '0以上の整数')
     }
 
     [object] OneOf([object]$value, [string[]]$choices, [string]$path) {
         if ($this.Failed() -or [Text]::IsOneOf($value, $choices)) { return $value }
-        if ($choices.Length -eq 1) { return $this.Fail($path, $choices[0] + 'ではありません') }
-        return $this.Fail($path, ($choices -join '、') + 'のどれでもありません')
+        $otherwise = ($choices -join '、') + $(if ($choices.Length -eq 1) { 'ではありません' } else { 'のどれでもありません' })
+        return $this.Mismatch($value, $path, $choices -join 'か', $otherwise)
     }
 
     [object] OptionalObject([object]$value, [string]$path) {
@@ -480,7 +488,16 @@ class Paths {
     static [regex]$SharedFolder = [regex]::new('\A//[^/]+/[^/]')
     static [regex]$AbsoluteUri = [regex]::new('\A[A-Za-z][A-Za-z0-9+.-]*:[!-~\u00A1-\uFFFF]+\z')
     static [regex]$HttpUri = [regex]::new('\A[Hh][Tt][Tt][Pp][Ss]?://(?![/?#])[!-~\u00A1-\uFFFF]+\z')
+    static [regex]$HttpUser = [regex]::new('\A(https?://)[^/?#]*@', 'IgnoreCase, CultureInvariant')
+    static [regex]$Password = [regex]::new('\A([a-z][a-z0-9+.-]*://[^/?#:@]*):[^/?#]*@', 'IgnoreCase, CultureInvariant')
+    static [regex]$LocalFolders = [regex]::new('\Afile:(?:[^/]*/)+(?=[^/])', 'IgnoreCase, CultureInvariant')
     static [regex]$BrokenPercent = [regex]::new('%(?![0-9A-Fa-f]{2})')
+
+    # 認証情報と、手元のフォルダの絶対パスを除く。
+    static [string] PublicUri([string]$uri) {
+        $anonymous = [Paths]::Password.Replace([Paths]::HttpUser.Replace($uri, '$1'), '$1@')
+        return [Paths]::LocalFolders.Replace($anonymous, 'file:///')
+    }
 
     static [bool] IsSafeRelative([string]$path) {
         if ($path.Contains('\') -or [Paths]::Scheme.IsMatch($path)) { return $false }
@@ -1359,6 +1376,7 @@ class DiffSpec {
             $reader.OnlyKeys($json, @('repositoryUri', 'revisionId', 'branch', 'label'), $path)
             $revision = [Revision]::Read($reader, $json, $path)
             if ($reader.Failed()) { return $null }
+            $revision.RepositoryUri = [Paths]::PublicUri($revision.RepositoryUri)
             return [RevisionState]::new($name, $revision)
         }
         if ($json.Contains('revisionId') -or $json.Contains('repositoryUri') -or $json.Contains('branch')) {
@@ -1575,7 +1593,7 @@ class SarifWriter {
 
     static [object] StateJson([DiffState]$state) {
         $json = if ($state -is [FolderState]) { [SarifWriter]::FolderLocation($state.Folder) } else { [Json]::Object() }
-        if ($null -ne $state.Label) { $json.Add('description', [Json]::Defined(@('text', $state.Label))) }
+        if ($null -ne $state.Label) { $json.Add('description', [SarifWriter]::Message($state.Label)) }
         return $json
     }
 
@@ -1773,7 +1791,17 @@ class SarifReader {
         $source = $this.Reader.Object($value, $path)
         $text = $this.Reader.String([Reader]::Field($source, $format), "$path.$format")
         $values = $this.Reader.Strings([Reader]::Field($source, 'arguments'), "$path.arguments")
-        if ($this.Reader.Failed() -or $text.IndexOfAny([char[]]'{}') -lt 0) { return $text }
+        if ($this.Reader.Failed()) { return $null }
+        foreach ($found in [SarifReader]::Placeholder.Matches($text)) {
+            if ($found.Groups[1].Success -and [Text]::ToNumber($found.Groups[1].Value) -ge $values.Length) {
+                return $this.Reader.Fail("$path.arguments", "$($found.Value)に対応する要素がありません")
+            }
+        }
+        return [SarifReader]::Filled($text, $values)
+    }
+
+    # 二重の波括弧を1つに戻し、{0}の形を対応する値に置き換える。対応する値の無い{0}は、そのまま残す。
+    static [string] Filled([string]$text, [object[]]$values) {
         $out = [Text.StringBuilder]::new()
         $start = 0
         foreach ($found in [SarifReader]::Placeholder.Matches($text)) {
@@ -1781,8 +1809,7 @@ class SarifReader {
             $start = $found.Index + $found.Length
             if (-not $found.Groups[1].Success) { $null = $out.Append($found.Value[0]); continue }
             $at = [Text]::ToNumber($found.Groups[1].Value)
-            if ($at -ge $values.Length) { return $this.Reader.Fail("$path.arguments", "$($found.Value)に対応する要素がありません") }
-            $null = $out.Append([string]$values[$at])
+            $null = $out.Append($(if ($at -lt $values.Length) { [string]$values[$at] } else { $found.Value }))
         }
         return $out.Append($text, $start, $text.Length - $start).ToString()
     }
@@ -1908,6 +1935,10 @@ class SarifReader {
         $given = $this.Reader.Index([Reader]::Field($source, 'index'), "$path.index")
         if ($this.Reader.Failed()) { return $null }
         if ($given -ge $this.Entries.get_Count()) { return $this.Reader.Fail("$path.index", 'artifactsの範囲外です') }
+        return $this.CheckReference($given, $file, $base, $path)
+    }
+
+    [object] CheckReference([long]$given, [string]$file, [string]$base, [string]$path) {
         if ($this.Matches($given, $file, $base)) { return [int]$given }
         return $this.Reader.Fail($path, "uriとuriBaseIdが、indexの指すartifacts[$given]と違います($base $file)")
     }
@@ -2018,6 +2049,7 @@ class SarifReader {
         $entry = $this.Reference([Reader]::Field($physical, 'artifactLocation'), "$physicalPath.artifactLocation", $true)
         $found = $this.SnapshotAt([long]$entry, "$physicalPath.artifactLocation.index")
         if ($this.Reader.Failed()) { return $null }
+        if ([Text]::Same($this.Entries[$entry].Side, 'before')) { return $this.Reader.Fail("$physicalPath.artifactLocation", '変更前のファイル(BEFORE)を指しています。差分のレビューの指摘は、変更後のファイル(AFTER)に付けてください') }
         $region = $this.RegionIn([Reader]::Field($physical, 'region'), "$physicalPath.region", $this.Artifacts[$found].Contents)
         $id = $this.Reader.String([Reader]::Field($source, 'guid'), "$path.guid")
         if (-not $this.Reader.Failed() -and -not [SarifReader]::Guid.IsMatch($id)) { $null = $this.Reader.Fail("$path.guid", '小文字の16進数のUUID(8-4-4-4-12の形式)ではありません') }
@@ -2046,6 +2078,7 @@ class SarifReader {
         $source = $this.Reader.Object([Reader]::Field($bases, $name), $path)
         $description = $this.Reader.OptionalObject([Reader]::Field($source, 'description'), "$path.description")
         $label = if ($null -eq $description) { $null } else { $this.Reader.String([Reader]::Field($description, 'text'), "$path.description.text") }
+        if ($null -ne $label) { $label = [SarifReader]::Filled($label, @()) }
         $uri = [Reader]::Field($source, 'uri')
         $folder = if ([Reader]::IsMissing($uri)) { $null } else { $this.ReadFolder($uri, "$path.uri") }
         if ($this.Reader.Failed()) { return $null }
@@ -2070,8 +2103,7 @@ class SarifReader {
         $value = [Reader]::Field($this.Json, 'versionControlProvenance')
         $state = $this.ReadState($bases, 'AFTER', $path, $value)
         if ($this.Reader.Failed() -or $state -is [FolderState]) { return $state }
-        $items = $this.Reader.Array($value, $path)
-        $revision = [Revision]::Read($this.Reader, $(if ($items.Length -gt 0) { $items[0] } else { [Reader]::Missing }), "${path}[0]")
+        $revision = [Revision]::Read($this.Reader, $this.Single($value, $path), "${path}[0]")
         if ($this.Reader.Failed()) { return $null }
         return [RevisionState]::new($state, $revision)
     }
@@ -2086,6 +2118,8 @@ class SarifReader {
             $old = $null
             if ($null -ne $entry.PreviousPath) {
                 $old = $this.SnapshotAt($(if ($null -eq $entry.PreviousIndex) { [Reader]::Missing } else { $entry.PreviousIndex }), "$path.index")
+                if ($this.Reader.Failed()) { return $null }
+                $null = $this.CheckReference($entry.PreviousIndex, $entry.PreviousPath, 'BEFORE', $path)
                 if ($this.Reader.Failed()) { return $null }
             }
             $pair = [Pair]::Of($entry.StatusOf($role), $old, $entry.Snapshot)
@@ -2184,6 +2218,7 @@ class SarifReader {
                 $id = $run.Criteria.Unfinished[$at]
                 if (-not $ids.Contains($id)) { $problems.Add("$([SarifReader]::Notifications)[$at].associatedRule.id: tool.driver.rulesにありません($id)") }
             }
+            if ($run.Successful -and $run.Criteria.Unfinished.Length -gt 0) { $problems.Add("$([SarifReader]::Invocation).executionSuccessful: 終えていない観点の通知があるのに、trueになっています。falseにしてください") }
         }
         for ($at = 0; $at -lt $run.Findings.Length; $at++) {
             $id = $run.Findings[$at].RuleId
@@ -3386,6 +3421,7 @@ class Commands {
             $isKnown = $false
             foreach ($finding in $result.Run.Findings) { if ([Text]::Same($finding.Guid, $guid)) { $isKnown = $true } }
             $reply = if ($isKnown) { $this.NewReply($checked, $id, $arguments) }
+            if ($isKnown -and [Reply]::IsBlank($arguments.First('message'))) { $null = $checked.Stop([Reply]::EmptyText) }
             if (-not $checked.Failed()) { $result.AddReply($checked, $guid, $reply) }
             if ([Text]::Same($checked.Failure, [Reply]::EmptyText)) { return $this.Reader.Stop('--messageに返信の文を書いてください') }
             if ($checked.Failed()) { return $this.Reader.Stop("${file}に返信を書き込めません: $($checked.Failure)") }

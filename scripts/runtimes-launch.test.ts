@@ -5,7 +5,7 @@ import { tmpdir } from "node:os"
 import { delimiter, join } from "node:path"
 import { text as readText } from "node:stream/consumers"
 import { afterAll, describe, expect, it } from "vitest"
-import { availableRuntimes, isOnPath, type Outcome } from "./runtimes-contract/drivers.ts"
+import { availableRuntimes, environmentWith, isOnPath, PATH, type Outcome } from "./runtimes-contract/drivers.ts"
 import { shortNameOf } from "./runtimes-contract/short-name.ts"
 import { nodeScript, portScripts, writeScripts } from "./skill-scripts.ts"
 
@@ -35,12 +35,6 @@ await writeScripts(OLD_NODE, [
 
 await chmod(join(OLD_NODE, "node"), 0o755)
 
-const PATH = process.env["PATH"] ?? ""
-
-const inheritedEnv = Object.fromEntries(
-  Object.entries(process.env).filter(([name]) => name.toUpperCase() !== "PATH" && (name !== "TZ" || process.platform !== "win32"))
-)
-
 interface Place {
   readonly path?: string
   readonly cwd?: string
@@ -49,7 +43,7 @@ interface Place {
 type Launch = (scripts: string, argv: ReadonlyArray<string>, place?: Place) => Promise<Outcome>
 
 const launch = async (command: string, args: ReadonlyArray<string>, { path = PATH, cwd = OLD_NODE }: Place = {}): Promise<Outcome> => {
-  const child = spawn(command, [...args], { cwd, env: { ...inheritedEnv, PATH: path }, stdio: ["ignore", "pipe", "inherit"] })
+  const child = spawn(command, [...args], { cwd, env: environmentWith(path), stdio: ["ignore", "pipe", "inherit"] })
   const [stdout] = await Promise.all([readText(child.stdout), once(child, "close")])
 
   return { exitCode: child.exitCode ?? -1, stdout: stdout.trimEnd() }

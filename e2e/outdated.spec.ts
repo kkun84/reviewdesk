@@ -1,7 +1,7 @@
 import { rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
+import type { Workbench } from "./pages/workbench.ts"
 import { reviewedWorkspace } from "./review-runs.ts"
 
 const MESSAGE = "tmp2は役割が読み取れない。"
@@ -39,13 +39,12 @@ test("指摘の行を書き換えると「Outdated」が出て、元に戻すと
   await expect(openCurrent).toHaveCount(0)
 })
 
-const expectShiftedLine = async (window: Page, line: number): Promise<void> => {
-  await expect(window.locator(".editor-group-container.active .monaco-editor .view-lines").first()).toContainText("#include <stdio.h>")
-  await expect(window.locator(".statusbar").getByText(`Ln ${line}, Col 1`, { exact: true })).toBeVisible()
+const expectShiftedLine = async (workbench: Workbench, line: number): Promise<void> => {
+  await expect(workbench.activeEditorText).toContainText("#include <stdio.h>")
+  await expect(workbench.cursorLine(line)).toBeVisible()
 }
 
 test("上に行を足しただけなら古い指摘にならず、スレッドとエディタの右上の「Open Current File」で、ずれた先の行を開く", async ({
-  editor,
   workbench,
   workspace
 }) => {
@@ -54,7 +53,7 @@ test("上に行を足しただけなら古い指摘にならず、スレッド�
 
   await test.step("スレッドのボタンは、指摘の行のずれた先を開く", async () => {
     await thread.getByRole("button", { name: "Open Current File" }).click()
-    await expectShiftedLine(editor.window, 3)
+    await expectShiftedLine(workbench, 3)
   })
 
   await test.step("エディタの右上のボタンは、カーソルの行のずれた先を、編集できる形で開く", async () => {
@@ -64,7 +63,7 @@ test("上に行を足しただけなら古い指摘にならず、スレッド�
     await workbench.activeEditorText.getByText("return tmp2;").click()
     await workbench.editorAction("Open Current File").click()
 
-    await expectShiftedLine(editor.window, 4)
+    await expectShiftedLine(workbench, 4)
     await workbench.type("EDITED")
     await expect(workbench.activeEditorText).toContainText("EDITED")
   })

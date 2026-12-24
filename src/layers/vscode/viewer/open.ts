@@ -19,7 +19,7 @@ import {
 
 export const OVERVIEW_VIEW_TYPE = "reviewdesk.overview"
 
-interface OpenTarget {
+export interface OpenTarget {
   readonly source: string
   readonly artifact?: number | undefined
   readonly pair?: number | undefined
@@ -96,7 +96,11 @@ export const openCriterion = async (
 
 const overviewArguments = (uri: vscode.Uri) => [uri, OVERVIEW_VIEW_TYPE, { preview: true }]
 
-export const overviewCommand = (uri: vscode.Uri): vscode.Command => ({
+export interface CommandValidDuringReload extends vscode.Command {
+  readonly command: `vscode.${string}`
+}
+
+export const overviewCommand = (uri: vscode.Uri): CommandValidDuringReload => ({
   command: "vscode.openWith",
   title: vscode.l10n.t("Open Review Overview"),
   arguments: overviewArguments(uri)

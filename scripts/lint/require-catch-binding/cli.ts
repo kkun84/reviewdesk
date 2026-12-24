@@ -13,7 +13,7 @@ export const run = (args: ReadonlyArray<string>): CliRun =>
     REPO_ROOT,
     isInScope,
     findUnboundCatches,
-    "catchでエラーを受け取り、使う。扱える種類だけを扱い、それ以外は投げ直すか、理由に含めて返す。受けたエラーを使わない時はoxlintのno-unused-varsが止める"
+    "catchでエラーを受け取り、使う。受けずに既定の値を返すと、失敗が無かったかのように進み、原因が分からなくなる。扱える種類だけを扱い、それ以外は投げ直すか、理由に含めて返す。受けたエラーを使わない時はoxlintのno-unused-varsが止める"
   )
 
 if (import.meta.main) {

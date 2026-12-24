@@ -1,0 +1,303 @@
+{
+  "$schema": "https://json.schemastore.org/sarif-2.1.0.json",
+  "version": "2.1.0",
+  "runs": [
+    {
+      "tool": {
+        "driver": {
+          "name": "reviewdesk",
+          "version": "0.1.0",
+          "fullName": "reviewdesk 0.1.0",
+          "rules": [
+            {
+              "id": "review-criteria/naming.md",
+              "shortDescription": {
+                "text": "命名規則"
+              },
+              "fullDescription": {
+                "text": "変数や関数の名前から、その役割が読み取れるかを見る。"
+              },
+              "helpUri": "https://example.com/review-guide/naming",
+              "help": {
+                "text": "変数や関数の名前から、その役割が読み取れるかを見る。",
+                "markdown": "```markdown\n# 命名規則\n\n変数名は役割を表す。\n\n```"
+              }
+            }
+          ]
+        }
+      },
+      "automationDetails": {
+        "guid": "7d444840-9dc0-41d1-b245-5ffdce74fad2"
+      },
+      "invocations": [
+        {
+          "executionSuccessful": true,
+          "startTimeUtc": "2026-12-11T08:13:00.000Z",
+          "endTimeUtc": "2026-12-11T08:21:40.000Z",
+          "toolExecutionNotifications": []
+        }
+      ],
+      "originalUriBaseIds": {
+        "CRITERIA": {
+          "uri": "./",
+          "uriBaseId": "%SRCROOT%"
+        }
+      },
+      "columnKind": "utf16CodeUnits",
+      "artifacts": [
+        {
+          "location": {
+            "uri": "src/a.c",
+            "uriBaseId": "%SRCROOT%"
+          },
+          "roles": ["analysisTarget"],
+          "contents": {
+            "text": "int main(void) {\n  int tmp2 = 0;\n  return tmp2;\n}\n"
+          }
+        },
+        {
+          "location": {
+            "uri": "src/b.c",
+            "uriBaseId": "%SRCROOT%"
+          },
+          "roles": ["analysisTarget"],
+          "contents": {
+            "text": "int count;\nint tmp;"
+          }
+        },
+        {
+          "location": {
+            "uri": "src/c.c",
+            "uriBaseId": "%SRCROOT%"
+          },
+          "roles": ["analysisTarget"],
+          "contents": {
+            "text": "int tmp;"
+          }
+        },
+        {
+          "location": {
+            "uri": "src",
+            "uriBaseId": "%SRCROOT%"
+          },
+          "roles": ["analysisTarget", "directory"]
+        }
+      ],
+      "results": [
+        {
+          "guid": "0f8fad5b-d9cb-469f-a165-70867728950e",
+          "ruleId": "review-criteria/naming.md",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "変数名tmp2は役割が読み取れない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/a.c",
+                  "uriBaseId": "%SRCROOT%",
+                  "index": 0
+                },
+                "region": {
+                  "startLine": 2,
+                  "endLine": 3
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "{{ }}の中のtmp2を、役割の分かる名前countにする"
+              },
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "src/a.c",
+                    "uriBaseId": "%SRCROOT%",
+                    "index": 0
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 2,
+                        "endLine": 3
+                      },
+                      "insertedContent": {
+                        "text": "  int count = 0;\n  return count;"
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "suppressions": []
+        },
+        {
+          "guid": "16fd2706-8baf-433b-82eb-8c7fada847da",
+          "ruleId": "review-criteria/naming.md",
+          "ruleIndex": 0,
+          "level": "error",
+          "message": {
+            "text": "変数tmp2は要らない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/a.c",
+                  "uriBaseId": "%SRCROOT%",
+                  "index": 0
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "途中の行を消す"
+              },
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "src/a.c",
+                    "uriBaseId": "%SRCROOT%",
+                    "index": 0
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 2,
+                        "startColumn": 1,
+                        "endLine": 3,
+                        "endColumn": 1
+                      },
+                      "insertedContent": {
+                        "text": ""
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "suppressions": []
+        },
+        {
+          "guid": "886313e1-3b8a-4372-9b90-0c9aee199e5d",
+          "ruleId": "review-criteria/naming.md",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "変数tmpは要らない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/b.c",
+                  "uriBaseId": "%SRCROOT%",
+                  "index": 1
+                },
+                "region": {
+                  "startLine": 2
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "最後の行を消す"
+              },
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "src/b.c",
+                    "uriBaseId": "%SRCROOT%",
+                    "index": 1
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 1,
+                        "startColumn": 11,
+                        "endLine": 2,
+                        "endColumn": 9
+                      },
+                      "insertedContent": {
+                        "text": ""
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "suppressions": []
+        },
+        {
+          "guid": "6ba7b810-9dad-41d1-80b4-00c04fd430c8",
+          "ruleId": "review-criteria/naming.md",
+          "ruleIndex": 0,
+          "level": "warning",
+          "message": {
+            "text": "変数tmpは要らない。"
+          },
+          "locations": [
+            {
+              "physicalLocation": {
+                "artifactLocation": {
+                  "uri": "src/c.c",
+                  "uriBaseId": "%SRCROOT%",
+                  "index": 2
+                },
+                "region": {
+                  "startLine": 1
+                }
+              }
+            }
+          ],
+          "fixes": [
+            {
+              "description": {
+                "text": "全ての行を消す"
+              },
+              "artifactChanges": [
+                {
+                  "artifactLocation": {
+                    "uri": "src/c.c",
+                    "uriBaseId": "%SRCROOT%",
+                    "index": 2
+                  },
+                  "replacements": [
+                    {
+                      "deletedRegion": {
+                        "startLine": 1
+                      },
+                      "insertedContent": {
+                        "text": ""
+                      }
+                    }
+                  ]
+                }
+              ]
+            }
+          ],
+          "suppressions": []
+        }
+      ]
+    }
+  ],
+  "properties": {
+    "reviewRun": {
+      "formatVersion": 3
+    }
+  }
+}

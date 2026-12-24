@@ -89,6 +89,7 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
       "telemetry.telemetryLevel": "off",
       "update.mode": "none",
       "extensions.autoUpdate": false,
+      "window.dialogStyle": "custom",
       ...options.settings
     })
   })
