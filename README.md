@@ -211,7 +211,6 @@ mainに変更が入るたびに、CIの検査を全部通った後で、[GitHub�
 
 - [docs/review-run-format.md](docs/review-run-format.md): レビュー結果の保存形式
 - [docs/design.md](docs/design.md): 設計と、採用しなかったもの
-- [docs/lint-history.md](docs/lint-history.md): lintの設定を既定から変えた理由
 - [CHANGELOG.md](CHANGELOG.md): 利用者に関わる変更の一覧
 - [AGENTS.md](AGENTS.md): AIエージェント向けの指示
 - [examples/README.md](examples/README.md): 動作確認用のサンプル。Python、C言語、TypeScript、Markdownの文書の4種類
