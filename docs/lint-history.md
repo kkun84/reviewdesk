@@ -1,13 +1,6 @@
 # lintの設定と、その理由
 
-このリポジトリのlintの設定のうち、既定から変えたものと、これまでの理由です。カスタムlintの理由は、各ルールのREADME.mdにあります。
-
-- [ja-space](../scripts/lint/ja-space/README.md)
-- [no-suppress](../scripts/lint/no-suppress/README.md)
-- [no-comments](../scripts/lint/no-comments/README.md)
-- [pnpm-policy](../scripts/lint/pnpm-policy/README.md)
-- [errors-as-values](../scripts/lint/errors-as-values/README.md)
-- [require-catch-binding](../scripts/lint/require-catch-binding/README.md)
+このリポジトリのlintの設定のうち、既定から変えたものと、これまでの理由です。
 
 設定を変える理由は、プルリクエストの説明に書きます。lintに掛かる書き方を別の書き方で避けず、設定を変えるべきかを判断します。
 
@@ -135,7 +128,7 @@ Playwrightは、fixtureの関数の1つ目の引数の分割代入を読んで�
 
 #### `anti-slop/require-safety-comment-for-type-assertion`: off
 
-型の決め付けのたびに、理由を書いたコメントを求める規則です。このリポジトリはTypeScriptとJavaScriptにコメントを書かないと決めている([no-comments](../scripts/lint/no-comments/README.md))ので、両方を満たせません。`src`では`as`そのものを禁じています。
+型の決め付けのたびに、理由を書いたコメントを求める規則です。このリポジトリはTypeScriptとJavaScriptにコメントを書かないと決めている(`scripts/lint/no-comments`)ので、両方を満たせません。`src`では`as`そのものを禁じています。
 
 #### `anti-slop/no-conditional-empty-object-spread`: off
 
