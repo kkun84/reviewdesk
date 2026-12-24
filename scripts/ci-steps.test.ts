@@ -1,7 +1,9 @@
-import { readFileSync } from "node:fs"
-import { resolve } from "node:path"
+import { spawnSync } from "node:child_process"
+import { mkdtempSync, readFileSync, rmSync, writeFileSync } from "node:fs"
+import { tmpdir } from "node:os"
+import { delimiter, join, resolve } from "node:path"
 import { Schema } from "effect"
-import { describe, expect, it } from "vitest"
+import { afterAll, describe, expect, it } from "vitest"
 import { parse } from "yaml"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
@@ -94,7 +96,7 @@ describe("CIのステップ", () => {
     expect(required.filter((check) => !names.has(check))).toStrictEqual([])
   })
 
-  it("checkが.vsixとreviewdesk-viewer.htmlを成果物に残し、prereleaseが両方を受け取って添付する", () => {
+  it("checkが.vsixとreviewdesk-viewer.htmlを成果物に残し、prereleaseが両方を受け取る", () => {
     const uploads = jobSteps(workflow, "check")
       .filter((step) => step.uses?.startsWith("actions/upload-artifact@") === true)
       .map((step) => ({ path: step.with?.path, archive: step.with?.archive }))
@@ -109,18 +111,6 @@ describe("CIのステップ", () => {
       .map((step) => step.with?.name)
 
     expect(downloads).toContain("reviewdesk-viewer.html")
-
-    const releaseCreates = jobRuns(workflow, "prerelease")
-      .flatMap((run) => run.split("\n"))
-      .map((line) => line.trim())
-      .filter((line) => line.startsWith("gh release create "))
-
-    expect(releaseCreates.length).toBeGreaterThan(0)
-
-    for (const command of releaseCreates) {
-      expect(command).toContain('"$VSIX"')
-      expect(command).toContain("reviewdesk-viewer.html")
-    }
   })
 
   it("全件のミューテーションテストは、mizchi/mutatorのActionで、Nixの開発環境のmutatorを動かす", () => {
@@ -131,5 +121,101 @@ describe("CIのステップ", () => {
 
   it("書き込みの権限を持つのは、prereleaseのcontentsだけ", () => {
     expect(writePermissions(workflow)).toStrictEqual(["prerelease: contents"])
+  })
+})
+
+const FAKE_GH = `#!/bin/sh
+case "$1 $2" in
+  "release view") [ "$RELEASED" = yes ] ;;
+  "release create")
+    if [ -n "$REFUSAL" ]; then
+      echo "$REFUSAL" >&2
+      exit 1
+    fi
+    echo "$*"
+    ;;
+  *"?ref=$GITHUB_SHA") echo "$COMMIT_WORKFLOWS" ;;
+  *) echo "$MAIN_WORKFLOWS" ;;
+esac
+`
+
+const FORBIDDEN = "HTTP 403: Resource not accessible by integration (https://api.github.com/repos/o/r/releases)"
+
+const SERVER_ERROR = "HTTP 500: Internal Server Error (https://api.github.com/repos/o/r/releases)"
+
+interface GitHubState {
+  readonly RELEASED?: string
+  readonly REFUSAL?: string
+  readonly COMMIT_WORKFLOWS?: string
+  readonly MAIN_WORKFLOWS?: string
+  readonly PREVIOUS?: string
+}
+
+describe.runIf(process.platform !== "win32")("プレリリースを出すステップ", () => {
+  const folder = mkdtempSync(join(tmpdir(), "reviewdesk-prerelease-"))
+  const [script = ""] = jobRuns(readWorkflow("ci"), "prerelease")
+
+  writeFileSync(join(folder, "gh"), FAKE_GH, { mode: 0o755 })
+
+  afterAll(() => {
+    rmSync(folder, { recursive: true, force: true })
+  })
+
+  const publish = (state: GitHubState) => {
+    const { status, stdout } = spawnSync("bash", ["-e", "-c", script], {
+      cwd: folder,
+      encoding: "utf8",
+      env: {
+        PATH: `${folder}${delimiter}${process.env["PATH"] ?? ""}`,
+        RUNNER_TEMP: folder,
+        GITHUB_SHA: "abc123",
+        VSIX: "reviewdesk-0.1.2.vsix",
+        TAG: "v0.1.2",
+        PREVIOUS: "v0.1.1",
+        ...state
+      }
+    })
+
+    return { status, stdout }
+  }
+
+  it(".vsixとreviewdesk-viewer.htmlを添付して、前のプレリリースからのリリースノートで出す", () => {
+    const { status, stdout } = publish({})
+
+    expect(status).toBe(0)
+    expect(stdout).toContain("release create v0.1.2 reviewdesk-0.1.2.vsix reviewdesk-viewer.html --prerelease --target abc123 ")
+    expect(stdout).toContain(" --notes-start-tag v0.1.1\n")
+  })
+
+  it("前のプレリリースが無ければ、始まりのタグを渡さずに出す", () => {
+    const { status, stdout } = publish({ PREVIOUS: "" })
+
+    expect(status).toBe(0)
+    expect(stdout).toContain("release create v0.1.2 ")
+    expect(stdout).not.toContain("--notes-start-tag")
+  })
+
+  it("同じタグのプレリリースがあれば、何も出さずに成功で終える", () => {
+    const { status, stdout } = publish({ RELEASED: "yes" })
+
+    expect(status).toBe(0)
+    expect(stdout).not.toContain("release create")
+  })
+
+  it("検査の間にmainの.github/workflowsが変わって断られた時は、理由を出して成功で終える", () => {
+    const { status, stdout } = publish({ REFUSAL: FORBIDDEN, COMMIT_WORKFLOWS: "before", MAIN_WORKFLOWS: "after" })
+
+    expect(status).toBe(0)
+    expect(stdout).toContain("::notice title=v0.1.2のプレリリースは出しません::")
+  })
+
+  it.each([
+    ["mainの.github/workflowsが同じなのに断られた時", { REFUSAL: FORBIDDEN, COMMIT_WORKFLOWS: "same", MAIN_WORKFLOWS: "same" }],
+    ["他のエラーの時", { REFUSAL: SERVER_ERROR, COMMIT_WORKFLOWS: "before", MAIN_WORKFLOWS: "after" }]
+  ])("%sは、失敗にする", (_, state) => {
+    const { status, stdout } = publish(state)
+
+    expect(status).toBe(1)
+    expect(stdout).not.toContain("::notice")
   })
 })

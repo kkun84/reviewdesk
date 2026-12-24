@@ -30,7 +30,7 @@ on:
   workflow_dispatch:
 
 # プルリクエストでは、新しいpushで古い実行を止める。mainではコミットごとに別のグループにして、
-# どのコミットの実行も止めず、全部のコミットのプレリリースを出す。
+# どのコミットの実行も止めない。
 concurrency:
   group: ${{ github.workflow }}-${{ github.event_name == 'pull_request' && github.ref || github.sha }}
   cancel-in-progress: ${{ github.event_name == 'pull_request' }}
@@ -241,6 +241,7 @@ jobs:
   # GitHubが作るプルリクエストの一覧を載せる。
   # タグはコミットごとに違うので、続けてマージしても並べて待たせずに出せる。
   # 同じタグが既にあれば、再実行とみなして何もしない。
+  # 検査の間に.github/workflowsを変える変更がmainに入ると、GitHubがReleaseを作らせないので、出さずに成功で終える。
   # リリースノートを作るジョブ。プルリクエストでも動かし、依存関係の入れ忘れやスクリプトの誤りを
   # マージの前に見つける。プルリクエストでは、マージした時に出るリリースノートをジョブの概要に書く。
   # 1分で終わる軽いジョブなので、単価が3分の1のubuntu-slimで動かす。ubuntu-slimは特権の無いコンテナでNixを入れられないので、
@@ -335,8 +336,15 @@ jobs:
             echo "${TAG}のプレリリースは出してあります"
             exit 0
           fi
-          if [ -n "$PREVIOUS" ]; then
-            gh release create "$TAG" "$VSIX" reviewdesk-viewer.html --prerelease --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md --generate-notes --notes-start-tag "$PREVIOUS"
-          else
-            gh release create "$TAG" "$VSIX" reviewdesk-viewer.html --prerelease --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md --generate-notes
+          if gh release create "$TAG" "$VSIX" reviewdesk-viewer.html --prerelease --target "$GITHUB_SHA" --title "$TAG" --notes-file notes.md --generate-notes ${PREVIOUS:+--notes-start-tag "$PREVIOUS"} 2> "$RUNNER_TEMP/error.txt"; then
+            exit 0
           fi
+          cat "$RUNNER_TEMP/error.txt" >&2
+          workflows='.[] | select(.name == "workflows").sha'
+          released="$(gh api "repos/{owner}/{repo}/contents/.github?ref=$GITHUB_SHA" --jq "$workflows")"
+          latest="$(gh api "repos/{owner}/{repo}/contents/.github" --jq "$workflows")"
+          if grep -q "HTTP 403: Resource not accessible by integration" "$RUNNER_TEMP/error.txt" && [ "$released" != "$latest" ]; then
+            echo "::notice title=${TAG}のプレリリースは出しません::検査の間に、CIの設定(.github/workflows)を変える変更がmainに入りました。GitHubは、mainと設定の違うコミットのReleaseを、CIの権限では作らせません。このコミットの変更は、次に出るプレリリースに入ります。"
+            exit 0
+          fi
+          exit 1
