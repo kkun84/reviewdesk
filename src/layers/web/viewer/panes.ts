@@ -1,5 +1,5 @@
 import type { Html } from "effect/ui/html"
-import { stateOf, type ReviewRun } from "../../../core/review-run.ts"
+import { stateOf } from "../../../core/review-run.ts"
 import type { FileFindings } from "../../../core/run-view.ts"
 import { layoutOf } from "./code-layout.ts"
 import { CodeTable } from "./code-view.ts"
@@ -33,13 +33,17 @@ const FileHead = (h: H, file: FileFindings, texts: Texts) =>
       )
   )
 
-const CodePane = (h: H, texts: Texts, run: ReviewRun, model: Loaded) => {
-  const { selected } = model
+const CodePane = (h: H, texts: Texts, model: Loaded) => {
+  const {
+    selected,
+    shown: { run }
+  } = model
+
   const layout = selected === null ? undefined : layoutOf(run, selected)
 
   if (layout === undefined) return h.main.class("code-pane").children(h.p.class("empty").children(texts.noFindings))
 
-  const table = CodeTable(h, texts, layout, (placed) => FindingView(h, placed, run, texts, model))
+  const table = CodeTable(h, texts, layout, (placed) => FindingView(h, placed, texts, model))
 
   return h.main
     .key(`file-${run.guid}-${selected}`)
@@ -51,5 +55,5 @@ const CodePane = (h: H, texts: Texts, run: ReviewRun, model: Loaded) => {
     )
 }
 
-export const Panes = (h: H, texts: Texts, run: ReviewRun, model: Loaded) =>
-  h.div.class("panes").children(h.lazy(Side, run, texts, model.selected), CodePane(h, texts, run, model))
+export const Panes = (h: H, texts: Texts, model: Loaded) =>
+  h.div.class("panes").children(h.lazy(Side, model.shown.run, texts, model.selected), CodePane(h, texts, model))

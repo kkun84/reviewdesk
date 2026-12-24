@@ -36,8 +36,9 @@
 
 ## HTMLのビューア
 
-- `src/layers/web/viewer/file-io.ts`: File System Access APIを使わず、ファイルの選択、ドロップ、ダウンロードで読み書きする。オフラインで、どのブラウザでも同じに動かすためである。ブラウザは保存できたかを知らせないので、知らせの文は「ダウンロードを開始しました」にする
-- `src/layers/web/viewer/viewer-rerender.test.ts`: `HtmlScene`は`h.lazy`の結果を手順の間で使い回さず、毎回作り直すので、古い表示が残る不具合を見逃す。入力や返信が画面に反映されることは、本番と同じく使い回す`HtmlPlay`で確かめる。余分に作り直していないことは画面に出ないので、`h.lazy`が返した要素が同じ参照かで確かめる
+- `src/layers/web/viewer/viewer-commands.ts`: File System Access APIを使わず、ファイルの選択、ドロップ、ダウンロードで読み書きする。オフラインで、どのブラウザでも同じに動かすためである。ブラウザは保存できたかを知らせないので、知らせの文は「ダウンロードを開始しました」にする
+- `src/layers/web/viewer/viewer-commands.ts`: クリップボードへの書き込みは、コマンドの最初に、何も待たずに始める。ブラウザは、ボタンを押した操作の続きの間しか書き込みを許さないことがある
+- `src/layers/web/viewer/viewer-rerender.test.ts`、`src/layers/web/viewer/viewer-rebuild.test.ts`: `HtmlScene`は`h.lazy`の結果を手順の間で使い回さず、毎回作り直すので、古い表示が残る不具合を見逃す。入力や返信が画面に反映されることは、本番と同じく使い回す`HtmlPlay`で確かめる。余分に作り直していないことは画面に出ないので、`h.lazy`が返した要素が同じ参照かで確かめる
 
 ## テスト
 

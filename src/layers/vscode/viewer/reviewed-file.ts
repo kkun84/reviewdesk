@@ -1,13 +1,13 @@
 import * as vscode from "vscode"
+import { resolveLocation } from "../../../core/document-ref.ts"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import { placeFindings, type PlacedFinding } from "../../../core/run-view.ts"
 import { isChanged, type Changes } from "../../../services/changes.ts"
 import type { RunStore } from "../../../services/run-store.ts"
-import { SCHEME } from "../contribution-names.ts"
 import { uriKey } from "../uri-key.ts"
 import { folderKeyOf } from "../workspace.ts"
 import { workspaceUriOf } from "./anchors.ts"
-import { parseDocumentUri, resolveLocation } from "./document-uri.ts"
+import { isDocumentUri, parseDocumentUri } from "./document-uri.ts"
 
 export interface ReviewedFile {
   readonly run: ReviewRun
@@ -16,7 +16,7 @@ export interface ReviewedFile {
   readonly folder: string | undefined
 }
 
-export const isReviewed = ({ uri }: vscode.TextDocument): boolean => uri.scheme === SCHEME
+export const isReviewed = ({ uri }: vscode.TextDocument): boolean => isDocumentUri(uri)
 
 export const reviewedUris = (): ReadonlyArray<vscode.Uri> =>
   vscode.workspace.textDocuments.filter((document) => isReviewed(document)).map(({ uri }) => uri)

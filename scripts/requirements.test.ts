@@ -3,6 +3,7 @@ import { matchesGlob, resolve } from "node:path"
 import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { USE_CASES } from "../src/core/use-cases.ts"
+import oxlintConfig from "../oxlint.config.ts"
 import vitestConfig from "../vitest.config.ts"
 import { ID_PREFIX, REQUIREMENTS, type Requirement, type Verification } from "./requirements.ts"
 
@@ -18,27 +19,19 @@ const architectureIds: ReadonlySet<string> = new Set(
   Schema.decodeSync(ArchitectureRules)(read("architecture.rules.json")).rules.map((rule) => rule.id)
 )
 
-const OxlintConfig = Schema.fromJsonString(
-  Schema.Struct({
-    overrides: Schema.Array(
-      Schema.Struct({ files: Schema.Array(Schema.String), rules: Schema.optionalKey(Schema.Record(Schema.String, Schema.Unknown)) })
-    )
-  })
-)
-
-const { overrides } = Schema.decodeSync(OxlintConfig)(read(".oxlintrc.json").replaceAll(/^\s*\/\/.*$/gmu, ""))
-
 const oxlintProblems = (rule: string, files: string): ReadonlyArray<string> =>
-  overrides.some((item) => item.files.includes(files) && (item.rules?.[rule] ?? "off") !== "off")
+  oxlintConfig.overrides.some((item) => [item.files].flat().includes(files) && (item.rules?.[rule] ?? "off") !== "off")
     ? []
-    : [`.oxlintrc.jsonのoverridesの、filesに${files}を持つ項目に、ルール${rule}がありません`]
+    : [`oxlint.config.tsのoverridesの、filesに${files}を持つ項目に、ルール${rule}がありません`]
 
 const missing = (path: string): ReadonlyArray<string> => (present(path) ? [] : [`${path}がありません`])
 
-const lintProblems = (source: "architecture" | "custom", rule: string): ReadonlyArray<string> => {
+const lintProblems = (source: "architecture" | "fallow" | "custom", rule: string): ReadonlyArray<string> => {
   if (source === "architecture") return architectureIds.has(rule) ? [] : [`architecture.rules.jsonにルール${rule}がありません`]
 
-  return missing(`scripts/lint/${rule}/cli.ts`)
+  if (source === "custom") return missing(`scripts/lint/${rule}/cli.ts`)
+
+  return read(".fallowrc.json").includes(`"${rule}": {`) ? [] : [`.fallowrc.jsonに${rule}の設定がありません`]
 }
 
 const PackageJson = Schema.fromJsonString(Schema.Struct({ scripts: Schema.Record(Schema.String, Schema.String) }))
@@ -139,6 +132,7 @@ const BROKEN: ReadonlyArray<readonly [string, Verification]> = [
   ["無いe2eのファイル", { kind: "e2e", file: "e2e/nope.spec.ts" }],
   ["無いarchitectureのルール", { kind: "lint", source: "architecture", rule: "ARCH-NOPE-001" }],
   ["無い自作のlint", { kind: "lint", source: "custom", rule: "nope" }],
+  ["設定に無いfallowの検査", { kind: "lint", source: "fallow", rule: "nope" }],
   ["設定に無いoxlintのルール", { kind: "lint", source: "oxlint", rule: "nope-rule", files: "src/core/**" }],
   ["他のフォルダにだけあるoxlintのルール", { kind: "lint", source: "oxlint", rule: "no-restricted-globals", files: "src/core/**" }],
   ["理由の無いunverified", { kind: "unverified", reason: " " }]

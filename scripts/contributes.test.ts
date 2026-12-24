@@ -28,7 +28,7 @@ const shownItems = Object.entries(contributes.menus).flatMap(([menu, items]) => 
 
 const rowItems = contributes.menus["view/item/context"] ?? []
 
-const CALLED_BY_TREE_ROWS = "reviewdesk.open"
+const OPENED_BY_CLICK = { ツリーの行: "reviewdesk.open", 概要の観点の名前: "reviewdesk.openOverviewCriterion" }
 
 const isInline = (item: typeof MenuItem.Type): boolean => item.group?.startsWith("inline") === true
 
@@ -46,8 +46,8 @@ const comparedWith = (key: string): ReadonlyArray<string> => {
 }
 
 describe("コマンドを出すメニュー", () => {
-  it("全てのコマンドを、画面のボタンか右クリックのメニューから動かせる", () => {
-    const shown = new Set([CALLED_BY_TREE_ROWS, ...shownItems.map((item) => item.command)])
+  it("全てのコマンドを、画面のボタン、右クリックのメニュー、クリックで開く行か名前のどれかから動かせる", () => {
+    const shown = new Set([...Object.values(OPENED_BY_CLICK), ...shownItems.map((item) => item.command)])
 
     expect(
       contributes.commands.filter(({ command }) => !shown.has(command)),

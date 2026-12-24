@@ -78,7 +78,7 @@
           "yieldInCallArgument": "off",
           // テストは、1つずつの確認にLayerを渡す。
           "strictEffectProvide": "off",
-          // 対象のパッケージを設定した時だけ働く。effectの読み方は、architecture.rules.jsonと.oxlintrc.jsonで決める。
+          // 対象のパッケージを設定した時だけ働く。effectの読み方は、oxlint.config.tsで決める。
           "preferBarrelImport": "off",
           // 上と同じ。
           "preferNamespaceImport": "off",

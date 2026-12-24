@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import { HtmlPlay } from "effect/ui/html/testing"
 import { TestHost } from "effect/ui/testing"
 import { OTHER_NAME, otherSarif, pickedFile } from "../../test/viewer-files.ts"
-import { button, chooseFile, nameBox, openAnotherFile, pasteBox, replyBox, show, title } from "./locators.ts"
+import { button, chooseFile, nameBox, openAnotherFile, pasteBox, replyBox, show, title } from "./testing/locators.ts"
 import { Viewer } from "./viewer.ts"
 
 const played = HtmlPlay.make(Viewer, { language: "ja" })

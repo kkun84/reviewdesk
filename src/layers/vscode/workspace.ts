@@ -1,9 +1,9 @@
 import * as vscode from "vscode"
 import { Effect, Layer } from "effect"
 import { baseName } from "../../core/paths.ts"
-import { NoWorkspaceFolder } from "../../services/errors.ts"
 import type { Entropy, FileStore, Settings } from "../../services/ports.ts"
 import type { FolderRef } from "../../services/run-store.ts"
+import { NoWorkspaceFolder } from "./command-errors.ts"
 import { fileStoreLayer, resolveIn } from "./file-store.ts"
 import { settingsLayer } from "./settings.ts"
 
@@ -14,15 +14,15 @@ export const folderRef = (folder: vscode.WorkspaceFolder): FolderRef => ({ key: 
 export const folderLayer = (folder: vscode.WorkspaceFolder): Layer.Layer<FileStore | Entropy | Settings> =>
   Layer.mergeAll(fileStoreLayer(folder.uri), settingsLayer(folder))
 
-export const findFolder = (key: string | undefined): Effect.Effect<vscode.WorkspaceFolder, NoWorkspaceFolder> =>
+export const findFolder = (key: string): Effect.Effect<vscode.WorkspaceFolder, NoWorkspaceFolder> =>
   Effect.suspend(() => {
-    const folder = key === undefined ? undefined : workspaceFolders().find((candidate) => candidate.uri.toString() === key)
+    const folder = workspaceFolders().find((candidate) => candidate.uri.toString() === key)
 
     return folder === undefined ? Effect.fail(new NoWorkspaceFolder()) : Effect.succeed(folder)
   })
 
 export const inFolder =
-  (key: string | undefined) =>
+  (key: string) =>
   <A, E>(effect: Effect.Effect<A, E, FileStore | Entropy | Settings>): Effect.Effect<A, E | NoWorkspaceFolder> =>
     findFolder(key).pipe(Effect.flatMap((folder) => Effect.provide(effect, folderLayer(folder))))
 

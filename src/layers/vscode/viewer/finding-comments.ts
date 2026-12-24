@@ -2,32 +2,25 @@ import * as vscode from "vscode"
 import { Effect, Semaphore } from "effect"
 import type { Changes } from "../../../services/changes.ts"
 import type { RunStore } from "../../../services/run-store.ts"
-import { COMMENT_CONTROLLER } from "../contribution-names.ts"
+import { InvalidCommandArguments } from "../command-errors.ts"
+import type { Report, Runner } from "../index.ts"
 import { anchorsOf } from "./anchors.ts"
-import { documentThreads, type DocumentThreads } from "./document-threads.ts"
-import { rangeDecorations, type FindingTarget } from "./finding-thread.ts"
-import type { Report } from "./report.ts"
+import { documentThreads, type DocumentThreads, type ThreadArgument } from "./document-threads.ts"
+import { commentController, rangeDecorations, type FindingTarget } from "./finding-thread.ts"
 import { isCurrentFileChanged, isReviewed, placedIn, reviewedFileAt, reviewedUris } from "./reviewed-file.ts"
 
 const THREAD_CHANGES_SENT_WITHIN = "130 millis"
 
 export interface FindingComments {
   readonly disposable: vscode.Disposable
-  readonly targetOf: (thread: vscode.CommentThread) => FindingTarget | undefined
+  readonly targetOf: (argument: ThreadArgument) => Effect.Effect<FindingTarget, InvalidCommandArguments>
   readonly prepare: (uri: vscode.Uri) => Promise<void>
-  readonly reanchor: (changes: Changes) => Effect.Effect<void>
+  readonly reanchor: (changes: Changes) => ReturnType<Report>
 }
 
 interface OpenedDocument {
   readonly turn: Semaphore.Semaphore
   readonly threads: DocumentThreads
-}
-
-const commentController = (): vscode.CommentController => {
-  const controller = vscode.comments.createCommentController(COMMENT_CONTROLLER, vscode.l10n.t("Reviewdesk"))
-  controller.options = { placeHolder: vscode.l10n.t("Write a reply. To close as not planned, write the reason.") }
-
-  return controller
 }
 
 const decorateVisible = (store: RunStore, ranges: ReturnType<typeof rangeDecorations>): void => {
@@ -39,7 +32,7 @@ const decorateVisible = (store: RunStore, ranges: ReturnType<typeof rangeDecorat
   }
 }
 
-export const findingComments = (store: RunStore, report: Report): FindingComments => {
+export const findingComments = (store: RunStore, { run, start }: Runner, report: Report): FindingComments => {
   const controller = commentController()
   const documents = new Map<string, OpenedDocument>()
   const ranges = rangeDecorations()
@@ -91,10 +84,6 @@ export const findingComments = (store: RunStore, report: Report): FindingComment
       return Effect.forEach(moved, (uri) => show(uri, true), { concurrency: "unbounded", discard: true })
     })
 
-  const start = (sync: Effect.Effect<void>): void => {
-    Effect.runFork(report(sync))
-  }
-
   const decorate = (): void => {
     decorateVisible(store, ranges)
   }
@@ -103,10 +92,10 @@ export const findingComments = (store: RunStore, report: Report): FindingComment
     const uris = reviewedUris()
     const open = new Set(uris.map((uri) => uri.toString()))
 
-    for (const uri of uris) start(show(uri))
+    for (const uri of uris) start(report(show(uri)))
 
     for (const [key, { threads }] of documents) {
-      if (threads.shown() !== undefined && !open.has(key)) start(hide(vscode.Uri.parse(key)))
+      if (threads.shown() !== undefined && !open.has(key)) start(report(hide(vscode.Uri.parse(key))))
     }
 
     decorate()
@@ -114,10 +103,10 @@ export const findingComments = (store: RunStore, report: Report): FindingComment
 
   const disposable = vscode.Disposable.from(
     vscode.workspace.onDidOpenTextDocument((document) => {
-      if (isReviewed(document)) start(show(document.uri))
+      if (isReviewed(document)) start(report(show(document.uri)))
     }),
     vscode.workspace.onDidCloseTextDocument((document) => {
-      if (isReviewed(document)) start(hide(document.uri))
+      if (isReviewed(document)) start(report(hide(document.uri)))
     }),
     vscode.window.onDidChangeVisibleTextEditors(decorate),
     store.onDidChange(refresh),
@@ -129,8 +118,13 @@ export const findingComments = (store: RunStore, report: Report): FindingComment
 
   return {
     disposable,
-    targetOf: (thread) => Array.from(documents.values(), ({ threads }) => threads.targetOf(thread)).find((target) => target !== undefined),
-    prepare: (uri) => Effect.runPromise(report(show(uri))),
-    reanchor
+    targetOf: (argument) =>
+      Effect.suspend(() => {
+        const target = Array.from(documents.values(), ({ threads }) => threads.targetOf(argument)).find((found) => found !== undefined)
+
+        return target === undefined ? Effect.fail(new InvalidCommandArguments({ detail: "not a finding thread" })) : Effect.succeed(target)
+      }),
+    prepare: (uri) => run(report(show(uri))),
+    reanchor: (changes) => report(reanchor(changes))
   }
 }

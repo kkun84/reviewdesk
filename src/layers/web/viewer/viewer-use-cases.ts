@@ -1,5 +1,5 @@
 import type { UseCaseId } from "../../../core/use-cases.ts"
-import { FilePurpose } from "./file-io.ts"
+import { FilePurpose } from "./viewer-files.ts"
 import { CopyTarget, ViewerMessage } from "./viewer-model.ts"
 
 type ViewerMessage = typeof ViewerMessage.Type

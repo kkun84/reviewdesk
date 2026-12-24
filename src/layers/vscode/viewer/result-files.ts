@@ -1,10 +1,9 @@
 import * as vscode from "vscode"
 import { Effect } from "effect"
 import { isChanged, type Changes } from "../../../services/changes.ts"
-import { FileAccessFailed } from "../../../services/errors.ts"
 import { listRunFiles, readRunFile } from "../../../services/history.ts"
-import type { FileStamp, ResultFiles, RunStore } from "../../../services/run-store.ts"
-import { errorMessage } from "../notifier.ts"
+import type { FileStamp, FolderListing, ResultFiles, RunStore } from "../../../services/run-store.ts"
+import type { FileAccessFailed } from "../../../services/errors.ts"
 import { uriKey } from "../uri-key.ts"
 import { atUri, folderLayer, folderRef, sourceOf, workspaceFolders } from "../workspace.ts"
 
@@ -19,22 +18,26 @@ export const resultFiles: ResultFiles = {
   read: (source) => {
     const { file, provide } = atUri(vscode.Uri.parse(source))
 
-    return provide(readRunFile(file)).pipe(
-      Effect.catchTag("NoWorkspaceFolder", (error) => Effect.fail(new FileAccessFailed({ path: source, detail: errorMessage(error) })))
+    return provide(readRunFile(file))
+  }
+}
+
+const folderListing = (folder: vscode.WorkspaceFolder): FolderListing<FileAccessFailed> => {
+  const ref = folderRef(folder)
+
+  return {
+    folder: ref,
+    list: listRunFiles().pipe(
+      Effect.provide(folderLayer(folder)),
+      Effect.map((files) => files.map((file) => ({ file, source: sourceOf(ref.key, file) })))
     )
   }
 }
 
-const listFolder = (folder: vscode.WorkspaceFolder) => {
-  const ref = folderRef(folder)
-
-  return listRunFiles().pipe(
-    Effect.provide(folderLayer(folder)),
-    Effect.map((files) => ({ folder: ref, files: files.map((file) => ({ file, source: sourceOf(ref.key, file) })) }))
-  )
-}
-
-export const loadHistory = (store: RunStore, changes: Changes) =>
-  Effect.forEach(workspaceFolders(), listFolder, { concurrency: "unbounded" }).pipe(
-    Effect.flatMap((folders) => store.refresh(folders, (source) => isChanged(uriKey(vscode.Uri.parse(source)), changes)))
+export const loadHistory = (store: RunStore, changes: Changes): Effect.Effect<void, FileAccessFailed> =>
+  Effect.suspend(() =>
+    store.refresh(
+      workspaceFolders().map((folder) => folderListing(folder)),
+      (source) => isChanged(uriKey(vscode.Uri.parse(source)), changes)
+    )
   )

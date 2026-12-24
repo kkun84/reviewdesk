@@ -3,7 +3,7 @@ import { resolve } from "node:path"
 import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
 import { CLI_USE_CASES } from "../src/layers/node/cli.ts"
-import { FailureOutput, SUCCESS_OUTPUTS } from "../src/layers/node/cli-contract.ts"
+import { FailureOutput, SUCCESS_OUTPUTS } from "../src/layers/node/testing/cli-contract.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
 

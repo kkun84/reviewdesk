@@ -3,6 +3,7 @@ import { readdirSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { Schema } from "effect"
 import { describe, expect, it } from "vitest"
+import oxlintConfig from "../oxlint.config.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
 
@@ -37,17 +38,15 @@ describe("写して使うanti-slop", () => {
   it("UPSTREAM.mdに書いた上流のコミットから写した時の内容のままである", () => {
     expect(
       contentHash(),
-      "上流との差分を比べられるよう、写したファイルは書き換えません。規則を外すなら.oxlintrc.jsonで外します。上流から写し直したなら、UPSTREAM.mdのコミットと、このテストのCOPIED_SHA256を新しい値にします"
+      "上流との差分を比べられるよう、写したファイルは書き換えません。規則を外すならoxlint.config.tsで外します。上流から写し直したなら、UPSTREAM.mdのコミットと、このテストのCOPIED_SHA256を新しい値にします"
     ).toBe(COPIED_SHA256)
   })
 
   it.each([
     ["anti-slop", "rules"],
     ["anti-slop-effect", "effect/rules"]
-  ])("%sの全ての規則を、使うか外すかを.oxlintrc.jsonに書く", (plugin, folder) => {
-    const config = readFileSync(resolve(REPO_ROOT, ".oxlintrc.json"), "utf8")
-
-    expect(ruleNames(folder).filter((name) => !new RegExp(`^ {4}"${plugin}/${name}": `, "mu").test(config))).toStrictEqual([])
+  ])("%sの全ての規則を、使うか外すかをoxlint.config.tsに書く", (plugin, folder) => {
+    expect(ruleNames(folder).filter((name) => !Object.hasOwn(oxlintConfig.rules, `${plugin}/${name}`))).toStrictEqual([])
   })
 
   it("規則が使う@oxlint/pluginsは、oxlintと同じバージョンである", () => {

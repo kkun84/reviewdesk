@@ -33,7 +33,6 @@ interface ReviewInput {
   readonly files: Readonly<Record<string, string>>
   readonly targets?: ReadonlyArray<string>
   readonly findings: Readonly<Record<string, ReadonlyArray<unknown>>>
-  readonly unruledFindings?: ReadonlyArray<unknown>
   readonly unfinishedCriteria?: ReadonlyArray<string>
   readonly diff?: {
     readonly before?: Readonly<Record<string, string>>
@@ -52,10 +51,7 @@ export const reviewedWorkspace = async (input: ReviewInput): Promise<Readonly<Re
     const findingsArgs: Array<string> = []
     const tempFiles: Record<string, string> = {}
 
-    const findingsFiles =
-      input.unruledFindings === undefined
-        ? Object.entries(input.findings).map(([file, findings]) => ({ criterion: { file }, findings }))
-        : [{ findings: input.unruledFindings }]
+    const findingsFiles = Object.entries(input.findings).map(([file, findings]) => ({ criterion: { file }, findings }))
 
     for (const [index, content] of findingsFiles.entries()) {
       const path = join(temp, `part-${index}.json`)

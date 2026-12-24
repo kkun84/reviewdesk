@@ -11,10 +11,14 @@ interface ShownThread {
   readonly anchor: Anchor | undefined
 }
 
+export interface ThreadArgument {
+  readonly thread: unknown
+}
+
 export interface DocumentThreads {
   readonly shown: () => ReviewRun | undefined
   readonly hasAll: (reviewed: ReviewedFile) => boolean
-  readonly targetOf: (thread: vscode.CommentThread) => FindingTarget | undefined
+  readonly targetOf: (argument: ThreadArgument) => FindingTarget | undefined
   readonly show: (reviewed: ReviewedFile, anchors: Anchors) => { readonly expanded: boolean }
   readonly hide: () => void
 }
@@ -35,7 +39,7 @@ export const documentThreads = (controller: vscode.CommentController, uri: vscod
   return {
     shown: () => shown,
     hasAll: (reviewed) => placedIn(reviewed).every(({ finding }) => threads.has(finding.guid)),
-    targetOf: (thread) => [...threads.values()].find((candidate) => candidate.thread === thread)?.target,
+    targetOf: ({ thread }) => [...threads.values()].find((candidate) => candidate.thread === thread)?.target,
     show: (reviewed, anchors) => {
       const { run, source, folder } = reviewed
       const next = new Map<string, ShownThread>()

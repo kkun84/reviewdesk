@@ -1,4 +1,5 @@
 import { assert, describe, expect, it } from "vitest"
+import { parseSarif } from "../../../core/parse-run.ts"
 import { stateOf } from "../../../core/review-run.ts"
 import {
   ALLOWED_CASES,
@@ -11,7 +12,6 @@ import {
   type ResponseCase
 } from "../../test/response-matrix.ts"
 import { findingGuid } from "../../test/runs.ts"
-import { parseOnce } from "./parse-once.ts"
 import { canRespondTo, isLoaded, load, respond, type Loaded } from "./viewer-model.ts"
 
 const guid = findingGuid(0)
@@ -29,22 +29,26 @@ const drafted = ({ state }: ResponseCase): Loaded => {
   return { ...loaded, author: RESPONSE_AUTHORS.person.name, drafts: { [guid]: RESPONSE_TEXT } }
 }
 
-const stateIn = (loaded: Loaded) => {
-  const parsed = parseOnce(loaded.text)
+const statesIn = ({ shown: { text, run } }: Loaded) => {
+  const parsed = parseSarif(text)
   assert(parsed.ok)
-  const [finding] = parsed.run.findings
-  assert(finding !== undefined)
 
-  return stateOf(finding)
+  return [run, parsed.run].map(({ findings: [finding] }) => finding && stateOf(finding))
 }
 
 describe("Viewerのモデルと指摘への対応の許可の表", () => {
-  it.each(labeled(personCases(ALLOWED_CASES)))("%sは、許されるので書き、指摘をその返信の状態にする", (_label, responseCase) => {
-    const before = drafted(responseCase)
+  it.each(labeled(personCases(ALLOWED_CASES)))(
+    "%sは、許されるので書き、表示する指摘とコピーする結果の指摘をその返信の状態にする",
+    (_label, responseCase) => {
+      const before = drafted(responseCase)
 
-    expect(canRespondTo(before, guid, responseCase.action)).toBe(true)
-    expect(stateIn(respond(before, guid, responseCase.action, { id: REPLY_ID, time }))).toBe(stateAfter(responseCase))
-  })
+      expect(canRespondTo(before, guid, responseCase.action)).toBe(true)
+      expect(statesIn(respond(before, guid, responseCase.action, { id: REPLY_ID, time }))).toStrictEqual([
+        stateAfter(responseCase),
+        stateAfter(responseCase)
+      ])
+    }
+  )
 
   it.each(labeled(personCases(REFUSED_CASES)))("%sは、許されないので何も変えない", (_label, responseCase) => {
     const before = drafted(responseCase)

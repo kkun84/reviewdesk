@@ -55,6 +55,10 @@
     "reason": "Effect.fnのspan名で、動作には効かない",
     "where": "src/services/result-file.ts:80:40 \"importReplies\" -> \"\""
   },
+  "18i4pt78rbo": {
+    "reason": "16進の文字だけと確かめた文字列を2文字ずつに分けるので、uフラグの有無で分け方は変わらない",
+    "where": "src/core/document-ref.ts:31:81 /../gu -> /../g"
+  },
   "19mzcqmsf84": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/run-id.ts:9:21 /(\\d{4})(\\d{2})(\\d{2})-(\\d{2})(\\d{2})(\\d{2})-/u -> /(\\d{4})(\\d{2})(\\d{2})-(\\d{2})(\\d{2})(\\d{2})-/"
@@ -231,6 +235,10 @@
     "reason": "読めない値は引用符の中をそのまま使うだけで、誤りの場所の文字列は使われない",
     "where": "src/core/front-matter.ts:39:73 \"scalar\" -> \"\""
   },
+  "1z3nayv397l": {
+    "reason": "同じ実行の索引を使い回すためだけの記録で、作り直しても同じ結果になる",
+    "where": "src/core/document-ref.ts:83:3 locationIndexCache.set(run, index) -> ;"
+  },
   "1zg2sxrcakn": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/parse-run.ts:102:21 /\\{\\{|\\}\\}|\\{(\\d+)\\}/gu -> /\\{\\{|\\}\\}|\\{(\\d+)\\}/g"
@@ -282,6 +290,10 @@
   "25k5q2vcdr6": {
     "reason": "ASCIIの文字と、/以外の文字の1回以上の並びだけを見る正規表現なので、サロゲートペアを1文字で数えても2文字で数えても一致する範囲は変わらない",
     "where": "src/core/paths.ts:29:45 /\\/{2,}/gu -> /\\/{2,}/g"
+  },
+  "278vu0ubjfw": {
+    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/document-ref.ts:25:19 /^(?:[0-9a-f]{2})+$/u -> /^(?:[0-9a-f]{2})+$/"
   },
   "27iuw0647cg": {
     "reason": "差分のレビューでは、レビューしたファイルを変更の一覧から作り、filesを使わない",
@@ -415,6 +427,10 @@
     "reason": "戻す物の無い文字列を早く返すだけの条件で、条件を通らなくても同じ文字列になる",
     "where": "src/core/parse-run.ts:131:9 !text.includes(\"{\") && !text.includes(\"}\") -> false"
   },
+  "blqs1z0b6d": {
+    "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/document-ref.ts:121:78 /\\/?$/u -> /\\/?$/"
+  },
   "c2amaoi5g2": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/run-subject.ts:87:30 \"staleLines\" -> \"\""
@@ -498,6 +514,10 @@
   "qobvhs9tn3": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/history.ts:42:39 \"listRunFiles\" -> \"\""
+  },
+  "rm8y1r178d": {
+    "reason": "splitは必ず1つ以上の要素を返すので、空の文字列の既定値には届かない",
+    "where": "src/core/document-ref.ts:126:19 \"\" -> \"Stryker was here!\""
   },
   "s13p8g52dn": {
     "reason": "スキームがASCIIの絶対URIだけを受け取るので、uフラグの有無で一致する範囲は変わらない",

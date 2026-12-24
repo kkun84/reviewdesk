@@ -1,14 +1,10 @@
 import * as vscode from "vscode"
-import { Cause, Effect, Option, Predicate, Schema } from "effect"
-import type { ManagedRuntime } from "effect"
+import { Cause, Effect, Option, Schema } from "effect"
+import type { AppRuntime } from "../../layers/vscode/index.ts"
 import { LogView } from "../../layers/vscode/logger.ts"
 import { errorMessage, hasLoggedDetail } from "../../layers/vscode/notifier.ts"
-import { openExtensionSettings, openInWorkspace, openOverviewOf, openSnapshot } from "../../layers/vscode/viewer/open-actions.ts"
-import { InvalidCommandArguments, UnexpectedFailure, type CommandError } from "../../services/errors.ts"
-import type { RunStore } from "../../services/run-store.ts"
+import { InvalidCommandArguments, UnexpectedFailure, type CommandError } from "../../layers/vscode/command-errors.ts"
 import type { COMMAND_USE_CASES, CommandId } from "./command-use-cases.ts"
-
-export type AppRuntime = ManagedRuntime.ManagedRuntime<LogView, never>
 
 interface Command<Id extends CommandId = CommandId> {
   readonly id: Id
@@ -27,9 +23,7 @@ const notifyFailure = Effect.fn("notifyFailure")(function* (failure: CommandErro
   const log = yield* LogView
   const showLog = vscode.l10n.t("Show Log")
 
-  yield* Effect.promise(() =>
-    Promise.resolve(vscode.window.showErrorMessage(errorMessage(failure), ...(hasLoggedDetail(failure) ? [showLog] : [])))
-  ).pipe(
+  yield* Effect.promise(() => vscode.window.showErrorMessage(errorMessage(failure), ...(hasLoggedDetail(failure) ? [showLog] : []))).pipe(
     Effect.flatMap((picked) => (picked === showLog ? log.show : Effect.void)),
     Effect.forkDetach
   )
@@ -48,7 +42,7 @@ export const reportFailures =
 
         const logged = Option.isSome(failure)
           ? Effect.logWarning(`${id} failed`, failure.value).pipe(Effect.as(failure.value))
-          : Effect.logError(`${id} failed unexpectedly`, Cause.pretty(cause)).pipe(Effect.as(new UnexpectedFailure({ command: id })))
+          : Effect.logError(`${id} failed unexpectedly`, Cause.pretty(cause)).pipe(Effect.as(new UnexpectedFailure()))
 
         return Effect.flatMap(logged, notifyFailure)
       }),
@@ -75,33 +69,3 @@ export const defineCommand = <Id extends CommandId, A>(
       )
     )
 })
-
-const OpenArgs = Schema.Struct({
-  source: Schema.String,
-  artifact: Schema.optional(Schema.Finite),
-  pair: Schema.optional(Schema.Finite),
-  line: Schema.optional(Schema.Finite)
-})
-
-const UriArg = Schema.declare((input): input is vscode.Uri => input instanceof vscode.Uri)
-
-export const ThreadArg = Schema.declare(
-  (input): input is vscode.CommentThread => Predicate.hasProperty(input, "comments") && Predicate.hasProperty(input, "uri")
-)
-
-export const RunNodeArgs = Schema.Struct({
-  value: Schema.Struct({
-    kind: Schema.Literal("run"),
-    source: Schema.String,
-    folder: Schema.Struct({ key: Schema.String }),
-    file: Schema.String,
-    id: Schema.String
-  })
-})
-
-export const commands = (store: RunStore, extensionId: string) => [
-  defineCommand("reviewdesk.openSettings", "settings.open", Schema.Unknown, () => openExtensionSettings(extensionId)),
-  defineCommand("reviewdesk.open", "snapshot.open", OpenArgs, (target) => openSnapshot(store, target)),
-  defineCommand("reviewdesk.openFileOverview", "run.open", UriArg, openOverviewOf),
-  defineCommand("reviewdesk.openWorkspaceFile", "workspace-file.open", UriArg, (uri) => openInWorkspace(store, uri))
-]

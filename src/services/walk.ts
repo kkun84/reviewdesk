@@ -1,7 +1,7 @@
 import { Effect } from "effect"
 import { isSafeRelativePath, isWithin, joinPath } from "../core/paths.ts"
 import type { Target } from "../core/review-run.ts"
-import type { FileAccessFailed, NoWorkspaceFolder } from "./errors.ts"
+import type { FileAccessFailed } from "./errors.ts"
 import { FileStore } from "./ports.ts"
 
 const SKIPPED_FOLDERS: ReadonlySet<string> = new Set([".git", ".svn", ".hg", "node_modules"])
@@ -9,11 +9,11 @@ const SKIPPED_FOLDERS: ReadonlySet<string> = new Set([".git", ".svn", ".hg", "no
 const walk = Effect.fn("walk")(function* (folder: string) {
   const store = yield* FileStore
 
-  const visit = (relative: string): Effect.Effect<ReadonlyArray<string>, FileAccessFailed | NoWorkspaceFolder> =>
+  const visit = (relative: string): Effect.Effect<ReadonlyArray<string>, FileAccessFailed> =>
     Effect.gen(function* () {
       const entries = yield* store.list(joinPath(folder, relative))
 
-      const nested = yield* Effect.forEach(entries, (entry): Effect.Effect<ReadonlyArray<string>, FileAccessFailed | NoWorkspaceFolder> => {
+      const nested = yield* Effect.forEach(entries, (entry): Effect.Effect<ReadonlyArray<string>, FileAccessFailed> => {
         const path = joinPath(relative, entry.name)
 
         if (entry.type === "directory") {

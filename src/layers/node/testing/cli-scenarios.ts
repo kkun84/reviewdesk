@@ -2,11 +2,9 @@ import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { Result } from "effect"
-import { createReply } from "../../core/finding-response.ts"
-import { renderSarif, reviewRun, type Finding, type ReviewRun } from "../../core/review-run.ts"
-import { CLI_USE_CASES, main } from "./cli.ts"
-
-export type CliCommand = keyof typeof CLI_USE_CASES
+import { createReply } from "../../../core/finding-response.ts"
+import { renderSarif, reviewRun, type Finding, type ReviewRun } from "../../../core/review-run.ts"
+import { main, type CliCommand } from "../cli.ts"
 
 type CliRun = Awaited<ReturnType<typeof main>>
 

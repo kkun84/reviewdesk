@@ -111,8 +111,7 @@ vuln_alerts_state() {
 }
 
 check_security() {
-  local vuln_alerts live_vuln auto_fixes live_auto pvr_code
-  local security_and_analysis live_saa actions_perms live_actions
+  local vuln_alerts live_vuln auto_fixes live_auto actions_perms live_actions
   local workflow_perms live_workflow
 
   vuln_alerts="$(jq -r '.vulnerability_alerts' "${SECURITY_JSON}")"
@@ -126,22 +125,6 @@ check_security() {
   live_auto="$(gh api "repos/${REPO}/automated-security-fixes" | canon)"
   if [ "${auto_fixes}" != "${live_auto}" ]; then
     echo "drift: automated_security_fixes desired=${auto_fixes} live=${live_auto}"
-    DRIFT=1
-  fi
-
-  # private-vulnerability-reporting: 204/200 = enabled, 404 = disabled.
-  pvr_code="$(gh api -i "repos/${REPO}/private-vulnerability-reporting" -q . 2>/dev/null |
-    head -n 1 | awk '{print $2}' || true)"
-  if [ "${pvr_code}" != "200" ] && [ "${pvr_code}" != "204" ]; then
-    echo "drift: private_vulnerability_reporting not enabled (HTTP ${pvr_code})"
-    DRIFT=1
-  fi
-
-  security_and_analysis="$(jq -cS '.security_and_analysis' "${SECURITY_JSON}")"
-  live_saa="$(gh api "repos/${REPO}" | jq -c '.security_and_analysis | with_entries(select(.key != "dependabot_security_updates"))' | canon)"
-  if [ "${security_and_analysis}" != "${live_saa}" ]; then
-    echo "drift: security_and_analysis desired=${security_and_analysis}"
-    echo "                            live=${live_saa}"
     DRIFT=1
   fi
 
@@ -161,13 +144,8 @@ check_security() {
 }
 
 apply_security() {
-  local saa
   gh api --method PUT "repos/${REPO}/vulnerability-alerts" >/dev/null
   gh api --method PUT "repos/${REPO}/automated-security-fixes" >/dev/null
-  gh api --method PUT "repos/${REPO}/private-vulnerability-reporting" >/dev/null
-
-  saa="$(jq -c '{security_and_analysis: .security_and_analysis}' "${SECURITY_JSON}")"
-  gh api --method PATCH "repos/${REPO}" --input - <<<"${saa}" >/dev/null
 
   jq -c '.actions_permissions' "${SECURITY_JSON}" |
     gh api --method PUT "repos/${REPO}/actions/permissions" --input - >/dev/null

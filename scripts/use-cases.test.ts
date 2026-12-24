@@ -11,8 +11,7 @@ import {
 } from "../src/core/finding-response.ts"
 import { ACTORS, SURFACE_ACTORS, SURFACES, USE_CASES, type Actor, type Surface, type UseCaseId } from "../src/core/use-cases.ts"
 import { COMMAND_USE_CASES, RESPONSE_COMMANDS } from "../src/entrypoints/extension/command-use-cases.ts"
-import { CLI_USE_CASES } from "../src/layers/node/cli.ts"
-import { CLI_OPTIONS } from "../src/layers/node/cli-args.ts"
+import { CLI_USE_CASES, COMMANDS } from "../src/layers/node/cli.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
 
@@ -92,6 +91,8 @@ const SKILLS = ["skills/reviewdesk-record/SKILL.md", "skills/swarm-review/SKILL.
 
 const skillText = SKILLS.map((path) => read(path)).join("\n")
 
+const cliOptions = new Set<string>(Object.values(COMMANDS).flatMap(({ options }) => options))
+
 const skillOptions = skillText
   .split("\n")
   .filter((line) => !/`(?:git|svn) /u.test(line))
@@ -104,7 +105,7 @@ const commandsForSkill = Object.entries(CLI_USE_CASES).flatMap(([command, id]) =
 describe("スキルの書き出しスクリプトの使い方とユースケース", () => {
   it("スキルに書いた引数は、どれも書き出しスクリプトにある", () => {
     expect(skillOptions).not.toStrictEqual([])
-    expect(skillOptions.filter((option) => !CLI_OPTIONS.some((known) => known === option))).toStrictEqual([])
+    expect(skillOptions.filter((option) => !cliOptions.has(option))).toStrictEqual([])
   })
 
   it("スキルは、スキルから使うユースケースのサブコマンドを全て示す", () => {

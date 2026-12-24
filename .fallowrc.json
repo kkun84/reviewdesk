@@ -36,9 +36,15 @@
   "boundaries": {
     // フォルダを、動く場所(どこでも、VS Code、Node.js、ブラウザ)で分ける。
     "zones": [
+      // 実際のファイルとプロセスで確かめるテストと、その部品。パスの拒否やシンボリックリンクの扱いは、実際のファイルでしか確かめられない。
+      {
+        "name": "node-tests",
+        "patterns": ["src/layers/node/**/*.test.ts", "src/layers/node/testing/**"]
+      },
+      // メモリの中だけで確かめるテストと、その部品。testingフォルダの部品を製品の層のゾーンに置くと、製品のコードから読んでも止まらない。
       {
         "name": "unit-tests",
-        "patterns": ["src/**/*.test.ts"]
+        "patterns": ["src/**/*.test.ts", "src/**/testing/**"]
       },
       {
         "name": "core",
@@ -114,22 +120,28 @@
         "from": "layers-web",
         "allow": ["core", "layers-web"]
       },
+      // 入口は、組み立てと登録だけにする。coreやservicesを直に読めると、入口に処理を書けてしまう。
       {
         "from": "entrypoints-extension",
-        "allow": ["layers-vscode", "services", "core"]
+        "allow": ["layers-vscode"],
+        "allowTypeOnly": ["core", "services"]
       },
       {
         "from": "entrypoints-cli",
-        "allow": ["layers-node", "services", "core"]
+        "allow": ["layers-node"]
       },
       {
         "from": "entrypoints-web",
-        "allow": ["layers-web", "core"]
+        "allow": ["layers-web"]
       },
-      // layers-nodeのパスの拒否やシンボリックリンクの扱いは、実際のファイルでしか確かめられない。layers-vscodeは本物のVS Codeが要るので、E2Eで確かめる。
+      {
+        "from": "node-tests",
+        "allow": ["core", "services", "layers-test", "layers-node", "node-tests"]
+      },
+      // layers-vscodeは本物のVS Codeが要るので、どのテストからも読まず、E2Eで確かめる。
       {
         "from": "unit-tests",
-        "allow": ["core", "services", "layers-test", "layers-node", "layers-web", "unit-tests"]
+        "allow": ["core", "services", "layers-test", "layers-web", "unit-tests"]
       },
       {
         "from": "e2e",
@@ -139,6 +151,19 @@
     // 新しいフォルダが、読み込みの向きの検査から漏れないようにする。
     "coverage": {
       "requireAllFiles": true
+    },
+    // 時刻と乱数をテストで固定できるよう、引数かports.tsのサービスから受け取る。coreは、渡された時刻の文字列をDateで解釈する。
+    "calls": {
+      "forbidden": [
+        {
+          "from": "core",
+          "callee": ["Date.now", "Math.random", "performance.now", "crypto.*"]
+        },
+        {
+          "from": "services",
+          "callee": ["Date", "Date.now", "Math.random", "performance.now", "crypto.*"]
+        }
+      ]
     }
   },
   "health": {

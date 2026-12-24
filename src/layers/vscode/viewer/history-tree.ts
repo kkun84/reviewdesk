@@ -5,15 +5,13 @@ import { HistoryRows, type HistoryRow } from "../../../core/history-rows.ts"
 import type { RunStore } from "../../../services/run-store.ts"
 import { RUN_ROW } from "../contribution-names.ts"
 import { historyFolderWarning } from "../settings.ts"
-import { overviewCommand, type CommandValidDuringReload } from "./open.ts"
+import { OPEN_COMMAND, overviewCommand, type CommandValidDuringReload } from "./open.ts"
 import { runView, type FileView, type RunStatus, type RunView } from "./run-row.ts"
 
 type HistoryNode =
   | HistoryRow<RunView>
   | { readonly kind: "folder"; readonly name: string; readonly children: ReadonlyArray<TreeNode<FileView>> }
   | { readonly kind: "file"; readonly name: string; readonly view: FileView }
-
-const OPEN_COMMAND = "reviewdesk.open"
 
 const fileNodes = (nodes: ReadonlyArray<TreeNode<FileView>>): ReadonlyArray<HistoryNode> =>
   nodes.map((node) =>

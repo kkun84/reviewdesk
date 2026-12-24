@@ -1,43 +1,30 @@
 import { Effect, Schema } from "effect"
 import type { ResponseActionKind } from "../../core/finding-response.ts"
+import { applyFix } from "../../layers/vscode/viewer/apply-fix.ts"
 import type { FindingComments } from "../../layers/vscode/viewer/finding-comments.ts"
-import type { FindingTarget } from "../../layers/vscode/viewer/finding-thread.ts"
-import { replyAtSource } from "../../layers/vscode/viewer/reply.ts"
-import { applyFix, openCurrent, showCriterion } from "../../layers/vscode/viewer/thread-actions.ts"
-import { InvalidCommandArguments, type CommandError } from "../../services/errors.ts"
+import { openCriterion, openCurrent } from "../../layers/vscode/viewer/open-from-finding.ts"
+import { respondTo } from "../../layers/vscode/viewer/reply.ts"
 import type { RunStore } from "../../services/run-store.ts"
-import { RESPONSE_COMMANDS, type COMMAND_USE_CASES, type CommandId } from "./command-use-cases.ts"
-import { defineCommand, ThreadArg } from "./commands.ts"
+import { RESPONSE_COMMANDS } from "./command-use-cases.ts"
+import { defineCommand } from "./commands.ts"
 
-const CommentReplyArgs = Schema.Struct({ thread: ThreadArg, text: Schema.String })
+const CommentReplyArgs = Schema.Struct({ thread: Schema.Unknown, text: Schema.String })
 
-export const findingCommands = (store: RunStore, comments: FindingComments) => {
-  const targetOf = ({ thread }: Pick<typeof CommentReplyArgs.Type, "thread">) =>
-    Effect.fromNullishOr(comments.targetOf(thread)).pipe(
-      Effect.mapError(() => new InvalidCommandArguments({ detail: "not a finding thread" }))
-    )
-
-  const replyOn = (target: FindingTarget, action: ResponseActionKind, text: string) =>
-    replyAtSource(store, target.source, target.guid, action, text.trim())
-
-  const reply = <Action extends ResponseActionKind>(action: Action) =>
-    defineCommand(RESPONSE_COMMANDS[action], "finding.respond", CommentReplyArgs, (args) =>
-      targetOf(args).pipe(Effect.flatMap((target) => replyOn(target, action, args.text)))
-    )
-
-  const onThread = <Id extends CommandId>(
-    id: Id,
-    useCase: (typeof COMMAND_USE_CASES)[Id],
-    run: (target: FindingTarget) => Effect.Effect<unknown, CommandError>
-  ) => defineCommand(id, useCase, ThreadArg, (thread) => targetOf({ thread }).pipe(Effect.flatMap(run)))
+export const findingCommands = (store: RunStore, { targetOf }: FindingComments) => {
+  const respond = (action: ResponseActionKind) => (reply: typeof CommentReplyArgs.Type) =>
+    Effect.flatMap(targetOf(reply), (target) => respondTo(store, target, action, reply.text))
 
   return [
-    reply("comment"),
-    reply("complete"),
-    reply("dismiss"),
-    onThread(RESPONSE_COMMANDS.reopen, "finding.respond", (target) => replyOn(target, "reopen", "")),
-    onThread("reviewdesk.openCurrent", "workspace-file.open", openCurrent),
-    onThread("reviewdesk.applyFix", "fix.apply", applyFix),
-    onThread("reviewdesk.openCriterion", "criterion.open", showCriterion)
+    defineCommand(RESPONSE_COMMANDS.comment, "finding.respond", CommentReplyArgs, respond("comment")),
+    defineCommand(RESPONSE_COMMANDS.complete, "finding.respond", CommentReplyArgs, respond("complete")),
+    defineCommand(RESPONSE_COMMANDS.dismiss, "finding.respond", CommentReplyArgs, respond("dismiss")),
+    defineCommand(RESPONSE_COMMANDS.reopen, "finding.respond", Schema.Unknown, (thread) => respond("reopen")({ thread, text: "" })),
+    defineCommand("reviewdesk.openCurrent", "workspace-file.open", Schema.Unknown, (thread) =>
+      Effect.flatMap(targetOf({ thread }), openCurrent)
+    ),
+    defineCommand("reviewdesk.applyFix", "fix.apply", Schema.Unknown, (thread) => Effect.flatMap(targetOf({ thread }), applyFix)),
+    defineCommand("reviewdesk.openCriterion", "criterion.open", Schema.Unknown, (thread) =>
+      Effect.flatMap(targetOf({ thread }), openCriterion)
+    )
   ]
 }

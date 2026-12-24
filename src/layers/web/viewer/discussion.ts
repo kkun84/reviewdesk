@@ -1,48 +1,16 @@
-import { Schema } from "effect"
-import type { View } from "effect/ui"
 import type { Html } from "effect/ui/html"
-import {
-  allowedActions,
-  canRespond,
-  replyState,
-  replyText,
-  RESPONSE_ACTION_KINDS,
-  type FindingState,
-  type Reply,
-  type ResponseActionKind,
-  type ResponseInput
-} from "../../../core/finding-response.ts"
+import { allowedActions, replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
 import { stateOf, type Finding } from "../../../core/review-run.ts"
 import { Time } from "./parts.ts"
+import { canRespondIn, type Draft } from "./response-draft.ts"
 import type { Texts } from "./texts.ts"
+import { ViewerMessage } from "./viewer-model.ts"
 
-export const ResponseAction = Schema.Literals(RESPONSE_ACTION_KINDS)
-
-export type ResponseAction = typeof ResponseAction.Type
-
-export interface Draft {
-  readonly author: string
-  readonly text: string
-}
-
-export const responseOf = (draft: Draft, action: ResponseActionKind): ResponseInput => ({
-  author: { name: draft.author.trim(), kind: "person" },
-  action,
-  text: draft.text.trim()
-})
-
-export const canRespondIn = (finding: Finding, draft: Draft, action: ResponseActionKind): boolean =>
-  canRespond(stateOf(finding), responseOf(draft, action))
+type H = Html.H<typeof ViewerMessage.Type>
 
 const asksReason = (state: FindingState): boolean => allowedActions(state).includes("dismiss")
 
-interface DiscussionEvents<M> {
-  readonly typed: (guid: string, text: string) => M
-  readonly responded: (guid: string, action: ResponseActionKind) => M
-  readonly enterAuthor: M
-}
-
-const ReplyItem = <M>(h: Html.H<M>, texts: Texts, reply: Reply, at: number) => {
+const ReplyItem = (h: H, texts: Texts, reply: Reply, at: number) => {
   const state = replyState(reply)
   const text = replyText(reply)
 
@@ -63,7 +31,7 @@ const ReplyItem = <M>(h: Html.H<M>, texts: Texts, reply: Reply, at: number) => {
     )
 }
 
-const Hint = <M>(h: Html.H<M>, texts: Texts, id: string, named: boolean, state: FindingState, enterAuthor: M) => {
+const Hint = (h: H, texts: Texts, id: string, named: boolean, state: FindingState) => {
   if (!named) {
     return h.p
       .class("hint")
@@ -71,17 +39,18 @@ const Hint = <M>(h: Html.H<M>, texts: Texts, id: string, named: boolean, state: 
       .children(
         texts.needAuthor,
         " ",
-        h.button.class("link").attrs({ type: "button" }).on("click", enterAuthor).children(texts.enterAuthor)
+        h.button.class("link").attrs({ type: "button" }).on("click", ViewerMessage.ClickedEnterAuthor()).children(texts.enterAuthor)
       )
   }
 
   return asksReason(state) ? h.p.class("hint").attr("id", id).children(texts.reasonHint) : null
 }
 
-export const Discussion = <M>(h: Html.H<M>, texts: Texts, finding: Finding, draft: Draft, events: DiscussionEvents<M>): View.Content<M> => {
+export const Discussion = (h: H, texts: Texts, finding: Finding, draft: Draft) => {
+  const { guid } = finding
   const state = stateOf(finding)
   const named = draft.author.trim() !== ""
-  const hint = `hint-${finding.guid}`
+  const hint = `hint-${guid}`
 
   return h.div.class("discussion").children(
     finding.replies.length === 0
@@ -90,7 +59,7 @@ export const Discussion = <M>(h: Html.H<M>, texts: Texts, finding: Finding, draf
     h.textarea
       .attrs({ rows: "2", "aria-label": texts.replyText, "aria-describedby": named && !asksReason(state) ? undefined : hint })
       .value(draft.text)
-      .on("input", ({ value }) => events.typed(finding.guid, value)),
+      .on("input", ({ value }) => ViewerMessage.UpdatedReply({ guid, text: value })),
     h.div.class("actions").children(
       allowedActions(state).map((action) =>
         h.button
@@ -98,10 +67,10 @@ export const Discussion = <M>(h: Html.H<M>, texts: Texts, finding: Finding, draf
           .attrs({ type: "button" })
           .class(action === "comment" && "primary")
           .disabled(!canRespondIn(finding, draft, action))
-          .on("click", events.responded(finding.guid, action))
+          .on("click", ViewerMessage.ClickedRespond({ guid, action }))
           .children(texts.action[action])
       )
     ),
-    Hint(h, texts, hint, named, state, events.enterAuthor)
+    Hint(h, texts, hint, named, state)
   )
 }

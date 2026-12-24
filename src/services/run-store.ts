@@ -13,9 +13,14 @@ interface ListedFile {
   readonly source: string
 }
 
-export interface ListedFolder {
+interface ListedFolder {
   readonly folder: FolderRef
   readonly files: ReadonlyArray<ListedFile>
+}
+
+export interface FolderListing<E> {
+  readonly folder: FolderRef
+  readonly list: Effect.Effect<ReadonlyArray<ListedFile>, E>
 }
 
 export type HistoryRun = RunEntry & { readonly source: string }
@@ -60,12 +65,27 @@ export interface RunStore {
   readonly run: (source: string) => ReviewRun | undefined
   readonly load: (source: string, changed?: boolean) => Effect.Effect<RunContent>
   readonly write: <A extends WrittenRun, E, R>(source: string, write: Effect.Effect<A, E, R>) => Effect.Effect<A, E, R>
-  readonly refresh: (folders: ReadonlyArray<ListedFolder>, isChanged: (source: string) => boolean) => Effect.Effect<void>
+  readonly refresh: <E>(folders: ReadonlyArray<FolderListing<E>>, isChanged: (source: string) => boolean) => Effect.Effect<void, E>
   readonly onDidChange: (listener: () => void) => Subscription
 }
 
-const sourcesOf = (folders: ReadonlyArray<ListedFolder>): ReadonlyArray<string> =>
-  folders.flatMap(({ files }) => files.map(({ source }) => source))
+const sourcesOf = (folders: ReadonlyArray<ListedFolder>): ReadonlySet<string> =>
+  new Set(folders.flatMap(({ files }) => files.map(({ source }) => source)))
+
+const listFolders = <E>(folders: ReadonlyArray<FolderListing<E>>) =>
+  Effect.partition(folders, ({ folder, list }) => Effect.map(list, (files): ListedFolder => ({ folder, files })), {
+    concurrency: MAX_CONCURRENCY
+  })
+
+const keepUnlisted = (
+  folders: ReadonlyArray<{ readonly folder: FolderRef }>,
+  before: ReadonlyArray<ListedFolder>,
+  listed: ReadonlyArray<ListedFolder>
+): ReadonlyArray<ListedFolder> => {
+  const latest = new Map([...before, ...listed].map(({ folder, files }) => [folder.key, files]))
+
+  return folders.map(({ folder }) => ({ folder, files: latest.get(folder.key) ?? [] }))
+}
 
 const resultSlots = () => {
   const slots = new Map<string, ResultSlot>()
@@ -150,21 +170,20 @@ export const runStore = (files: ResultFiles): RunStore => {
       inTurn(source, (slot) => Effect.tap(write, ({ run }) => Effect.sync(() => fill(slot, null, { status: "complete", run })))).pipe(
         Effect.tap(() => Effect.sync(notify))
       ),
-    refresh: (next, isChanged) =>
-      Effect.suspend(() => {
-        const listed = new Set(sourcesOf(next))
-        const gone = sourcesOf(folders).filter((source) => !listed.has(source))
+    refresh: Effect.fnUntraced(function* (next, isChanged) {
+      const [listed, [failure]] = yield* listFolders(next)
+      yield* Effect.forEach(sourcesOf(listed), (source) => read(source, isChanged(source)), { concurrency: MAX_CONCURRENCY })
 
-        return Effect.forEach(listed, (source) => read(source, isChanged(source)), { concurrency: MAX_CONCURRENCY }).pipe(
-          Effect.andThen(Effect.forEach(gone, forget)),
-          Effect.andThen(
-            Effect.sync(() => {
-              folders = next
-              notify()
-            })
-          )
-        )
-      }),
+      const shown = keepUnlisted(next, folders, listed)
+      const kept = sourcesOf(shown)
+      const gone = [...sourcesOf(folders)].filter((source) => !kept.has(source))
+
+      yield* Effect.forEach(gone, forget)
+      folders = shown
+      notify()
+
+      return yield* failure === undefined ? Effect.void : Effect.fail(failure)
+    }),
     onDidChange: (listener) => {
       listeners.add(listener)
 

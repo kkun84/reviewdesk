@@ -4,7 +4,7 @@ export type RequirementCategory = "need" | "functional" | "non-functional"
 
 export type Verification =
   | { readonly kind: "type"; readonly module: string }
-  | { readonly kind: "lint"; readonly source: "architecture" | "custom"; readonly rule: string }
+  | { readonly kind: "lint"; readonly source: "architecture" | "fallow" | "custom"; readonly rule: string }
   | { readonly kind: "lint"; readonly source: "oxlint"; readonly rule: string; readonly files: string }
   | { readonly kind: "test"; readonly file: string }
   | { readonly kind: "e2e"; readonly file: string }
@@ -275,8 +275,9 @@ export const REQUIREMENTS = [
     statement: "層の向きを守り、coreはVS CodeとNode.jsの組み込みモジュールと、effect以外の外部パッケージを使わない",
     verifications: [
       { kind: "lint", source: "oxlint", rule: "no-restricted-imports", files: "src/core/**" },
-      { kind: "lint", source: "architecture", rule: "ARCH-LAYER-002" },
-      { kind: "lint", source: "architecture", rule: "ARCH-LAYER-003" }
+      { kind: "lint", source: "oxlint", rule: "no-restricted-imports", files: "src/services/**" },
+      { kind: "lint", source: "oxlint", rule: "no-restricted-imports", files: "src/layers/web/**" },
+      { kind: "lint", source: "fallow", rule: "boundaries" }
     ]
   },
   {
