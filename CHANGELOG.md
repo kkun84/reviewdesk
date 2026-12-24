@@ -98,6 +98,7 @@
 - VS Codeで指摘に返信するか状態を変えるか、返信を取り込むと、結果ファイルを開いているタブが閉じ、エクスプローラーから結果ファイルが一度消えるのを直す([#94](https://github.com/kkun84/swarm-review/pull/94))
 - 指摘の終わりの行(`endLine`)がとても大きい時に、書き出しスクリプトの`check`と`finish`が長く止まるか、誤りの場所を示さずに失敗するのを直す([#79](https://github.com/kkun84/swarm-review/pull/79))
 - HTMLのビューアの暗い配色で、選んだファイルの名前、エラーの文、指摘の状態が背景に近い色で読みにくいのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
+- HTMLのビューアのファイルの一覧で、マウスを重ねた行の✓が背景に近い色で見えにくいのを直す([#142](https://github.com/kkun84/reviewdesk/pull/142))
 - HTMLのビューアで、対象の名前が長いか幅が狭くて上の帯が2行になる時に、ファイルの一覧の上が帯の下に隠れるのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアで、ファイルを切り替えても、前のファイルをスクロールした位置のままになるのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアで、長い行を横にスクロールすると、指摘も一緒に画面の外へ出るのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))

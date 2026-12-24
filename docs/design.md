@@ -37,7 +37,7 @@ skills/
 e2e/
   vscode.ts      エディタの起動と後片付け
   fixtures.ts    テストに渡すフィクスチャ
-  pages/         VS Codeの画面を操作するページオブジェクト
+  pages/         VS CodeとHTMLのビューアの画面を操作するページオブジェクト
   *.spec.ts      E2Eのテスト
 scripts/         ビルド、パッケージ化、自作lint
   runtimes/      書き出しスクリプトのPythonとPowerShellの実装と、シェルの入口
@@ -296,7 +296,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 | 単体テスト   | `core`の純関数                              | 使わない | Vitest                             |
 | 結合テスト   | `services`の手順と`layers/test`の組み合わせ | Test層   | Vitestと`@effect/vitest`           |
 | 法則のテスト | `core`の純関数の約束                        | 使わない | TanStack Oracles(Vitestの上で動く) |
-| E2E          | ビルドした拡張機能を本物のVS Codeで動かす   | 本物     | Playwrightの`_electron`            |
+| E2E          | 拡張機能とHTMLのビューアをVS Codeで動かす   | 本物     | Playwrightの`_electron`            |
 
 指摘への対応の許可の表は、`layers/test/response-matrix.ts`が状態、書く人、操作の24通りを表から作り、`core`、`services`、書き出しスクリプト、HTMLのビューアのテストが同じ24通り(HTMLのビューアは人の12通り)を確かめる。`scripts/use-cases.test.ts`は、`package.json`のコマンド、メニューの`when`と`enablement`、3つのSKILL.mdの書き出しスクリプトの使い方、`action.yml`の手順が、`core/use-cases.ts`と許可の表に合うかを確かめる。
 
@@ -375,7 +375,7 @@ HTMLのビューアのコマンドの中身は、`viewer-commands.test.ts`が、
 - システムのクリップボードを読み書きするテストは、Playwrightのロック`clipboard`を持つ`describe`に入れ、互いに同時に動かさない。クリップボードは、VS Codeを別々に起動してもOSに1つ(Linuxでは`xvfb-run`の画面に1つ)なので、並列のテストが書いた中身を読んでしまう。CIでは、取り込むテストが、並列に動いた別のテストの「Copy Review Result」の中身(別の実行の結果ファイル)を読んで失敗した
 - `ELECTRON_RUN_AS_NODE`を外してから起動する。他のツールがこれを設定していると、VS CodeがNode.jsとして起動してしまう
 - 他の拡張機能は無効にする
-- ロケーターはroleとラベルで書き、VS Codeの画面の操作は`e2e/pages`にまとめる
+- ロケーターはroleとラベルで書き、VS CodeとHTMLのビューアの画面の操作は`e2e/pages`にまとめる
 - 確認ダイアログを操作するテストは、設定`window.dialogStyle`を`custom`にして、画面の中のダイアログとして操作する。ごみ箱へ移せない環境(ヘッドレスのLinuxなど)では、確認が「Delete Permanently」に続くので、`e2e/pages`の`deleteReview`が、行が消えるか2つ目の確認が出るかを待って答える
 
 VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそれを使い、無ければ`@vscode/test-electron`で最新の安定版をダウンロードする。
