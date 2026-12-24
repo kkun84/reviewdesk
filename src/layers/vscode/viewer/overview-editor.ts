@@ -2,28 +2,26 @@ import { randomBytes } from "node:crypto"
 import * as vscode from "vscode"
 import { Effect, Schema } from "effect"
 import { filesWithFindings } from "../../../core/run-view.ts"
-import type { RunEntry } from "../../../services/history.ts"
+import { resultId } from "../../../core/review-run.ts"
+import type { RunContent } from "../../../services/history.ts"
+import type { RunStore } from "../../../services/run-store.ts"
 import { openCriterion, openTarget, OVERVIEW_VIEW_TYPE } from "./open.ts"
-import { loadResultUri } from "./result-uri.ts"
-import type { RunCache } from "./run-cache.ts"
 import { firstLine, overviewHtml } from "./run-overview.ts"
-import { watchResultFile } from "./watch.ts"
 
 const isOverviewMessage = Schema.is(Schema.Union([Schema.Struct({ file: Schema.Finite }), Schema.Struct({ criterion: Schema.Finite })]))
 
-export const overviewEditor = (cache: RunCache): vscode.Disposable => {
-  const load = async (uri: vscode.Uri): Promise<void> => {
-    await Effect.runPromise(loadResultUri(uri, cache, true))
-  }
+const displayFile = (uri: vscode.Uri): string => {
+  if (vscode.workspace.getWorkspaceFolder(uri) !== undefined) return vscode.workspace.asRelativePath(uri, false)
 
+  return uri.scheme === "file" ? uri.fsPath : uri.toString()
+}
+
+export const overviewEditor = (store: RunStore, watchFile: (uri: vscode.Uri) => vscode.Disposable): vscode.Disposable => {
   const provider: vscode.CustomReadonlyEditorProvider = {
     openCustomDocument: async (uri) => {
-      await load(uri)
-
-      const watcher = watchResultFile(uri, () => {
-        cache.invalidate(uri.toString())
-        void load(uri)
-      })
+      const source = uri.toString()
+      await Effect.runPromise(store.load(source))
+      const watcher = watchFile(uri)
 
       return {
         uri,
@@ -36,16 +34,16 @@ export const overviewEditor = (cache: RunCache): vscode.Disposable => {
       const source = document.uri.toString()
       const nonce = randomBytes(16).toString("hex")
       let rendered = ""
-      let lastEntry: RunEntry | undefined
+      let shown: RunContent | undefined
       webviewPanel.webview.options = { enableScripts: true, localResourceRoots: [] }
 
       const render = async (): Promise<void> => {
-        const entry = cache.entry(source) ?? (await Effect.runPromise(loadResultUri(document.uri, cache)))
+        const content = store.content(source) ?? (await Effect.runPromise(store.load(source)))
 
-        if (entry === lastEntry) return
+        if (content === shown) return
 
-        lastEntry = entry
-        const html = overviewHtml(entry, nonce)
+        shown = content
+        const html = overviewHtml({ ...content, id: resultId(document.uri.path), file: displayFile(document.uri) }, nonce)
 
         if (html !== rendered) {
           rendered = html
@@ -55,14 +53,14 @@ export const overviewEditor = (cache: RunCache): vscode.Disposable => {
 
       await render()
 
-      const subscription = cache.onDidChange(() => {
+      const subscription = store.onDidChange(() => {
         void render()
       })
 
       const messages = webviewPanel.webview.onDidReceiveMessage((raw) => {
         const received: unknown = raw
 
-        const run = cache.run(source)
+        const run = store.run(source)
 
         if (run === undefined || !isOverviewMessage(received)) return
 

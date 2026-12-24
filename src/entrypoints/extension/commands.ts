@@ -1,11 +1,11 @@
 import * as vscode from "vscode"
-import { Cause, Effect, Option, Schema } from "effect"
+import { Cause, Effect, Option, Predicate, Schema } from "effect"
 import type { ManagedRuntime } from "effect"
 import { LogView } from "../../layers/vscode/logger.ts"
 import { errorMessage, hasLoggedDetail } from "../../layers/vscode/notifier.ts"
 import { openExtensionSettings, openInWorkspace, openOverviewOf, openSnapshot } from "../../layers/vscode/viewer/open-actions.ts"
-import type { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
 import { InvalidCommandArguments, UnexpectedFailure, type CommandError } from "../../services/errors.ts"
+import type { RunStore } from "../../services/run-store.ts"
 import type { COMMAND_USE_CASES, CommandId } from "./command-use-cases.ts"
 
 export type AppRuntime = ManagedRuntime.ManagedRuntime<LogView, never>
@@ -85,18 +85,23 @@ const OpenArgs = Schema.Struct({
 
 const UriArg = Schema.declare((input): input is vscode.Uri => input instanceof vscode.Uri)
 
+export const ThreadArg = Schema.declare(
+  (input): input is vscode.CommentThread => Predicate.hasProperty(input, "comments") && Predicate.hasProperty(input, "uri")
+)
+
 export const RunNodeArgs = Schema.Struct({
   value: Schema.Struct({
     kind: Schema.Literal("run"),
+    source: Schema.String,
     folder: Schema.Struct({ key: Schema.String }),
     file: Schema.String,
     id: Schema.String
   })
 })
 
-export const commands = (cache: RunCache, extensionId: string) => [
+export const commands = (store: RunStore, extensionId: string) => [
   defineCommand("reviewdesk.openSettings", "settings.open", Schema.Unknown, () => openExtensionSettings(extensionId)),
-  defineCommand("reviewdesk.open", "snapshot.open", OpenArgs, (target) => openSnapshot(cache, target)),
+  defineCommand("reviewdesk.open", "snapshot.open", OpenArgs, (target) => openSnapshot(store, target)),
   defineCommand("reviewdesk.openFileOverview", "run.open", UriArg, openOverviewOf),
-  defineCommand("reviewdesk.openWorkspaceFile", "workspace-file.open", UriArg, (uri) => openInWorkspace(cache, uri))
+  defineCommand("reviewdesk.openWorkspaceFile", "workspace-file.open", UriArg, (uri) => openInWorkspace(store, uri))
 ]

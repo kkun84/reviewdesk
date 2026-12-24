@@ -333,7 +333,9 @@ export const REQUIREMENTS = [
     statement: "結果ファイルの監視と、返信の書き込みが同時に起きても、結果ファイルを壊さない",
     verifications: [
       { kind: "test", file: "src/layers/node/file-store-concurrency.test.ts" },
-      { kind: "test", file: "src/services/result-file-concurrency.test.ts" },
+      { kind: "test", file: "src/services/run-store.test.ts" },
+      { kind: "test", file: "src/services/run-store-replies.test.ts" },
+      { kind: "test", file: "src/services/result-file-other-process.test.ts" },
       { kind: "test", file: "scripts/runtimes-reply-lock.test.ts" },
       {
         kind: "unverified",

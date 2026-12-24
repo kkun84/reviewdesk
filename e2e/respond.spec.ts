@@ -142,31 +142,37 @@ test("返信欄が空でも「Close as Completed」でクローズでき、「Re
 })
 
 describeWithClipboard((testWithClipboard) => {
-  testWithClipboard(
-    "実行の右クリックで結果をクリップボードにコピーし、書き足した結果を取り込める",
-    async ({ clipboard, workbench, workspace }) => {
-      const { view } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
-      const runItem = workbench.treeItem(view, /1 finding in 1 file/u)
+  testWithClipboard.describe("履歴フォルダをファイルの監視から除外する", () => {
+    testWithClipboard.use({
+      settings: { "comments.collapseOnResolve": false, "files.watcherExclude": { "**/.review-history/**": true } }
+    })
 
-      await clipboard.copyReviewResult(runItem)
-      await expect(workbench.notification(/Copied the review result/u)).toBeVisible()
+    testWithClipboard(
+      "実行の右クリックで結果をクリップボードにコピーし、書き足した結果を取り込むと、すぐに一覧に出る",
+      async ({ clipboard, workbench, workspace }) => {
+        const { view } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
+        const runItem = workbench.treeItem(view, /1 finding in 1 file/u)
 
-      const copied = await clipboard.readText()
-      expect(copied).toBe(await readFile(await resultFile(workspace), "utf8"))
+        await clipboard.copyReviewResult(runItem)
+        await expect(workbench.notification(/Copied the review result/u)).toBeVisible()
 
-      const answered = copied.replace(
-        '"suppressions": []',
-        '"suppressions": [{ "kind": "external", "status": "accepted", "justification": "対象外。" }], "properties": { "reviewRun": { "replies": [{ "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918", "timeUtc": "2026-12-14T01:02:03Z", "author": { "name": "tanaka", "kind": "person" }, "message": { "text": "対象外。" }, "state": "not_planned" }] } }'
-      )
+        const copied = await clipboard.readText()
+        expect(copied).toBe(await readFile(await resultFile(workspace), "utf8"))
 
-      await clipboard.writeText(answered)
-      await clipboard.importReplies(runItem)
+        const answered = copied.replace(
+          '"suppressions": []',
+          '"suppressions": [{ "kind": "external", "status": "accepted", "justification": "対象外。" }], "properties": { "reviewRun": { "replies": [{ "id": "7e6d5c4b-3a29-4180-9f7e-6d5c4b3a2918", "timeUtc": "2026-12-14T01:02:03Z", "author": { "name": "tanaka", "kind": "person" }, "message": { "text": "対象外。" }, "state": "not_planned" }] } }'
+        )
 
-      await expect(workbench.notification(/Imported 1 reply\. 0 findings still need action\./u)).toBeVisible()
-      await expect(workbench.treeItem(view, /0 need action ·/u)).toBeVisible()
-      expect(await savedResult(workspace)).toStrictEqual({ reasons: ["対象外。"], replies: [{ state: "not_planned" }] })
-    }
-  )
+        await clipboard.writeText(answered)
+        await clipboard.importReplies(runItem)
+
+        await expect(workbench.notification(/Imported 1 reply\. 0 findings still need action\./u)).toBeVisible()
+        await expect(workbench.treeItem(view, /0 need action ·/u)).toBeVisible()
+        expect(await savedResult(workspace)).toStrictEqual({ reasons: ["対象外。"], replies: [{ state: "not_planned" }] })
+      }
+    )
+  })
 
   testWithClipboard(
     "返信を書いてすぐに別の結果ファイルの返信を取り込むと、どちらの返信も結果ファイルに残る",

@@ -49,7 +49,6 @@ export const fileStoreLayer = (root: vscode.Uri): Layer.Layer<FileStore | Entrop
     )
 
   const store = Layer.succeed(FileStore, {
-    locate: (path) => resolveIn(root, path).toString(),
     read: (path) => attempt(path, (uri) => vscode.workspace.fs.readFile(uri)),
     write: (path, data) => attempt(path, (uri) => vscode.workspace.fs.writeFile(uri, data)),
     list: (path) =>

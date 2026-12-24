@@ -36,8 +36,6 @@ const decodeSource = (authority: string): string | undefined =>
 export const fileUri = (source: string, location: FileLocation): vscode.Uri =>
   vscode.Uri.from({ scheme: SCHEME, authority: encodeSource(source), path: `/${location.segment}/${location.path}` })
 
-export const isReviewDocument = ({ uri }: vscode.TextDocument): boolean => uri.scheme === SCHEME
-
 export const parseDocumentUri = (uri: vscode.Uri): DocumentRef | undefined => {
   const source = uri.scheme === SCHEME ? decodeSource(uri.authority) : undefined
   const [first, ...rest] = uri.path.split("/").slice(1)

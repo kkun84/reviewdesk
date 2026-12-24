@@ -1,258 +1,142 @@
 import { describe, expect, it } from "vitest"
-import { detectJaSpace, fixJaSpace, modeForExtension } from "./rule.ts"
+import { findJaSpaces, hasProse, removeJaSpaces } from "./rule.ts"
 
-const SP = "\u0020"
+const spaced = (text: string): string => text.replaceAll("_", "\u0020")
 
-describe("detectJaSpace", () => {
-  it("flags Japanese then ASCII (jp-to-ascii)", () => {
-    const [violation] = detectJaSpace(`日本語${SP}URL`, { mode: "plain" })
-    expect(violation?.direction).toBe("jp-to-ascii")
-    expect(violation?.index).toBe(3)
+const fixed = (path: string, text: string): string => removeJaSpaces(path, spaced(text))
+
+describe("どの空白を消すか", () => {
+  it.each([
+    ["日本語_URL", "日本語URL"],
+    ["URL_の", "URLの"],
+    ["7_日", "7日"],
+    ["サーバー_URL", "サーバーURL"],
+    ["日本語_URL_と_WXT", "日本語URLとWXT"],
+    ["v1.2-rc_の", "v1.2-rcの"],
+    ["終わり。_Next", "終わり。Next"]
+  ])("%sの、和文と英数字の間の空白を消す", (input, output) => {
+    expect(fixed("a.json", input)).toBe(spaced(output))
   })
 
-  it("flags ASCII then Japanese (ascii-to-jp)", () => {
-    const [violation] = detectJaSpace(`URL${SP}の`, { mode: "plain" })
-    expect(violation?.direction).toBe("ascii-to-jp")
-    expect(violation?.index).toBe(3)
+  it.each(["日本語URL", "日本語__URL", "a_b", "日_本", "日本語_(URL)", "..._日本語", "-_日本語"])("%sはそのままにする", (input) => {
+    expect(fixed("a.json", input)).toBe(spaced(input))
   })
 
-  it("flags a number followed by Japanese (`7\u0020日`)", () => {
-    const violations = detectJaSpace(`7${SP}日`, { mode: "plain" })
-    expect(violations).toHaveLength(1)
+  it("URLの中と、課題の番号の後の空白は残す", () => {
+    expect(fixed("a.json", "https://example.test/日本語_URL")).toBe(spaced("https://example.test/日本語_URL"))
+    expect(fixed("a.json", "HttpS://example.test/日本語_URL")).toBe(spaced("HttpS://example.test/日本語_URL"))
+    expect(fixed("a.json", "#5_をマージ")).toBe(spaced("#5_をマージ"))
   })
 
-  it("flags the prolonged sound mark before ASCII", () => {
-    const [violation] = detectJaSpace(`サーバー${SP}URL`, { mode: "plain" })
-    expect(violation?.direction).toBe("jp-to-ascii")
-  })
-
-  it("does not flag text without a forbidden space", () => {
-    expect(detectJaSpace("日本語URL", { mode: "plain" })).toHaveLength(0)
-  })
-
-  it("ignores uppercase and mixed-case URL schemes", () => {
-    const upper = "HTTPS://example.test/日本語\u0020URL"
-    const mixed = "HttpS://example.test/日本語\u0020URL"
-    expect(detectJaSpace(upper, { mode: "plain" })).toHaveLength(0)
-    expect(detectJaSpace(mixed, { mode: "plain" })).toHaveLength(0)
-    expect(fixJaSpace(upper, { mode: "plain" }).fixed).toBe(upper)
-    expect(fixJaSpace(mixed, { mode: "plain" }).fixed).toBe(mixed)
-  })
-
-  it("reports 1-based line and column", () => {
-    const [violation] = detectJaSpace(`line\n日本語${SP}URL`, {
-      mode: "plain"
-    })
-
-    expect(violation?.line).toBe(2)
-    expect(violation?.column).toBe(4)
+  it("行と列を1から数え、絵文字の後でも位置がずれない", () => {
+    expect(findJaSpaces("a.json", spaced("😀\n😀日本語_URL")).map(({ line, column }) => [line, column])).toStrictEqual([[2, 6]])
+    expect(fixed("a.json", "😀日本語_URL")).toBe(spaced("😀日本語URL"))
   })
 })
 
-describe("markdown masking", () => {
-  it("flags a space between Japanese and an inline code span", () => {
-    expect(detectJaSpace(`の${SP}\`tsc\``, { mode: "markdown" })).toHaveLength(1)
-    expect(detectJaSpace(`\`tsc\`${SP}の`, { mode: "markdown" })).toHaveLength(1)
+describe("Markdown", () => {
+  it("インラインコードの外側の空白は消し、中身は残す", () => {
+    expect(fixed("a.md", "の_`日本語_URL`_の")).toBe(spaced("の`日本語_URL`の"))
+    expect(fixed("a.md", "``日本語_URL_`_日本語_URL``")).toBe(spaced("``日本語_URL_`_日本語_URL``"))
+    expect(fixed("a.md", "`日本語_URL\nmore`")).toBe(spaced("`日本語_URL\nmore`"))
   })
 
-  it("leaves the contents of fenced code blocks untouched", () => {
-    const input = "```\n日本語\u0020URL\n```\n"
-    expect(detectJaSpace(input, { mode: "markdown" })).toHaveLength(0)
+  it("空行をまたぐか、長さの違うバッククォートでは、インラインコードにならない", () => {
+    expect(fixed("a.md", "`日本語_URL\n\nx`")).toBe(spaced("`日本語URL\n\nx`"))
+    expect(fixed("a.md", "`日本語_URL\n___\nx`")).toBe(spaced("`日本語URL\n___\nx`"))
+    expect(fixed("a.md", "`日本語_URL``")).toBe(spaced("`日本語URL``"))
   })
 
-  it("leaves the contents of inline code spans untouched", () => {
-    expect(detectJaSpace("`日本語\u0020URL`", { mode: "markdown" })).toHaveLength(0)
+  it.each([
+    ["バッククォートの囲み", "```ts\n日本語_URL\n\n日本語_URL\n```\n"],
+    ["チルダの囲み", "~~~\n日本語_URL\n```\n日本語_URL\n~~~\n"],
+    ["長い囲みの中の短い囲み", "````\n```\n日本語_URL\n```\n日本語_URL\n````\n"],
+    ["空行の後の字下げ", "段落\n\n____日本語_URL\n____日本語_URL\n"],
+    ["YAMLの前付け", "---\ntitle:_日本語_URL\n---\n"]
+  ])("%sのコードには触らず、その後の文は直す", (_name, code) => {
+    expect(fixed("a.md", `${code}日本語_URL`)).toBe(spaced(`${code}日本語URL`))
   })
 
-  it("does not abort an inline code span on consecutive spaces", () => {
-    const input = "`日本語\u0020URL\u0020\u0020`"
-    expect(detectJaSpace(input, { mode: "markdown" })).toHaveLength(0)
-    expect(fixJaSpace(input, { mode: "markdown" }).fixed).toBe(input)
+  it("閉じていない囲みは、最後までコードとみなす", () => {
+    expect(fixed("a.md", "```\n日本語_URL\n")).toBe(spaced("```\n日本語_URL\n"))
   })
 
-  it("aborts an inline code span at a blank line", () => {
-    const input = "`日本語\u0020URL\n\nx`"
-    expect(detectJaSpace(input, { mode: "markdown" })).toHaveLength(1)
+  it("行の中の3つのバッククォートを囲みの始まりとみなさない", () => {
+    expect(fixed("a.md", "```code```\n日本語_URL\n")).toBe(spaced("```code```\n日本語URL\n"))
   })
 
-  it("aborts an inline code span at a whitespace-only line", () => {
-    const input = "`日本語\u0020URL\n   \nx`"
-    expect(detectJaSpace(input, { mode: "markdown" })).toHaveLength(1)
+  it("段落に続く字下げはコードとみなさない", () => {
+    expect(fixed("a.md", "段落\n____日本語_URL")).toBe(spaced("段落\n____日本語URL"))
   })
 
-  it("keeps an inline code span open across a non-blank line", () => {
-    const input = "`日本語\u0020URL\nmore`"
-    expect(detectJaSpace(input, { mode: "markdown" })).toHaveLength(0)
-    expect(fixJaSpace(input, { mode: "markdown" }).fixed).toBe(input)
+  it("リンクの後と、番号付きの箇条書きの印の後の空白は残す", () => {
+    expect(fixed("a.md", "[Nix](https://nixos.org/)_は")).toBe(spaced("[Nix](https://nixos.org/)_は"))
+    expect(fixed("a.md", "[Nix](a_(b))_は")).toBe(spaced("[Nix](a_(b))_は"))
+    expect(fixed("a.md", "[text][ref]_の")).toBe(spaced("[text][ref]_の"))
+    expect(fixed("a.md", "1._日本語")).toBe(spaced("1._日本語"))
   })
 
-  it("skips a backtick run of a different length", () => {
-    const input = "`日本語\u0020URL``"
-    expect(detectJaSpace(input, { mode: "markdown" })).toHaveLength(1)
+  it.each([">_1._日本語", "##_1._概要", "-_1._日本語", ">_>___2._日本語"])("%sの、番号の後の空白は残す", (text) => {
+    expect(fixed("a.md", text)).toBe(spaced(text))
   })
 
-  it("preserves consecutive spaces inside a code span", () => {
-    const input = "`日本語\u0020\u0020URL`"
-    expect(detectJaSpace(input, { mode: "markdown" })).toHaveLength(0)
-    expect(fixJaSpace(input, { mode: "markdown" }).fixed).toBe(input)
-  })
-
-  it("leaves URLs untouched", () => {
-    expect(detectJaSpace("https://example.com/日本語 URL", { mode: "markdown" })).toHaveLength(0)
-  })
-
-  it("ignores uppercase and mixed-case URL schemes", () => {
-    const upper = "HTTPS://example.test/日本語\u0020URL"
-    const mixed = "HttpS://example.test/日本語\u0020URL"
-    expect(detectJaSpace(upper, { mode: "markdown" })).toHaveLength(0)
-    expect(detectJaSpace(mixed, { mode: "markdown" })).toHaveLength(0)
-    expect(fixJaSpace(upper, { mode: "markdown" }).fixed).toBe(upper)
-    expect(fixJaSpace(mixed, { mode: "markdown" }).fixed).toBe(mixed)
-  })
-
-  it("allows a space after a link destination", () => {
-    expect(detectJaSpace("[Nix](https://nixos.org/) は", { mode: "markdown" })).toHaveLength(0)
-  })
-
-  it("allows a space after a reference link", () => {
-    expect(detectJaSpace("[text][ref] の", { mode: "markdown" })).toHaveLength(0)
-  })
-
-  it("allows a space after an issue reference", () => {
-    expect(detectJaSpace("#5 をマージ", { mode: "markdown" })).toHaveLength(0)
-  })
-
-  it("does not treat an ATX heading as the #123 exception", () => {
-    expect(detectJaSpace("# 見出し", { mode: "markdown" })).toHaveLength(0)
-    expect(detectJaSpace("# WXT\u0020の", { mode: "markdown" })).toHaveLength(1)
-  })
-
-  it("skips YAML front matter", () => {
-    const input = "---\ntitle: 日本語\u0020URL\n---\n本文\n"
-    expect(detectJaSpace(input, { mode: "markdown" })).toHaveLength(0)
-  })
-
-  it("does not flag an ordered list marker", () => {
-    expect(detectJaSpace("1.\u0020日本語", { mode: "markdown" })).toHaveLength(0)
+  it("見出しの番号記号は、課題の番号とみなさない", () => {
+    expect(fixed("a.md", "#_見出し")).toBe(spaced("#_見出し"))
+    expect(fixed("a.md", "#_WXT_の")).toBe(spaced("#_WXTの"))
   })
 })
 
-describe("typescript masking", () => {
-  it("checks line comments", () => {
-    expect(detectJaSpace("// 日本語\u0020URL", { mode: "typescript" })).toHaveLength(1)
-  })
-
-  it("checks block comments", () => {
-    expect(detectJaSpace("/* 日本語\u0020URL */", { mode: "typescript" })).toHaveLength(1)
-  })
-
-  it("skips string literals because they are data", () => {
-    const input = 'const s = "日本語\u0020URL";'
-    expect(detectJaSpace(input, { mode: "typescript" })).toHaveLength(0)
-    expect(fixJaSpace(input, { mode: "typescript" }).fixed).toBe(input)
-  })
-
-  it("skips template string text", () => {
-    expect(detectJaSpace("`日本語\u0020URL`", { mode: "typescript" })).toHaveLength(0)
-    expect(detectJaSpace("`\\${日本語\u0020URL}`", { mode: "typescript" })).toHaveLength(0)
-  })
-
-  it("skips string literals inside an interpolation", () => {
-    expect(detectJaSpace("`x ${'日本語\u0020URL'}`", { mode: "typescript" })).toHaveLength(0)
-  })
-
-  it("checks comments inside an interpolation", () => {
-    const input = "`x ${/* 日本語\u0020URL */ 1}`"
-    expect(detectJaSpace(input, { mode: "typescript" })).toHaveLength(1)
-    expect(fixJaSpace(input, { mode: "typescript" }).fixed).toBe("`x ${/* 日本語URL */ 1}`")
-  })
-
-  it("checks comments inside nested templates and braces", () => {
-    const input = "`外 ${`内 ${ { a: /* 日本語\u0020URL */ 1 } }`}`"
-    expect(detectJaSpace(input, { mode: "typescript" })).toHaveLength(1)
-  })
-
-  it("ignores identifiers", () => {
-    expect(detectJaSpace("const\u0020日本語 = 1;", { mode: "typescript" })).toHaveLength(0)
+describe("コメントを持つ形式", () => {
+  it.each([
+    ["a.ts", "const_日本語 = '日本語_URL' // 日本語_URL", "const_日本語 = '日本語_URL' // 日本語URL"],
+    ["a.tsx", "/* 日本語_URL */ const a = `日本語_URL`", "/* 日本語URL */ const a = `日本語_URL`"],
+    ["a.yml", "a: 日本語_URL # 日本語_URL", "a: 日本語_URL # 日本語URL"],
+    ["a.sh", "echo 日本語_URL # 日本語_URL", "echo 日本語_URL # 日本語URL"]
+  ])("%sはコメントだけを直す", (path, input, output) => {
+    expect(fixed(path, input)).toBe(spaced(output))
   })
 })
 
-describe("shell masking", () => {
-  it("checks hash comments", () => {
-    expect(detectJaSpace("echo foo\u0020#\u0020日本語\u0020URL", { mode: "shell" })).toHaveLength(1)
+describe("HTML", () => {
+  it("文と、引用符で囲んだ属性の値を直す", () => {
+    expect(fixed("a.html", '<a title="日本語_URL > x">保存した_URL</a>')).toBe(spaced('<a title="日本語URL > x">保存したURL</a>'))
   })
 
-  it("does not treat an escaped space before # as a comment", () => {
-    const input = "echo foo\\\u0020#\u0020日本語\u0020URL"
-    expect(detectJaSpace(input, { mode: "shell" })).toHaveLength(0)
-    expect(fixJaSpace(input, { mode: "shell" }).fixed).toBe(input)
-  })
-
-  it("still checks a comment after an even backslash run", () => {
-    const input = `echo foo \\\\${SP}#${SP}日本語${SP}URL`
-    expect(detectJaSpace(input, { mode: "shell" })).toHaveLength(1)
-    expect(fixJaSpace(input, { mode: "shell" }).fixed).toBe(`echo foo \\\\${SP}#${SP}日本語URL`)
+  it("コメント、スクリプト、スタイルには触らず、その後の文は直す", () => {
+    for (const code of ["<!-- x > 日本語_URL -->", "<script>日本語_URL</script>", "<style>日本語_URL</style>"]) {
+      expect(fixed("a.html", `${code}<p>日本語_URL</p>`)).toBe(spaced(`${code}<p>日本語URL</p>`))
+    }
   })
 })
 
-describe("yaml masking", () => {
-  it("checks hash comments", () => {
-    expect(detectJaSpace("#\u0020日本語\u0020URL", { mode: "yaml" })).toHaveLength(1)
+describe("検査しない所の中の絵文字", () => {
+  it.each([
+    ["a.md", "`🎉`_と_日本語_URL", "`🎉`と_日本語URL"],
+    ["a.md", "```\n🎉🎉\n```\n日本語_URL", "```\n🎉🎉\n```\n日本語URL"],
+    ["a.md", "https://example.test/🎉_日本語_URL", "https://example.test/🎉_日本語URL"],
+    ["a.ts", 'const a = "𠮷野家" // 日本語_URL', 'const a = "𠮷野家" // 日本語URL'],
+    ["a.yml", "a: 🎉 # 日本語_URL", "a: 🎉 # 日本語URL"],
+    ["a.html", "<!-- 🎉 --><p>日本語_URL</p>", "<!-- 🎉 --><p>日本語URL</p>"]
+  ])("%sの%sで、後ろの空白だけを消す", (path, input, output) => {
+    expect(fixed(path, input)).toBe(spaced(output))
   })
 })
 
-describe("html masking", () => {
-  it("checks text nodes", () => {
-    expect(detectJaSpace("<h1>保存した\u0020URL</h1>", { mode: "html" })).toHaveLength(1)
-  })
-
-  it("checks quoted attribute values", () => {
-    expect(detectJaSpace('<a title="日本語\u0020URL">x</a>', { mode: "html" })).toHaveLength(1)
-  })
-
-  it("does not flag text inside a comment containing an inner `>`", () => {
-    expect(detectJaSpace("<!-- x > 日本語\u0020URL -->", { mode: "html" })).toHaveLength(0)
-  })
-
-  it("leaves a comment unchanged but fixes text outside it", () => {
-    const input = `<!-- x > 日本語${SP}URL --><p>日本語${SP}URL</p>`
-    expect(fixJaSpace(input, { mode: "html" }).fixed).toBe(`<!-- x > 日本語${SP}URL --><p>日本語URL</p>`)
+describe("改行がCRLFのMarkdown", () => {
+  it("囲みと前付けのコードには触らず、その後の文は直す", () => {
+    const code = "---\r\ntitle:_日本語_URL\r\n---\r\n```\r\n日本語_URL\r\n```\r\n\r\n____日本語_URL\r\n"
+    expect(fixed("a.md", `${code}日本語_URL\r\n`)).toBe(spaced(`${code}日本語URL\r\n`))
   })
 })
 
-describe("fixJaSpace", () => {
-  it("removes only the violating space", () => {
-    expect(fixJaSpace(`日本語${SP}URL`, { mode: "plain" }).fixed).toBe("日本語URL")
-  })
-
-  it("removes a space after the prolonged sound mark", () => {
-    expect(fixJaSpace(`サーバー${SP}URL`, { mode: "plain" }).fixed).toBe("サーバーURL")
-  })
-
-  it("is idempotent", () => {
-    const once = fixJaSpace(`日本語${SP}URL${SP}と${SP}WXT`, {
-      mode: "plain"
-    }).fixed
-
-    const twice = fixJaSpace(once, { mode: "plain" }).fixed
-    expect(twice).toBe(once)
-  })
-
-  it("returns the original string when there is nothing to fix", () => {
-    const input = "日本語URL"
-    const result = fixJaSpace(input, { mode: "plain" })
-    expect(result.fixed).toBe(input)
-    expect(result.violations).toHaveLength(0)
-  })
-})
-
-describe("modeForExtension", () => {
-  it("maps known extensions and rejects unknown ones", () => {
-    expect(modeForExtension(".md")).toBe("markdown")
-    expect(modeForExtension(".ts")).toBe("typescript")
-    expect(modeForExtension(".json")).toBe("plain")
-    expect(modeForExtension(".tsx")).toBeNull()
-    expect(modeForExtension(".html")).toBe("html")
-    expect(modeForExtension(".txt")).toBeNull()
+describe("hasProse", () => {
+  it("文かコメントを持つ形式だけを対象にする", () => {
+    expect(["a.md", "a.json", "a.html", "a.ts", "a.yml", "a.txt", "a.png"].filter((path) => hasProse(path))).toStrictEqual([
+      "a.md",
+      "a.json",
+      "a.html",
+      "a.ts",
+      "a.yml"
+    ])
   })
 })

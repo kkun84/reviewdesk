@@ -1,4 +1,4 @@
-import { access, rename, rm } from "node:fs/promises"
+import { access, readFile, rename, rm } from "node:fs/promises"
 import { join } from "node:path"
 import type { FrameLocator } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
@@ -372,6 +372,8 @@ const putResult = async (workspace: string, name: string, content: string): Prom
   await rename(join(workspace, `.review-history/${name}.tmp`), join(workspace, `.review-history/${name}`))
 }
 
+const SETTING_WRITTEN_AFTER_WATCHING = "comments.thread.experimental.style"
+
 test.describe("結果ファイルの変化", () => {
   const welcome = /Type \/swarm-review in the chat/u
 
@@ -379,12 +381,14 @@ test.describe("結果ファイルの変化", () => {
     "履歴フォルダごと消せないか、消しても一覧が空になりません。watch.tsのwatchFolderが履歴フォルダを基点に監視すると、Windowsではフォルダが開いたままになります。基点をワークスペースフォルダにします"
 
   test("履歴フォルダが無い所に結果ファイルを置くと一覧に出て、増やすと増え、1つ消すと減り、フォルダごと消すと空になる。読み直しのボタンは無い", async ({
+    userSettings,
     workbench,
     workspace
   }) => {
     const view = await workbench.openHistory()
     await expect(view.getByText(welcome)).toBeVisible()
     await expect(view.getByRole("button", { name: /Refresh/u })).toHaveCount(0)
+    await expect.poll(() => readFile(userSettings, "utf8")).toContain(SETTING_WRITTEN_AFTER_WATCHING)
 
     await putResult(workspace, "20261214-010000-0001.reviewdesk.sarif", resultOf(folderRun))
     await expect(workbench.treeItem(view, RUN)).toHaveCount(1)

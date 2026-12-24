@@ -2,17 +2,17 @@ import * as vscode from "vscode"
 import { Effect } from "effect"
 import { baseName } from "../../../core/paths.ts"
 import { FileAccessFailed, InvalidCommandArguments, NotARun, NotInWorkspace } from "../../../services/errors.ts"
+import type { RunStore } from "../../../services/run-store.ts"
 import { openOverview, openTarget, openWorkspaceFile, overviewOf, runSourceOf, workspaceFileOf, type OpenTarget } from "./open.ts"
-import type { RunCache } from "./run-cache.ts"
 
-const cachedRun = (cache: RunCache, source: string, file: string) =>
-  Effect.fromNullishOr(cache.run(source)).pipe(Effect.mapError(() => new NotARun({ file })))
+const loadedRun = (store: RunStore, source: string, file: string) =>
+  Effect.fromNullishOr(store.run(source)).pipe(Effect.mapError(() => new NotARun({ file })))
 
 export const openExtensionSettings = (extensionId: string): Effect.Effect<unknown> =>
   Effect.promise(() => Promise.resolve(vscode.commands.executeCommand("workbench.action.openSettings", `@ext:${extensionId}`)))
 
-export const openSnapshot = Effect.fnUntraced(function* (cache: RunCache, target: OpenTarget) {
-  const run = yield* cachedRun(cache, target.source, target.source)
+export const openSnapshot = Effect.fnUntraced(function* (store: RunStore, target: OpenTarget) {
+  const run = yield* loadedRun(store, target.source, target.source)
 
   const opened = yield* Effect.tryPromise({
     try: () => openTarget(run, target),
@@ -35,8 +35,8 @@ export const openOverviewOf = Effect.fnUntraced(function* (uri: vscode.Uri) {
   })
 })
 
-export const openInWorkspace = Effect.fnUntraced(function* (cache: RunCache, uri: vscode.Uri) {
-  const run = yield* cachedRun(cache, runSourceOf(uri) ?? "", uri.toString())
+export const openInWorkspace = Effect.fnUntraced(function* (store: RunStore, uri: vscode.Uri) {
+  const run = yield* loadedRun(store, runSourceOf(uri) ?? "", uri.toString())
 
   const file = yield* Effect.fromNullishOr(workspaceFileOf(run, uri)).pipe(
     Effect.mapError(() => new NotInWorkspace({ file: baseName(uri.path) }))

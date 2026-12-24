@@ -18,7 +18,7 @@ type FindingOutput = Omit<FindingView, "replies"> & { readonly replies: Readonly
 
 export type ResultOutput =
   | { readonly ok: true; readonly resultFile: string; readonly open: number; readonly findings: ReadonlyArray<FindingOutput> }
-  | ({ readonly ok: true; readonly resultFile: string; readonly reply: ReplyJson } & Omit<Replied, "reply">)
+  | ({ readonly ok: true; readonly resultFile: string; readonly reply: ReplyJson } & Omit<Replied, "reply" | "run">)
 
 const findingOutput = (view: FindingView): FindingOutput => ({ ...view, replies: view.replies.map((item) => replyJson(item)) })
 

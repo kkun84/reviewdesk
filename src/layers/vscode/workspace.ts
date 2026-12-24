@@ -3,13 +3,9 @@ import { Effect, Layer } from "effect"
 import { baseName } from "../../core/paths.ts"
 import { NoWorkspaceFolder } from "../../services/errors.ts"
 import type { Entropy, FileStore, Settings } from "../../services/ports.ts"
+import type { FolderRef } from "../../services/run-store.ts"
 import { fileStoreLayer, resolveIn } from "./file-store.ts"
 import { settingsLayer } from "./settings.ts"
-
-export interface FolderRef {
-  readonly key: string
-  readonly name: string
-}
 
 export const workspaceFolders = (): ReadonlyArray<vscode.WorkspaceFolder> => vscode.workspace.workspaceFolders ?? []
 

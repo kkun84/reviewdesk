@@ -2,10 +2,10 @@ import * as vscode from "vscode"
 import { Equal } from "effect"
 import { buildTree, type TreeNode } from "../../../core/file-tree.ts"
 import { HistoryRows, type HistoryRow } from "../../../core/history-rows.ts"
+import type { RunStore } from "../../../services/run-store.ts"
 import { RUN_ROW } from "../contribution-names.ts"
 import { historyFolderWarning } from "../settings.ts"
 import { overviewCommand, type CommandValidDuringReload } from "./open.ts"
-import type { RunCache } from "./run-cache.ts"
 import { runView, type FileView, type RunStatus, type RunView } from "./run-row.ts"
 
 type HistoryNode =
@@ -107,7 +107,7 @@ const childNodes = (node: HistoryNode): ReadonlyArray<HistoryNode> => {
   return []
 }
 
-export const historyView = (cache: RunCache): vscode.Disposable => {
+export const historyView = (store: RunStore): vscode.Disposable => {
   const rows = new HistoryRows<RunView>(Equal.equals)
   const changed = new vscode.EventEmitter<Array<HistoryNode> | undefined>()
 
@@ -119,8 +119,11 @@ export const historyView = (cache: RunCache): vscode.Disposable => {
 
   const view = vscode.window.createTreeView("reviewdesk.history", { treeDataProvider, showCollapseAll: true })
 
-  const subscription = cache.onDidChange(() => {
-    const stale = rows.update(cache.all.map(({ folder, runs }) => ({ ...folder, runs: runs.map((entry) => runView(folder, entry)) })))
+  const subscription = store.onDidChange(() => {
+    const stale = rows.update(
+      store.history().map(({ folder, runs }) => ({ key: folder.key, name: folder.name, runs: runs.map((entry) => runView(folder, entry)) }))
+    )
+
     changed.fire(stale === "all" ? undefined : [...stale])
     view.message = historyFolderWarning()
   })
