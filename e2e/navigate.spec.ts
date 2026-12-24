@@ -6,16 +6,21 @@ const LINES = 120
 
 const code = Array.from({ length: LINES }, (_, at) => `int value${at + 1};\n`).join("")
 
-const ORDERED = ["ファイル全体の指摘。", "40行目の指摘。", "80行目の1つ目の指摘。", "80行目の2つ目の指摘。"] as const
+const WHOLE = "ファイル全体の指摘。"
+const LINE_40 = "40行目の指摘。"
+const LINE_80 = "80行目の1つ目の指摘。"
+const LINE_80_SECOND = "80行目の2つ目の指摘。"
+
+const ORDERED = [WHOLE, LINE_40, LINE_80, LINE_80_SECOND]
 
 const findingsIn = (file: string) => ({
   "review-criteria/a.md": [
-    { file, startLine: 80, message: ORDERED[2] },
-    { file, startLine: 40, message: ORDERED[1] }
+    { file, startLine: 80, message: LINE_80 },
+    { file, startLine: 40, message: LINE_40 }
   ],
   "review-criteria/b.md": [
-    { file, startLine: 80, message: ORDERED[3] },
-    { file, startLine: 1, endLine: LINES, message: ORDERED[0] }
+    { file, startLine: 80, message: LINE_80_SECOND },
+    { file, startLine: 1, endLine: LINES, message: WHOLE }
   ]
 })
 
@@ -50,34 +55,36 @@ const diffRun = await reviewedWorkspace({
   findings: findingsIn("main.c")
 })
 
-const expectNavigation = async (workbench: Workbench): Promise<void> => {
-  const threads = ORDERED.map((message) => workbench.commentThread(message))
-
-  const move = async (button: string, from: number, to: number): Promise<void> => {
-    await threads.at(from)?.getByRole("button", { name: button }).click()
-    await expect(workbench.commentThread(ORDERED.at(to) ?? "")).toBeInViewport()
+const moverIn =
+  (workbench: Workbench) =>
+  async (button: string, from: string, to: string): Promise<void> => {
+    await workbench.commentThread(from).getByRole("button", { name: button }).click()
+    await expect(workbench.commentThread(to)).toBeInViewport({ ratio: 0.9 })
+    await expect(workbench.commentThread(to).locator(":focus")).toHaveCount(1)
   }
 
+const expectNavigation = async (workbench: Workbench): Promise<void> => {
   for (const [at, message] of ORDERED.entries()) {
     await expect(workbench.commentThread(message).getByText(new RegExp(`^${at + 1} of 4 · 観点[AB]$`, "u"))).toHaveCount(1)
   }
 
-  await move("Go to Next Finding", 0, 1)
-  await move("Go to Next Finding", 1, 2)
-  await move("Go to Next Finding", 2, 3)
-  await move("Go to Next Finding", 3, 0)
-  await move("Go to Previous Finding", 0, 3)
-  await move("Go to Previous Finding", 3, 2)
-  await move("Go to Previous Finding", 2, 1)
+  const move = moverIn(workbench)
+  await move("Go to Next Finding", WHOLE, LINE_40)
+  await move("Go to Next Finding", LINE_40, LINE_80)
+  await expect(workbench.commentThread(LINE_80_SECOND)).toBeInViewport()
+  await move("Go to Previous Finding", LINE_80_SECOND, LINE_40)
 }
 
 test.describe("フォルダのレビュー", () => {
   test.use({ files: folderRun })
 
-  test("コメントの見出しに何件中の何件目かを出し、ボタンで前後の指摘へ順に移る。指摘が1件のファイルには出さない", async ({ workbench }) => {
+  test("コメントの見出しに何件中の何件目かを出し、ボタンで前後の位置の指摘へ移る。指摘が1件のファイルには出さない", async ({
+    workbench
+  }) => {
     const view = await workbench.openHistory()
     await workbench.openRunFile(view, /5 need action · src/u, /^main\.c/u)
     await expectNavigation(workbench)
+    await moverIn(workbench)("Go to Previous Finding", LINE_40, WHOLE)
 
     await workbench.treeItem(view, /^single\.c/u).click()
     const single = workbench.commentThread("1件だけの指摘。")
@@ -89,7 +96,7 @@ test.describe("フォルダのレビュー", () => {
 test.describe("差分のレビュー", () => {
   test.use({ files: diffRun })
 
-  test("差分ビューの変更後の側で、前後の指摘へ順に移る", async ({ workbench }) => {
+  test("差分ビューの変更後の側で、前後の位置の指摘へ移る", async ({ workbench }) => {
     const view = await workbench.openHistory()
     await workbench.openRunFile(view, /4 need action · main → v2/u, /^main\.c/u)
     await expect(workbench.diffEditor).toBeVisible()

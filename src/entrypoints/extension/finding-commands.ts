@@ -10,7 +10,7 @@ import { defineCommand } from "./commands.ts"
 
 const CommentReplyArgs = Schema.Struct({ thread: Schema.Unknown, text: Schema.String })
 
-export const findingCommands = (store: RunStore, { targetOf, revealNeighbor }: FindingComments) => {
+export const findingCommands = (store: RunStore, { targetOf, move }: FindingComments) => {
   const respond = (action: ResponseActionKind) => (reply: typeof CommentReplyArgs.Type) =>
     Effect.flatMap(targetOf(reply), (target) => respondTo(store, target, action, reply.text))
 
@@ -26,7 +26,7 @@ export const findingCommands = (store: RunStore, { targetOf, revealNeighbor }: F
     defineCommand("reviewdesk.openCriterion", "criterion.open", Schema.Unknown, (thread) =>
       Effect.flatMap(targetOf({ thread }), openCriterion)
     ),
-    defineCommand("reviewdesk.previousFinding", "finding.navigate", Schema.Unknown, (thread) => revealNeighbor({ thread }, -1)),
-    defineCommand("reviewdesk.nextFinding", "finding.navigate", Schema.Unknown, (thread) => revealNeighbor({ thread }, 1))
+    defineCommand("reviewdesk.previousFinding", "finding.navigate", Schema.Unknown, (thread) => move({ thread }, "previous")),
+    defineCommand("reviewdesk.nextFinding", "finding.navigate", Schema.Unknown, (thread) => move({ thread }, "next"))
   ]
 }

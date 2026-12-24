@@ -5,8 +5,8 @@ import type { RunStore } from "../../../services/run-store.ts"
 import { InvalidCommandArguments } from "../command-errors.ts"
 import type { Report, Runner } from "../index.ts"
 import { anchorsOf } from "./anchors.ts"
-import { documentThreads, type DocumentThreads, type Step, type ThreadArgument } from "./document-threads.ts"
-import { rangeDecorations, revealThread, type FindingTarget } from "./finding-thread.ts"
+import { documentThreads, type DocumentThreads, type ThreadArgument } from "./document-threads.ts"
+import { moveFrom, rangeDecorations, type FindingTarget, type Move } from "./finding-thread.ts"
 import { isCurrentFileChanged, isReviewed, placedIn, reviewedFileAt, reviewedUris } from "./reviewed-file.ts"
 
 const THREAD_CHANGES_SENT_WITHIN = "130 millis"
@@ -14,7 +14,7 @@ const THREAD_CHANGES_SENT_WITHIN = "130 millis"
 export interface FindingComments {
   readonly disposable: vscode.Disposable
   readonly targetOf: (argument: ThreadArgument) => Effect.Effect<FindingTarget, InvalidCommandArguments>
-  readonly revealNeighbor: (argument: ThreadArgument, step: Step) => Effect.Effect<void, InvalidCommandArguments>
+  readonly move: (argument: ThreadArgument, move: Move) => Effect.Effect<void, InvalidCommandArguments>
   readonly prepare: (uri: vscode.Uri) => Promise<void>
   readonly reanchor: (changes: Changes) => ReturnType<Report>
 }
@@ -137,10 +137,10 @@ export const findingComments = (store: RunStore, { run, start }: Runner, report:
   return {
     disposable,
     targetOf: (argument) => findShown(documents, (threads) => threads.targetOf(argument)),
-    revealNeighbor: (argument, step) =>
-      Effect.map(
-        findShown(documents, (threads) => threads.neighborOf(argument, step)),
-        revealThread
+    move: (argument, move) =>
+      Effect.flatMap(
+        findShown(documents, (threads) => threads.threadOf(argument)),
+        (thread) => moveFrom(thread, move)
       ),
     prepare: (uri) => run(report(show(uri))),
     reanchor: (changes) => report(reanchor(changes))

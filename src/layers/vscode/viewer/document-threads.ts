@@ -16,13 +16,11 @@ export interface ThreadArgument {
   readonly thread: unknown
 }
 
-export type Step = 1 | -1
-
 export interface DocumentThreads {
   readonly shown: () => ReviewRun | undefined
   readonly hasAll: (reviewed: ReviewedFile) => boolean
   readonly targetOf: (argument: ThreadArgument) => FindingTarget | undefined
-  readonly neighborOf: (argument: ThreadArgument, step: Step) => vscode.CommentThread | undefined
+  readonly threadOf: (argument: ThreadArgument) => vscode.CommentThread | undefined
   readonly show: (reviewed: ReviewedFile, anchors: Anchors) => { readonly expanded: boolean }
   readonly hide: () => void
 }
@@ -40,16 +38,14 @@ export const documentThreads = (controller: vscode.CommentController, uri: vscod
     shown = run
   }
 
+  const shownThreadOf = ({ thread }: ThreadArgument): ShownThread | undefined =>
+    [...threads.values()].find((candidate) => candidate.thread === thread)
+
   return {
     shown: () => shown,
     hasAll: (reviewed) => placedIn(reviewed).every(({ finding }) => threads.has(finding.guid)),
-    targetOf: ({ thread }) => [...threads.values()].find((candidate) => candidate.thread === thread)?.target,
-    neighborOf: ({ thread }, step) => {
-      const all = [...threads.values()]
-      const at = all.findIndex((candidate) => candidate.thread === thread)
-
-      return at === -1 ? undefined : all.at((at + step) % all.length)?.thread
-    },
+    targetOf: (argument) => shownThreadOf(argument)?.target,
+    threadOf: (argument) => shownThreadOf(argument)?.thread,
     show: (reviewed, anchors) => {
       const { run, source, folder } = reviewed
       const next = new Map<string, ShownThread>()

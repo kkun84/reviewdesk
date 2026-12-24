@@ -1,4 +1,5 @@
 import * as vscode from "vscode"
+import { Effect } from "effect"
 import type { Anchor } from "../../../core/anchor.ts"
 import { fixDiff } from "../../../core/fix.ts"
 import { replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
@@ -192,14 +193,16 @@ export const createThread = (
   return thread
 }
 
-export const revealThread = (thread: vscode.CommentThread): void => {
-  const editor = [vscode.window.activeTextEditor, ...vscode.window.visibleTextEditors].find(
-    (candidate) => candidate?.document.uri.toString() === thread.uri.toString()
-  )
+export type Move = "previous" | "next"
 
-  if (editor === undefined || thread.range === undefined) return
+export const moveFrom = (thread: vscode.CommentThread, move: Move): Effect.Effect<void> =>
+  Effect.promise(async () => {
+    const editor = [vscode.window.activeTextEditor, ...vscode.window.visibleTextEditors].find(
+      (candidate) => candidate?.document.uri.toString() === thread.uri.toString()
+    )
 
-  thread.collapsibleState = vscode.CommentThreadCollapsibleState.Expanded
-  editor.selection = new vscode.Selection(thread.range.start, thread.range.end)
-  editor.revealRange(thread.range, vscode.TextEditorRevealType.InCenter)
-}
+    if (editor === undefined || thread.range === undefined) return
+
+    editor.selection = new vscode.Selection(thread.range.start, thread.range.start)
+    await vscode.commands.executeCommand(`editor.action.${move}CommentThreadAction`)
+  })
