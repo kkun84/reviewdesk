@@ -76,6 +76,10 @@ test("指摘の無い部分は、最初に開いた時だけ畳まれ、開い�
     await expect(code).not.toContainText("int value_6;")
     await workbench.commentThread(LINE_10).getByRole("button", { name: "Go to Next Finding" }).click()
     await expect(workbench.commentThread(LINE_50).locator(":focus")).toHaveCount(1)
+    await expect(async () => {
+      await workbench.scrollUp()
+      await expect(code).toContainText("int value_13;", { timeout: 1000 })
+    }).toPass()
     await expect(code).toContainText("int value_47;")
     await expect(code).not.toContainText("int value_46;")
     await longFile.click()
