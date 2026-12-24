@@ -1,5 +1,5 @@
 # 検査、テスト、ビルド、E2Eと、mainのプレリリース。
-# Linuxの検査のジョブが.vsixとreviewdesk-viewer.htmlを作り、成果物に残す。mainへのpushでは、
+# Linuxのジョブが.vsixとreviewdesk-viewer.htmlを作り、成果物に残す。mainへのpushでは、
 # 全部の検査を通った後で、同じ2つを添付したプレリリースをGitHubのReleasesに出す。
 #
 # Linuxでは、手元と同じNixの開発環境で動かす。WindowsではNixが動かないので、
@@ -7,16 +7,14 @@
 # Linuxのcheck-envが、Nixのバージョンとこの2つが一致することを確かめている。
 # Gitのフック(lefthook)は手元でだけ入れる。CIでは設定が正しいかだけを確かめる。
 #
-# Nixのパッケージはcache.nixos.orgから取る。VS Codeだけはそこに無く、ランナーで作ると約40秒かかるので、
-# 出来上がったものをActionsのキャッシュに置く(.github/actions/setup-nix-e2e)。
-#
-# 非公開のリポジトリではActionsの時間に料金がかかるので、PRとmainで同じ検査を2回動かさない。
-# - PR: Linuxの検査とE2E。E2Eは、製品とE2Eのどちらにも届かない変更(文書、単体テストなど)では動かさない。
-#   nix flake checkは、Nixの開発環境かActionsを組み合わせた手順(.github/actions)が変わる時だけ動かす
-# - mainへのpush: Linuxの検査、WindowsのテストとE2E、nix flake check。全部通った時だけプレリリースを出す
-# どちらでも、時間のかかるジョブはcheck (Linux)が通った後に始め、そこで落ちるコミットに料金をかけない。
-# 単価がLinuxより高いWindowsは、マージの後に1回だけ動かす。Windowsで落ちた変更は、mainには入るがプレリリースにはならない。
+# 非公開のリポジトリではActionsの時間に料金がかかり、ジョブごとに分の単位に切り上げられるので、次のようにする。
+# - 同じ中身で前に通った検査を、もう一度動かさない(scripts/ci-reuse.sh)。検査が通るたびに、中身のハッシュを
+#   名前に入れた印を成果物に残す。PRで通った中身がそのままmainに入れば、mainではビルドとWindowsだけを動かす
+# - Linuxの検査は1つのジョブにまとめ、Nixと依存関係を1回だけ入れる。早く終わる検査から順に動かす
+# - 単価がLinuxより高いWindowsは、Linuxの検査が通った後に、mainへのpushで動かす。
+#   Windowsで落ちた変更は、mainには入るがプレリリースにはならない
 # マージの前にWindowsで確かめたい時は、ブランチを選んで手動で動かす(gh workflow run ci.yml --ref <ブランチ>)。
+# 手動の実行は、印があっても全部動かす。通った中身は、マージの後のmainでは動かし直さない。
 # PRで動かさないジョブは、ジョブのifで飛ばす。飛ばしたジョブは、マージの条件のチェックでは成功と同じに扱われる。
 # ミューテーションテストは指標なので、ここでは動かさず、mutation.ymlで動かす。
 #
@@ -42,11 +40,22 @@ jobs:
   check:
     name: check (Linux)
     runs-on: ubuntu-24.04
-    timeout-minutes: 15
+    timeout-minutes: 25
+    permissions:
+      contents: read
+      # 前の実行が残した印を調べるのに必要。
+      actions: read
     outputs:
       vsix: ${{ steps.package.outputs.vsix }}
-      e2e: ${{ steps.changes.outputs.e2e }}
-      nix: ${{ steps.changes.outputs.nix }}
+      tag: ${{ steps.notes.outputs.tag }}
+      previous: ${{ steps.notes.outputs.previous }}
+      windows: ${{ steps.reuse.outputs.windows }}
+      windows_mark: ${{ steps.reuse.outputs.windows_mark }}
+      runtimes_windows: ${{ steps.reuse.outputs.runtimes_windows }}
+      runtimes_windows_mark: ${{ steps.reuse.outputs.runtimes_windows_mark }}
+    env:
+      # .vsixとリリースノートを作るか。mainでは検査を使い回す時も作る。PRでは、マージの前に誤りを見つけるために作る。
+      PACKAGE: ${{ github.event_name != 'pull_request' }}
     defaults:
       run:
         shell: nix develop --command bash -euo pipefail {0}
@@ -54,100 +63,206 @@ jobs:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-          # .vsixのバージョンのパッチは、mainのコミットの数にする。数えるのに全ての履歴が必要。
+          # バージョンを決めるコミットの数と、前のプレリリースのタグを調べるのに、全ての履歴とタグが必要。
           fetch-depth: 0
+      - name: Decide which checks have not passed with the same contents
+        id: reuse
+        shell: bash
+        env:
+          GH_TOKEN: ${{ github.token }}
+          REUSE: ${{ github.event_name != 'workflow_dispatch' }}
+        run: |
+          scripts/ci-reuse.sh | tee -a "$GITHUB_OUTPUT"
+          if grep -qE '^(linux|e2e|nix)=true$' "$GITHUB_OUTPUT" || [ "$PACKAGE" = true ]; then
+            echo "setup=true" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -qx 'linux=true' "$GITHUB_OUTPUT" || [ "$PACKAGE" = true ]; then
+            echo "package=true" >> "$GITHUB_OUTPUT"
+          fi
       - uses: cachix/install-nix-action@382a9ed9481c7c1f94f68b72ef105b3417c73877 # v32.1.0
+        if: steps.reuse.outputs.setup == 'true'
       - name: Install
+        if: steps.reuse.outputs.setup == 'true'
         run: |
           pnpm check-env
           pnpm install --frozen-lockfile
           pnpm exec lefthook validate
       # 手元のpnpm checkと同じ検査を、どこで落ちたかが分かるように1つずつ動かす。
       - name: Lint
+        if: steps.reuse.outputs.linux == 'true'
         run: pnpm lint
       - name: Type check
+        if: steps.reuse.outputs.linux == 'true'
         run: pnpm typecheck
       - name: Tests with coverage
+        if: steps.reuse.outputs.linux == 'true'
+        env:
+          SKIP_RUNTIMES_TESTS: ${{ steps.reuse.outputs.runtimes_linux == 'false' }}
         run: pnpm test:coverage
       - name: Build
+        if: steps.reuse.outputs.package == 'true'
         run: pnpm build
       - name: Size budget
+        if: steps.reuse.outputs.linux == 'true'
         run: pnpm budget
       - name: Check the .vsix contents
+        if: steps.reuse.outputs.linux == 'true'
         run: pnpm check:vsix
+      - name: shellcheck and actionlint
+        if: steps.reuse.outputs.linux == 'true'
+        run: shellcheck scripts/*.sh scripts/runtimes/*.sh && actionlint
       - name: Package
         id: package
+        if: steps.reuse.outputs.package == 'true'
         run: |
           pnpm package
           echo "vsix=$(ls -- *.vsix)" >> "$GITHUB_OUTPUT"
-      - name: shellcheck and actionlint
-        run: shellcheck scripts/*.sh scripts/runtimes/*.sh && actionlint
-      # PRの変更が、製品とE2Eに届かないファイルだけなら、E2Eを動かさない。
-      # 下の一覧に無いファイルが1つでもあれば動かすので、新しい種類のファイルは動かす側になる。
-      # nix flake checkは、Nixの開発環境か.github/actionsが変わる時に動かす。Dependabotのflake.lockの更新も、マージの前に確かめる。
-      # HEADはPRのマージコミットで、1つ目の親がmainである。移動は、元と先の両方を変更として数える。
-      # gitは日本語や引用符のあるパスを引用符で囲んで書き出し、一覧の^と$が合わなくなるので、-zで囲ませず、NUL区切りで読む。
-      - name: Decide which jobs the changes need
-        id: changes
-        if: github.event_name == 'pull_request'
+      # PRでも動かし、依存関係の入れ忘れやスクリプトの誤りをマージの前に見つける。マージした時に出るリリースノートを、ジョブの概要に書く。
+      # PRのHEADはmainにマージしたコミットなので、マージした時と同じバージョンになる。
+      - name: Release notes
+        id: notes
+        if: steps.reuse.outputs.package == 'true'
+        env:
+          VSIX: ${{ steps.package.outputs.vsix }}
         run: |
-          git diff -z --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
-          if grep -zqvE '^(docs|examples|scripts/lint|scripts/mutation-summary|\.github/settings)/|^[^/]+\.md$|^(src|scripts)/.*\.test\.ts$|^mutator\.[a-z]+\.json$|^\.github/(dependabot|workflows/(mutation|security))\.yml$' "$RUNNER_TEMP/changed.txt"; then
-            echo "e2e=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "e2e=false" >> "$GITHUB_OUTPUT"
+          tag="v$(node scripts/release-version.ts)"
+          if [ "$VSIX" != "reviewdesk-${tag#v}.vsix" ]; then
+            echo "::error::.vsixのファイル名($VSIX)がタグ($tag)と合いません"
+            exit 1
           fi
-          if grep -zqE '^flake\.(nix|lock)$|^\.github/actions/' "$RUNNER_TEMP/changed.txt"; then
-            echo "nix=true" >> "$GITHUB_OUTPUT"
+          previous="$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2> /dev/null || true)"
+          if [ -n "$previous" ]; then
+            node scripts/release-notes.ts --since "$previous" > "$RUNNER_TEMP/notes.md"
           else
-            echo "nix=false" >> "$GITHUB_OUTPUT"
+            node scripts/release-notes.ts > "$RUNNER_TEMP/notes.md"
           fi
+          {
+            echo "tag=$tag"
+            echo "previous=$previous"
+          } >> "$GITHUB_OUTPUT"
+          {
+            echo "### ${tag}のリリースノート"
+            echo
+            cat "$RUNNER_TEMP/notes.md"
+          } >> "$GITHUB_STEP_SUMMARY"
       # zipに包まずそのまま残し、実行の画面からそのままダウンロードできるようにする。
       # archive: falseでは1ステップ1ファイルで、成果物の名前はファイル名になる。
       # 既定の90日残すと、GitHub Proの成果物の保存容量(1GB)を超えるので、14日で消す。mainのものはReleasesに残る。
+      # ジョブをやり直した時に、前の試行の成果物と名前が重なるので、上書きする。
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.reuse.outputs.package == 'true'
         with:
           path: "*.vsix"
           archive: false
+          overwrite: true
           if-no-files-found: error
           retention-days: 14
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.reuse.outputs.package == 'true'
         with:
           path: dist/reviewdesk-viewer.html
           archive: false
+          overwrite: true
           if-no-files-found: error
           retention-days: 14
-
-  e2e:
-    name: e2e (Linux)
-    needs: [check]
-    if: github.event_name == 'workflow_dispatch' || needs.check.outputs.e2e == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    defaults:
-      run:
-        shell: nix develop .#e2e --command bash -euo pipefail {0}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        if: steps.reuse.outputs.package == 'true'
         with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-nix-e2e
-      - name: Install
-        run: pnpm install --frozen-lockfile
+          name: release-notes
+          path: ${{ runner.temp }}/notes.md
+          overwrite: true
+          retention-days: 7
+      # 検査が通った印。使うのは名前だけで、中身は何でもよい。
+      # E2Eの前に残し、E2Eだけが落ちてやり直す時に、ここまでの検査を動かし直さない。
+      - name: Mark the runtime contract as passed
+        if: steps.reuse.outputs.linux == 'true' && steps.reuse.outputs.runtimes_linux == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.reuse.outputs.runtimes_linux_mark }}
+          path: package.json
+          overwrite: true
+          retention-days: 30
+      - name: Mark the checks as passed
+        if: steps.reuse.outputs.linux == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.reuse.outputs.linux_mark }}
+          path: package.json
+          overwrite: true
+          retention-days: 30
+
+      # VS Codeはunfreeなのでcache.nixos.orgに無く、ランナーで作ると約40秒かかる(配布物の取得、展開、ELFの書き換え)。
+      # VS Codeと、それが動くのに必要なパッケージだけをActionsのキャッシュに置く。他はcache.nixos.orgから取る方が速い。
+      # Nixは、flake.nixとflake.lockから決まるストアのパスが一致した時だけ使う。無い時、古い時、戻せない時は、ランナーで作る。
+      # キーが同じキャッシュは上書きできない。戻せない中身が残った時は、そのキャッシュを消すか、キーのv1を上げる。
+      - uses: actions/cache/restore@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        id: vscode
+        if: steps.reuse.outputs.e2e == 'true' || github.event_name != 'pull_request'
+        with:
+          path: ${{ runner.temp }}/nix-vscode
+          key: nix-vscode-v1-${{ runner.os }}-${{ runner.arch }}-${{ hashFiles('flake.nix', 'flake.lock') }}
+          lookup-only: ${{ steps.reuse.outputs.e2e != 'true' }}
+      - name: Import VS Code into the Nix store
+        if: steps.reuse.outputs.e2e == 'true' && steps.vscode.outputs.cache-hit == 'true'
+        shell: bash
+        env:
+          CLOSURE: ${{ runner.temp }}/nix-vscode
+        run: |
+          nix copy --no-check-sigs --from "file://$CLOSURE" "$(cat "$CLOSURE/store-path")" ||
+            echo "::warning::キャッシュのVS CodeをNixのストアに戻せないので、ランナーで作ります"
       - name: E2E with the minimum supported VS Code
+        if: steps.reuse.outputs.e2e == 'true'
+        shell: nix develop .#e2e --command bash -euo pipefail {0}
         run: xvfb-run -a pnpm test:e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        if: failure()
+        if: failure() && steps.reuse.outputs.e2e == 'true'
         with:
           name: e2e-linux
           path: test-results/
+          overwrite: true
           if-no-files-found: ignore
           retention-days: 14
+      - name: Mark the E2E tests as passed
+        if: steps.reuse.outputs.e2e == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.reuse.outputs.e2e_mark }}
+          path: package.json
+          overwrite: true
+          retention-days: 30
+      - name: nix flake check
+        if: steps.reuse.outputs.nix == 'true'
+        shell: bash
+        run: nix flake check --print-build-logs
+      - name: Mark the flake as passed
+        if: steps.reuse.outputs.nix == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
+        with:
+          name: ${{ steps.reuse.outputs.nix_mark }}
+          path: package.json
+          overwrite: true
+          retention-days: 30
+      # VS Codeを、動くのに必要なパッケージと一緒に書き出す。NixはVS Codeだけの書き出しを、参照先が無いとして拒む。
+      # PRのキャッシュは他のPRから読めないので、PRでは保存しない。
+      - name: Export VS Code from the Nix store
+        if: github.event_name != 'pull_request' && steps.vscode.outputs.cache-hit != 'true'
+        shell: nix develop .#e2e --command bash -euo pipefail {0}
+        env:
+          CLOSURE: ${{ runner.temp }}/nix-vscode
+        run: |
+          store_path="${VSCODE_EXECUTABLE%/lib/vscode/code}"
+          nix copy --to "file://$CLOSURE?compression=zstd" "$store_path"
+          echo "$store_path" > "$CLOSURE/store-path"
+      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
+        if: github.event_name != 'pull_request' && steps.vscode.outputs.cache-hit != 'true'
+        with:
+          path: ${{ runner.temp }}/nix-vscode
+          key: ${{ steps.vscode.outputs.cache-primary-key }}
 
   windows:
     name: check (Windows)
     needs: [check]
-    if: github.event_name != 'pull_request'
+    if: github.event_name != 'pull_request' && needs.check.outputs.windows == 'true'
     runs-on: windows-2025
     timeout-minutes: 25
     steps:
@@ -168,6 +283,8 @@ jobs:
       - name: Type check
         run: pnpm typecheck
       - name: Tests with coverage
+        env:
+          SKIP_RUNTIMES_TESTS: ${{ needs.check.outputs.runtimes_windows == 'false' }}
         run: pnpm test:coverage
       - name: Build
         run: pnpm build
@@ -190,7 +307,7 @@ jobs:
       - name: E2E with the latest stable VS Code
         run: pnpm test:e2e
       - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.event_name != 'pull_request' && steps.vscode-cache.outputs.cache-hit != 'true'
+        if: steps.vscode-cache.outputs.cache-hit != 'true'
         with:
           path: .vscode-test
           key: ${{ steps.vscode-cache.outputs.cache-primary-key }}
@@ -199,39 +316,25 @@ jobs:
         with:
           name: e2e-windows
           path: test-results/
+          overwrite: true
           if-no-files-found: ignore
           retention-days: 14
-
-  nix:
-    name: nix
-    needs: [check]
-    if: github.event_name != 'pull_request' || needs.check.outputs.nix == 'true'
-    runs-on: ubuntu-24.04
-    timeout-minutes: 15
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+      # 通った印。Linuxと同じく、使うのは名前だけである。
+      - name: Mark the runtime contract as passed
+        if: needs.check.outputs.runtimes_windows == 'true'
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          persist-credentials: false
-      - uses: ./.github/actions/setup-nix-e2e
-        id: setup
-      - name: nix flake check
-        run: nix flake check --print-build-logs
-      # VS Codeを、動くのに必要なパッケージと一緒に書き出す。NixはVS Codeだけの書き出しを、参照先が無いとして拒む。
-      # PRのキャッシュは他のPRから読めないので、PRでは保存しない。
-      - name: Export VS Code from the Nix store
-        if: github.event_name != 'pull_request' && steps.setup.outputs.restored != 'true'
-        env:
-          CLOSURE: ${{ runner.temp }}/nix-vscode
-        run: |
-          executable="$(nix develop .#e2e --command printenv VSCODE_EXECUTABLE)"
-          store_path="${executable%/lib/vscode/code}"
-          nix copy --to "file://$CLOSURE?compression=zstd" "$store_path"
-          echo "$store_path" > "$CLOSURE/store-path"
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.event_name != 'pull_request' && steps.setup.outputs.restored != 'true'
+          name: ${{ needs.check.outputs.runtimes_windows_mark }}
+          path: package.json
+          overwrite: true
+          retention-days: 30
+      - name: Mark the checks as passed
+        uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         with:
-          path: ${{ runner.temp }}/nix-vscode
-          key: ${{ steps.setup.outputs.cache-key }}
+          name: ${{ needs.check.outputs.windows_mark }}
+          path: package.json
+          overwrite: true
+          retention-days: 30
 
   # mainに入ったコミットのプレリリース。検査を全部通った後で、check (Linux)が作った.vsixと
   # reviewdesk-viewer.htmlをそのまま添付する。
@@ -241,74 +344,16 @@ jobs:
   # GitHubが作るプルリクエストの一覧を載せる。
   # タグはコミットごとに違うので、続けてマージしても並べて待たせずに出せる。
   # 同じタグが既にあれば、再実行とみなして何もしない。
-  # リリースノートを作るジョブ。プルリクエストでも動かし、依存関係の入れ忘れやスクリプトの誤りを
-  # マージの前に見つける。プルリクエストでは、マージした時に出るリリースノートをジョブの概要に書く。
-  # 1分で終わる軽いジョブなので、単価が3分の1のubuntu-slimで動かす。ubuntu-slimは特権の無いコンテナでNixを入れられないので、
-  # Windowsと同じpnpm/setupを使う。
-  release-notes:
-    name: release notes
-    needs: [check]
-    runs-on: ubuntu-slim
-    timeout-minutes: 10
-    defaults:
-      run:
-        shell: bash
-    outputs:
-      tag: ${{ steps.notes.outputs.tag }}
-      previous: ${{ steps.notes.outputs.previous }}
-    steps:
-      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
-        with:
-          persist-credentials: false
-          # バージョンを数えるのと、前のプレリリースのタグを探すのに、全ての履歴とタグが必要。
-          fetch-depth: 0
-      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
-        with:
-          install: false
-          cache: true
-          save-cache: ${{ github.event_name != 'pull_request' }}
-      - name: Install
-        run: pnpm install --frozen-lockfile
-      # プルリクエストでは、HEADはmainにマージしたコミットなので、マージした時と同じバージョンになる。
-      - name: Release notes
-        id: notes
-        env:
-          VSIX: ${{ needs.check.outputs.vsix }}
-        run: |
-          tag="v$(node scripts/release-version.ts)"
-          if [ "$VSIX" != "reviewdesk-${tag#v}.vsix" ]; then
-            echo "::error::.vsixのファイル名($VSIX)がタグ($tag)と合いません"
-            exit 1
-          fi
-          previous="$(git describe --tags --abbrev=0 --match 'v*' HEAD^ 2> /dev/null || true)"
-          mkdir -p "$RUNNER_TEMP/release-notes"
-          notes="$RUNNER_TEMP/release-notes/notes.md"
-          if [ -n "$previous" ]; then
-            node scripts/release-notes.ts --since "$previous" > "$notes"
-          else
-            node scripts/release-notes.ts > "$notes"
-          fi
-          {
-            echo "tag=$tag"
-            echo "previous=$previous"
-          } >> "$GITHUB_OUTPUT"
-          {
-            echo "### ${tag}のリリースノート"
-            echo
-            cat "$notes"
-          } >> "$GITHUB_STEP_SUMMARY"
-      - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
-        with:
-          name: release-notes
-          path: ${{ runner.temp }}/release-notes/notes.md
-          retention-days: 7
-
+  #
   # プレリリースを出すジョブ。書き込みの権限を持つので、リポジトリのコードを動かさず、
-  # 検査を通った.vsixとreviewdesk-viewer.htmlと、release-notesのジョブが作ったリリースノートだけを使う。
+  # check (Linux)が作った.vsixとreviewdesk-viewer.htmlとリリースノートだけを使う。
   prerelease:
     name: prerelease
-    if: github.event_name == 'push' && github.ref == 'refs/heads/main'
-    needs: [check, windows, nix, release-notes]
+    # Windowsの検査が前に通っていて飛ばした時も出す。時間切れのジョブは、failure()では失敗にならないので、結果を直に見る。
+    if: >-
+      !cancelled() && github.event_name == 'push' && github.ref == 'refs/heads/main' &&
+      needs.check.result == 'success' && contains(fromJSON('["success", "skipped"]'), needs.windows.result)
+    needs: [check, windows]
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
@@ -328,8 +373,8 @@ jobs:
           GH_TOKEN: ${{ github.token }}
           GH_REPO: ${{ github.repository }}
           VSIX: ${{ needs.check.outputs.vsix }}
-          TAG: ${{ needs.release-notes.outputs.tag }}
-          PREVIOUS: ${{ needs.release-notes.outputs.previous }}
+          TAG: ${{ needs.check.outputs.tag }}
+          PREVIOUS: ${{ needs.check.outputs.previous }}
         run: |
           if gh release view "$TAG" > /dev/null 2>&1; then
             echo "${TAG}のプレリリースは出してあります"

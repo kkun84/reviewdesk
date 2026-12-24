@@ -1,4 +1,6 @@
-import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
+import { spawn } from "node:child_process"
+import { once } from "node:events"
+import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { setTimeout as delay } from "node:timers/promises"
 import { dirname, join, resolve } from "node:path"
@@ -41,11 +43,11 @@ const recordOutput = (app: ElectronApplication): (() => string) => {
 
 export type SettingValue = string | number | boolean | null | ReadonlyArray<SettingValue> | { readonly [key: string]: SettingValue }
 
-interface LaunchOptions {
-  readonly settings: Readonly<Record<string, SettingValue>>
+type Settings = Readonly<Record<string, SettingValue>>
+
+interface WorkspaceOptions {
+  readonly settings: Settings
   readonly files: Readonly<Record<string, string>>
-  readonly openFolder: boolean
-  readonly codeCache: string
 }
 
 export interface Editor {
@@ -53,8 +55,32 @@ export interface Editor {
   readonly window: Page
   readonly workspace: string
   readonly userSettings: string
+}
+
+interface Host {
+  readonly editor: Editor
+  readonly openWorkspace: (options: WorkspaceOptions) => Promise<Editor>
   readonly close: () => Promise<void>
 }
+
+const MAX_WORKSPACES = 100
+
+const BASE_SETTINGS = {
+  "workbench.startupEditor": "none",
+  "workbench.secondarySideBar.defaultVisibility": "hidden",
+  "workbench.tips.enabled": false,
+  "window.dialogStyle": "custom",
+  "files.hotExit": "onExitAndWindowClose",
+  "chat.disableAIFeatures": true,
+  "editor.minimap.enabled": false,
+  "workbench.reduceMotion": "on",
+  "git.enabled": false,
+  "telemetry.telemetryLevel": "off",
+  "update.mode": "none",
+  "extensions.autoUpdate": false
+} satisfies Settings
+
+const settingsJson = (settings: Settings): string => JSON.stringify({ ...BASE_SETTINGS, ...settings })
 
 const repository = resolve(import.meta.dirname, "..")
 
@@ -77,59 +103,71 @@ export const writeFiles = async (root: string, files: Readonly<Record<string, st
 
 export const removeFolder = (path: string): Promise<void> => rm(path, { recursive: true, maxRetries: 10 })
 
-export const launch = async (options: LaunchOptions): Promise<Editor> => {
-  const profile = await mkdtemp(join(tmpdir(), "e2e-"))
-  const workspace = join(profile, "w")
-  const userSettings = join(profile, "u/User/settings.json")
-  await writeFiles(profile, {
-    "u/User/settings.json": JSON.stringify({
-      "workbench.startupEditor": "none",
-      "workbench.secondarySideBar.defaultVisibility": "hidden",
-      "workbench.tips.enabled": false,
-      "telemetry.telemetryLevel": "off",
-      "update.mode": "none",
-      "extensions.autoUpdate": false,
-      ...options.settings
-    })
+const editorEnv = () =>
+  Object.fromEntries(
+    Object.entries(process.env).flatMap(([key, value]) =>
+      key === "ELECTRON_RUN_AS_NODE" || value === undefined ? [] : [[key, value] as const]
+    )
+  )
+
+const reuseWindow = async (args: ReadonlyArray<string>): Promise<void> => {
+  const child = spawn(executable(), ["--reuse-window", ...args], { env: editorEnv(), stdio: "ignore" })
+  await once(child, "close")
+
+  if (child.exitCode !== 0) throw new Error(`開き直すコマンドが終了コード${String(child.exitCode)}で終わりました`)
+}
+
+export const startHost = async (settings: Settings = {}): Promise<Host> => {
+  const root = await mkdtemp(join(tmpdir(), "e2e-"))
+  const userSettings = join(root, "u/User/settings.json")
+  const profiles = Array.from({ length: MAX_WORKSPACES }, (_, index) => `p${index}`)
+  const unused = profiles.values()
+
+  await writeFiles(root, {
+    "u/User/settings.json": settingsJson(settings),
+    "u/User/globalStorage/storage.json": JSON.stringify({ userDataProfiles: profiles.map((name) => ({ name, location: name })) })
   })
-  await symlink(options.codeCache, join(profile, "u/CachedData"), "junction")
-  await writeFiles(workspace, { ".keep": "", ...options.files })
 
-  const env: Record<string, string> = {}
-
-  for (const [key, value] of Object.entries(process.env)) {
-    if (key !== "ELECTRON_RUN_AS_NODE" && value !== undefined) {
-      env[key] = value
-    }
-  }
+  const args = [
+    `--user-data-dir=${join(root, "u")}`,
+    `--extensions-dir=${join(root, "x")}`,
+    "--disable-extensions",
+    "--disable-workspace-trust",
+    "--skip-welcome",
+    "--skip-release-notes",
+    "--disable-gpu",
+    "--no-sandbox",
+    "--password-store=basic",
+    "--locale=en"
+  ]
 
   const app = await electron.launch({
     executablePath: executable(),
-    env,
-    args: [
-      ...(options.openFolder ? [workspace] : []),
-      `--extensionDevelopmentPath=${repository}`,
-      `--user-data-dir=${join(profile, "u")}`,
-      `--extensions-dir=${join(profile, "x")}`,
-      "--disable-extensions",
-      "--disable-workspace-trust",
-      "--skip-welcome",
-      "--skip-release-notes",
-      "--disable-gpu",
-      "--no-sandbox",
-      "--password-store=basic",
-      "--locale=en"
-    ]
+    env: editorEnv(),
+    args: [`--extensionDevelopmentPath=${repository}`, ...args]
   })
 
   app.context().setDefaultTimeout(ACTION_TIMEOUT_MS)
   const output = recordOutput(app)
+  const window = await app.firstWindow()
+  await window.locator(".monaco-workbench").waitFor()
 
   return {
-    app,
-    window: await app.firstWindow(),
-    workspace,
-    userSettings,
+    editor: { app, window, workspace: root, userSettings },
+    openWorkspace: async (options) => {
+      const { value: profile } = unused.next()
+
+      if (profile === undefined) throw new Error(`1つのエディタで開けるワークスペースは${MAX_WORKSPACES}個までです`)
+
+      const workspace = join(root, profile)
+      const profileSettings = join(root, `u/User/profiles/${profile}/settings.json`)
+      await writeFiles(root, { [`u/User/profiles/${profile}/settings.json`]: settingsJson(options.settings) })
+      await writeFiles(workspace, { ".keep": "", ...options.files })
+      const opened = window.waitForEvent("domcontentloaded")
+      await Promise.race([opened, reuseWindow([`--profile=${profile}`, workspace, ...args]).then(() => opened)])
+
+      return { app, window, workspace, userSettings: profileSettings }
+    },
     close: async () => {
       if (!(await closeWithin(app, CLOSE_TIMEOUT_MS))) {
         process.stderr.write(
@@ -137,7 +175,7 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
         )
       }
 
-      await removeFolder(profile)
+      await removeFolder(root)
     }
   }
 }

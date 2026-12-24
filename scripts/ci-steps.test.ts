@@ -65,6 +65,16 @@ const jobRuns = (workflow: string, job: string): ReadonlyArray<string> =>
 const mutatorSteps = (workflow: string, job: string): ReadonlyArray<typeof Step.Type> =>
   jobSteps(workflow, job).filter((step) => step.uses?.startsWith("mizchi/mutator@") === true)
 
+const plainUploads = (workflow: string, job: string): ReadonlyArray<string | undefined> =>
+  jobSteps(workflow, job)
+    .filter((step) => step.uses?.startsWith("actions/upload-artifact@") === true && step.with?.archive === false)
+    .map((step) => step.with?.path)
+
+const reusedChecks = (script: string): ReadonlyArray<string> => /^for check in (.+); do$/mu.exec(script)?.[1]?.split(" ") ?? []
+
+const markedChecks = (workflow: string, job: string): ReadonlyArray<string> =>
+  jobSteps(workflow, job).flatMap((step) => /outputs\.(\w+)_mark/u.exec(step.with?.name ?? "")?.[1] ?? [])
+
 const writtenScopes = (owner: string, permissions: typeof Permissions.Type = {}): ReadonlyArray<string> =>
   Object.entries(permissions).flatMap(([scope, access]) => (access === "write" ? [`${owner}: ${scope}`] : []))
 
@@ -95,14 +105,7 @@ describe("CIのステップ", () => {
   })
 
   it("checkが.vsixとreviewdesk-viewer.htmlを成果物に残し、prereleaseが両方を受け取って添付する", () => {
-    const uploads = jobSteps(workflow, "check")
-      .filter((step) => step.uses?.startsWith("actions/upload-artifact@") === true)
-      .map((step) => ({ path: step.with?.path, archive: step.with?.archive }))
-
-    expect(uploads).toStrictEqual([
-      { path: "*.vsix", archive: false },
-      { path: "dist/reviewdesk-viewer.html", archive: false }
-    ])
+    expect(plainUploads(workflow, "check")).toStrictEqual(["*.vsix", "dist/reviewdesk-viewer.html"])
 
     const downloads = jobSteps(workflow, "prerelease")
       .filter((step) => step.uses?.startsWith("actions/download-artifact@") === true)
@@ -121,6 +124,14 @@ describe("CIのステップ", () => {
       expect(command).toContain('"$VSIX"')
       expect(command).toContain("reviewdesk-viewer.html")
     }
+  })
+
+  it("前に通ったかを判定する検査は、どれも、通った時に印を残す", () => {
+    const checks = reusedChecks(readFileSync(resolve(REPO_ROOT, "scripts/ci-reuse.sh"), "utf8"))
+    const marks = ["check", "windows"].flatMap((job) => markedChecks(workflow, job))
+
+    expect(checks).toContain("linux")
+    expect(marks.toSorted()).toStrictEqual(checks.toSorted())
   })
 
   it("全件のミューテーションテストは、mizchi/mutatorのActionで、Nixの開発環境のmutatorを動かす", () => {

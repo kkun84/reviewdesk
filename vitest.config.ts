@@ -1,8 +1,11 @@
-import { defineConfig } from "vitest/config"
+import { configDefaults, defineConfig } from "vitest/config"
+
+const RUNTIMES_TESTS = process.env["SKIP_RUNTIMES_TESTS"] === "true" ? ["scripts/runtimes-*.test.ts"] : []
 
 export default defineConfig({
   test: {
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
+    exclude: [...configDefaults.exclude, ...RUNTIMES_TESTS],
     environment: "node",
     isolate: false,
     env: { TZ: "Asia/Tokyo" },

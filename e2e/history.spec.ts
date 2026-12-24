@@ -416,7 +416,7 @@ const fileExists = (path: string): Promise<boolean> =>
   )
 
 test.describe("実行の削除", () => {
-  test.use({ files: folderRun, settings: { "window.dialogStyle": "custom" } })
+  test.use({ files: folderRun })
 
   test("確認でキャンセルすると、結果ファイルも履歴の行も残り、削除すると、どちらも消える", async ({ workbench, workspace }) => {
     const view = await workbench.openHistory()
