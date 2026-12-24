@@ -1,6 +1,6 @@
 import * as vscode from "vscode"
 import { criteriaOf, criterionOf, type Criterion, type DiffPair, type DiffSide, type ReviewRun } from "../../../core/review-run.ts"
-import { joinPath } from "../../../core/paths.ts"
+import { isAbsolutePath, joinPath } from "../../../core/paths.ts"
 import { workspaceFileOf } from "../../../core/replies.ts"
 import { pairView } from "../../../core/run-view.ts"
 
@@ -105,7 +105,7 @@ export const resolveLocation = (run: ReviewRun, location: FileLocation): number 
 
 export const workspacePathOf = (run: ReviewRun, location: FileLocation): string | undefined => {
   if (location.segment === "criteria") {
-    return run.criteria === undefined || resolveCriterion(run, location) === undefined
+    return run.criteria === undefined || isAbsolutePath(location.path) || resolveCriterion(run, location) === undefined
       ? undefined
       : joinPath(run.criteria.folder, location.path)
   }
@@ -113,14 +113,10 @@ export const workspacePathOf = (run: ReviewRun, location: FileLocation): string 
   return location.segment === "files" || location.segment === "after" ? workspaceFileOf(run, location.path) : undefined
 }
 
-export const criterionLocation = (ruleId: string): FileLocation => ({ segment: "criteria", path: `${ruleId}.md` })
-
-const MARKDOWN = ".md"
+export const criterionLocation = (ruleId: string): FileLocation => ({ segment: "criteria", path: ruleId })
 
 export const resolveCriterion = (run: ReviewRun, location: FileLocation): Criterion | undefined =>
-  location.segment === "criteria" && location.path.endsWith(MARKDOWN)
-    ? criterionOf(run, location.path.slice(0, -MARKDOWN.length))
-    : undefined
+  location.segment === "criteria" ? criterionOf(run, location.path) : undefined
 
 export const runLocations = (run: ReviewRun): ReadonlyArray<FileLocation> => [
   ...criteriaOf(run).map((criterion) => criterionLocation(criterion.rule.id)),

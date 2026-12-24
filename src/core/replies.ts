@@ -232,7 +232,7 @@ export interface FindingView {
   readonly workspaceFile?: string
   readonly startLine: number
   readonly endLine: number
-  readonly criterion: string
+  readonly criterion?: string
   readonly level: Level
   readonly message: string
   readonly state: FindingState
@@ -246,9 +246,9 @@ export interface FindingView {
 export const workspaceFileOf = (run: ReviewRun, path: string): string | undefined => {
   if (run.kind === "paths") return path
 
-  const tree = run.diff.after.workingTree
+  const folder = run.diff.after.folder
 
-  return tree === undefined ? undefined : normalizePath(joinPath(tree, path))
+  return folder === undefined ? undefined : normalizePath(joinPath(folder, path))
 }
 
 const fileOf = (run: ReviewRun, artifact: Artifact | undefined) => {
@@ -290,7 +290,7 @@ export const findingViews = (run: ReviewRun, currents: CurrentFiles = new Map())
       guid: finding.guid,
       ...file,
       ...lineSpan(finding.region),
-      criterion: finding.ruleId,
+      ...(finding.ruleId === undefined ? {} : { criterion: finding.ruleId }),
       level: finding.level,
       message: finding.message,
       state: stateOf(finding),

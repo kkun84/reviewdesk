@@ -66,6 +66,7 @@ export const fileStoreLayer = (root: vscode.Uri): Layer.Layer<FileStore | Entrop
         )
       ),
     exists,
+    isDirectory: (path) => attempt(path, (uri) => vscode.workspace.fs.stat(uri).then(({ type }) => has(type, vscode.FileType.Directory))),
     makeDirectory: (path) => attempt(path, (uri) => vscode.workspace.fs.createDirectory(uri)),
     replace: (path, data) => attempt(path, (uri) => vscode.workspace.fs.writeFile(uri, data)),
     remove: (path) => remove(path, false),

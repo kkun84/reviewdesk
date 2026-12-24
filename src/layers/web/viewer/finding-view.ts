@@ -42,7 +42,10 @@ const Card = (
       h.header
         .class("finding-head")
         .children(
-          h.h3.children(h.span.class("level").children(texts.level[finding.level]), " ", placed.rule),
+          h.h3.children(
+            h.span.class("level").children(texts.level[finding.level]),
+            ...(placed.rule === undefined ? [] : [" ", placed.rule])
+          ),
           " ",
           h.span.class("where").children(linesLabel(texts, finding)),
           " ",

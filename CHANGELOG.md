@@ -2,7 +2,7 @@
 
 この拡張機能の利用者に関わる変更を書きます。書き方は[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)に従います。変更の種類の見出しは英語のまま、項目を日本語で書きます。
 
-安定版はまだリリースしていません。週1回、[GitHubのReleases](https://github.com/kkun84/reviewdesk/releases)にプレリリースを出し、`.vsix`と`reviewdesk-viewer.html`を添付します。プレリリースの変更はUnreleasedの節に書きます。
+安定版はまだリリースしていません。mainに変更が入るたびに、[GitHubのReleases](https://github.com/kkun84/reviewdesk/releases)にプレリリースを出し、`.vsix`と`reviewdesk-viewer.html`を添付します。プレリリースの変更はUnreleasedの節に書きます。
 
 ## [Unreleased]
 
@@ -22,7 +22,6 @@
 - 履歴フォルダを設定`swarmReview.historyFolder`で変える([9512cb7](https://github.com/kkun84/swarm-review/commit/9512cb7))
 - レビュー結果を貼り付けてブラウザで見る、1つのHTMLのビューア(`dist/swarm-review-viewer.html`)を作る。名前を入力すると、指摘に返信し、状態を変えられる。終わったら「レビュー結果をコピー」で持ち帰る。「表をコピー」で指摘と対応の一覧をタブ区切りでコピーし、Excelに貼る([#45](https://github.com/kkun84/swarm-review/pull/45)、[#46](https://github.com/kkun84/swarm-review/pull/46)、[#56](https://github.com/kkun84/swarm-review/pull/56)、[#58](https://github.com/kkun84/swarm-review/pull/58))
 - GitHubのプルリクエストをGitHub Actionsでレビューし、変更された行にレビューコメントを付けるアクション(`action.yml`)([#40](https://github.com/kkun84/swarm-review/pull/40))
-- Review Boardのレビュー依頼に、差分のレビューの指摘をレビューコメントとして投稿する([#41](https://github.com/kkun84/swarm-review/pull/41))
 - 書き出しスクリプトの`findings`で結果ファイルの指摘を読み、`reply`で指摘に返信する。状態の名前はGitHubのissueに合わせ、完了としてクローズ(`completed`)、予定なしとしてクローズ(`not_planned`、理由が要る)、再オープン(`open`)をする([#50](https://github.com/kkun84/swarm-review/pull/50)、[#51](https://github.com/kkun84/swarm-review/pull/51)、[#57](https://github.com/kkun84/swarm-review/pull/57))
 - 書き出しスクリプトの`table`で、指摘と対応の一覧を、Excelでそのまま開けるBOM付きのCSVに書き出す([#54](https://github.com/kkun84/swarm-review/pull/54))
 - VS Codeの指摘のコメントから返信する。返信欄の下の「完了としてクローズ」「予定なしとしてクローズ」(理由を書く)でクローズし、見出しの「再オープン」で戻す。履歴の実行の行に、対応を求める指摘の数を出す。結果ファイルをコピーし、他の人が返信した結果をクリップボードから取り込む([#52](https://github.com/kkun84/swarm-review/pull/52)、[#57](https://github.com/kkun84/swarm-review/pull/57)、[#62](https://github.com/kkun84/swarm-review/pull/62))
@@ -31,7 +30,7 @@
 - レビューの担当者は、直し方が指摘の行の中だけで決まる指摘に、指摘の行を置き換える修正案を付ける。修正案は結果ファイルのSARIF標準の`fixes`に書き、書き出しスクリプトの`findings`で読める。`/swarm-review-respond`は修正案を確かめてから直しに使う([#66](https://github.com/kkun84/swarm-review/pull/66))
 - VS Codeの指摘のコメントに、修正案の説明と、指摘の行をどう置き換えるかの差分を出す。指摘の行がレビューの後に変わっていなければ、見出しの「修正案を適用」で、ワークスペースの今のファイルの指摘の行を修正案の行に置き換える。保存はしない([#67](https://github.com/kkun84/swarm-review/pull/67))
 - HTMLのビューアで、指摘の下に修正案の説明と差分を出す。「修正案の行をコピー」で置き換え後の行をコピーし、自分のエディタで指摘の行に貼る([#69](https://github.com/kkun84/swarm-review/pull/69))
-- 週1回、`.vsix`を添付したプレリリースをGitHubのReleasesに出す。拡張機能のページの「変更履歴」に、この一覧を出す([#65](https://github.com/kkun84/swarm-review/pull/65))
+- mainに変更が入るたびに、`.vsix`を添付したプレリリースをGitHubのReleasesに出す。拡張機能のページの「変更履歴」に、この一覧を出す([#65](https://github.com/kkun84/swarm-review/pull/65))
 - GitHubのReleasesのプレリリースに、ブラウザで見るHTMLのビューア(`swarm-review-viewer.html`)も添付する([#76](https://github.com/kkun84/swarm-review/pull/76))
 - レビューの概要に、レビューしたファイルを全て並べ、指摘の無かったファイルには「指摘なし」と出す。差分のレビューでは、指摘の無い変更や削除したファイルも変更の種類とともに出す([#81](https://github.com/kkun84/swarm-review/pull/81))
 - レビューの概要の観点の名前をクリックすると、レビュー時点の観点ファイルを読み取り専用で開く([#82](https://github.com/kkun84/swarm-review/pull/82))
@@ -49,6 +48,10 @@
 - HTMLのビューアで、結果ファイルを選ぶかページにドロップして開き、表示中のレビュー結果を結果ファイルとしてダウンロードする。ファイルから開いた時は元のファイル名で、`.reviewdesk.sarif`でも`.reviewdesk.json`でも終わらない名前は`.reviewdesk.sarif`で終わる名前に整えてダウンロードする([#115](https://github.com/kkun84/reviewdesk/pull/115))
 - HTMLのビューアで、同じ実行の別の結果ファイルを選んで、その返信を表示中のレビュー結果に取り込む([#115](https://github.com/kkun84/reviewdesk/pull/115))
 - 名前が`.reviewdesk.json`で終わる結果ファイルも、`.reviewdesk.sarif`と同じように、「レビュー履歴」に並べ、レビューの概要を開き、返信する。中身の形は同じで、レビューの結果は今までどおり`.reviewdesk.sarif`に保存する([#134](https://github.com/kkun84/reviewdesk/pull/134))
+- チャットで`/reviewdesk-record`を送ると、普段のコードレビューの結果を、`/swarm-review`と同じ結果ファイルに保存する。自分で用意したレビューのスキルからも、`reviewdesk-record`と名前で指定して使える([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- 観点ファイルを使わないレビューの結果を保存し、VS CodeとHTMLのビューアで見る([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- 差分のレビューで、バージョン管理を使わずに、ワークスペースの中の2つのフォルダを比べる([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- スキルの書き出しスクリプトを、Node.jsが無い環境でも、LinuxとmacOSではPython 3.8以降、WindowsではPowerShellで動かす([#132](https://github.com/kkun84/reviewdesk/pull/132))
 
 ### Changed
 
@@ -73,7 +76,7 @@
 - **Breaking:** エージェントの返信では指摘を予定なしとしてクローズできないようにし、そのような返信のある結果ファイルは開かない。書き出しスクリプトの`reply`は、エージェントの`--state not_planned`と、今の状態から移れない状態への変更(完了した指摘をもう一度完了にするなど)を、理由と終了コード1で断る([#105](https://github.com/kkun84/swarm-review/pull/105))
 - **Breaking:** 書き出しスクリプトの`reply`の出力の`reply`と、`findings`の出力の`replies`を、結果ファイルと同じ返信の形(`timeUtc`、`author`、`message.text`、`state`)にする([#105](https://github.com/kkun84/swarm-review/pull/105))
 - 画面の文言を、「現在のファイルを開く」「修正案を適用」「要対応の指摘」「指摘があるファイル」のように、自然な日本語に直す。返信欄とレビュー中断の案内、スクリプトのエラーメッセージも、言い回しと表記(ブラウザ、エディタ、ビューア)を揃える([#107](https://github.com/kkun84/swarm-review/pull/107))
-- 返信欄の案内、クリップボードを読み込めなかった時の知らせ、Review Boardに投稿できない時のエラーなどの言い回しを、自然な日本語に直す([#111](https://github.com/kkun84/swarm-review/pull/111))
+- 返信欄の案内、クリップボードを読み込めなかった時の知らせなどの言い回しを、自然な日本語に直す([#111](https://github.com/kkun84/swarm-review/pull/111))
 - **Breaking:** 結果ファイルの形を版2にする。結果ファイルに形の版(`properties.reviewRun.formatVersion`)と実行のID(`automationDetails.guid`)を、返信にID(`id`)を書く。前の形の結果ファイルと、読めない版の結果ファイルは開かず、書き換えない([#114](https://github.com/kkun84/reviewdesk/pull/114))
 - **Breaking:** 指摘の位置がレビュー時点のファイルの外にあると、`finish`が誤りとして挙げ、そのような結果ファイルは開かない。前はファイルの先頭行に「位置がファイルの外」と添えて出した([#114](https://github.com/kkun84/reviewdesk/pull/114))
 - Reviewdeskの形に合わない修正案は、実行全体を開かないのではなく、修正案の無い指摘として出し、返信しても結果ファイルから消さない([#114](https://github.com/kkun84/reviewdesk/pull/114))
@@ -82,11 +85,18 @@
 - 画面とCSV出力、書き出しスクリプトの日本語の文言を見直し、不自然な言い回しや用語の揺れ(「重さ」を「重大度」に、「結果をコピー」を「レビュー結果をコピー」になど)を統一する([#117](https://github.com/kkun84/reviewdesk/pull/117))
 - VS Codeのコメントをフローティングで表示し、コードの行を押し広げずに動かせるようにする。拡張機能の初回起動時に、設定`comments.thread.experimental.style`が未設定であればユーザー設定に`"floating"`を書き込む(他の拡張機能のコメントにも効き、後で設定を変えたり消したりしても書き戻さない)([#119](https://github.com/kkun84/reviewdesk/pull/119)、[#123](https://github.com/kkun84/reviewdesk/pull/123))
 - VS Codeと書き出しスクリプトで、大きく変わったファイルの指摘を「古い指摘」と判定する条件を変える。行の並びが大きく変わったファイルでも、指摘の行が残っていれば、古い指摘にせずに今の行を示せることが増える。反対に、100万行ほどある極端に長いファイルでは、変更が少なくても、行が残っている指摘が古い指摘になることがある([#125](https://github.com/kkun84/reviewdesk/pull/125))
+- `/swarm-review`の観点に、フォルダのほか、複数のファイルとエージェントスキルを指定できるようにする。観点ファイルの置き場所と書き方の決まりを無くし、フロントマターが無ければ、先頭の見出しかファイル名を観点の題にする([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- **Breaking:** 結果ファイルの形式のバージョンを3にし、観点のIDを観点ファイルのパスにする。前のバージョンの結果ファイルは開けない([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- **Breaking:** 書き出しスクリプトの`begin`、`check`、`finish`を、`validate`と`save`に置き換える。引数を全て名前付きにし、指摘ファイルの形をJSONにする。結果ファイルは`--result`で渡す([#132](https://github.com/kkun84/reviewdesk/pull/132))
+
+### Removed
+
+- **Breaking:** 書き出しスクリプトの`table`(CSVの書き出し)と、人として返信する`reply`を無くす。指摘の一覧はHTMLのビューアの「表をコピー」で取り出し、人の返信はVS CodeかHTMLのビューアで書く([#132](https://github.com/kkun84/reviewdesk/pull/132))
 
 ### Fixed
 
 - VS Codeで指摘に返信するか状態を変えるか、返信を取り込むと、結果ファイルを開いているタブが閉じ、エクスプローラーから結果ファイルが一度消えるのを直す([#94](https://github.com/kkun84/swarm-review/pull/94))
-- 指摘の終わりの行(`endLine`)がとても大きい時に、書き出しスクリプトの`check`、`finish`、`review-board`が長く止まるか、誤りの場所を示さずに失敗するのを直す。Review Boardの差分に無い行は、`5〜6行目`のように範囲で挙げる([#79](https://github.com/kkun84/swarm-review/pull/79))
+- 指摘の終わりの行(`endLine`)がとても大きい時に、書き出しスクリプトの`check`と`finish`が長く止まるか、誤りの場所を示さずに失敗するのを直す([#79](https://github.com/kkun84/swarm-review/pull/79))
 - HTMLのビューアの暗い配色で、選んだファイルの名前、エラーの文、指摘の状態が背景に近い色で読みにくいのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアで、対象の名前が長いか幅が狭くて上の帯が2行になる時に、ファイルの一覧の上が帯の下に隠れるのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
 - HTMLのビューアで、ファイルを切り替えても、前のファイルをスクロールした位置のままになるのを直す([#87](https://github.com/kkun84/swarm-review/pull/87))
@@ -100,5 +110,12 @@
 - HTMLのビューアで、ほとんどの行が変わった大きなファイルの差分を開くと、画面が数秒止まるのを直す。変更が大きすぎて行ごとに比べられない時は、比較を省いたことを知らせ、変更後のコードと指摘をすぐに表示する([#125](https://github.com/kkun84/reviewdesk/pull/125))
 - HTMLのビューアで、行の多いファイルを開いている時に返信や名前を入力すると、1文字ごとに画面全体を作り直して文字が遅れて出るのを直し、遅れを短くする([#125](https://github.com/kkun84/reviewdesk/pull/125))
 - 返信や取り込みで実行の表示が変わった直後に、「レビュー履歴」の実行の行のボタンか右クリックのメニューの操作(「エクスプローラーで表示」「レビュー結果をコピー」「クリップボードから返信を取り込む」「レビューを削除」)を選ぶと、「このコマンドの引数が正しくありません。」と出て失敗することがあるのを直す。実行が増えた、減った、並びが変わった直後は、まだ失敗することがある([#127](https://github.com/kkun84/reviewdesk/pull/127))
+- 書き出しスクリプトが、ワークスペースの外を指すシンボリックリンクやジャンクションを通して、ワークスペースの外のファイルを読み書きするのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- 書き出しスクリプトの`reply`で、ディスクの空きが足りないなどで書き込みが途中で失敗した時に、書きかけの一時ファイルが履歴フォルダに残るのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- 設定`reviewdesk.historyFolder`を変えているリポジトリで、GitHub Actionsのアクションが保存した結果を見つけられずに失敗するのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- `.review-history`がシンボリックリンクのリポジトリで、GitHub Actionsのアクションが保存した結果を見つけられずに失敗するのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- 書き出しスクリプトの`reply`を同じ結果ファイルに同時に実行すると、成功と表示した返信が消えることがあるのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- 書き出しスクリプトの`reply`に、大文字と小文字の違う名前、Windowsの短い名前、シンボリックリンクで結果ファイルを渡すと、結果ファイルの名前が変わるか、リンクが普通のファイルに置き換わるのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- 書き出しスクリプトの引数に、Windowsの短い名前(`PROGRA~1`など)やシンボリックリンクを通る絶対パスでワークスペースの中を指すと、ワークスペースの外として拒まれることがあるのを直す([#132](https://github.com/kkun84/reviewdesk/pull/132))
 
 [Unreleased]: https://github.com/kkun84/reviewdesk/commits/main/

@@ -1,22 +1,15 @@
 import { randomBytes } from "node:crypto"
-import { mkdir, mkdtemp, readdir, readFile, rename, rm, stat, writeFile } from "node:fs/promises"
-import { tmpdir } from "node:os"
-import { setTimeout as delay } from "node:timers/promises"
-import { dirname, join, resolve as resolvePath } from "node:path"
-import { Effect, Layer, Schema } from "effect"
-import { isWithin, isWorkspacePath, normalizePath } from "../../core/paths.ts"
+import { mkdir, readdir, readFile, rm, stat, writeFile } from "node:fs/promises"
+import { dirname, resolve as resolvePath } from "node:path"
+import { Effect, Layer } from "effect"
 import { FileAccessFailed } from "../../services/errors.ts"
-import { accessFile } from "../../services/file-access.ts"
-import { Entropy, FileStore, TempFolder, type EntryType } from "../../services/ports.ts"
-
-const isMissing = Schema.is(Schema.Struct({ code: Schema.Literal("ENOENT") }))
-const isHeld = Schema.is(Schema.Struct({ code: Schema.Literals(["EPERM", "EACCES", "EBUSY"]) }))
+import { Entropy, FileStore, InputFiles, type EntryType } from "../../services/ports.ts"
+import { inputFiles } from "./input-files.ts"
+import { accessInside, isMissing, pathExists } from "./real-path.ts"
+import { replaceFile } from "./replace-file.ts"
 
 const typeOf = (entry: { isFile: () => boolean; isDirectory: () => boolean }): EntryType =>
   entry.isFile() ? "file" : entry.isDirectory() ? "directory" : "other"
-
-const TEMP_PREFIX = "reviewdesk-"
-const TEMP_SUFFIX_BYTES = 6
 
 const createTurns = (): ((key: string, run: () => Promise<void>) => Promise<void>) => {
   const tails = new Map<string, Promise<null>>()
@@ -40,44 +33,12 @@ const createTurns = (): ((key: string, run: () => Promise<void>) => Promise<void
   }
 }
 
-const RENAME_ATTEMPTS = 20
-const RENAME_RETRY_MS = 10
-
-const renameOver = async (from: string, to: string, attempt = 1): Promise<void> => {
-  try {
-    await rename(from, to)
-  } catch (error) {
-    if (attempt >= RENAME_ATTEMPTS || !isHeld(error)) {
-      throw error
-    }
-
-    await delay(RENAME_RETRY_MS * attempt)
-    await renameOver(from, to, attempt + 1)
-  }
-}
-
-const replaceFile = async (absolute: string, data: Uint8Array): Promise<void> => {
-  const temporary = `${absolute}.${randomBytes(TEMP_SUFFIX_BYTES).toString("hex")}.tmp`
-  await mkdir(dirname(absolute), { recursive: true })
-  await writeFile(temporary, data)
-
-  try {
-    await renameOver(temporary, absolute)
-  } catch (error) {
-    await rm(temporary, { force: true })
-
-    throw error
-  }
-}
-
-export const nodeFileStoreLayer = (root: string): Layer.Layer<FileStore | Entropy | TempFolder> => {
-  const temp = normalizePath(tmpdir())
-  const allowed = (path: string): boolean => isWorkspacePath(path) || (path !== temp && isWithin(path, temp))
+export const nodeFileStoreLayer = (root: string): Layer.Layer<FileStore | InputFiles | Entropy> => {
   const resolve = (path: string): string => resolvePath(root, path)
   const inTurn = createTurns()
 
   const attempt = <A>(path: string, run: (absolute: string) => Promise<A>): Effect.Effect<A, FileAccessFailed> =>
-    accessFile(path, () => run(resolve(path)), allowed)
+    accessInside(root, path, run)
 
   return Layer.mergeAll(
     Layer.succeed(FileStore, {
@@ -102,19 +63,8 @@ export const nodeFileStoreLayer = (root: string): Layer.Layer<FileStore | Entrop
             throw error
           }
         }),
-      exists: (path) =>
-        attempt(path, (absolute) =>
-          stat(absolute).then(
-            () => true,
-            (cause: unknown) => {
-              if (isMissing(cause)) {
-                return false
-              }
-
-              throw cause
-            }
-          )
-        ),
+      exists: (path) => attempt(path, pathExists),
+      isDirectory: (path) => attempt(path, async (absolute) => (await stat(absolute)).isDirectory()),
       makeDirectory: (path) =>
         attempt(path, async (absolute) => {
           await mkdir(absolute, { recursive: true })
@@ -123,13 +73,7 @@ export const nodeFileStoreLayer = (root: string): Layer.Layer<FileStore | Entrop
       remove: (path) => attempt(path, (absolute) => rm(absolute, { recursive: true, force: true })),
       trash: (path) => Effect.fail(new FileAccessFailed({ path, detail: "ごみ箱には移せません" }))
     }),
-    Layer.succeed(TempFolder, {
-      make: accessFile(
-        temp,
-        () => mkdtemp(join(tmpdir(), TEMP_PREFIX)),
-        () => true
-      ).pipe(Effect.map((path) => normalizePath(path)))
-    }),
+    Layer.succeed(InputFiles, inputFiles(root)),
     Layer.succeed(Entropy, { bytes: (count) => Effect.sync(() => [...randomBytes(count)]) })
   )
 }

@@ -415,7 +415,7 @@ describe("mergeRepliesの独自の項目と、合わせない結果ファイル"
   })
 
   it("対応していないformatVersionの結果ファイルは、手元でも取り込む側でも合わせない", () => {
-    const future = sample.replace('"formatVersion": 2', '"formatVersion": 3')
+    const future = sample.replace('"formatVersion": 3', '"formatVersion": 4')
 
     expect([mergeReplies(future, sample), mergeReplies(sample, future)].map((merged) => Result.isFailure(merged))).toStrictEqual([
       true,
@@ -513,7 +513,7 @@ describe("findingViews", () => {
       criteria: ["naming"],
       files: ["src/app/main.c"],
       afterRevision,
-      workingTree: "packages/app",
+      folder: "packages/app",
       findings: [finding("error")]
     })
 

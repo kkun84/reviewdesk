@@ -1,6 +1,6 @@
 import { Context } from "effect"
 import type { Effect } from "effect"
-import type { FileAccessFailed, NoWorkspaceFolder, ReviewBoardRequestFailed } from "./errors.ts"
+import type { FileAccessFailed, NoWorkspaceFolder } from "./errors.ts"
 import type { ViewerSettings } from "./settings.ts"
 
 export type EntryType = "file" | "directory" | "other"
@@ -18,6 +18,7 @@ export class FileStore extends Context.Service<
     readonly write: (path: string, data: Uint8Array) => Effect.Effect<void, FileAccessFailed | NoWorkspaceFolder>
     readonly list: (path: string) => Effect.Effect<ReadonlyArray<DirectoryEntry>, FileAccessFailed | NoWorkspaceFolder>
     readonly exists: (path: string) => Effect.Effect<boolean, FileAccessFailed | NoWorkspaceFolder>
+    readonly isDirectory: (path: string) => Effect.Effect<boolean, FileAccessFailed | NoWorkspaceFolder>
     readonly makeDirectory: (path: string) => Effect.Effect<void, FileAccessFailed | NoWorkspaceFolder>
     readonly replace: (path: string, data: Uint8Array) => Effect.Effect<void, FileAccessFailed | NoWorkspaceFolder>
     readonly remove: (path: string) => Effect.Effect<void, FileAccessFailed | NoWorkspaceFolder>
@@ -25,12 +26,14 @@ export class FileStore extends Context.Service<
   }
 >()("reviewdesk/services/ports/FileStore") {}
 
-export class TempFolder extends Context.Service<
-  TempFolder,
+export class InputFiles extends Context.Service<
+  InputFiles,
   {
-    readonly make: Effect.Effect<string, FileAccessFailed>
+    readonly identify: (path: string) => Effect.Effect<string>
+    readonly read: (path: string) => Effect.Effect<Uint8Array, FileAccessFailed>
+    readonly exists: (path: string) => Effect.Effect<boolean, FileAccessFailed>
   }
->()("reviewdesk/services/ports/TempFolder") {}
+>()("reviewdesk/services/ports/InputFiles") {}
 
 export class Entropy extends Context.Service<
   Entropy,
@@ -45,24 +48,3 @@ export class Settings extends Context.Service<
     readonly read: Effect.Effect<ViewerSettings>
   }
 >()("reviewdesk/services/ports/Settings") {}
-
-type ApiMethod = "GET" | "POST" | "PUT" | "DELETE"
-
-export interface ApiRequest {
-  readonly method: ApiMethod
-  readonly path: string
-  readonly accept: string
-  readonly form?: Readonly<Record<string, string>>
-}
-
-export interface ApiReply {
-  readonly status: number
-  readonly text: string
-}
-
-export class ReviewBoardApi extends Context.Service<
-  ReviewBoardApi,
-  {
-    readonly send: (request: ApiRequest) => Effect.Effect<ApiReply, ReviewBoardRequestFailed>
-  }
->()("reviewdesk/services/ports/ReviewBoardApi") {}

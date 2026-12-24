@@ -42,11 +42,9 @@ describe("json-reader", () => {
       Result.succeed("2026-12-13T07:35:03Z"),
       Result.succeed("2026-12-13T07:35:03.000Z")
     ])
-    expect(
-      ["2026-12-13", "2026-12-13T16:35:03+09:00", "2026-12-13 07:35:03Z", "2026-13-40T07:35:03Z", "+002026-12-13T07:35:03Z"].map((text) =>
-        failure(utcDateTime(text, "t"))
-      )
-    ).toStrictEqual([expected, expected, expected, expected, expected])
+    const malformed = ["2026-12-13", "2026-12-13T16:35:03+09:00", "2026-12-13 07:35:03Z", "+012026-12-13T07:35:03Z"]
+    const impossible = ["2026-13-40T07:35:03Z", "2026-02-29T00:00:00Z", "2026-12-13T24:00:00Z"]
+    expect(new Set([...malformed, ...impossible].map((text) => failure(utcDateTime(text, "t"))))).toStrictEqual(new Set([expected]))
     expect(failure(utcDateTime(1, "t"))).toBe("t: 文字列ではありません")
   })
 

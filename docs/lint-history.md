@@ -37,9 +37,9 @@ Effectのタグ付きの型は`_tag`で判別するので、この名前は避�
 
 ### `src`で外との通信、`process.env`、同期のファイル操作を禁止
 
-`no-restricted-globals`で`fetch`、`XMLHttpRequest`、`WebSocket`、`EventSource`を、fallowの`architecture.rules.json`(ARCH-NETWORK-001)で`node:http`などの通信のモジュールを、`node/no-process-env`で`process.env`を、`node/no-sync`で`readFileSync`などを、`src`で禁じます。この拡張機能は外と通信せず、設定はVS Codeの設定から、ファイルは`FileStore`から非同期に読みます。エージェントが手近な書き方で、この設計を迂回しないようにしました。
+`no-restricted-globals`で`fetch`、`XMLHttpRequest`、`WebSocket`、`EventSource`を、fallowの`architecture.rules.json`(ARCH-NETWORK-001)で`node:http`や`effect/http`などの通信のモジュールを、`node/no-process-env`で`process.env`を、`node/no-sync`で`readFileSync`などを、`src`で禁じます。拡張機能もスキルの書き出しスクリプトも外と通信せず、設定はVS Codeの設定から、ファイルは`FileStore`から非同期に読みます。エージェントが手近な書き方で、この設計を迂回しないようにしました。
 
-例外は、スキルの書き出しスクリプトの`review-board`が、Review BoardのWeb APIを呼ぶことだけです。Effectの`effect/http`は、ARCH-NETWORK-002で`src/layers/node/review-board.ts`の外では禁じ、サービスは`ReviewBoardApi`のポートを通します。`effect/http`は`fetch`を内部で呼ぶので、`no-restricted-globals`では止まりません。APIトークンは、`process.env`ではなくEffectの`Config`で読みます。`scripts`と`e2e`は、手元とCIで動くツールなので掛けません。`globalThis.fetch`や`const { env } = process`のように、名前を直に書かない形は止まりません。
+`effect/http`は`fetch`を内部で呼ぶので、`no-restricted-globals`では止まらず、モジュールの読み込みで止めます。`scripts`と`e2e`は、手元とCIで動くツールなので掛けません。`globalThis.fetch`や`const { env } = process`のように、名前を直に書かない形は止まりません。
 
 ### 抜け道と書き方の規則
 
@@ -49,7 +49,7 @@ Effectのタグ付きの型は`_tag`で判別するので、この名前は避�
 
 - `unicorn/throw-new-error`: Effectの`Schema.TaggedError`のクラスの宣言を誤って違反にするため
 - テストを飛ばす時にIssueの参照を求める規則: vitestの`no-disabled-tests`と`no-focused-tests`がテストを飛ばすこと自体を止めます。Playwrightの`test.fixme`には理由の文を必須の引数として書いています
-- 外部のクライアントの直接の生成を禁じて共通のラッパーに寄せる規則、並列数の上限、エラーの分類: 外と通信するのは`src/layers/node/review-board.ts`の1か所だけで、ARCH-NETWORK-002で守ります。並列数は`Effect.forEach`の`concurrency`で、エラーの分類はEffectの型付きのエラーで扱います
+- 外部のクライアントの直接の生成を禁じて共通のラッパーに寄せる規則、並列数の上限、エラーの分類: 外と通信しないので、包む対象がありません。並列数は`Effect.forEach`の`concurrency`で、エラーの分類はEffectの型付きのエラーで扱います
 
 ### `no-empty-pattern`: `e2e/fixtures.ts`で、引数の空のオブジェクトの分割代入を許す
 
@@ -99,11 +99,9 @@ Playwrightは、fixtureの関数の1つ目の引数の分割代入を読んで�
 
 #### 型の無いJSONとYAMLを読む関数で、`unknown`と`typeof`の規則を外す
 
-`src/core/json-reader.ts`、`parse-run.ts`、`manifest.ts`、`findings.ts`と、そのテストの`parse-run.test.ts`と`manifest.test.ts`、`scripts/lint/pnpm-policy/rule.ts`で、`no-unknown-parameters`、`no-unknown-returns`、`no-runtime-typeof`、`no-unsafe-dictionary-type`を外しました。
+`src/core/json-reader.ts`、`parse-run.ts`、`findings.ts`と、`parse-run.ts`のテストの`parse-run.test.ts`、`scripts/lint/pnpm-policy/rule.ts`で、`no-unknown-parameters`、`no-unknown-returns`、`no-runtime-typeof`、`no-unsafe-dictionary-type`を外しました。
 
 差分のレビューで、スキルが書く変更の一覧(`changes.json`)を読む`src/core/diff-spec.ts`と、そのテストの`diff-spec.test.ts`も、同じ理由で外しています。
-
-Review BoardのWeb APIの応答を読む`src/core/review-board.ts`も、同じ理由で外しています。
 
 これらは、型の無い入力を`unknown`で受け、`typeof`で確かめながら型の付いた値に変える関数です。`src/core`はEffectの`Schema`を読めないので、手書きで読む形を[docs/design.md](design.md)で決めています。`pnpm-policy`は、YAMLの設定を同じ形で読みます。読み取りの関数の外で`unknown`を受け渡す書き方は、引き続きこれらの規則で禁じます。
 
@@ -122,6 +120,12 @@ oxlintの`ignorePatterns`の`examples`と同じ理由です。サンプルはど
 `@effect/language-service`と`@oxlint/plugins`だけを入れています。1つ目はtsconfigのプラグインです。2つ目は、`.oxlintrc.json`の`jsPlugins`が読み込むanti-slopのルールが使います。どちらもimportの解析では使用を検出できません。
 
 ここに依存を足すと未使用の依存を見逃すので、importで検出できないものだけを入れます。
+
+### `ignoreBinaries`: `flock`
+
+fallowは、npmのパッケージが提供しないコマンドを呼ぶコードを止めます。`src/layers/node/result-lock.ts`は、LinuxでOSの`flock`コマンドを呼びます。別々のプロセスの返信を1つずつ書くにはOSの排他が要りますが、Node.jsには`flock`のAPIが無いためです。PIDや時刻で古い排他を見分ける方式は、強制終了の後に2つのプロセスが同時に排他を外して返信を失うおそれがあるので、選びませんでした。
+
+許すのは`flock`だけです。他のコマンドを足すと、利用者の環境に無いかもしれないコマンドへの依存を見逃します。
 
 ### `duplicates.ignore`: テストファイル
 

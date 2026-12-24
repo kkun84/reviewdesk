@@ -24,9 +24,8 @@ interface UseCase {
 export const USE_CASES = {
   "review.run": { actors: ["agent"], surfaces: ["skill", "cli", "github-actions"] },
   "review.post-pull-request": { actors: ["agent"], surfaces: ["github-actions"] },
-  "review.post-review-board": { actors: ["agent"], surfaces: ["skill", "cli"] },
   "findings.list": { actors: ["agent"], surfaces: ["skill", "cli"] },
-  "findings.export-table": { actors: ["person"], surfaces: ["cli", "web"] },
+  "findings.export-table": { actors: ["person"], surfaces: ["web"] },
   "finding.respond": { actors: ["person", "agent"], surfaces: ["vscode", "web", "cli", "skill"] },
   "run.open": { actors: ["person"], surfaces: ["vscode", "web"] },
   "run.share": { actors: ["person"], surfaces: ["vscode", "web"] },

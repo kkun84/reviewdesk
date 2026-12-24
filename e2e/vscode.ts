@@ -6,6 +6,8 @@ import { _electron as electron, type ElectronApplication, type Page } from "@pla
 
 const CLOSE_TIMEOUT_MS = 10_000
 
+const ACTION_TIMEOUT_MS = 45_000
+
 const closeWithin = async (app: ElectronApplication, timeout: number): Promise<boolean> => {
   const closed = app.close().then(
     () => true,
@@ -120,6 +122,7 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
     ]
   })
 
+  app.context().setDefaultTimeout(ACTION_TIMEOUT_MS)
   const output = recordOutput(app)
 
   return {

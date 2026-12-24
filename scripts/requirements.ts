@@ -76,12 +76,6 @@ export const REQUIREMENTS = [
     verifications: [purpose]
   },
   {
-    id: "NEED-REVIEW-BOARD",
-    category: "need",
-    statement: "SVNとReview Boardを使う人も、プルリクエストと同じ形で指摘を受け取りたい",
-    verifications: [purpose]
-  },
-  {
     id: "NEED-NO-LANGUAGE-MODEL-API",
     category: "need",
     statement: "拡張機能はLanguage Model APIを使わず、特定のモデルやエージェント製品に依存したくない",
@@ -102,14 +96,13 @@ export const REQUIREMENTS = [
   {
     id: "FUNC-REVIEW-RUN",
     category: "functional",
-    statement: "beginからcheckとfinish(--partialを含む)で、レビュー結果を作業フォルダを経て結果ファイルにまとめる",
+    statement: "validateとsaveで、指摘JSONと差分を検証してスナップショット付きの結果ファイルに保存する",
     useCases: ["review.run"],
     verifications: [
-      { kind: "test", file: "src/services/run-lifecycle-contract.test.ts" },
-      { kind: "test", file: "src/services/begin-run.test.ts" },
-      { kind: "test", file: "src/services/finish-run.test.ts" },
+      { kind: "test", file: "src/services/record-run.test.ts" },
       { kind: "test", file: "src/layers/node/cli-contract.test.ts" },
-      { kind: "test", file: "scripts/cli-contract.test.ts" }
+      { kind: "test", file: "scripts/cli-contract.test.ts" },
+      { kind: "test", file: "scripts/runtimes-contract.test.ts" }
     ]
   },
   {
@@ -126,17 +119,6 @@ export const REQUIREMENTS = [
     ]
   },
   {
-    id: "FUNC-POST-REVIEW-BOARD",
-    category: "functional",
-    statement: "差分のレビューの指摘を、Review Boardのレビュー依頼に、全件か1件も付けないかのどちらかで投稿する",
-    useCases: ["review.post-review-board"],
-    verifications: [
-      { kind: "test", file: "src/services/review-board-contract.test.ts" },
-      { kind: "test", file: "src/services/review-board.test.ts" },
-      { kind: "test", file: "src/layers/node/cli-review-board.test.ts" }
-    ]
-  },
-  {
     id: "FUNC-FINDINGS-LIST",
     category: "functional",
     statement: "結果ファイルの指摘と状態と返信を、エージェントが読める形で一覧にする",
@@ -149,12 +131,11 @@ export const REQUIREMENTS = [
   {
     id: "FUNC-EXPORT-TABLE",
     category: "functional",
-    statement: "指摘の一覧を、表計算ソフトで開けるCSVに書き出す",
+    statement: "指摘の一覧を、表計算ソフトに貼り付けられるタブ区切りの表にする",
     useCases: ["findings.export-table"],
     verifications: [
       { kind: "test", file: "src/core/finding-table.test.ts" },
-      { kind: "test", file: "src/layers/web/viewer/viewer-table.test.ts" },
-      { kind: "test", file: "src/layers/node/cli.test.ts" }
+      { kind: "test", file: "src/layers/web/viewer/viewer-table.test.ts" }
     ]
   },
   {
@@ -237,22 +218,22 @@ export const REQUIREMENTS = [
   {
     id: "NFR-SEC-NETWORK",
     category: "non-functional",
-    statement: "拡張機能は外と通信しない。通信するのは書き出しスクリプトのreview-boardだけで、HTTPは1か所にまとめる",
+    statement: "拡張機能も書き出しスクリプトも、外と通信しない",
     verifications: [
       { kind: "lint", source: "architecture", rule: "ARCH-NETWORK-001" },
-      { kind: "lint", source: "architecture", rule: "ARCH-NETWORK-002" },
       { kind: "lint", source: "oxlint", rule: "no-restricted-globals" }
     ]
   },
   {
     id: "NFR-SEC-PATH",
     category: "non-functional",
-    statement: "レビューの対象と結果のパスは、ワークスペース内の相対パスに限り、書き込むのは作業フォルダと履歴フォルダ内だけにする",
+    statement:
+      "レビューの対象と結果のパスは、ワークスペース内の相対パスに限り、リンクをたどった先もワークスペースの中に限る。書き込むのは履歴フォルダの中と、返信する結果ファイルだけにする",
     verifications: [
       { kind: "type", module: "src/core/paths.ts" },
       { kind: "test", file: "src/core/paths.test.ts" },
-      { kind: "test", file: "src/services/begin-run.test.ts" },
-      { kind: "test", file: "src/services/run-lifecycle-contract.test.ts" }
+      { kind: "test", file: "src/services/record-run.test.ts" },
+      { kind: "test", file: "scripts/runtimes-contract.test.ts" }
     ]
   },
   {

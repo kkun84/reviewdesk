@@ -1,31 +1,34 @@
 # Reviewdesk
 
-レビュー観点のMarkdownファイルを全部使って、エージェントのスキルでソースコードを並列にレビューし、結果を保存して後から見るためのVS Code拡張機能です。
+用意したレビュー観点を全部使って、エージェントのスキルでソースコードを並列にレビューし、結果を保存して後から見るためのVS Code拡張機能です。
 
-- チャットで`/swarm-review`を送ると、観点ファイル1件につきサブエージェントを1体起動し、同時に最大10体でレビューします
+- チャットで`/swarm-review`を送ると、観点1つにつきサブエージェントを1体起動し、同時に最大10体でレビューします。観点には、Markdownなどのファイル、フォルダ、エージェントスキルを使えます
+- 普段のレビューや、自分で用意したレビューのスキルの結果も、`/reviewdesk-record`で同じ形式に保存して見られます
 - 結果は実行1回を1つのファイル(`.review-history/<実行ID>.reviewdesk.sarif`)にして、ワークスペースに保存します。レビュー中の作業ファイルはOSの一時フォルダに置き、終わったら消します。形式はSARIF 2.1.0で、[docs/review-run-format.md](docs/review-run-format.md)にあります
 - 「レビュー履歴」ビューやエクスプローラーから結果ファイルを開くと、JSONではなくレビューの概要が開き、そこからレビュー時点のコードを読み取り専用で開いて指摘をコメントで見られます。元のファイルを編集しても、指摘の位置はずれません
 - 指摘のコメントに返信し、GitHubのissueと同じように、完了としてクローズ、予定なしとしてクローズ(理由を書く)、再オープンができます。返信と状態は結果ファイルに書き足します
 - エージェントが指摘に付けた修正案を、コメントで差分として見て、今のファイルにそのまま適用できます
 - チャットで`/reviewdesk-respond`を送ると、エージェントが対応を求める指摘を直し、指摘ごとに何をしたかを返信します
-- ファイルやフォルダのほか、GitやSVNのブランチ、コミット、リビジョン、未コミットの変更の差分をレビューできます。差分は差分ビューで開き、変更後の側の変更された行に指摘を出します
+- ファイルやフォルダのほか、GitやSVNのブランチ、コミット、リビジョン、未コミットの変更の差分をレビューできます。バージョン管理を使っていなくても、変更前と変更後の2つのフォルダを比べられます。差分は差分ビューで開き、変更後の側の変更された行に指摘を出します
 - GitHubのプルリクエストでは、GitHub Actionsでレビューし、変更された行にレビューコメントを付けられます。使い方は「GitHubのプルリクエストでレビューする」にあります
-- [Review Board](https://www.reviewboard.org/)を使っている環境では、差分のレビューの指摘を、レビュー依頼の変更された行にレビューコメントとして投稿できます。使い方は「Review Boardのレビュー依頼に投稿する」にあります
 
 ## 使い方
 
-1. レビュー観点のMarkdownファイル(観点ファイル)を、ワークスペースの`review-criteria`フォルダに置きます。1ファイルが1観点です。サブフォルダに分けても構いません。書き方は「観点ファイルの書き方」にあります
-2. チャットで`/swarm-review`を送り、続けて対象を書きます。例: `/swarm-review src/app`、`/swarm-review mainとの差分`、`/swarm-review release/v1ブランチとrelease/v2ブランチの差分`
+1. レビュー観点を書いたファイル(観点ファイル)を、ワークスペースの`review-criteria`フォルダに置きます。1ファイルが1観点です。サブフォルダに分けても構いません。書き方は「観点ファイルの書き方」にあります
+2. チャットで`/swarm-review`を送り、続けて対象を書きます。例: `/swarm-review src/app`、`/swarm-review mainとの差分`、`/swarm-review release/v1ブランチとrelease/v2ブランチの差分`、`/swarm-review beforeフォルダとafterフォルダの差分`
 3. 終わると、アクティビティバーの「Reviewdesk」の「レビュー履歴」に実行が増えます。実行の行を選ぶか、`*.reviewdesk.sarif`か`*.reviewdesk.json`のファイルを直接開くと、実行の概要が開きます。`.sarif`のファイルを受け渡せない時は、結果ファイルの名前の`.reviewdesk.sarif`を`.reviewdesk.json`に変えても、同じように使えます。ツリーか概要からファイルを選ぶとレビュー時点のコード(差分のレビューでは差分ビュー)が開き、そのファイルの指摘がエディタのコメントとパネルの「コメント」に出ます。今のファイルと見分けられるよう、タブの名前は「main.c (レビュー2026-12-11 17:13)」になります
 
-- 観点フォルダを変える時は、依頼に書きます(例: `観点はdocs/review`)
+- 別の観点を使う時は、依頼に書きます。フォルダ、複数のファイル、エージェントスキルを指定できます。例: `/swarm-review src 観点はdocs/reviewと.agents/skills/check-names`
+- 観点ファイルを使わずにレビューした結果を保存する時は、チャットで`/reviewdesk-record`を送ります。例: `/reviewdesk-record 今のレビューの結果を保存して`。自分で用意したレビューのスキルからは、「結果は`reviewdesk-record`スキルで保存する」と書いて使えます
 - マルチルートのワークスペースでは、フォルダごとに履歴を表示します。スキルは、エージェントが作業するフォルダに保存します
 - 履歴フォルダは設定`reviewdesk.historyFolder`で変えられます。フォルダごとに設定できます。ワークスペースフォルダ内の相対パスで指定します。条件に合わない時は既定の`.review-history`を使い、「レビュー履歴」ビューの上部にその旨を表示します。バージョン管理には入れないでください(SVNは`svn:ignore`、gitは`.gitignore`)
-- スキルはNode.jsで書き出しスクリプトを動かします。エージェントのターミナルで`node`が使える必要があります
+- スキルが使う書き出しスクリプトは、Node.js 20以降があればそれで動きます。無ければ、LinuxとmacOSではPython 3.8以降、WindowsではPowerShellで動きます。LinuxのNode.jsで指摘に返信するには、`flock`コマンドも要ります。多くのLinuxには最初から入っています。無ければ、util-linuxかBusyBoxを入れてください
 
 ### 観点ファイルの書き方
 
-先頭にYAMLのフロントマターを置き、観点の題と説明を書きます。その後の本文に、何を指摘し何を指摘しないかを書きます。レビューの担当者は、フロントマターを含めて観点ファイルを全部読みます。
+何を指摘し、何を指摘しないかを書きます。形式は決まっていません。既にある規約の文書や、エージェントスキルの`SKILL.md`も、そのまま観点に使えます。
+
+先頭にYAMLのフロントマターを置くと、観点の題と説明を付けられます。
 
 ```markdown
 ---
@@ -41,13 +44,13 @@ helpUri: https://example.com/review-guide/naming
 - 一時的な名前(`tmp2`、`data`など)のまま、長い範囲で使っている変数
 ```
 
-| 項目               | 決まり                                    |
-| ------------------ | ----------------------------------------- |
-| `shortDescription` | 必須。観点の題。履歴ビューに出る          |
-| `fullDescription`  | 必須。観点の説明                          |
-| `helpUri`          | 任意。観点を詳しく説明したページの絶対URI |
+| 項目               | 内容                                                                                                                                                                                                 |
+| ------------------ | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
+| `shortDescription` | 観点の題。`title`か`name`でもよい。無ければ、先頭の見出しかファイル名を使う。フォルダの中の`SKILL.md`は、ファイル名の代わりにそのフォルダの名前を使う。ワークスペース直下の`SKILL.md`は`SKILL`になる |
+| `fullDescription`  | 観点の説明。`description`でもよい                                                                                                                                                                    |
+| `helpUri`          | 観点を詳しく説明したページの、`http`か`https`のURI                                                                                                                                                   |
 
-`shortDescription`と`fullDescription`は、Markdownの記号を使わない文で1024文字以内で書きます。フロントマターにこの3つ以外の項目があったり、フロントマターが無かったりすると、レビューを始める前に誤りを全部挙げて止まります。結果ファイルのどこに入るかは[docs/review-run-format.md](docs/review-run-format.md)にあります。
+どの項目も省けます。題と説明は、1024文字を超える分を切り詰めます。結果ファイルのどこに入るかは[docs/review-run-format.md](docs/review-run-format.md)にあります。
 
 ### 既知の問題
 
@@ -99,7 +102,7 @@ jobs:
 
 | 入力                | 既定                                 | 内容                                                                           |
 | ------------------- | ------------------------------------ | ------------------------------------------------------------------------------ |
-| `criteria`          | `review-criteria`                    | 観点フォルダ。ワークスペースからの相対パス                                     |
+| `criteria`          | `review-criteria`                    | 観点のファイルかフォルダ。ワークスペースからの相対パスで、複数なら空白で区切る |
 | `base`              | `github.event.pull_request.base.sha` | マージ先のコミット。このコミットとHEADの分岐点からHEADまでの変更をレビューする |
 | `copilot-token`     | `github.token`                       | Copilot CLIが使うトークン                                                      |
 | `github-token`      | `github.token`                       | reviewdogがレビューコメントを投稿するトークン                                  |
@@ -128,17 +131,7 @@ VS Codeでは、指摘のコメントで次のとおりです。返信を書い�
 - 「レビュー履歴」の実行の行に、「要対応2件 · src · 5件 / 4ファイル」のように、対応を求める指摘の数、対象、指摘とファイルの数を出します。対応を求める指摘が無くなると、行のアイコンが完了アイコン(✓)に変わります
 - 実行の行を右クリックし、「レビュー結果をコピー」で結果ファイルをクリップボードにコピーします。他の人が返信した結果をクリップボードに入れて「クリップボードから返信を取り込む」を選ぶと、その返信を同じ実行の結果ファイルに足します。別の実行の結果は取り込みません
 
-書き出しスクリプトでは次のとおりです。
-
-```sh
-node <スキルのフォルダ>/scripts/reviewdesk.mjs findings .review-history/<実行ID>.reviewdesk.sarif
-node <スキルのフォルダ>/scripts/reviewdesk.mjs reply --finding <指摘のguid> --author <名前> --state not_planned --message <予定なしとしてクローズする理由> .review-history/<実行ID>.reviewdesk.sarif
-node <スキルのフォルダ>/scripts/reviewdesk.mjs table --output review.csv .review-history/<実行ID>.reviewdesk.sarif
-```
-
-- `findings`は、指摘ごとのguid、ファイル、ワークスペースで直すファイル、行、観点、重大度、状態、理由、返信と、対応を求める指摘の数をJSONで出します。変更後をコミットかリビジョンにした差分のレビューでは、ワークスペースで直すファイルは出ません。ワークスペースで直すファイルがある指摘には、今のファイルでの位置(`anchor`)も出ます。指摘の行が変わっていなければ今の行、変わったか消えていれば`outdated`、ファイルが無ければ`deleted`です
-- `reply`は、指摘に返信を1つ足して、同じ結果ファイルを置き換えます。`--state`に`open`(再オープン)、`completed`(完了としてクローズ)、`not_planned`(予定なしとしてクローズ)を付けると状態も変わります。エージェントが書く時は`--agent`を付けます
-- `table`は、指摘の一覧をCSVファイルに書き出します。列はファイル、行、観点、重大度、指摘の文、状態、理由、対応した人、日時です。対応した人と日時は、クローズした返信のものです。日時は、書き出したPCのローカル時刻で`2026-12-11 17:13`の形にします。ExcelでそのままUTF-8として開けるようにBOMを付けます。`=`、`+`、`-`、`@`で始まるセルは、Excelが式として扱わないように先頭に`'`を付けます
+エージェントは、書き出しスクリプトの`findings`で指摘を読み、`reply`で返信を書きます。`reply`で書けるのは、エージェントとしての返信だけです。予定なしとしてクローズできるのは人だけなので、VS Codeかブラウザのビューアで行います。
 
 ### 指摘をエージェントに直させる
 
@@ -149,27 +142,6 @@ node <スキルのフォルダ>/scripts/reviewdesk.mjs table --output review.csv
 - 古い指摘は直さず、今のコードを読んで分かったことを返信します
 - 直せない指摘や直すと危ない指摘は、理由を返信してオープンのまま残します。エージェントは予定なしとしてクローズしません
 - コミットはしません。直した結果を差分で確かめてからコミットしてください
-
-## Review Boardのレビュー依頼に投稿する
-
-差分のレビュー結果を、Review Boardのレビュー依頼へ投稿できます。指摘は1件ずつ、レビュー依頼の差分の変更された行にコメントとして付きます。`error`と`warning`の指摘は課題(issue)を開き、`note`は開きません。Review Board 8.1で、SVNとGitのリポジトリで確かめました。Review Boardのサーバーは、このリポジトリでは用意しません。
-
-1. Review Boardに投稿用のユーザーを作り、そのユーザーでログインして、アカウントの設定の「API Tokens」でAPIトークンを作ります。個人のユーザーのトークンでも投稿できますが、その人の名前でレビューが付きます
-2. エージェントが動く環境の環境変数`REVIEWBOARD_API_TOKEN`に、トークンを設定します。チャットにはトークンを書きません
-3. 差分のレビューをします。例: `/swarm-review 未コミットの変更`
-4. 同じ作業コピーから、レビュー時と同じ差分でレビュー依頼を作り、公開します。例: SVNの未コミットの変更なら`rbt post`
-5. チャットで、Review BoardのURLとレビュー依頼の番号を伝えて、投稿を頼みます。例: `https://rb.example.com のレビュー依頼42に、今の結果を投稿して`
-
-エージェントは、書き出しスクリプトの`review-board`を実行します。手で実行する時は次のとおりです。
-
-```sh
-REVIEWBOARD_API_TOKEN=<トークン> node <スキルのフォルダ>/scripts/reviewdesk.mjs review-board --server https://rb.example.com --review-request 42 .review-history/<実行ID>.reviewdesk.sarif
-```
-
-- 投稿先は、レビュー依頼の最新の差分のリビジョンです。指摘を付ける行の内容が結果ファイルと1行でも違うと、別の差分とみなして何も投稿しません
-- 指摘が1件でも差分に付けられなければ、何も投稿しません。全部を付けられた時だけ、1つのレビューとして公開します
-- 投稿用のユーザーがそのレビュー依頼に下書きレビューを持っていると、何も投稿しません。下書きを公開するか破棄してから、もう一度実行します
-- 指摘が無ければ、レビューを作りません
 
 ## ブラウザで結果を見る
 
@@ -204,50 +176,36 @@ nix develop          # またはdirenvで自動に
 pnpm install         # Gitのフック(lefthook)も入る
 pnpm check           # lint、型検査、テスト、ビルド、サイズの上限、.vsixの中身
 pnpm test:e2e        # E2E。LinuxではNixの`.#e2e`シェルの中でxvfb-run -aを付ける
-pnpm signoff         # pushしたコミットを全部検査し、マージできるようにする。Nixの`.#e2e`シェルの中で動かす
 pnpm mutation:diff   # origin/mainから変えた行だけのミューテーションテスト
 pnpm mutation        # ミューテーションテストを全件。レポートは.mutator/report/index.html
 pnpm oracle:gaps     # TanStack Oraclesの法則が見分けられない変異を数える。レポートは.oracle-gaps/summary.md
 pnpm package         # プレリリースの.vsixを作る。バージョンはmainのコミットの数から決まる
 ```
 
-開発はLinuxかWSLの上で、Nixの開発環境で行います。Windowsでは、WSLの中でリポジトリをWSLのファイルシステム(`~/`の下)に置き、VS CodeのWSL拡張機能で開きます。`/mnt/c`の下に置くと、ファイルの読み書きが遅くなります。
+開発はLinuxかWSLの上で、Nixの開発環境で行います。Windowsでは、WSLの中でリポジトリをWSLのファイルシステム(`~/`の下)に置き、VS CodeのWSL拡張機能で開きます。`/mnt/c`の下に置くと、ファイルの読み書きが遅くなります。Windowsの上で動くことは、mainに入った後のCIの`check (Windows)`で確かめます。マージの前に確かめたい時は、`gh workflow run ci.yml --ref <ブランチ>`で動かします。
 
-`pnpm build`が、スキルの書き出しスクリプトを`skills/swarm-review/scripts/reviewdesk.mjs`と`skills/reviewdesk-respond/scripts/reviewdesk.mjs`に作ります。生成物なのでGitには入れません。
-
-### マージの前の検査
-
-プルリクエストではCIを動かしません。非公開のリポジトリではActionsの時間に料金がかかるためです。代わりに、手元で全部の検査を通したコミットに`signoff`を付け、mainへのマージの条件にしています。
-
-```sh
-git push
-nix develop .#e2e --command pnpm signoff
-```
-
-`pnpm signoff`は、`pnpm check`、shellcheck、actionlint、E2Eを動かし、全部通ったら、今のコミットに`signoff`のステータスを付けます。[GitHub CLI](https://cli.github.com/)(`gh`)でのログインが必要です。今のmainを取り込んでいないブランチでは動きません。pushし直したら、もう一度動かします。Dependabotのプルリクエストは、`gh pr checkout <番号>`で手元に取ってきて、同じように動かします。
-
-Windowsの上で動くことは、週1回のCIの`check (Windows)`で確かめます。パス、改行、ファイルの監視、E2Eのように、Windowsで変わりうる所に触れた時は、マージの前に`gh workflow run ci.yml --ref <ブランチ>`で確かめます。
+`pnpm build`が、スキルの書き出しスクリプトを`skills/reviewdesk-record/scripts`と`skills/reviewdesk-respond/scripts`に作ります。生成物なのでGitには入れません。PythonとPowerShellの元は`scripts/runtimes`にあります。テストがこれらを動かすので、LinuxとmacOSには`python3`が、Windowsには`python`が必要です。
 
 ## ミューテーションテスト
 
 [@mizchi/mutator](https://github.com/mizchi/mutator) で、テストが実装の変更を検出できるかを確かめます。対象は`src/core`と`src/services`です。結果はテストを見直すための指標で、テストが検出できないミュータント(生き残りと、どのテストも届かないもの)があっても失敗にはしません。
 
 - 全件は時間がかかるので、毎回は動かしません。手元では`pnpm mutation:diff`(`mutator --since origin/main --include-test-changes`)で、変えた行と、変えたテストが届くコードだけを動かします
-- `src/core`か`src/services`かそのテストを変えたら、PRの前に手元の`pnpm mutation:diff`で見直します
-- 全件は、手元の`pnpm mutation`で動かします。ジョブの概要に結果を残したい時は、`gh workflow run mutation.yml`でCIでも動かせます。1回に30分前後の料金がかかります
+- CIは、PRではミューテーションテストを動かしません。`src/core`か`src/services`かそのテストを変えたら、PRの前に手元の`pnpm mutation:diff`で見直します
+- 全件は`.github/workflows/mutation.yml`が、週1回動かします。手動でも動かせます。結果はキャッシュに残り、次の全件の実行が判定を再利用します
 - CIの全件の実行は、スコア、実行の内訳(全体の数、実行した数、判定を再利用した数、時間の上限で実行していない数)、状態ごとの数、検出できなかったミュータントの一覧をジョブの概要に書きます
 - 検出できなかったミュータントの扱いは、[AGENTS.md](AGENTS.md)の完了の条件と[docs/design.md](docs/design.md)のミューテーションテストの節にあります
 
 ## リリース
 
-週1回(月曜の未明)、mainでCIの検査を全部通った後で、[GitHubのReleases](https://github.com/kkun84/reviewdesk/releases)にプレリリース(`v0.1.<mainのコミットの数>`)を出し、`.vsix`と`reviewdesk-viewer.html`を添付します。すぐに出したい時は、`gh workflow run ci.yml`で動かします。Marketplaceには公開しません。安定版はまだ出していません。
+mainに変更が入るたびに、CIの検査を全部通った後で、[GitHubのReleases](https://github.com/kkun84/reviewdesk/releases)にプレリリース(`v0.1.<mainのコミットの数>`)を出し、`.vsix`と`reviewdesk-viewer.html`を添付します。Marketplaceには公開しません。安定版はまだ出していません。
 
 1. Releasesから、使いたいプレリリースの`.vsix`をダウンロードします
 2. VS Codeの拡張機能のビューの「…」から「VSIXからのインストール」を選び、ダウンロードしたファイルを選びます
 
 変更の一覧は[CHANGELOG.md](CHANGELOG.md)にあり、VS Codeの拡張機能のページの「変更履歴」にも出ます。各プレリリースのリリースノートには、前のプレリリースから増えた項目と、入ったプルリクエストの一覧が載ります。
 
-ブランチの`.vsix`は、手元の`pnpm package`で作れます。ブランチで`ci.yml`を手動で動かした時も、`.vsix`と`reviewdesk-viewer.html`がActionsの実行の成果物に14日間残ります。zipに包んでいないので、ダウンロードしたファイルをそのまま使えます。
+プルリクエストのCIでも、`check (Linux)`のジョブが作った`.vsix`と`reviewdesk-viewer.html`がActionsの実行の成果物に14日間残ります。zipに包んでいないので、ダウンロードしたファイルをそのまま使えます。
 
 ## 文書
 
