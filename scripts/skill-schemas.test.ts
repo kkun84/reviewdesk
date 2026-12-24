@@ -10,7 +10,7 @@ import { CASES } from "./runtimes-contract/cases.ts"
 const SKILL = resolve(import.meta.dirname, "../skills/reviewdesk-record")
 
 const TOGETHER =
-  "skills/reviewdesk-recordのschemasとSKILL.md、src/core/findings.ts、src/core/diff-spec.tsを、同じ変更で直します。エージェントは、前の2つを見てJSONを書き、書き出しスクリプトは、後の2つと同じ決まりで読みます"
+  "skills/reviewdesk-recordのschemasと、src/core/findings.ts、src/core/diff-spec.tsを、同じ変更で直します。エージェントはschemasを見てJSONを書き、書き出しスクリプトは後の2つと同じ決まりで読みます"
 
 type JsonRecord = Readonly<Record<string, Schema.Json>>
 
@@ -94,13 +94,6 @@ const reasonOf = (error: string): string | undefined =>
     .split(": ")
     .at(-1)
 
-const skillExamples = ({ list }: Input): ReadonlyArray<Schema.Json> =>
-  [...readFileSync(resolve(SKILL, "SKILL.md"), "utf8").matchAll(/^```json\n(.*?)\n```$/gmsu)].flatMap(([, example = ""]) => {
-    const json = Result.getOrThrow(readJson(example))
-
-    return isJsonObject(json) && list in json ? [json] : []
-  })
-
 describe.each(INPUTS.map((input) => [input.file, input.option, input] as const))("%sと%sのパーサー", (_file, _option, input) => {
   const accepts = acceptsBySchema(input)
   const judge = (json: Schema.Json) => ({ json, accepted: accepts(json), errors: errorsOf(input, json) })
@@ -123,15 +116,5 @@ describe.each(INPUTS.map((input) => [input.file, input.option, input] as const))
       new Set(reasons),
       `パーサーだけが拒む理由が、一覧と違います。${TOGETHER}。JSON Schemaで表せない決まりを変えた時は、このテストのbeyondSchemaも直します`
     ).toStrictEqual(new Set(input.beyondSchema))
-  })
-
-  it("SKILL.mdの例を、どちらも受け付ける", () => {
-    const examples = skillExamples(input)
-
-    expect(examples).toHaveLength(1)
-    expect(
-      examples.map((json) => judge(json)),
-      `SKILL.mdの例を読めません。${TOGETHER}`
-    ).toStrictEqual(examples.map((json) => ({ json, accepted: true, errors: [] })))
   })
 })

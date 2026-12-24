@@ -1,9 +1,10 @@
+import { spawnSync } from "node:child_process"
 import { existsSync, readFileSync } from "node:fs"
 import { resolve } from "node:path"
 import { assert, describe, expect, it } from "vitest"
 import { extractCriterion } from "../src/core/front-matter.ts"
 import { differingLine, parsePatch } from "../src/core/patch.ts"
-import { gitIn } from "./lint/shared/git.ts"
+import { gitIn, outsideHook } from "./lint/shared/git.ts"
 import { useTempDir } from "./lint/shared/temp-dir.ts"
 
 const README = readFileSync(resolve(import.meta.dirname, "../README.md"), "utf8")
@@ -12,12 +13,20 @@ const [, CRITERION_EXAMPLE = ""] = /^### 観点ファイルの書き方$.*?^```m
 
 const RECORD_SKILL = readFileSync(resolve(import.meta.dirname, "../skills/reviewdesk-record/SKILL.md"), "utf8")
 
-const DIFF_COMMANDS = [...RECORD_SKILL.matchAll(/^\| (Git[^|]*?) *\| `git (diff [^`]*)`/gmu)].map(
-  ([, compared = "", command = ""]) => [compared, command] as const
+const [DIFF_COMMAND = "", THREE_DOTS = "", UNTRACKED = ""] = Array.from(
+  RECORD_SKILL.matchAll(/`(git diff [^`]*|<マージ先>[^`]*|--no-index [^`]*)`/gu),
+  ([, code = ""]) => code
 )
 
-const argumentsOf = (command: string): ReadonlyArray<string> =>
-  command.replace("<マージ先>...<ブランチ>", "main...topic").replace("<変更前>", "main").replace("<変更後>", "topic").split(" ")
+const compare = (revisions: string): string => DIFF_COMMAND.replace("<変更前> [<変更後>]", revisions)
+
+const DIFFS = [
+  ["2つのコミット", compare("main topic")],
+  ["ブランチとマージ先", compare(THREE_DOTS.replace("<マージ先>", "main").replace("<ブランチ>", "topic"))],
+  ["コミットと作業ツリー", compare("main")]
+] as const
+
+const argumentsOf = (command: string): ReadonlyArray<string> => command.replace("git ", "").split(" ")
 
 const USER_SETTINGS = [
   ["color.ui", "always"],
@@ -29,15 +38,15 @@ const USER_SETTINGS = [
 describe("差分を作るコマンド", () => {
   const dir = useTempDir("reviewdesk-diff-")
 
-  it("GitのコマンドをSKILL.mdの表から取り出せる", () => {
-    expect(DIFF_COMMANDS.map(([compared]) => compared)).toStrictEqual([
-      "Gitのブランチとマージ先",
-      "Gitの2つのコミット",
-      "Gitのコミットと作業ツリー"
+  it("コマンドを、reviewdesk-recordのSKILL.mdから取り出せる", () => {
+    expect([DIFF_COMMAND, THREE_DOTS, UNTRACKED]).toStrictEqual([
+      expect.stringMatching(/^git diff .* <変更前> \[<変更後>\]$/u),
+      "<マージ先>...<ブランチ>",
+      "--no-index /dev/null <ファイル>"
     ])
   })
 
-  it.each(DIFF_COMMANDS)("%sの差分は、利用者のGitの設定によらず、名前の変更と日本語のパスも読める", (_, command) => {
+  it.each(DIFFS)("%sの差分は、利用者のGitの設定によらず、名前の変更と日本語のパスも読める", (_, command) => {
     const git = gitIn(dir.root())
     const lines = Array.from({ length: 30 }, (_line, at) => `int value${at};`)
     git("init", "--quiet", "--initial-branch=main")
@@ -70,6 +79,19 @@ describe("差分を作るコマンド", () => {
         differingLine(blocks.after, git("show", `topic:${after}`))
       ])
     ).toStrictEqual([undefined, undefined, undefined, undefined])
+  })
+
+  it("未追跡のファイルの差分を足すと、追加したファイルとして読める", () => {
+    const git = gitIn(dir.root())
+    git("init", "--quiet")
+    dir.write("src/未追跡 の.c", "int a;\nint b;\n")
+
+    const added = argumentsOf(compare(UNTRACKED)).map((argument) => argument.replace("<ファイル>", "src/未追跡 の.c"))
+    const patch = parsePatch(spawnSync("git", added, { cwd: dir.root(), encoding: "utf8", env: outsideHook() }).stdout)
+    assert(patch.ok)
+
+    expect(patch.files.map(({ before, after }) => [before, after])).toStrictEqual([[null, "src/未追跡 の.c"]])
+    expect(Object.fromEntries(patch.changed)).toStrictEqual({ "src/未追跡 の.c": [1, 2] })
   })
 })
 

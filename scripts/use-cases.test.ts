@@ -90,44 +90,25 @@ const surfacesOf = (id: UseCaseId): ReadonlyArray<Surface> => USE_CASES[id].surf
 
 const SKILLS = ["skills/reviewdesk-record/SKILL.md", "skills/swarm-review/SKILL.md", "skills/reviewdesk-respond/SKILL.md"]
 
-const SCRIPT_CALL = /scripts\/reviewdesk\.(?:mjs|sh|ps1) (\S+)(.*)$/
+const skillText = SKILLS.map((path) => read(path)).join("\n")
 
-const skillLines = SKILLS.flatMap((path) => read(path).split("\n"))
+const skillOptions = skillText
+  .split("\n")
+  .filter((line) => !/`(?:git|svn) /u.test(line))
+  .flatMap((line) => Array.from(line.matchAll(/`--([a-z][a-z-]*)/gu), ([, option = ""]) => option))
 
-const skillCalls = skillLines.flatMap((line) => {
-  const call = SCRIPT_CALL.exec(line)
-
-  return call === null ? [] : [{ command: call[1] ?? "", rest: call[2] ?? "" }]
-})
-
-const optionsIn = (text: string): ReadonlyArray<string> => [...text.matchAll(/--([a-z][a-z-]*)/g)].map((match) => match[1] ?? "")
-
-const skillOptions = [
-  ...skillCalls.flatMap(({ rest }) => optionsIn(rest)),
-  ...skillLines
-    .filter((line) => !/git|svn/i.test(line))
-    .flatMap((line) => [...line.matchAll(/`(--[^`]*)`/g)].flatMap((span) => optionsIn(span[1] ?? "")))
-]
-
-const cliCommands: ReadonlyArray<string> = Object.keys(CLI_USE_CASES)
-
-const isCliCommand = (command: string): command is keyof typeof CLI_USE_CASES => cliCommands.includes(command)
-
-const skillCommands = skillCalls.flatMap(({ command }) => (isCliCommand(command) ? [command] : []))
-
-const unknownSkillCommands = skillCalls.flatMap(({ command }) => (isCliCommand(command) ? [] : [command]))
+const shownInSkill = Object.entries(CLI_USE_CASES).filter(([command]) => skillText.includes(`\`${command}\``))
 
 const commandsForSkill = Object.entries(CLI_USE_CASES).flatMap(([command, id]) => (surfacesOf(id).includes("skill") ? [command] : []))
 
 describe("スキルの書き出しスクリプトの使い方とユースケース", () => {
-  it("スキルの例は、書き出しスクリプトにあるサブコマンドと引数だけを使う", () => {
-    expect(skillCalls.length).toBeGreaterThan(0)
-    expect(unknownSkillCommands).toStrictEqual([])
+  it("スキルに書いた引数は、どれも書き出しスクリプトにある", () => {
+    expect(skillOptions).not.toStrictEqual([])
     expect(skillOptions.filter((option) => !CLI_OPTIONS.some((known) => known === option))).toStrictEqual([])
   })
 
-  it("スキルの例は、スキルから使うユースケースのサブコマンドを全て示す", () => {
-    expect([...new Set(skillCommands)].toSorted()).toStrictEqual(commandsForSkill.toSorted())
+  it("スキルは、スキルから使うユースケースのサブコマンドを全て示す", () => {
+    expect(shownInSkill.map(([command]) => command).toSorted()).toStrictEqual(commandsForSkill.toSorted())
   })
 })
 
@@ -150,7 +131,7 @@ const actionSteps = (): ReadonlyArray<{ readonly name: string; readonly body: st
 const IMPLEMENTED: Readonly<Record<Exclude<Surface, "web">, ReadonlyArray<UseCaseId>>> = {
   vscode: Object.values(COMMAND_USE_CASES),
   cli: Object.values(CLI_USE_CASES),
-  skill: skillCommands.map((command) => CLI_USE_CASES[command]),
+  skill: shownInSkill.map(([, id]) => id),
   "github-actions": actionSteps().flatMap(({ name }) => (isActionStep(name) ? [ACTION_STEPS[name]] : []))
 }
 

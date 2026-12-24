@@ -16,7 +16,7 @@
       "required": ["file"],
       "properties": {
         "file": {
-          "description": "観点ファイルのパス。ワークスペースからの相対パスか、絶対パス。",
+          "description": "観点ファイルのパス。ワークスペースからの相対パスか、絶対パス。ワークスペースの外の絶対パスは、結果ファイルにそのまま残る。",
           "type": "string",
           "minLength": 1
         },

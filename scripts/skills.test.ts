@@ -43,6 +43,15 @@ const brokenReferences = (folder: string): ReadonlyArray<string> =>
     headingsOf(target).has(heading) ? [] : [reference]
   )
 
+const bundledFiles = async (folder: string): Promise<ReadonlySet<string>> => {
+  const schemas = resolve(REPO_ROOT, "skills", folder, "schemas")
+
+  return new Set([
+    ...(await portScripts()).map(({ name }) => `scripts/${name}`),
+    ...(existsSync(schemas) ? readdirSync(schemas).map((name) => `schemas/${name}`) : [])
+  ])
+}
+
 describe("スキル", () => {
   it("skillsの全てのスキルを、拡張機能が配る", () => {
     const { contributes } = Schema.decodeSync(PackageJson)(readFileSync(resolve(REPO_ROOT, "package.json"), "utf8"))
@@ -66,6 +75,14 @@ describe("スキル", () => {
 
   it.each(folders)("%sが指す他のスキルの見出しは、そのスキルにある", (folder) => {
     expect(brokenReferences(folder)).toStrictEqual([])
+  })
+
+  it.each(folders)("%sが指すスクリプトとJSON Schemaは、そのスキルのフォルダにある", async (folder) => {
+    const bundled = await bundledFiles(folder)
+
+    expect(
+      Array.from(readSkill(folder).matchAll(/(?:scripts|schemas)\/[\w.-]+/gu), ([path]) => path).filter((path) => !bundled.has(path))
+    ).toStrictEqual([])
   })
 
   it("サブエージェントを動かすかコードを直すスキルは、利用者が頼んだ時だけ動かし、他のスキルが名前で呼ぶスキルは、エージェントも読み込める", () => {

@@ -64,15 +64,3 @@ export const SUCCESS_OUTPUTS = {
   findings: Findings,
   reply: Reply
 } as const satisfies Readonly<Record<CliCommand, Schema.Top>>
-
-export const SUCCESS_KEYS = {
-  validate: Object.keys(Validate.fields),
-  save: Object.keys(Save.fields),
-  findings: Object.keys(Findings.fields),
-  reply: Object.keys(Reply.fields)
-} as const satisfies Readonly<Record<CliCommand, ReadonlyArray<string>>>
-
-export const NESTED_KEYS = {
-  findings: { "findings[]": Object.keys(FindingOutput.fields) },
-  reply: { reply: Object.keys(ReplyOutput.fields) }
-} as const
