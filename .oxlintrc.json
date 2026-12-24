@@ -114,7 +114,6 @@
         "src/core/findings.ts",
         "src/core/diff-spec.ts",
         "src/core/diff-spec.test.ts",
-        "src/core/review-board.ts",
         "scripts/lint/pnpm-policy/rule.ts"
       ],
       "rules": {

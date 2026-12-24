@@ -3,10 +3,9 @@ import { parse, type Parsed } from "./cli-args.ts"
 import { usage, type CliResult } from "./cli-result.ts"
 import { nodeFileStoreLayer } from "./file-store.ts"
 import { findings, reply, table, type ResultOutput } from "./result-commands.ts"
-import { reviewBoard, type ReviewBoardOutput } from "./review-board.ts"
 import { begin, check, finish, type RunOutput } from "./run-commands.ts"
 
-type CliOutput = RunOutput | ReviewBoardOutput | ResultOutput
+type CliOutput = RunOutput | ResultOutput
 
 export const CLI_USE_CASES = {
   begin: "review.run",
@@ -14,8 +13,7 @@ export const CLI_USE_CASES = {
   finish: "review.run",
   findings: "findings.list",
   table: "findings.export-table",
-  reply: "finding.respond",
-  "review-board": "review.post-review-board"
+  reply: "finding.respond"
 } as const satisfies Readonly<Record<string, UseCaseId>>
 
 type CliCommand = keyof typeof CLI_USE_CASES
@@ -33,9 +31,7 @@ const RUN_COMMAND: Readonly<Record<CliCommand, (invocation: Invocation) => Promi
   finish: ({ parsed, layer, cwd }) => finish(parsed, layer, cwd),
   findings: ({ parsed, layer, cwd }) => findings(parsed.positionals, layer, cwd),
   table: ({ parsed, layer, cwd }) => table(parsed, layer, cwd),
-  reply: ({ parsed, layer, cwd }) => reply(parsed, layer, cwd),
-  "review-board": ({ parsed, layer, cwd }) =>
-    reviewBoard(parsed.values.server, parsed.values["review-request"], parsed.positionals, layer, cwd)
+  reply: ({ parsed, layer, cwd }) => reply(parsed, layer, cwd)
 }
 
 const isCliCommand = (command: string | undefined): command is CliCommand => command !== undefined && Object.hasOwn(CLI_USE_CASES, command)
