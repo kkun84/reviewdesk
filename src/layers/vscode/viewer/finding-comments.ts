@@ -6,7 +6,7 @@ import { InvalidCommandArguments } from "../command-errors.ts"
 import type { Report, Runner } from "../index.ts"
 import { anchorsOf } from "./anchors.ts"
 import { documentThreads, type DocumentThreads, type ThreadArgument } from "./document-threads.ts"
-import { rangeDecorations, type FindingTarget } from "./finding-thread.ts"
+import { moveFrom, rangeDecorations, type FindingTarget, type Move } from "./finding-thread.ts"
 import { isCurrentFileChanged, isReviewed, placedIn, reviewedFileAt, reviewedUris } from "./reviewed-file.ts"
 
 const THREAD_CHANGES_SENT_WITHIN = "130 millis"
@@ -14,6 +14,7 @@ const THREAD_CHANGES_SENT_WITHIN = "130 millis"
 export interface FindingComments {
   readonly disposable: vscode.Disposable
   readonly targetOf: (argument: ThreadArgument) => Effect.Effect<FindingTarget, InvalidCommandArguments>
+  readonly move: (argument: ThreadArgument, move: Move) => Effect.Effect<void, InvalidCommandArguments>
   readonly prepare: (uri: vscode.Uri) => Promise<void>
   readonly reanchor: (changes: Changes) => ReturnType<Report>
 }
@@ -31,6 +32,16 @@ const decorateVisible = (store: RunStore, ranges: ReturnType<typeof rangeDecorat
     ranges.show(editor, reviewed === undefined ? [] : placedIn(reviewed))
   }
 }
+
+const findShown = <A>(
+  documents: ReadonlyMap<string, OpenedDocument>,
+  find: (threads: DocumentThreads) => A | undefined
+): Effect.Effect<A, InvalidCommandArguments> =>
+  Effect.suspend(() => {
+    const found = Array.from(documents.values(), ({ threads }) => find(threads)).find((candidate) => candidate !== undefined)
+
+    return found === undefined ? Effect.fail(new InvalidCommandArguments({ detail: "not a finding thread" })) : Effect.succeed(found)
+  })
 
 export const findingComments = (store: RunStore, { run, start }: Runner, report: Report): FindingComments => {
   const controller = vscode.comments.createCommentController("reviewdesk", vscode.l10n.t("Reviewdesk"))
@@ -118,12 +129,12 @@ export const findingComments = (store: RunStore, { run, start }: Runner, report:
 
   return {
     disposable,
-    targetOf: (argument) =>
-      Effect.suspend(() => {
-        const target = Array.from(documents.values(), ({ threads }) => threads.targetOf(argument)).find((found) => found !== undefined)
-
-        return target === undefined ? Effect.fail(new InvalidCommandArguments({ detail: "not a finding thread" })) : Effect.succeed(target)
-      }),
+    targetOf: (argument) => findShown(documents, (threads) => threads.targetOf(argument)),
+    move: (argument, move) =>
+      Effect.flatMap(
+        findShown(documents, (threads) => threads.threadOf(argument)),
+        (thread) => moveFrom(thread, move)
+      ),
     prepare: (uri) => run(report(show(uri))),
     reanchor: (changes) => report(reanchor(changes))
   }

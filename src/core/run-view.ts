@@ -134,6 +134,17 @@ export interface PlacedFinding {
   readonly range: TextRange
 }
 
+export interface NumberedFinding {
+  readonly placed: PlacedFinding
+  readonly number: number
+  readonly total: number
+}
+
+export const numberFindings = (all: ReadonlyArray<PlacedFinding>): ReadonlyArray<NumberedFinding> =>
+  all
+    .toSorted(({ range: left }, { range: right }) => left.startLine - right.startLine || left.startCharacter - right.startCharacter)
+    .map((placed, at) => ({ placed, number: at + 1, total: all.length }))
+
 export const placeFindings = (run: ReviewRun, artifact: number): ReadonlyArray<PlacedFinding> => {
   const lineLengths = splitLines(artifactContents(run, artifact)).map((line) => line.length)
 
