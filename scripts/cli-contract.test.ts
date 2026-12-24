@@ -3,8 +3,8 @@ import { resolve } from "node:path"
 import { describe, expect, it } from "vitest"
 import { USE_CASES } from "../src/core/use-cases.ts"
 import { CLI_USE_CASES } from "../src/layers/node/cli.ts"
-import { NESTED_KEYS, SUCCESS_KEYS } from "../src/layers/node/cli-contract.ts"
-import { SCENARIOS } from "../src/layers/node/cli-scenarios.ts"
+import { NESTED_KEYS, SUCCESS_KEYS } from "../src/layers/node/testing/cli-contract.ts"
+import { SCENARIOS } from "../src/layers/node/testing/cli-scenarios.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "..")
 
