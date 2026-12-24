@@ -1,8 +1,4 @@
 {
-  "10ikw78k8v1": {
-    "reason": "差分の最後の改行の代わりに文字が付いても、最後の行の頭の記号は変わらないので、ハンクの読み方は変わらない",
-    "where": "src/core/patch.ts:157:41 \"\" -> \"Stryker was here!\""
-  },
   "10y7byfksfk": {
     "reason": "uuidsFromBytesは求めた数だけUUIDを返すので、実行のguidは必ずあり、空の文字列の既定値には届かない",
     "where": "src/core/assemble.ts:160:20 \"\" -> \"Stryker was here!\""
@@ -114,6 +110,10 @@
   "1dra4xopsh": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/record-run.ts:50:34 \"saveRun\" -> \"\""
+  },
+  "1eyur6pw8fr": {
+    "reason": "ASCIIの文字とクラスだけで書いた正規表現なので、uフラグの有無で一致する範囲は変わらない",
+    "where": "src/core/patch.ts:225:26 /\\$([A-Za-z0-9_]+):[^$]*\\$/gu -> /\\$([A-Za-z0-9_]+):[^$]*\\$/g"
   },
   "1fgfo2qkciz": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
@@ -283,10 +283,6 @@
     "reason": "項目があることを確かめてから引くので、空の文字列の既定値には届かない",
     "where": "src/core/front-matter.ts:74:68 \"\" -> \"Stryker was here!\""
   },
-  "23v5khsmntd": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/run-subject.ts:82:36 \"readChangedLines\" -> \"\""
-  },
   "23zf36fr7i": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/run-findings.ts:26:33 \"loadCriterion\" -> \"\""
@@ -298,10 +294,6 @@
   "25k5q2vcdr6": {
     "reason": "ASCIIの文字と、/以外の文字の1回以上の並びだけを見る正規表現なので、サロゲートペアを1文字で数えても2文字で数えても一致する範囲は変わらない",
     "where": "src/core/paths.ts:29:45 /\\/{2,}/gu -> /\\/{2,}/g"
-  },
-  "25y1k08yhnc": {
-    "reason": "「\\」の行の行番号は、次に来る変更後の行の行番号と同じなので、加えても同じ行番号が重なるだけになる。ハンクの最後の「\\」の行は、行数を数え終えた後なので読まない",
-    "where": "src/core/patch.ts:118:30 move.after === 1 -> true"
   },
   "26xmf3hn9dq": {
     "reason": "ワークスペースのファイルが無い指摘は今のファイルを引かないので、読む対象に余分な項目が増えても判定は変わらない",
@@ -334,6 +326,10 @@
   "29yymqlkapf": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/fix.ts:41:56 /[\\r\\n]/u -> /[\\r\\n]/"
+  },
+  "2a4jkob655": {
+    "reason": "「\\」の行の行番号は、次に来る変更後の行の行番号と同じなので、加えても同じ行番号が重なるだけになる。ハンクの最後の「\\」の行は、行数を数え終えた後なので読まない",
+    "where": "src/core/patch.ts:131:30 move.after === 1 -> true"
   },
   "2c202ib1r4u": {
     "reason": "添字が長さと等しい時は空の文字列として読み、ファイルの見出しにもハンクの見出しにも当たらずに抜けるので、結果は変わらない",
@@ -374,6 +370,10 @@
   "2e0ovmqse3y": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/front-matter.ts:7:22 /^---\\r?\\n(?:([\\s\\S]*?)\\r?\\n)??---[ \\t]*(?:\\r?\\n|$)/u -> /^---\\r?\\n(?:([\\s\\S]*?)\\r?\\n)??---[ \\t]*(?:\\r?\\n|$)/"
+  },
+  "2e5kghdwrid": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/run-subject.ts:98:29 \"readPatch\" -> \"\""
   },
   "2ex3t07pgwv": {
     "reason": "戻す物の無い文字列を早く返すだけの条件で、条件を通らなくても同じ文字列になる",

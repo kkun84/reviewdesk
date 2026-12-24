@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { parsePatch } from "./patch.ts"
+import { differingLine, parsePatch } from "./patch.ts"
 
 const GIT_PATCH = [
   "diff --git added.txt added.txt",
@@ -104,7 +104,7 @@ const SVN_PATCH = [
 const changedOf = (text: string) => {
   const parsed = parsePatch(text)
 
-  return parsed.ok ? Object.fromEntries(parsed.changed) : parsed.errors
+  return parsed.ok ? Object.fromEntries([...parsed.files].map(([path, { added }]) => [path, added])) : parsed.errors
 }
 
 describe("parsePatch", () => {
@@ -150,6 +150,12 @@ describe("parsePatch", () => {
     expect(changedOf("--- a.c\n+++ a.c\n@@ -1 +1 @@\n+a\n+b\n-c\n")).toStrictEqual([
       "3行目: ハンクの行数がヘッダーの指定より少ないか、+、-、空白以外で始まる行が含まれています"
     ])
+    expect(changedOf("--- a.c\n+++ a.c\n@@ -1 +1,2 @@\n a\n b\n")).toStrictEqual([
+      "3行目: ハンクの行数がヘッダーの指定より少ないか、+、-、空白以外で始まる行が含まれています"
+    ])
+    expect(changedOf("--- a.c\n+++ a.c\n@@ -1,2 +1 @@\n a\n b\n")).toStrictEqual([
+      "3行目: ハンクの行数がヘッダーの指定より少ないか、+、-、空白以外で始まる行が含まれています"
+    ])
     expect(changedOf("--- a.c\n+++ a.c\n@@ -1,2 +1,2 @@\n-a\n+b\n")).toStrictEqual([
       "3行目: ハンクの行数がヘッダーの指定より少ないか、+、-、空白以外で始まる行が含まれています"
     ])
@@ -157,6 +163,45 @@ describe("parsePatch", () => {
       "2行目: 変更後のファイルが、状態のフォルダからの相対パスではありません(/x.c)",
       "7行目: 読めないエスケープです(\\9)"
     ])
+  })
+})
+
+const differencesOf = (hunks: ReadonlyArray<string>, contents: string) => {
+  const parsed = parsePatch(["--- a.c", "+++ a.c", ...hunks].join("\n"))
+
+  return parsed.ok ? [...parsed.files.values()].map(({ lines }) => differingLine(lines, contents)) : parsed.errors
+}
+
+describe("differingLine", () => {
+  const HUNKS = ["@@ -2,2 +2,3 @@", " b", "-c", "+C", "+D", "@@ -8,2 +9 @@", " h", "-i"]
+  const AFTER = "a\nb\nC\nD\nd\ne\nf\ng\nh\n"
+
+  it("変更後のファイルが差分のとおりなら、違う行は無い", () => {
+    expect(differencesOf(HUNKS, AFTER)).toStrictEqual([undefined])
+  })
+
+  it("変更されていない行も、2つ目以降のハンクの行も比べ、最初に違う行の番号を返す", () => {
+    expect(differencesOf(HUNKS, `x\n${AFTER}`)).toStrictEqual([2])
+    expect(differencesOf(HUNKS, AFTER.replace("h", "H"))).toStrictEqual([9])
+  })
+
+  it("差分の行がファイルに無ければ、違う行とする", () => {
+    expect(differencesOf(HUNKS, "a\nb\nC")).toStrictEqual([4])
+    expect(differencesOf(["@@ -0,0 +0 @@", "+x"], "x\n")).toStrictEqual([0])
+  })
+
+  it("改行コード、先頭のBOM、展開されたキーワードの値は、違いとしない", () => {
+    const hunks = ["@@ -1,2 +1,2 @@", "-x", "+\u{FEFF}$Id$ $Rev::    $ $My_Kw2$ y", " end"]
+    const expanded = "$Id: a.c 12 2026-12-24 user $ $Rev:: 12 $"
+
+    expect(differencesOf(hunks, `${expanded} $My_Kw2: 12-user $ y\r\nend\r\n`)).toStrictEqual([undefined])
+    expect(differencesOf(hunks, `${expanded} $My_Kw2$ z\nend\n`)).toStrictEqual([1])
+    expect(differencesOf(hunks, "$Url$ $Rev$ $My_Kw2$ y\nend\n")).toStrictEqual([1])
+    expect(differencesOf(["@@ -1 +1 @@", "-a", "+a\u{FEFF}"], "a")).toStrictEqual([1])
+  })
+
+  it("ファイルの行の数え方が差分と違えば、違う行とする", () => {
+    expect(differencesOf(["@@ -1,2 +1,2 @@", " a\rb", "-c", "+C"], "a\rb\nC\n")).toStrictEqual([1])
   })
 })
 

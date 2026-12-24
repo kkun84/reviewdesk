@@ -164,11 +164,13 @@ describe("resolveDiffFolders", () => {
 
 describe("unlistedPaths", () => {
   it("差分にあって変更の一覧に無い、変更後のファイルを挙げる", () => {
-    const changed = new Map([
-      ["a.c", [1]],
-      ["src/a.c", [1]]
+    const patched = { added: [1], lines: [] }
+
+    const files = new Map([
+      ["a.c", patched],
+      ["src/a.c", patched]
     ])
 
-    expect(unlistedPaths([{ status: "added", before: null, after: "a.c" }], changed)).toStrictEqual(["src/a.c"])
+    expect(unlistedPaths([{ status: "added", before: null, after: "a.c" }], files)).toStrictEqual(["src/a.c"])
   })
 })

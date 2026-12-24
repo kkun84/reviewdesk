@@ -1,7 +1,7 @@
 import { Effect, Result } from "effect"
 import type { Subject } from "../core/assemble.ts"
 import { parseDiffSpec, resolveDiffFolders, unlistedPaths, type DiffFolders } from "../core/diff-spec.ts"
-import { parsePatch, type ChangedLines } from "../core/patch.ts"
+import { parsePatch, type PatchedFiles } from "../core/patch.ts"
 import { baseName, isWithin, isWorkspacePath, joinPath, normalizePath } from "../core/paths.ts"
 import type { DiffSide, Target } from "../core/review-run.ts"
 import { InvalidTarget } from "./errors.ts"
@@ -19,9 +19,14 @@ export type SubjectInput =
 
 type DiffSubject = Extract<Subject, { readonly kind: "diff" }>
 
+export interface Patch {
+  readonly diffFile: string
+  readonly files: PatchedFiles
+}
+
 export interface ResolvedSubject {
   readonly subject: Subject
-  readonly changedLines?: ChangedLines
+  readonly patch?: Patch
 }
 
 const SIDES = ["before", "after"] as const satisfies ReadonlyArray<DiffSide>
@@ -90,14 +95,16 @@ const readSpec = Effect.fn("readSpec")(function* (changesFile: string) {
   return Result.isSuccess(text) ? parseDiffSpec(text.success, changesFile) : Result.fail([text.failure])
 })
 
-const readChangedLines = Effect.fn("readChangedLines")(function* (diffFile: string) {
+const readPatch = Effect.fn("readPatch")(function* (diffFile: string) {
   const text = yield* readInputText(diffFile, "差分")
 
   if (Result.isFailure(text)) return Result.fail([text.failure])
 
   const patch = parsePatch(text.success)
 
-  return patch.ok ? Result.succeed(patch.changed) : Result.fail(patch.errors.map((error) => `${diffFile}: ${error}`))
+  return patch.ok
+    ? Result.succeed<Patch>({ diffFile, files: patch.files })
+    : Result.fail(patch.errors.map((error) => `${diffFile}: ${error}`))
 })
 
 const resolveDiff = Effect.fn("resolveDiff")(function* ({
@@ -105,11 +112,11 @@ const resolveDiff = Effect.fn("resolveDiff")(function* ({
   changesFile,
   extracted
 }: Extract<SubjectInput, { readonly kind: "diff" }>) {
-  const read = both(yield* readSpec(changesFile), yield* readChangedLines(diffFile))
+  const read = both(yield* readSpec(changesFile), yield* readPatch(diffFile))
 
   if (Result.isFailure(read)) return Result.fail(read.failure)
 
-  const [spec, changedLines] = read.success
+  const [spec, patch] = read.success
   const folders = resolveDiffFolders(spec, extracted)
 
   if (Result.isFailure(folders)) return Result.fail(folders.failure)
@@ -117,14 +124,14 @@ const resolveDiff = Effect.fn("resolveDiff")(function* ({
   const subject: DiffSubject = { kind: "diff", spec, folders: folders.success, changesFile }
 
   const errors = [
-    ...unlistedPaths(spec.changes, changedLines).map(
+    ...unlistedPaths(spec.changes, patch.files).map(
       (path) =>
         `${diffFile}: 変更後の${path}が、${changesFile}の変更の一覧にありません。差分のパスは、変更後の状態のフォルダからの相対パスにしてください`
     ),
     ...(yield* missingChanges(subject))
   ]
 
-  return errors.length > 0 ? Result.fail(errors) : Result.succeed<ResolvedSubject>({ subject, changedLines })
+  return errors.length > 0 ? Result.fail(errors) : Result.succeed<ResolvedSubject>({ subject, patch })
 })
 
 export const resolveSubject = Effect.fn("resolveSubject")(function* (input: SubjectInput) {

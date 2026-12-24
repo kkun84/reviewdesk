@@ -726,6 +726,39 @@ class Snapshot {
     }
 }
 
+class PatchLine {
+    [object]$Number
+    [string]$Text
+}
+
+# 差分に出た1つのファイルの、足した行の番号と、変更後のファイルにあるはずの行。
+class PatchedFile {
+    static [regex]$ExpandedKeyword = [regex]::new('\$([A-Za-z0-9_]+):[^$]*\$')
+    [Collections.Generic.SortedSet[double]]$Added = [Collections.Generic.SortedSet[double]]::new()
+    [Collections.Generic.List[object]]$Lines = [Collections.Generic.List[object]]::new()
+
+    [void] Add([PatchedFile]$hunk) {
+        $this.Added.UnionWith($hunk.Added)
+        $this.Lines.AddRange($hunk.Lines)
+    }
+
+    static [string] Comparable([string]$line) {
+        $text = if ($line.Length -gt 0 -and [int]$line[0] -eq 0xFEFF) { $line.Substring(1) } else { $line }
+        return [PatchedFile]::ExpandedKeyword.Replace($text, '$$$1$$')
+    }
+
+    # 差分の行のうち、ファイルの中身と最初に違う行の番号を返す。
+    [object] DifferingLine([string]$contents) {
+        $current = [Snapshot]::Of($contents).Lines
+        foreach ($line in $this.Lines) {
+            $number = $line.Number
+            if ($number -lt 1 -or $number -gt $current.Length) { return $number }
+            if (-not [Text]::Same([PatchedFile]::Comparable($current[$number - 1]), [PatchedFile]::Comparable($line.Text))) { return $number }
+        }
+        return $null
+    }
+}
+
 # 統一diff。
 class Patch {
     static [regex]$HunkHeader = [regex]::new('\A@@ -[0-9]+(?:,([0-9]+))? \+([0-9]+)(?:,([0-9]+))? @@')
@@ -734,7 +767,7 @@ class Patch {
     static [byte[]]$EscapeBytes = [byte[]](7, 8, 9, 10, 11, 12, 13, 34, 92)
 
     [string[]]$Lines
-    [Collections.Specialized.OrderedDictionary]$Changed = [Json]::Object()
+    [Collections.Specialized.OrderedDictionary]$Files = [Json]::Object()
     [Collections.Generic.List[object]]$Errors = [Collections.Generic.List[object]]::new()
     [bool]$HasHeader = $false
     [object]$File = $null
@@ -743,6 +776,9 @@ class Patch {
         $this.Lines = [regex]::Split([regex]::Replace($text, '\r?\n\z', ''), '\r?\n')
         $at = 0
         while ($at -lt $this.Lines.Length) { $at = $this.ReadAt($at) }
+        foreach ($path in [string[]]$this.Files.get_Keys()) {
+            if ($this.Files[$path].Added.get_Count() -eq 0) { $this.Files.Remove($path) }
+        }
     }
 
     [int] ReadAt([int]$at) {
@@ -811,20 +847,22 @@ class Patch {
     [int] ReadHunk([int]$start, [Text.RegularExpressions.Match]$header) {
         $beforeLeft = [Patch]::Count($header.Groups[1])
         $afterLeft = [Patch]::Count($header.Groups[3])
-        $line = [Text]::ToNumber($header.Groups[2].Value)
-        $added = [Collections.Generic.List[object]]::new()
+        $number = [Text]::ToNumber($header.Groups[2].Value)
+        $hunk = [PatchedFile]::new()
         $complete = $true
         $at = $start + 1
         while ($beforeLeft -gt 0 -or $afterLeft -gt 0) {
-            $first = if ($at -ge $this.Lines.Length) { 0 } elseif ($this.Lines[$at].Length -eq 0) { 32 } else { [int]$this.Lines[$at][0] }
+            $line = if ($at -ge $this.Lines.Length) { "`0" } elseif ($this.Lines[$at].Length -eq 0) { ' ' } else { $this.Lines[$at] }
+            $first = [int]$line[0]
             $before = [int]($first -eq 45 -or $first -eq 32)
             $after = [int]($first -eq 43 -or $first -eq 32)
             if (($before + $after -eq 0 -and $first -ne 92) -or $before -gt $beforeLeft -or $after -gt $afterLeft) {
                 $complete = $false
                 break
             }
-            if ($first -eq 43) { $added.Add($line) }
-            $line += $after
+            if ($first -eq 43) { $null = $hunk.Added.Add($number) }
+            if ($after -eq 1) { $hunk.Lines.Add([PatchLine]@{ Number = $number; Text = $line.Substring(1) }) }
+            $number += $after
             $beforeLeft -= $before
             $afterLeft -= $after
             $at++
@@ -833,15 +871,11 @@ class Patch {
             $this.Errors.Add("$($start + 1)行目: ハンクの行数がヘッダーの指定より少ないか、+、-、空白以外で始まる行が含まれています")
         } elseif (-not $this.HasHeader) {
             $this.Errors.Add("$($start + 1)行目: ハンクの前に、---と+++の行がありません")
-        } elseif ($null -ne $this.File -and $added.get_Count() -gt 0) {
-            $this.Record($added)
+        } elseif ($null -ne $this.File) {
+            if (-not $this.Files.Contains($this.File)) { $this.Files.Add($this.File, [PatchedFile]::new()) }
+            $this.Files[$this.File].Add($hunk)
         }
         return $at
-    }
-
-    [void] Record([object]$added) {
-        if (-not $this.Changed.Contains($this.File)) { $this.Changed.Add($this.File, [Collections.Generic.SortedSet[double]]::new()) }
-        foreach ($line in $added) { $null = $this.Changed[$this.File].Add($line) }
     }
 }
 
@@ -1278,11 +1312,11 @@ class Draft {
         return [Draft]@{ RuleId = $ruleId; Level = $severity; Message = $body; Path = $file; Region = $place; Fix = $proposal; Source = $path }
     }
 
-    [object] OutsideChangedLines([object]$changed) {
-        if (-not $changed.Contains($this.Path)) {
+    [object] OutsideChangedLines([object]$files) {
+        if (-not $files.Contains($this.Path)) {
             return @("$($this.Source): $($this.Path)には変更された行がありません。差分のレビューでは、指摘を変更された行に付けます")
         }
-        $lines = $changed[$this.Path]
+        $lines = $files[$this.Path].Added
         $outside = [Span]::Of($this.Region).Outside($lines)
         if ($outside.Length -eq 0) { return @() }
         return @("$($this.Source): $($this.Path)の$([Span]::Describe($outside))行目は変更された行ではありません。$($this.Path)で変更された行は$([Span]::DescribeLines($lines))行目です")
@@ -2869,7 +2903,8 @@ class ResolvedDiff {
     [DiffSpec]$Spec
     [object]$Folders
     [string]$ChangesFile
-    [object]$Changed
+    [string]$DiffFile
+    [object]$Files
 }
 
 class LoadedCriterion {
@@ -2959,16 +2994,16 @@ class ReviewInput {
             after = $this.SideFolder($spec.After, $given.AfterFolder, 'after')
         }
         if ($this.Errors.get_Count() -gt $before) { return }
-        $this.CheckChanges($spec, $patch.Changed, $folders, $given)
-        $this.Diff = [ResolvedDiff]@{ Spec = $spec; Folders = $folders; ChangesFile = $given.ChangesFile; Changed = $patch.Changed }
+        $this.CheckChanges($spec, $patch.Files, $folders, $given)
+        $this.Diff = [ResolvedDiff]@{ Spec = $spec; Folders = $folders; ChangesFile = $given.ChangesFile; DiffFile = $given.DiffFile; Files = $patch.Files }
     }
 
     # リビジョンから取り出したフォルダはどこにあってもよく、フォルダの状態はワークスペースの中に限る。
     static [bool] IsAnywhere([DiffSpec]$spec, [string]$side) { return $spec.$side -isnot [FolderState] }
 
-    [void] CheckChanges([DiffSpec]$spec, [object]$changed, [hashtable]$folders, [DiffInput]$given) {
+    [void] CheckChanges([DiffSpec]$spec, [object]$files, [hashtable]$folders, [DiffInput]$given) {
         $listed = [Plan]::ChangesByAfter($spec.Changes)
-        foreach ($path in $changed.get_Keys()) {
+        foreach ($path in $files.get_Keys()) {
             if (-not $listed.Contains($path)) {
                 $this.Errors.Add("$($given.DiffFile): 変更後の${path}が、$($given.ChangesFile)の変更の一覧にありません。差分のパスは、変更後の状態のフォルダからの相対パスにしてください")
             }
@@ -3009,9 +3044,20 @@ class ReviewInput {
         $this.Criteria = $loaded.ToArray()
     }
 
+    # 差分の行とスナップショットが違うファイルを挙げる。
+    [void] CheckStaleLines() {
+        for ($at = 0; $at -lt $this.Plan.Needs.Length; $at++) {
+            $need = $this.Plan.Needs[$at]
+            if (-not [Text]::Same($need.Side, 'after')) { continue }
+            $number = $this.Diff.Files[$need.Path].DifferingLine($this.Artifacts[$at].Contents)
+            if ($null -eq $number) { continue }
+            $this.Errors.Add("$($this.Diff.DiffFile): $($need.Path)の$([Text]::Number($number))行目が、$([ReviewInput]::StateNames.after)のファイル($($need.File))と違います。差分を作った後にファイルが変わったなら、差分を作り直し、指摘の行を確かめ直してください。作り直しても違うファイルには、指摘を付けられません")
+        }
+    }
+
     [void] TakeSnapshots() {
         if ($null -ne $this.Diff) {
-            foreach ($draft in $this.Drafts) { $this.Errors.AddRange([object[]]$draft.OutsideChangedLines($this.Diff.Changed)) }
+            foreach ($draft in $this.Drafts) { $this.Errors.AddRange([object[]]$draft.OutsideChangedLines($this.Diff.Files)) }
             if ($this.Stopped()) { return }
         }
         $this.Plan = [Plan]::Of($this.Drafts, $this.Diff)
@@ -3027,6 +3073,10 @@ class ReviewInput {
         }
         if ($this.Stopped()) { return }
         $this.Artifacts = $found.ToArray()
+        if ($null -ne $this.Diff) {
+            $this.CheckStaleLines()
+            if ($this.Stopped()) { return }
+        }
         for ($at = 0; $at -lt $this.Drafts.Length; $at++) {
             $this.Errors.AddRange([object[]]$this.Drafts[$at].OutsideSnapshot($found[$this.Plan.DraftNeeds[$at]].Contents))
         }

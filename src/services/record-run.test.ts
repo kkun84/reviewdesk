@@ -469,6 +469,39 @@ describe("saveRunの差分", () => {
   )
 })
 
+const STALE_ADVICE =
+  "差分を作った後にファイルが変わったなら、差分を作り直し、指摘の行を確かめ直してください。作り直しても違うファイルには、指摘を付けられません"
+
+describe("差分を作った後に書き換わったファイル", () => {
+  const files = { ...DIFF_FILES, [FINDINGS]: findingsFile([at("main.c", 1)]) }
+
+  it.effect("変更後のファイルの行がずれていれば、指摘を違う行に付けて保存せずに拒む", () =>
+    Effect.gen(function* () {
+      const edited = { ...files, "v2/main.c": "// 追加\nint count;\nend\n" }
+      const failure = invalid(`${PATCH}: main.cの1行目が、変更後の状態のファイル(v2/main.c)と違います。${STALE_ADVICE}`)
+
+      expect(yield* refused({ subject: DIFF }, { files: edited })).toStrictEqual(failure)
+      expect(yield* validated({ subject: DIFF, findings: input() }, { files: edited })).toStrictEqual(failure)
+    })
+  )
+
+  it.effect("指摘の行が無くなっていても、差分と違うことを理由に挙げる", () =>
+    Effect.gen(function* () {
+      expect(yield* refused({ subject: DIFF }, { files: { ...files, "v2/main.c": "" } })).toStrictEqual(
+        invalid(`${PATCH}: main.cの1行目が、変更後の状態のファイル(v2/main.c)と違います。${STALE_ADVICE}`)
+      )
+    })
+  )
+
+  it.effect("変更前のファイルか、指摘の無いファイルが書き換わっていても、指摘の位置は変わらないので保存する", () =>
+    Effect.gen(function* () {
+      const { run } = yield* saved({ subject: DIFF }, { files: { ...files, "v1/main.c": "int m;\n", "v2/new.c": "y\nx\n" } })
+
+      expect(run.findings).toHaveLength(1)
+    })
+  )
+})
+
 describe("validateRun", () => {
   it.effect("対象だけ、指摘ファイルだけ、両方のどれでも検証でき、何も書かない", () =>
     Effect.gen(function* () {

@@ -1,7 +1,8 @@
 import { Effect, Result } from "effect"
 import { planArtifacts, type ArtifactNeed, type ArtifactPlan, type LoadedArtifact, type Subject } from "../core/assemble.ts"
 import { outsideChangedLines, outsideSnapshot, type FindingDraft } from "../core/findings.ts"
-import { filesOfSide, STATE_NAMES, type ResolvedSubject } from "./run-subject.ts"
+import { differingLine } from "../core/patch.ts"
+import { filesOfSide, STATE_NAMES, type Patch, type ResolvedSubject } from "./run-subject.ts"
 import { readFileText, type FileText } from "./run-text.ts"
 
 interface Snapshots {
@@ -27,11 +28,23 @@ const loadArtifact = Effect.fn("loadArtifact")(function* (subject: Subject, need
     : Result.fail(need.sources.map((source) => `${source}: ${snapshotProblem(file, need)}`))
 })
 
+const staleLines = ({ diffFile, files }: Patch, loaded: ReadonlyArray<LoadedArtifact>): ReadonlyArray<string> =>
+  loaded.flatMap(({ location, file, contents }) => {
+    const patched = location.side === "after" ? files.get(location.path) : undefined
+    const line = patched === undefined ? undefined : differingLine(patched.lines, contents)
+
+    return line === undefined
+      ? []
+      : [
+          `${diffFile}: ${location.path}の${line}行目が、${STATE_NAMES.after}のファイル(${file})と違います。差分を作った後にファイルが変わったなら、差分を作り直し、指摘の行を確かめ直してください。作り直しても違うファイルには、指摘を付けられません`
+        ]
+  })
+
 export const takeSnapshots = Effect.fn("takeSnapshots")(function* (
-  { subject, changedLines }: ResolvedSubject,
+  { subject, patch }: ResolvedSubject,
   findings: ReadonlyArray<FindingDraft>
 ) {
-  const unchanged = changedLines === undefined ? [] : findings.flatMap((finding) => outsideChangedLines(changedLines, finding))
+  const unchanged = patch === undefined ? [] : findings.flatMap((finding) => outsideChangedLines(patch.files, finding))
 
   if (unchanged.length > 0) return Result.fail(unchanged)
 
@@ -42,6 +55,10 @@ export const takeSnapshots = Effect.fn("takeSnapshots")(function* (
   if (unreadable.length > 0) return Result.fail(unreadable)
 
   const loaded = reads.flatMap((read) => (Result.isSuccess(read) ? [read.success] : []))
+  const stale = patch === undefined ? [] : staleLines(patch, loaded)
+
+  if (stale.length > 0) return Result.fail(stale)
+
   const outside = findings.flatMap((finding, at) => outsideSnapshot(finding, loaded[plan.findingAt[at] ?? 0]?.contents ?? ""))
 
   return outside.length > 0 ? Result.fail(outside) : Result.succeed<Snapshots>({ plan, loaded })
