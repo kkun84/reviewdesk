@@ -3,7 +3,9 @@ import { Cause, Effect, Exit, Option } from "effect"
 import { renderSarif } from "../core/review-run.ts"
 import { sampleRun } from "../layers/test/runs.ts"
 import { TestFiles, testLayer } from "../layers/test/index.ts"
-import { checkRun, deleteRun, listRuns } from "./history.ts"
+import { checkRun, deleteRun, listRunFiles, readRunFile } from "./history.ts"
+import { FileStore } from "./ports.ts"
+import { runStore } from "./run-store.ts"
 import { FileAccessFailed, NotARun } from "./errors.ts"
 
 const failureOf = <A, E>(exit: Exit.Exit<A, E>): E | undefined =>
@@ -31,10 +33,25 @@ const files = {
   "secret.txt": "outside"
 }
 
-describe("listRuns", () => {
+const loadedRuns = Effect.gen(function* () {
+  const workspace = yield* FileStore
+
+  const store = runStore({
+    stamp: () => Effect.succeed(null),
+    read: (source) =>
+      readRunFile(source).pipe(Effect.provideService(FileStore, workspace), Effect.catchTag("NoWorkspaceFolder", Effect.die))
+  })
+
+  const listed = yield* listRunFiles()
+  yield* store.refresh([{ folder: { key: "", name: "" }, files: listed.map((file) => ({ file, source: file })) }], () => false)
+
+  return store.history().flatMap(({ runs }) => runs)
+})
+
+describe("履歴の一覧", () => {
   it.effect("履歴フォルダの直下の.reviewdesk.sarifを新しい順に読み、読めない実行も挙げる", () =>
     Effect.gen(function* () {
-      const runs = yield* listRuns()
+      const runs = yield* loadedRuns
       expect(runs.map((run) => [run.id, run.status])).toStrictEqual([
         ["20261210-090000-0001", "complete"],
         ["20261209-090000-0003", "invalid"],
@@ -49,7 +66,7 @@ describe("listRuns", () => {
 
   it.effect("履歴フォルダの並びによらず、新しい順に並べる", () =>
     Effect.gen(function* () {
-      expect((yield* listRuns()).map((run) => run.id)).toStrictEqual([
+      expect((yield* loadedRuns).map((run) => run.id)).toStrictEqual([
         "20261211-090000-0004",
         "20261210-090000-0003",
         "20261209-090000-0002",
@@ -71,7 +88,7 @@ describe("listRuns", () => {
 
   it.effect("読めた実行は結果ファイルの開始時刻で並べ、読めない実行は名前の時刻で並べ、時刻の無い名前は最後に置く", () =>
     Effect.gen(function* () {
-      expect((yield* listRuns()).map((run) => run.id)).toStrictEqual([
+      expect((yield* loadedRuns).map((run) => run.id)).toStrictEqual([
         "20261211-171400-0002",
         "renamed",
         "20261211-171200-0001",
@@ -95,7 +112,7 @@ describe("listRuns", () => {
 
   it.effect("設定の履歴フォルダを読む", () =>
     Effect.gen(function* () {
-      expect((yield* listRuns()).map((run) => [run.file, run.status])).toStrictEqual([
+      expect((yield* loadedRuns).map((run) => [run.file, run.status])).toStrictEqual([
         ["other/20261201-000000-0009.reviewdesk.sarif", "complete"]
       ])
     }).pipe(Effect.provide(testLayer({ files, settings: { historyFolder: "other" } })))
@@ -103,15 +120,15 @@ describe("listRuns", () => {
 
   it.effect("履歴フォルダが無ければ空", () =>
     Effect.gen(function* () {
-      expect(yield* listRuns()).toStrictEqual([])
+      expect(yield* loadedRuns).toStrictEqual([])
     }).pipe(Effect.provide(testLayer({ files, settings: { historyFolder: "none" } })))
   )
 })
 
-describe("listRunsの.reviewdesk.json", () => {
+describe("履歴の一覧の.reviewdesk.json", () => {
   it.effect("履歴フォルダの直下の.reviewdesk.jsonも.reviewdesk.sarifと一緒に並べ、名前だけが同じ2つも両方挙げる", () =>
     Effect.gen(function* () {
-      expect((yield* listRuns()).map((run) => [run.id, run.file, run.status])).toStrictEqual([
+      expect((yield* loadedRuns).map((run) => [run.id, run.file, run.status])).toStrictEqual([
         ["20261210-090000-0001", JSON_RUN, "complete"],
         ["20261209-090000-0002", ".review-history/20261209-090000-0002.reviewdesk.sarif", "invalid"],
         ["20261209-090000-0002", ".review-history/20261209-090000-0002.reviewdesk.json", "invalid"]

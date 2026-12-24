@@ -73,7 +73,7 @@ describe("replyToFinding", () => {
         text: "直した。"
       })
 
-      expect(replied).toStrictEqual({ open: 0, guid, reply })
+      expect(replied).toStrictEqual({ open: 0, guid, reply, run })
       expect(names).toStrictEqual([RESULT])
       expect(run.findings).toStrictEqual([{ ...sampleRun.findings[0], replies: [reply] }])
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
@@ -155,7 +155,7 @@ describe("importReplies", () => {
       const imported = yield* importReplies(RESULT, answered)
       const { run, names } = yield* writtenRun
 
-      expect(imported).toStrictEqual({ added: 1, open: 0 })
+      expect(imported).toStrictEqual({ added: 1, open: 0, run })
       expect(names).toStrictEqual([RESULT])
       expect(run.findings.map((written) => written.replies)).toStrictEqual([[reply]])
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
@@ -163,7 +163,10 @@ describe("importReplies", () => {
 
   it.effect("取り込み済みの返信は足さない", () =>
     Effect.gen(function* () {
-      expect(yield* importReplies(RESULT, answered)).toStrictEqual({ added: 0, open: 0 })
+      const imported = yield* importReplies(RESULT, answered)
+      const { run } = yield* writtenRun
+
+      expect(imported).toStrictEqual({ added: 0, open: 0, run })
     }).pipe(Effect.provide(layer(answered)))
   )
 

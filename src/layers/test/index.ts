@@ -116,7 +116,6 @@ const fileStore = (state: Ref.Ref<TestState>, options: TestOptions): typeof File
     }))
 
   return {
-    locate: (path) => (path === "" ? WORKSPACE : `${WORKSPACE}/${path}`),
     read: (path) =>
       Effect.flatMap(
         inspect(path, (current) => current),

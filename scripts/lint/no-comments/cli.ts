@@ -1,21 +1,12 @@
 import { relative, resolve, sep } from "node:path"
+import { isScriptFile } from "../shared/comments.ts"
 import { lintFiles, runAsCli, type CliRun } from "../shared/files.ts"
-import { findComments, isScriptFile } from "./rule.ts"
+import { findComments } from "./rule.ts"
 
 const REPO_ROOT = resolve(import.meta.dirname, "../../..")
 const REVIEW_EXAMPLES = "examples" + sep
 
-const isBundledSkillScript = (path: string): boolean => {
-  const [top, , folder] = path.split(sep)
-
-  return top === "skills" && folder === "scripts"
-}
-
-export const isHandWrittenScript = (file: string): boolean => {
-  const path = relative(REPO_ROOT, file)
-
-  return isScriptFile(file) && !isBundledSkillScript(path) && !path.startsWith(REVIEW_EXAMPLES)
-}
+export const isHandWrittenScript = (file: string): boolean => isScriptFile(file) && !relative(REPO_ROOT, file).startsWith(REVIEW_EXAMPLES)
 
 export const run = (args: ReadonlyArray<string>): CliRun =>
   lintFiles(
