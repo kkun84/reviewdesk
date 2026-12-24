@@ -1,7 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { RESPONSE_ACTION_KINDS } from "../../../core/finding-response.ts"
 import { USE_CASES, type UseCaseId } from "../../../core/use-cases.ts"
-import { FileProblem } from "./file-io.ts"
+import { FileProblem } from "./viewer-files.ts"
 import { CopyTarget, ViewerMessage } from "./viewer-model.ts"
 import { viewerUseCase } from "./viewer-use-cases.ts"
 
@@ -28,7 +28,7 @@ const MESSAGES: Readonly<Record<keyof typeof ViewerMessage.cases, ReadonlyArray<
     ViewerMessage.Stamped({ id: "0000010a-0000-4000-8000-000000000000", guid: "g", action, time: "" })
   ),
   ClickedCopy: TARGETS.map((target) => ViewerMessage.ClickedCopy({ target })),
-  Copied: TARGETS.map((target) => ViewerMessage.Copied({ target })),
+  Copied: TARGETS.map((target) => ViewerMessage.Copied({ target, revision: 0 })),
   FailedCopy: TARGETS.map((target) => ViewerMessage.FailedCopy({ target })),
   ExpiredCopyNotice: [ViewerMessage.ExpiredCopyNotice()],
   ClickedDiscard: [ViewerMessage.ClickedDiscard()],

@@ -1,27 +1,17 @@
-import { Result, type Layer } from "effect"
+import { Effect, Result } from "effect"
 import type { DiffFolders } from "../../core/diff-spec.ts"
-import type { Entropy, FileStore, InputFiles } from "../../services/ports.ts"
-import {
-  saveRun,
-  validateRun,
-  type SaveOptions,
-  type SaveResult,
-  type ValidateOptions,
-  type ValidateResult
-} from "../../services/record-run.ts"
+import { saveRun, validateRun, type SaveOptions, type ValidateOptions } from "../../services/record-run.ts"
 import type { FindingsInput } from "../../services/run-findings.ts"
 import type { SubjectInput } from "../../services/run-subject.ts"
 import { DEFAULT_HISTORY_FOLDER } from "../../services/settings.ts"
 import { valueOf, valuesOf, type CliOption, type CliOptions } from "./cli-args.ts"
-import { run, usage, type CliResult } from "./cli-result.ts"
-
-export type RunOutput = { readonly ok: true } & (ValidateResult | SaveResult)
+import { defineCommand, orInvalidArguments } from "./cli-command.ts"
 
 const DIFF_OPTIONS = ["diff", "changes", "before-dir", "after-dir"] as const
 
-export const VALIDATE_OPTIONS: ReadonlyArray<CliOption> = ["target", ...DIFF_OPTIONS, "findings", "unfinished-criterion"]
+const VALIDATE_OPTIONS: ReadonlyArray<CliOption> = ["target", ...DIFF_OPTIONS, "findings", "unfinished-criterion"]
 
-export const SAVE_OPTIONS: ReadonlyArray<CliOption> = [...VALIDATE_OPTIONS, "history", "start-time"]
+const SAVE_OPTIONS: ReadonlyArray<CliOption> = [...VALIDATE_OPTIONS, "history", "start-time"]
 
 const NO_SUBJECT = "レビューの対象を、--targetか、--diffと--changesの組で指定してください"
 
@@ -98,20 +88,16 @@ const saveOptions = (options: CliOptions, version: string): Result.Result<SaveOp
     })
   })
 
-export const validate = (options: CliOptions, layer: Layer.Layer<FileStore | InputFiles>): Promise<CliResult<RunOutput>> => {
-  const request = validateOptions(options)
+export const validate = defineCommand(
+  VALIDATE_OPTIONS,
+  Effect.fn("validate")(function* (options) {
+    return { ok: true as const, ...(yield* validateRun(yield* orInvalidArguments(validateOptions(options)))) }
+  })
+)
 
-  return Result.isSuccess(request)
-    ? run(validateRun(request.success), layer, (result) => ({ ok: true, ...result }))
-    : usage(request.failure)
-}
-
-export const save = (
-  options: CliOptions,
-  layer: Layer.Layer<FileStore | InputFiles | Entropy>,
-  version: string
-): Promise<CliResult<RunOutput>> => {
-  const request = saveOptions(options, version)
-
-  return Result.isSuccess(request) ? run(saveRun(request.success), layer, (result) => ({ ok: true, ...result })) : usage(request.failure)
-}
+export const save = defineCommand(
+  SAVE_OPTIONS,
+  Effect.fn("save")(function* (options, { version }) {
+    return { ok: true as const, ...(yield* saveRun(yield* orInvalidArguments(saveOptions(options, version)))) }
+  })
+)

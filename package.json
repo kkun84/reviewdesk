@@ -86,6 +86,11 @@
         "category": "%command.category%"
       },
       {
+        "command": "reviewdesk.openOverviewCriterion",
+        "title": "%command.openOverviewCriterion.title%",
+        "category": "%command.category%"
+      },
+      {
         "command": "reviewdesk.openFileOverview",
         "title": "%command.openFileOverview.title%",
         "category": "%command.category%",
@@ -214,6 +219,10 @@
         },
         {
           "command": "reviewdesk.open",
+          "when": "false"
+        },
+        {
+          "command": "reviewdesk.openOverviewCriterion",
           "when": "false"
         },
         {

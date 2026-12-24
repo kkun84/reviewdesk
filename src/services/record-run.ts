@@ -13,7 +13,7 @@ export type ValidateOptions =
   | { readonly subject: SubjectInput; readonly findings?: FindingsInput }
   | { readonly subject?: undefined; readonly findings: FindingsInput }
 
-export interface ValidateResult {
+interface ValidateResult {
   readonly findings: number
 }
 
@@ -25,7 +25,7 @@ export interface SaveOptions {
   readonly tool: Tool
 }
 
-export interface SaveResult {
+interface SaveResult {
   readonly resultFile: string
   readonly successful: boolean
   readonly findings: number

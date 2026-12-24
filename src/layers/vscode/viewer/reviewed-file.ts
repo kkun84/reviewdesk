@@ -1,4 +1,5 @@
 import * as vscode from "vscode"
+import { resolveLocation } from "../../../core/document-ref.ts"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import { placeFindings, type PlacedFinding } from "../../../core/run-view.ts"
 import { isChanged, type Changes } from "../../../services/changes.ts"
@@ -6,7 +7,7 @@ import type { RunStore } from "../../../services/run-store.ts"
 import { uriKey } from "../uri-key.ts"
 import { folderKeyOf } from "../workspace.ts"
 import { workspaceUriOf } from "./anchors.ts"
-import { parseDocumentUri, resolveLocation, SCHEME } from "./document-uri.ts"
+import { parseDocumentUri, SCHEME } from "./document-uri.ts"
 
 export interface ReviewedFile {
   readonly run: ReviewRun

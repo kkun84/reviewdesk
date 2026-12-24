@@ -4,6 +4,7 @@
   "command.category": "Reviewdesk",
   "command.openSettings.title": "Open Settings",
   "command.open.title": "Open Review Result",
+  "command.openOverviewCriterion.title": "Open Criterion",
   "command.openFileOverview.title": "Open Review Overview",
   "command.openWorkspaceFile.title": "Open Current File",
   "command.deleteRun.title": "Delete Review",

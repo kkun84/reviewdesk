@@ -1,10 +1,5 @@
 import { Schema } from "effect"
 
-export class NoWorkspaceFolder extends Schema.TaggedError<NoWorkspaceFolder, { readonly brand: unique symbol }>()(
-  "NoWorkspaceFolder",
-  {}
-) {}
-
 export class FileAccessFailed extends Schema.TaggedError<FileAccessFailed, { readonly brand: unique symbol }>()("FileAccessFailed", {
   path: Schema.String,
   detail: Schema.String
@@ -18,24 +13,8 @@ export class InvalidFindings extends Schema.TaggedError<InvalidFindings, { reado
   errors: Schema.Array(Schema.String)
 }) {}
 
-export class InvalidCommandArguments extends Schema.TaggedError<InvalidCommandArguments, { readonly brand: unique symbol }>()(
-  "InvalidCommandArguments",
-  {
-    command: Schema.String,
-    detail: Schema.String
-  }
-) {}
-
 export class NotARun extends Schema.TaggedError<NotARun, { readonly brand: unique symbol }>()("NotARun", {
   file: Schema.String
-}) {}
-
-export class NotInWorkspace extends Schema.TaggedError<NotInWorkspace, { readonly brand: unique symbol }>()("NotInWorkspace", {
-  file: Schema.String
-}) {}
-
-export class UnexpectedFailure extends Schema.TaggedError<UnexpectedFailure, { readonly brand: unique symbol }>()("UnexpectedFailure", {
-  command: Schema.String
 }) {}
 
 export class InvalidResultFile extends Schema.TaggedError<InvalidResultFile, { readonly brand: unique symbol }>()("InvalidResultFile", {
@@ -57,26 +36,9 @@ export class MissingReplyText extends Schema.TaggedError<MissingReplyText, { rea
   notPlanned: Schema.Boolean
 }) {}
 
-export class FixOutdated extends Schema.TaggedError<FixOutdated, { readonly brand: unique symbol }>()("FixOutdated", {
-  file: Schema.String
-}) {}
+export type RecordError = FileAccessFailed | InvalidTarget | InvalidFindings
 
-export type RecordError = NoWorkspaceFolder | FileAccessFailed | InvalidTarget | InvalidFindings
-
-export type CommandError =
-  | NoWorkspaceFolder
-  | FileAccessFailed
-  | NotARun
-  | NotInWorkspace
-  | InvalidCommandArguments
-  | UnexpectedFailure
-  | InvalidResultFile
-  | ReplyRejected
-  | ImportRejected
-  | MissingReplyText
-  | FixOutdated
-
-export type ResultFileError = NoWorkspaceFolder | FileAccessFailed | InvalidResultFile
+export type ResultFileError = FileAccessFailed | InvalidResultFile
 
 export type ReplyError = ResultFileError | ReplyRejected | MissingReplyText
 

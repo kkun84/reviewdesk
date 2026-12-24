@@ -4,7 +4,7 @@ import type { ReviewRun } from "../core/review-run.ts"
 import { sampleRun } from "../layers/test/runs.ts"
 import type { RunContent } from "./history.ts"
 import { FileAccessFailed } from "./errors.ts"
-import { runStore, type FileStamp, type ListedFolder } from "./run-store.ts"
+import { runStore, type FileStamp, type FolderListing } from "./run-store.ts"
 
 const A = "file:///work/.review-history/20261210-090000-0001.reviewdesk.sarif"
 
@@ -77,9 +77,9 @@ const disk = () => {
   return { store, saved, save, locked, reads, pauseNextRead, notified: () => notified, subscription }
 }
 
-const folder = (key: string, ...files: ReadonlyArray<readonly [file: string, source: string]>): ListedFolder => ({
+const folder = (key: string, ...files: ReadonlyArray<readonly [file: string, source: string]>): FolderListing<never> => ({
   folder: { key, name: key },
-  files: files.map(([file, source]) => ({ file, source }))
+  list: Effect.succeed(files.map(([file, source]) => ({ file, source })))
 })
 
 const unchanged = () => false
@@ -326,6 +326,55 @@ describe("RunStore.refresh", () => {
       yield* store.write(A, Effect.succeed({ run: runNamed("replied") }))
 
       expect(store.history()[0]?.runs.map((entry) => nameOf(entry))).toStrictEqual(["replied"])
+    })
+  )
+})
+
+describe("RunStore.refreshで読むフォルダ", () => {
+  it.effect("1つのフォルダを一覧にできなくても、他のフォルダの実行を出し、できなかったフォルダは前の一覧を残し、失敗を返す", () =>
+    Effect.gen(function* () {
+      const { store, save, reads } = disk()
+      const broken = { folder: { key: "broken", name: "broken" }, list: Effect.fail("unreadable" as const) }
+      save(A, "a")
+      save(B, "b")
+
+      expect(yield* Effect.flip(store.refresh([broken, folder("work", [FILE_B, B])], unchanged))).toBe("unreadable")
+      expect(store.history().map(({ runs }) => runs.map((entry) => nameOf(entry)))).toStrictEqual([[], ["b"]])
+
+      yield* store.refresh([folder("broken", [FILE_A, A]), folder("work", [FILE_B, B])], unchanged)
+      save(B, "b replied")
+
+      expect(yield* Effect.flip(store.refresh([broken, folder("work", [FILE_B, B])], changed))).toBe("unreadable")
+      expect(store.history().map(({ runs }) => runs.map((entry) => nameOf(entry)))).toStrictEqual([["a"], ["b replied"]])
+      expect(reads).toStrictEqual([B, A, B])
+    })
+  )
+
+  it.effect("フォルダの一覧も結果ファイルも同時に読み、1つが遅くても他を待たせない", () =>
+    Effect.gen(function* () {
+      const { store, save, pauseNextRead } = disk()
+      const slow = folder("slow", [FILE_A, A])
+      const fast = folder("fast", [FILE_B, B])
+      const fastListed = Latch.makeUnsafe()
+      save(A, "a")
+      save(B, "b")
+      const pauses = [yield* pauseNextRead, yield* pauseNextRead]
+
+      const refreshing = yield* Effect.forkChild(
+        store.refresh(
+          [
+            { ...slow, list: Effect.andThen(fastListed.await, slow.list) },
+            { ...fast, list: Effect.tap(fast.list, () => fastListed.open) }
+          ],
+          unchanged
+        )
+      )
+
+      yield* Effect.forEach(pauses, ({ reached }) => reached.await)
+      yield* Effect.forEach(pauses, ({ resume }) => resume.open)
+      yield* Fiber.join(refreshing)
+
+      expect(store.history().map(({ runs }) => runs.map((entry) => nameOf(entry)))).toStrictEqual([["a"], ["b"]])
     })
   )
 })

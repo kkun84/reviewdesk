@@ -1,5 +1,6 @@
 import { Cause, Effect, Exit, Match, Option, type Layer } from "effect"
 import type { RecordError, ReplyError } from "../../services/errors.ts"
+import type { InvalidArguments } from "./cli-command.ts"
 
 const USAGE = `使い方:
   reviewdesk validate [--target <パス>...] [--diff <差分> --changes <変更一覧> [--before-dir <フォルダ>] [--after-dir <フォルダ>]] [--findings <指摘JSON>...] [--unfinished-criterion <観点ファイル>...]
@@ -10,11 +11,11 @@ const USAGE = `使い方:
 const EXIT_FAILED = 1
 const EXIT_USAGE = 2
 
-type CommandFailure = RecordError | ReplyError
+type CommandFailure = InvalidArguments | RecordError | ReplyError
 
 const explain = Match.type<CommandFailure>().pipe(
   Match.tagsExhaustive({
-    NoWorkspaceFolder: () => "作業ディレクトリがありません",
+    InvalidArguments: (error) => `${error.detail}\n${USAGE}`,
     FileAccessFailed: (error) => `${error.path}を読み書きできません: ${error.detail}`,
     InvalidTarget: (error) => error.detail,
     InvalidFindings: (error) => ["誤りがあります。直してから、もう一度同じコマンドを実行してください:", ...error.errors].join("\n"),
@@ -35,21 +36,17 @@ export interface CliResult<O> {
   readonly output: O | Failure
 }
 
-export const usage = <O>(detail: string): Promise<CliResult<O>> =>
-  Promise.resolve({ exitCode: EXIT_USAGE, output: { ok: false, error: `${detail}\n${USAGE}` } })
+const failed = (cause: Cause.Cause<CommandFailure>): CliResult<never> => {
+  const failure = Option.getOrUndefined(Cause.findErrorOption(cause))
 
-export const run = async <A, O, R>(
-  effect: Effect.Effect<A, CommandFailure, R>,
-  layer: Layer.Layer<R>,
-  render: (value: A) => O
-): Promise<CliResult<O>> => {
-  const exit = await Effect.runPromiseExit(effect.pipe(Effect.provide(layer)))
-
-  if (Exit.isSuccess(exit)) {
-    return { exitCode: 0, output: render(exit.value) }
+  return {
+    exitCode: failure?._tag === "InvalidArguments" ? EXIT_USAGE : EXIT_FAILED,
+    output: { ok: false, error: failure === undefined ? Cause.pretty(cause) : explain(failure) }
   }
+}
 
-  const failure = Cause.findErrorOption(exit.cause)
+export const runCommand = async <O, R>(command: Effect.Effect<O, CommandFailure, R>, layer: Layer.Layer<R>): Promise<CliResult<O>> => {
+  const exit = await Effect.runPromiseExit(command.pipe(Effect.provide(layer)))
 
-  return { exitCode: EXIT_FAILED, output: { ok: false, error: Option.isSome(failure) ? explain(failure.value) : Cause.pretty(exit.cause) } }
+  return Exit.isSuccess(exit) ? { exitCode: 0, output: exit.value } : failed(exit.cause)
 }

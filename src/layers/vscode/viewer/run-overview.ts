@@ -1,12 +1,13 @@
 import * as vscode from "vscode"
-import type { DiffState, DiffStatus, ReviewKind, ReviewRun, Target } from "../../../core/review-run.ts"
+import { artifactLocation } from "../../../core/document-ref.ts"
+import { criterionOf, type DiffState, type DiffStatus, type ReviewKind, type ReviewRun, type Target } from "../../../core/review-run.ts"
 import { runIdTime } from "../../../core/run-id.ts"
 import { runOverview, type Duration, type RunOverview, type ScopeOverview } from "../../../core/run-overview.ts"
 import { localTimeLabel } from "../../../core/local-time.ts"
-import type { FileFindings } from "../../../core/run-view.ts"
+import { filesWithFindings, type FileFindings } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
+import { OPEN_COMMAND, OPEN_CRITERION_COMMAND, type CriterionTarget, type SnapshotTarget } from "./open.ts"
 import { filesLabel, findingsInFilesLabel, levelsLabel, needActionLabel } from "./counts.ts"
-import { artifactLocation } from "./document-uri.ts"
 
 const kindLabel = (kind: ReviewKind): string => ({ paths: vscode.l10n.t("Files"), diff: vscode.l10n.t("Diff") })[kind]
 
@@ -113,8 +114,29 @@ const canOpen = (run: ReviewRun, file: FileFindings): boolean => {
   return file.artifact !== undefined && artifactLocation(run, file.artifact) !== undefined
 }
 
-export const firstLine = (file: FileFindings): number | undefined =>
+const firstLine = (file: FileFindings): number | undefined =>
   file.findings.length === 0 ? undefined : Math.min(...file.findings.map((finding) => finding.region.startLine))
+
+type OverviewLink = { readonly file: number } | { readonly criterion: number }
+
+interface LinkCommand {
+  readonly command: string
+  readonly target: SnapshotTarget | CriterionTarget
+}
+
+export const linkCommand = (run: ReviewRun, source: string, link: OverviewLink): LinkCommand | undefined => {
+  if ("criterion" in link) {
+    const rule = run.rules[link.criterion]
+
+    return rule === undefined ? undefined : { command: OPEN_CRITERION_COMMAND, target: { source, criterion: rule.id } }
+  }
+
+  const file = filesWithFindings(run)[link.file]
+
+  return file === undefined
+    ? undefined
+    : { command: OPEN_COMMAND, target: { source, artifact: file.artifact, pair: file.pair, line: firstLine(file) } }
+}
 
 const fileLabel = (file: { readonly path: string; readonly from?: string }): string =>
   escapeHtml(file.from === undefined ? file.path : `${file.path} ← ${file.from}`)
@@ -177,13 +199,13 @@ const unreviewedSection = (overview: RunOverview, run: ReviewRun): string => {
   )}`
 }
 
-const ruleTitle = (overview: RunOverview, rule: RunOverview["rules"][number], at: number): string =>
-  overview.hasCriteria ? `<a href="#" data-criterion="${at}">${escapeHtml(rule.title)}</a>` : escapeHtml(rule.title)
+const ruleTitle = (run: ReviewRun, rule: RunOverview["rules"][number], at: number): string =>
+  criterionOf(run, rule.id) === undefined ? escapeHtml(rule.title) : `<a href="#" data-criterion="${at}">${escapeHtml(rule.title)}</a>`
 
 const statusCell = (completed: boolean | undefined): ReadonlyArray<string> =>
   completed === undefined ? [] : [escapeHtml(completed ? vscode.l10n.t("Finished") : vscode.l10n.t("Not finished"))]
 
-const criteriaSection = (overview: RunOverview): string =>
+const criteriaSection = (overview: RunOverview, run: ReviewRun): string =>
   overview.rules.length === 0
     ? ""
     : `<h2>${escapeHtml(vscode.l10n.t("Criteria"))}</h2>${htmlTable(
@@ -191,7 +213,7 @@ const criteriaSection = (overview: RunOverview): string =>
           (header) => escapeHtml(header)
         ),
         overview.rules.map((rule, at) => [
-          ruleTitle(overview, rule, at),
+          ruleTitle(run, rule, at),
           escapeHtml(rule.id),
           String(rule.findings),
           ...statusCell(rule.completed)
@@ -211,7 +233,7 @@ const completeBody = (run: ReviewRun, file: string): string => {
     findingsSection(overview, run),
     reviewedSection(overview, run),
     unreviewedSection(overview, run),
-    criteriaSection(overview)
+    criteriaSection(overview, run)
   ].join("")
 }
 

@@ -42,7 +42,7 @@ export interface ReplyRequest {
   readonly text: string
 }
 
-export interface Replied {
+interface Replied {
   readonly open: number
   readonly guid: string
   readonly reply: Reply
@@ -64,8 +64,6 @@ export const readResultText = Effect.fn("readResultText")(function* (file: strin
 const replace = Effect.fn("replace")(function* (file: string, text: string) {
   yield* (yield* FileStore).replace(file, new TextEncoder().encode(text))
 })
-
-const replyCount = (run: ReviewRun): number => run.findings.reduce((sum, finding) => sum + finding.replies.length, 0)
 
 const parsedRun = (file: string, text: string): Effect.Effect<ReviewRun, InvalidResultFile> => {
   const parsed = parseSarif(text)
@@ -150,5 +148,5 @@ export const importReplies = Effect.fn("importReplies")(function* (file: string,
 
   const run = yield* commit(file, merged.success, (detail) => new ImportRejected({ file, detail }))
 
-  return { added: replyCount(run) - replyCount(before.run), open: openCount(run), run } satisfies Imported
+  return { added: merged.success.added, open: openCount(run), run } satisfies Imported
 }) satisfies (file: string, incoming: string) => Effect.Effect<Imported, ImportError, FileStore>

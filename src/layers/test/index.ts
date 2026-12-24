@@ -1,5 +1,5 @@
 import { Context, Effect, Layer, Ref } from "effect"
-import { isAbsolutePath, isWorkspacePath } from "../../core/paths.ts"
+import { isAbsolutePath, isWithin, isWorkspacePath } from "../../core/paths.ts"
 import { FileAccessFailed } from "../../services/errors.ts"
 import { Entropy, FileStore, InputFiles, Settings, type DirectoryEntry, type EntryType } from "../../services/ports.ts"
 import { DEFAULT_HISTORY_FOLDER, type ViewerSettings } from "../../services/settings.ts"
@@ -27,8 +27,6 @@ export class TestFiles extends Context.Service<
 >()("reviewdesk/layers/test/TestFiles") {}
 
 const WORKSPACE = "/workspace"
-
-const isUnder = (path: string, folder: string): boolean => folder === "" || path === folder || path.startsWith(`${folder}/`)
 
 const encode = (value: string | Uint8Array): Uint8Array => (value instanceof Uint8Array ? value : new TextEncoder().encode(value))
 
@@ -77,7 +75,7 @@ const contentOf = ({ files }: TestState, path: string): Effect.Effect<Uint8Array
 }
 
 const holds = ({ files, directories }: TestState, path: string): boolean =>
-  [...files.keys(), ...directories].some((entry) => isUnder(entry, path))
+  [...files.keys(), ...directories].some((entry) => isWithin(entry, path))
 
 const inputFiles = (state: Ref.Ref<TestState>, options: TestOptions): typeof InputFiles.Service => {
   const inspect = (path: string): Effect.Effect<TestState, FileAccessFailed> =>
@@ -98,7 +96,7 @@ const fileStore = (state: Ref.Ref<TestState>, options: TestOptions): typeof File
 
   const { linksToOutside = [], unlistablePaths = [] } = options
 
-  const isInside = (path: string): boolean => isWorkspacePath(path) && !linksToOutside.some((link) => isUnder(path, link))
+  const isInside = (path: string): boolean => isWorkspacePath(path) && !linksToOutside.some((link) => isWithin(path, link))
 
   const guard = (path: string): Effect.Effect<void, FileAccessFailed> => checkedPath(path, isInside, options)
 
@@ -108,20 +106,12 @@ const fileStore = (state: Ref.Ref<TestState>, options: TestOptions): typeof File
   const inspect = <A>(path: string, look: (current: TestState) => A): Effect.Effect<A, FileAccessFailed> =>
     guard(path).pipe(Effect.andThen(Ref.get(state)), Effect.map(look))
 
-  const write = (path: string, data: Uint8Array): Effect.Effect<void, FileAccessFailed> =>
-    update(path, (current) => ({
-      ...current,
-      files: new Map(current.files).set(path, data),
-      directories: new Set([...current.directories, ...parentsOf(path)])
-    }))
-
   return {
     read: (path) =>
       Effect.flatMap(
         inspect(path, (current) => current),
         (current) => contentOf(current, path)
       ),
-    write,
     list: (path) =>
       inspect(path, (current) => current.files.has(path) || (others.includes(path) && !holds(current, path))).pipe(
         Effect.filterOrFail(
@@ -136,9 +126,12 @@ const fileStore = (state: Ref.Ref<TestState>, options: TestOptions): typeof File
       ),
     exists: (path) => inspect(path, (current) => others.includes(path) || holds(current, path)),
     isDirectory: (path) => inspect(path, (current) => holds(current, path) && !current.files.has(path)),
-    makeDirectory: (path) =>
-      update(path, (current) => ({ ...current, directories: new Set([...current.directories, ...parentsOf(`${path}/x`)]) })),
-    replace: write,
+    replace: (path, data) =>
+      update(path, (current) => ({
+        ...current,
+        files: new Map(current.files).set(path, data),
+        directories: new Set([...current.directories, ...parentsOf(path)])
+      })),
     remove: (path) => update(path, (current) => without(current, path)),
     trash: (path) =>
       options.trashUnavailable === true
@@ -149,8 +142,8 @@ const fileStore = (state: Ref.Ref<TestState>, options: TestOptions): typeof File
 
 const without = (current: TestState, path: string): TestState => ({
   ...current,
-  files: new Map([...current.files].filter(([file]) => !isUnder(file, path))),
-  directories: new Set([...current.directories].filter((directory) => !isUnder(directory, path)))
+  files: new Map([...current.files].filter(([file]) => !isWithin(file, path))),
+  directories: new Set([...current.directories].filter((directory) => !isWithin(directory, path)))
 })
 
 export const testLayer = (options: TestOptions = {}): Layer.Layer<FileStore | InputFiles | Entropy | Settings | TestFiles> =>

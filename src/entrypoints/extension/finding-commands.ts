@@ -1,32 +1,30 @@
 import { Effect, Schema } from "effect"
 import type { ResponseActionKind } from "../../core/finding-response.ts"
+import { applyFix } from "../../layers/vscode/viewer/apply-fix.ts"
 import type { FindingComments } from "../../layers/vscode/viewer/finding-comments.ts"
-import { replyAtSource } from "../../layers/vscode/viewer/reply.ts"
-import { InvalidCommandArguments } from "../../services/errors.ts"
+import { openCriterion, openCurrent } from "../../layers/vscode/viewer/open-from-finding.ts"
+import { respondTo } from "../../layers/vscode/viewer/reply.ts"
 import type { RunStore } from "../../services/run-store.ts"
 import { RESPONSE_COMMANDS } from "./command-use-cases.ts"
-import { defineCommand, ThreadArg } from "./commands.ts"
-import { threadCommands } from "./thread-commands.ts"
+import { defineCommand } from "./commands.ts"
 
-const CommentReplyArgs = Schema.Struct({ thread: ThreadArg, text: Schema.String })
+const CommentReplyArgs = Schema.Struct({ thread: Schema.Unknown, text: Schema.String })
 
-type CommentReply = typeof CommentReplyArgs.Type
+export const findingCommands = (store: RunStore, { targetOf }: FindingComments) => {
+  const respond = (action: ResponseActionKind) => (reply: typeof CommentReplyArgs.Type) =>
+    Effect.flatMap(targetOf(reply), (target) => respondTo(store, target, action, reply.text))
 
-const respond = (store: RunStore, comments: FindingComments, action: ResponseActionKind, { thread, text }: CommentReply) =>
-  Effect.gen(function* () {
-    const target = yield* Effect.fromNullishOr(comments.targetOf(thread)).pipe(
-      Effect.mapError(() => new InvalidCommandArguments({ command: RESPONSE_COMMANDS[action], detail: "not a finding thread" }))
+  return [
+    defineCommand(RESPONSE_COMMANDS.comment, "finding.respond", CommentReplyArgs, respond("comment")),
+    defineCommand(RESPONSE_COMMANDS.complete, "finding.respond", CommentReplyArgs, respond("complete")),
+    defineCommand(RESPONSE_COMMANDS.dismiss, "finding.respond", CommentReplyArgs, respond("dismiss")),
+    defineCommand(RESPONSE_COMMANDS.reopen, "finding.respond", Schema.Unknown, (thread) => respond("reopen")({ thread, text: "" })),
+    defineCommand("reviewdesk.openCurrent", "workspace-file.open", Schema.Unknown, (thread) =>
+      Effect.flatMap(targetOf({ thread }), openCurrent)
+    ),
+    defineCommand("reviewdesk.applyFix", "fix.apply", Schema.Unknown, (thread) => Effect.flatMap(targetOf({ thread }), applyFix)),
+    defineCommand("reviewdesk.openCriterion", "criterion.open", Schema.Unknown, (thread) =>
+      Effect.flatMap(targetOf({ thread }), openCriterion)
     )
-
-    return yield* replyAtSource(store, target.source, target.guid, action, text.trim())
-  })
-
-export const findingCommands = (store: RunStore, comments: FindingComments) => [
-  defineCommand(RESPONSE_COMMANDS.comment, "finding.respond", CommentReplyArgs, (reply) => respond(store, comments, "comment", reply)),
-  defineCommand(RESPONSE_COMMANDS.complete, "finding.respond", CommentReplyArgs, (reply) => respond(store, comments, "complete", reply)),
-  defineCommand(RESPONSE_COMMANDS.dismiss, "finding.respond", CommentReplyArgs, (reply) => respond(store, comments, "dismiss", reply)),
-  defineCommand(RESPONSE_COMMANDS.reopen, "finding.respond", ThreadArg, (thread) =>
-    respond(store, comments, "reopen", { thread, text: "" })
-  ),
-  ...threadCommands(comments)
-]
+  ]
+}

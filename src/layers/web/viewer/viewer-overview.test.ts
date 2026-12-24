@@ -5,7 +5,8 @@ import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import { renderSarif } from "../../../core/review-run.ts"
 import { sampleSarif, toRun } from "../../test/runs.ts"
-import { focused, pasteBox, show } from "./locators.ts"
+import { focused } from "./testing/locators.ts"
+import { pastedScene } from "./testing/scenes.ts"
 import { Viewer } from "./viewer.ts"
 
 const finding = (file: number, level: "error" | "warning" | "note", startLine: number, lines = 0) => ({
@@ -32,12 +33,9 @@ const stopped = renderSarif(
 describe("Viewerでレビューの概要を見る", () => {
   it.effect("要対応の指摘の数、重大度ごとの数、観点ごとの数を出し、途中で止まったレビューはそのことを知らせる", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* pastedScene(stopped)
 
-      s.type(pasteBox, stopped)
-        .click(show)
-        .resolve(HtmlCommand.Focus, focused)
-        .expect(Locator.text("このレビューは途中で中断されました。未完了の観点の指摘は含まれていません。"))
+      s.expect(Locator.text("このレビューは途中で中断されました。未完了の観点の指摘は含まれていません。"))
         .toExist()
         .expect(Locator.text("要対応の指摘3件"))
         .toExist()
@@ -56,25 +54,18 @@ describe("Viewerでレビューの概要を見る", () => {
 
   it.effect("終えたレビューには、中断の通知を出さない", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* pastedScene(sampleSarif)
 
-      s.type(pasteBox, sampleSarif)
-        .click(show)
-        .resolve(HtmlCommand.Focus, focused)
-        .expect(Locator.text("このレビューは途中で中断されました。未完了の観点の指摘は含まれていません。"))
-        .toBeAbsent()
+      s.expect(Locator.text("このレビューは途中で中断されました。未完了の観点の指摘は含まれていません。")).toBeAbsent()
     })
   )
 
   it.effect("指摘の無いレビューは、ファイルの一覧を出さず、指摘が無いことを伝える", () =>
     Effect.gen(function* () {
       const none = renderSarif(toRun({ kind: "paths", successful: true, criteria: ["naming"], files: ["src/app/main.c"], findings: [] }))
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* pastedScene(none)
 
-      s.type(pasteBox, none)
-        .click(show)
-        .resolve(HtmlCommand.Focus, focused)
-        .expect(HtmlLocator.role("main"))
+      s.expect(HtmlLocator.role("main"))
         .toHaveText("指摘はありません。")
         .expect(HtmlLocator.role("navigation"))
         .toBeAbsent()
@@ -105,12 +96,9 @@ describe("Viewerでレビューの概要を見る", () => {
 describe("Viewerでファイルの一覧を見る", () => {
   it.effect("ファイルの一覧は、フォルダだけの階層を1行にまとめ、一覧の最初のファイルを開き、対応不要なファイルに印を付ける", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* pastedScene(stopped)
 
-      s.type(pasteBox, stopped)
-        .click(show)
-        .resolve(HtmlCommand.Focus, focused)
-        .expect(Locator.text("deep/x/y"))
+      s.expect(Locator.text("deep/x/y"))
         .toExist()
         .expect(HtmlLocator.role("heading", { name: "deep/x/y/z.py" }))
         .toExist()

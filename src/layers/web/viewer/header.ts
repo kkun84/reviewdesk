@@ -1,12 +1,24 @@
 import type { Html } from "effect/ui/html"
-import type { ReviewRun } from "../../../core/review-run.ts"
 import { subjectLabel } from "../../../core/run-view.ts"
 import { FileButton, FileProblemAlert } from "./file-parts.ts"
 import { Reason } from "./parts.ts"
 import type { Texts } from "./texts.ts"
 import { copied } from "./copy-text.ts"
-import { Notice } from "./file-io.ts"
-import { AuthorBox, CopyTarget, KeepButton, OpenAnotherFile, Title, ViewerMessage, type Loaded } from "./viewer-model.ts"
+import { Notice } from "./viewer-files.ts"
+import {
+  AuthorBox,
+  CopyTarget,
+  isLoaded,
+  KeepButton,
+  OpenAnotherFile,
+  Title,
+  ViewerMessage,
+  type Loaded,
+  type Model
+} from "./viewer-model.ts"
+
+export const pageTitle = (texts: Texts, model: Model): string =>
+  isLoaded(model) ? texts.pageTitle(subjectLabel(model.shown.run)) : texts.title
 
 type H = Html.H<typeof ViewerMessage.Type>
 
@@ -18,7 +30,7 @@ const CopyFailed = (h: H, texts: Texts, model: Loaded) =>
       h.p.attr("role", "alert").children(texts.copyFailed),
       h.label(
         CopyTarget.match(model.copy.target, { Result: () => texts.resultText, Table: () => texts.tableText, Fix: () => texts.fixText }),
-        h.textarea.attrs({ rows: "6", readonly: "" }).value(copied(model.text, model.copy.target))
+        h.textarea.attrs({ rows: "6", readonly: "" }).value(copied(model.shown, model.copy.target))
       )
     )
 
@@ -53,10 +65,10 @@ const statusText = (texts: Texts, model: Loaded): string => {
       })
 }
 
-export const TopBar = (h: H, texts: Texts, run: ReviewRun, model: Loaded) =>
+export const TopBar = (h: H, texts: Texts, model: Loaded) =>
   h.header.class("top").children(
     h.div.class("bar").children(
-      h.h1.ref(Title).attrs({ tabindex: "-1" }).children(subjectLabel(run)),
+      h.h1.ref(Title).attrs({ tabindex: "-1" }).children(subjectLabel(model.shown.run)),
       h.label.class("author").children(
         texts.author,
         h.input

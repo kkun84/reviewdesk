@@ -17,7 +17,7 @@
     "tools/oxlint/anti-slop/**"
   ],
   // @effect/language-serviceはtsconfig.base.jsonのプラグインとして読み込むので、fallowからは使っているように見えない。
-  // @oxlint/pluginsは.oxlintrc.jsonのjsPluginsが読む、tools/oxlint/anti-slopのルールが使う。
+  // @oxlint/pluginsはoxlint.config.tsのjsPluginsが読む、tools/oxlint/anti-slopのルールが使う。
   "ignoreDependencies": ["@effect/language-service", "@oxlint/plugins"],
   // flockはOSのコマンドで、npmのパッケージは提供しない。
   "ignoreBinaries": ["flock"],
@@ -33,9 +33,14 @@
   },
   "boundaries": {
     "zones": [
+      // 実際のファイルとプロセスで確かめるテスト。
+      {
+        "name": "node-tests",
+        "patterns": ["src/layers/node/**/*.test.ts", "src/layers/node/testing/**"]
+      },
       {
         "name": "unit-tests",
-        "patterns": ["src/**/*.test.ts"]
+        "patterns": ["src/**/*.test.ts", "src/**/testing/**"]
       },
       {
         "name": "core",
@@ -111,19 +116,24 @@
       },
       {
         "from": "entrypoints-extension",
-        "allow": ["layers-vscode", "services", "core"]
+        "allow": ["layers-vscode"],
+        "allowTypeOnly": ["core", "services"]
       },
       {
         "from": "entrypoints-cli",
-        "allow": ["layers-node", "services", "core"]
+        "allow": ["layers-node"]
       },
       {
         "from": "entrypoints-web",
-        "allow": ["layers-web", "core"]
+        "allow": ["layers-web"]
+      },
+      {
+        "from": "node-tests",
+        "allow": ["core", "services", "layers-test", "layers-node", "node-tests"]
       },
       {
         "from": "unit-tests",
-        "allow": ["core", "services", "layers-test", "layers-node", "layers-web", "unit-tests"]
+        "allow": ["core", "services", "layers-test", "layers-web", "unit-tests"]
       },
       {
         "from": "e2e",
@@ -137,11 +147,11 @@
       "forbidden": [
         {
           "from": "core",
-          "callee": ["Date.now", "Math.random"]
+          "callee": ["Date.now", "Math.random", "performance.now", "crypto.*"]
         },
         {
           "from": "services",
-          "callee": ["Date.now", "Math.random"]
+          "callee": ["Date", "Date.now", "Math.random", "performance.now", "crypto.*"]
         }
       ]
     }

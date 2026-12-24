@@ -24,8 +24,6 @@ export type CliOption = MultipleOption | SingleOption
 
 export type CliOptions = ReadonlyMap<CliOption, ReadonlyArray<string>>
 
-export const CLI_OPTIONS: ReadonlyArray<CliOption> = [...MULTIPLE_OPTIONS, ...SINGLE_OPTIONS]
-
 const isMultiple = (option: CliOption): boolean => MULTIPLE_OPTIONS.some((multiple) => multiple === option)
 
 const optionNamed = (name: string, allowed: ReadonlyArray<CliOption>): CliOption | undefined =>

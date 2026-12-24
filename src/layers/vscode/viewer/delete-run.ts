@@ -1,11 +1,12 @@
 import * as vscode from "vscode"
 import { Effect } from "effect"
-import type { FileAccessFailed, NoWorkspaceFolder, NotARun } from "../../../services/errors.ts"
+import type { FileAccessFailed, NotARun } from "../../../services/errors.ts"
+import type { NoWorkspaceFolder } from "../command-errors.ts"
 import { checkRun, deleteRun } from "../../../services/history.ts"
 import { inFolder } from "../workspace.ts"
 
 const confirm = (message: string, detail: string, action: string): Effect.Effect<boolean> =>
-  Effect.promise(() => Promise.resolve(vscode.window.showWarningMessage(message, { modal: true, detail }, action))).pipe(
+  Effect.promise(() => vscode.window.showWarningMessage(message, { modal: true, detail }, action)).pipe(
     Effect.map((answer) => answer === action)
   )
 

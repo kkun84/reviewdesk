@@ -2,7 +2,6 @@ import type { Html } from "effect/ui/html"
 import { DROP_TARGET, dropFiles, FileButton, FileProblemAlert } from "./file-parts.ts"
 import { TopBar } from "./header.ts"
 import { Panes } from "./panes.ts"
-import { parseOnce } from "./parse-once.ts"
 import { Reason } from "./parts.ts"
 import type { Texts } from "./texts.ts"
 import { PasteBox, ViewerMessage, type Loaded, type Model } from "./viewer-model.ts"
@@ -57,14 +56,9 @@ export const Start = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model:
       )
     )
 
-export const Review = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model: Loaded) => {
-  const parsed = parseOnce(model.text)
-
-  if (!parsed.ok) return h.p.attr("role", "alert").children(texts.invalid, Reason(h, parsed.reason))
-
-  return h.div
+export const Review = (h: Html.H<typeof ViewerMessage.Type>, texts: Texts, model: Loaded) =>
+  h.div
     .class("shell")
     .dropTarget(DROP_TARGET)
     .on("drop", dropFiles)
-    .children(TopBar(h, texts, parsed.run, model), Panes(h, texts, parsed.run, model))
-}
+    .children(TopBar(h, texts, model), Panes(h, texts, model))
