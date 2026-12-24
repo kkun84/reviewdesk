@@ -394,7 +394,7 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 - oxfmtで整形する
 - fallowで、層の境界、禁止した呼び出し、未使用のコード、循環参照、重複を検査する
 - rumdlでMarkdownを検査する
-- oxlintの`no-restricted-properties`、`no-restricted-imports`、`no-restricted-globals`、`node/no-process-env`、`node/no-sync`、`typescript/consistent-type-assertions`で、「型と設計の原則」と、`AGENTS.md`の表にある決まりを守らせる。それぞれの理由は[lint-history.md](lint-history.md)にある
+- oxlintの`no-restricted-properties`、`no-restricted-imports`、`no-restricted-globals`、`node/no-process-env`、`node/no-sync`、`typescript/consistent-type-assertions`で、「型と設計の原則」にある決まりを守らせる。それぞれの理由は[lint-history.md](lint-history.md)にある
 - 文書の例とCIの設定は、`scripts`のテストで実装と突き合わせる
 - 要求(`NEED-`)、機能要件(`FUNC-`)、非機能要件(`NFR-`)は、`scripts/requirements.ts`にIDを付けて並べ、それぞれの検証の手段(型、lint、テスト、E2E)を持たせる。`scripts/requirements.test.ts`が、IDの重複が無いこと、全てのユースケースを機能要件のどれかが参照していること、参照先のファイルとルールと文書の見出しが実在することを確かめる
   - `test`は、`pnpm check`の中で、破ると失敗するファイルを指す。`scripts/budget.ts`のような検査のスクリプトも含む
