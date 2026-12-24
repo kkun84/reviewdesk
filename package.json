@@ -144,8 +144,8 @@
         "icon": "$(edit)"
       },
       {
-        "command": "reviewdesk.showReplyVersion",
-        "title": "%command.showReplyVersion.title%",
+        "command": "reviewdesk.showReplyHistory",
+        "title": "%command.showReplyHistory.title%",
         "category": "%command.category%"
       },
       {
@@ -283,7 +283,7 @@
           "when": "false"
         },
         {
-          "command": "reviewdesk.showReplyVersion",
+          "command": "reviewdesk.showReplyHistory",
           "when": "false"
         },
         {

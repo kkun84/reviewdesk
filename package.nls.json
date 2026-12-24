@@ -14,7 +14,7 @@
   "command.closeAsNotPlanned.title": "Close as Not Planned",
   "command.reopen.title": "Reopen",
   "command.editReply.title": "Edit",
-  "command.showReplyVersion.title": "Show Edited Reply Version",
+  "command.showReplyHistory.title": "Show Reply Edit History",
   "command.saveReply.title": "Save",
   "command.cancelEdit.title": "Cancel",
   "command.applyFix.title": "Apply Suggested Change",

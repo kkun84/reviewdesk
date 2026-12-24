@@ -14,7 +14,7 @@
   "command.closeAsNotPlanned.title": "予定なしとしてクローズ",
   "command.reopen.title": "再オープン",
   "command.editReply.title": "編集",
-  "command.showReplyVersion.title": "編集した返信の、ある時点の文を表示",
+  "command.showReplyHistory.title": "返信の編集履歴を表示",
   "command.saveReply.title": "保存",
   "command.cancelEdit.title": "キャンセル",
   "command.applyFix.title": "修正案を適用",

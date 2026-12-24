@@ -4,7 +4,7 @@ import type { Reply } from "../../../core/finding-response.ts"
 import { stateOf, type ReviewRun } from "../../../core/review-run.ts"
 import type { PlacedFinding } from "../../../core/run-view.ts"
 import type { Anchors } from "./anchors.ts"
-import { createThread, replyOf, showVersion, stopEditing, updateThread, type FindingTarget } from "./finding-thread.ts"
+import { createThread, replyOf, showHistory, stopEditing, updateThread, type FindingTarget, type HistoryView } from "./finding-thread.ts"
 import { placedIn, type ReviewedFile } from "./reviewed-file.ts"
 
 interface ShownThread {
@@ -34,7 +34,7 @@ export interface DocumentThreads {
   readonly hasAll: (reviewed: ReviewedFile) => boolean
   readonly targetOf: (argument: ThreadArgument) => FindingTarget | undefined
   readonly replyAt: (argument: CommentArgument) => ShownReply | undefined
-  readonly showVersion: (id: string, at?: number) => void
+  readonly showHistory: (id: string, view?: HistoryView) => void
   readonly stopEditing: (thread: vscode.CommentThread, comment: vscode.Comment) => void
   readonly show: (reviewed: ReviewedFile, anchors: Anchors) => { readonly expanded: boolean }
   readonly hide: () => void
@@ -65,8 +65,8 @@ export const documentThreads = (controller: vscode.CommentController, uri: vscod
         .flatMap(({ thread, target }) => thread.comments.map((comment) => ({ thread, comment, reply: replyOf(comment), target })))
         .flatMap(({ reply, ...shownAt }) => (reply === undefined || shownAt.comment !== argument.comment ? [] : [{ ...shownAt, reply }]))
         .at(0),
-    showVersion: (id, at) => {
-      for (const { thread } of threads.values()) showVersion(thread, id, at)
+    showHistory: (id, view) => {
+      for (const { thread } of threads.values()) showHistory(thread, id, view)
     },
     stopEditing: (thread, comment) => {
       const found = find({ thread })

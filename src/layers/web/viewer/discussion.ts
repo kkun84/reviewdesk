@@ -10,25 +10,40 @@ type H = Html.H<typeof ViewerMessage.Type>
 
 const asksReason = (state: FindingState): boolean => allowedActions(state).includes("dismiss")
 
-const Versions = (h: H, id: string, versions: NonNullable<Reply["versions"]>) =>
+const popoverButton = (h: H, target: string, action: "toggle" | "hide") =>
+  h.button.class("link").attrs({ type: "button", popovertarget: target, popovertargetaction: action })
+
+const Versions = (h: H, texts: Texts, list: string, { author, versions = [] }: Reply) =>
   h.ol
     .class("versions")
-    .attrs({ id, popover: "auto" })
+    .attrs({ id: list, popover: "auto" })
     .children(
       versions
-        .map(({ time, text }, at) =>
-          h.li
-            .key(`version-${at}`)
-            .children(
-              h.p.class("reply-head").children(`${at + 1}/${versions.length} · `, Time(h, time)),
-              h.p.class("reply-text").children(text)
-            )
-        )
+        .map(({ time, text }, at) => {
+          const version = `${list}-${at}`
+          const label = [author.name, " · ", Time(h, time), ` · ${texts.versionChange(at, versions.length - 1)}`]
+
+          return h.li.key(version).children(
+            popoverButton(h, version, "toggle").children(...label),
+            h.div
+              .class("versions")
+              .attrs({ id: version, popover: "auto" })
+              .children(
+                h.p
+                  .class("reply-head")
+                  .children(
+                    ...label,
+                    " · ",
+                    popoverButton(h, version, "hide").children(texts.backToList),
+                    " · ",
+                    popoverButton(h, list, "hide").children(texts.close)
+                  ),
+                h.p.class("reply-text").children(text)
+              )
+          )
+        })
         .toReversed()
     )
-
-const EditedButton = (h: H, texts: Texts, id: string) =>
-  h.button.class("link").attrs({ type: "button", popovertarget: id }).children(texts.edited)
 
 const ReplyItem = (h: H, texts: Texts, reply: Reply, at: number) => {
   const state = replyState(reply)
@@ -48,10 +63,10 @@ const ReplyItem = (h: H, texts: Texts, reply: Reply, at: number) => {
           Time(h, reply.time),
           state === undefined ? "" : ` · ${texts.change[state]}`,
           reply.versions === undefined ? "" : " · ",
-          reply.versions === undefined ? null : EditedButton(h, texts, versions)
+          reply.versions === undefined ? null : popoverButton(h, versions, "toggle").children(texts.edited)
         ),
       text === "" ? null : h.p.class("reply-text").children(text),
-      reply.versions === undefined ? null : Versions(h, versions, reply.versions)
+      reply.versions === undefined ? null : Versions(h, texts, versions, reply)
     )
 }
 

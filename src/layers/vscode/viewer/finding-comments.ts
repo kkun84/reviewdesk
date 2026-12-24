@@ -6,7 +6,7 @@ import { InvalidCommandArguments } from "../command-errors.ts"
 import type { Report, Runner } from "../index.ts"
 import { anchorsOf } from "./anchors.ts"
 import { documentThreads, type CommentArgument, type DocumentThreads, type ShownReply, type ThreadArgument } from "./document-threads.ts"
-import { rangeDecorations, type FindingTarget } from "./finding-thread.ts"
+import { rangeDecorations, type FindingTarget, type HistoryView } from "./finding-thread.ts"
 import { isCurrentFileChanged, isReviewed, placedIn, reviewedFileAt, reviewedUris } from "./reviewed-file.ts"
 
 const THREAD_CHANGES_SENT_WITHIN = "130 millis"
@@ -15,7 +15,7 @@ export interface FindingComments {
   readonly disposable: vscode.Disposable
   readonly targetOf: (argument: ThreadArgument) => Effect.Effect<FindingTarget, InvalidCommandArguments>
   readonly replyAt: (argument: CommentArgument) => Effect.Effect<ShownReply, InvalidCommandArguments>
-  readonly showVersion: (id: string, at?: number) => Effect.Effect<void>
+  readonly showHistory: (id: string, view?: HistoryView) => Effect.Effect<void>
   readonly stopEditing: (shown: ShownReply) => Effect.Effect<void>
   readonly prepare: (uri: vscode.Uri) => Promise<void>
   readonly reanchor: (changes: Changes) => ReturnType<Report>
@@ -148,9 +148,9 @@ export const findingComments = (store: RunStore, { run, start }: Runner, report:
     disposable,
     targetOf: (argument) => found((threads) => threads.targetOf(argument), "not a finding thread"),
     replyAt: (argument) => found((threads) => threads.replyAt(argument), "not a reply"),
-    showVersion: (id, at) =>
+    showHistory: (id, view) =>
       Effect.sync(() => {
-        for (const { threads } of documents.values()) threads.showVersion(id, at)
+        for (const { threads } of documents.values()) threads.showHistory(id, view)
       }),
     stopEditing: ({ thread, comment }) =>
       Effect.andThen(

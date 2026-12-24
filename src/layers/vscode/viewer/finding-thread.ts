@@ -93,34 +93,46 @@ const findingComment = (run: ReviewRun, placed: PlacedFinding): vscode.Comment =
 
 const plainText = (text: string): string => new vscode.MarkdownString().appendText(text).value.replaceAll("<", "&lt;")
 
-export const SHOW_VERSION_COMMAND = "reviewdesk.showReplyVersion"
+export const SHOW_HISTORY_COMMAND = "reviewdesk.showReplyHistory"
 
-const versionLink = (label: string, id: string, at?: number): string =>
-  `[${label}](command:${SHOW_VERSION_COMMAND}?${encodeURIComponent(JSON.stringify([{ id, at }]))})`
+export type HistoryView = "list" | number
 
-const versionLinks = ({ id, versions = [] }: Reply, at: number): string => {
-  const shown = versions[at]
+const historyLink = (label: string, id: string, view?: HistoryView): string =>
+  `[${label}](command:${SHOW_HISTORY_COMMAND}?${encodeURIComponent(JSON.stringify([{ id, view }]))})`
 
-  if (shown === undefined) return versionLink(vscode.l10n.t("Edited"), id, versions.length - 2)
+const versionChange = (at: number, last: number): string => {
+  if (at === 0) return vscode.l10n.t("Created")
 
-  const step = (label: string, next: number): string => (versions[next] === undefined ? label : versionLink(label, id, next))
-
-  return [
-    `${at + 1}/${versions.length}`,
-    localTimeLabel(new Date(shown.time)),
-    step(vscode.l10n.t("Previous"), at - 1),
-    step(vscode.l10n.t("Next"), at + 1),
-    versionLink(vscode.l10n.t("Back"), id)
-  ].join(" · ")
+  return at === last ? vscode.l10n.t("Edited (most recent)") : vscode.l10n.t({ message: "Edited", comment: "reply version" })
 }
 
-const replyBody = (reply: Reply, at = -1): vscode.MarkdownString => {
-  const text = plainText(reply.versions?.[at]?.text ?? replyText(reply))
+const historyList = (id: string, labels: ReadonlyArray<string>): string =>
+  labels
+    .map((label, at) => `- ${historyLink(label, id, at)}`)
+    .toReversed()
+    .join("\n")
 
-  if (reply.versions === undefined) return new vscode.MarkdownString(text)
+const historyLines = ({ id, author, versions = [] }: Reply, view: HistoryView): ReadonlyArray<string> => {
+  const close = historyLink(vscode.l10n.t("Close"), id)
 
-  const body = new vscode.MarkdownString(`${versionLinks(reply, at)}\n\n${text}`)
-  body.isTrusted = { enabledCommands: [SHOW_VERSION_COMMAND] }
+  const labels = versions.map(({ time }, at) =>
+    [plainText(author.name), localTimeLabel(new Date(time)), versionChange(at, versions.length - 1)].join(" · ")
+  )
+
+  return view === "list"
+    ? [`${vscode.l10n.t("Edited")} · ${close}`, historyList(id, labels), "---"]
+    : [`${historyLink(vscode.l10n.t("Back to List"), id, "list")} · ${close}\\\n${labels[view]}`]
+}
+
+const replyBody = (reply: Reply, view?: HistoryView): vscode.MarkdownString => {
+  const latest = replyText(reply)
+
+  if (reply.versions === undefined) return new vscode.MarkdownString(plainText(latest))
+
+  const lines = view === undefined ? [historyLink(vscode.l10n.t("Edited"), reply.id, "list")] : historyLines(reply, view)
+  const shown = view === undefined || view === "list" ? latest : (reply.versions[view]?.text ?? latest)
+  const body = new vscode.MarkdownString([...lines, plainText(shown)].join("\n\n"))
+  body.isTrusted = { enabledCommands: [SHOW_HISTORY_COMMAND] }
 
   return body
 }
@@ -209,13 +221,13 @@ const replaceComments = (thread: vscode.CommentThread, run: ReviewRun, placed: P
   sentComments.set(thread, commentsKey(run, placed))
 }
 
-export const showVersion = (thread: vscode.CommentThread, id: string, at?: number): void => {
+export const showHistory = (thread: vscode.CommentThread, id: string, view?: HistoryView): void => {
   const comment = thread.comments.find((candidate) => !isEditing(candidate) && replyOf(candidate)?.id === id)
   const reply = comment === undefined ? undefined : replyOf(comment)
 
   if (comment === undefined || reply === undefined) return
 
-  comment.body = replyBody(reply, at)
+  comment.body = replyBody(reply, view)
   thread.comments = [...thread.comments]
 }
 

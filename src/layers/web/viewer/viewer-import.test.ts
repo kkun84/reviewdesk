@@ -46,7 +46,7 @@ describe("Viewerで別の結果ファイルから返信を取り込む", () => {
   )
 
   it.effect(
-    "編集した返信を取り込むと、最後の文と「編集済み」を出し、書いた時から最新までの文をポップアップに新しい順に並べて、未保存の返信として扱う",
+    "編集した返信を取り込むと、最後の文と「編集済み」を出し、書いた時から最新までの文を新しい順の一覧から選べるようにして、未保存の返信として扱う",
     () =>
       Effect.gen(function* () {
         const s = yield* chosenScene(replied)
@@ -61,8 +61,15 @@ describe("Viewerで別の結果ファイルから返信を取り込む", () => {
           .toExist()
           .expect(text("sato · 2026-12-13 10:00 · 編集済み"))
           .toExist()
-          .expect(Locator.className("versions"))
-          .toHaveText("2/2 · 2026-12-13 11:00名前をcountに直しました。1/2 · 2026-12-13 10:00直しました。")
+          .expect(Locator.and(Locator.tag("ol"), Locator.className("versions")))
+          .toHaveText(
+            [
+              ["sato · 2026-12-13 11:00 · 編集(最新)", "名前をcountに直しました。"],
+              ["sato · 2026-12-13 10:00 · 作成", "直しました。"]
+            ]
+              .map(([version, said]) => `${version}${version} · 一覧に戻る · 閉じる${said}`)
+              .join("")
+          )
         expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
       })
   )

@@ -120,7 +120,7 @@ test("書きかけの返信があるうちに他の人の返信が結果ファ�
   await expect(workbench.commentThreads).toHaveCount(1)
 })
 
-test("自分の返信を編集すると、「Edited」からその時点の文を見られ、編集中にほかの人の返信が入っても書きかけの文が消えない", async ({
+test("自分の返信を編集すると、「Edited」の一覧からその時点の文を選んで見られ、編集中にほかの人の返信が入っても書きかけの文が消えない", async ({
   workbench,
   workspace
 }) => {
@@ -148,15 +148,17 @@ test("自分の返信を編集すると、「Edited」からその時点の文�
     await expect(workbench.editButton(other)).toHaveCount(0)
   })
 
-  await test.step("「Save」を押すと、新しい文を出し、「Edited」を押すと前の文に、「Next」と「Back」で新しい文に切り替わる", async () => {
+  await test.step("「Save」を押すと、新しい文を出し、「Edited」の一覧から選ぶと前の文に、「Close」で新しい文に切り替わる", async () => {
     await mine.getByRole("button", { name: /^Save/u }).dispatchEvent("click")
     await expect(mine.getByText("仕様どおりです。")).toBeVisible()
     await mine.getByText("Edited", { exact: true }).dispatchEvent("click")
+    await expect(mine.getByText(/ · Edited \(most recent\)$/u)).toBeVisible()
+    await expect(mine.getByText("仕様どおりです。")).toBeVisible()
+    await mine.getByRole("link", { name: / · Created$/u }).dispatchEvent("click")
     await expect(mine.getByText("仕様どうり<br>です。")).toBeVisible()
-    await expect(mine.getByText(/^1\/2 · /u)).toBeVisible()
-    await mine.getByText("Next", { exact: true }).dispatchEvent("click")
-    await expect(mine.getByText(/^2\/2 · /u)).toBeVisible()
-    await mine.getByText("Back", { exact: true }).dispatchEvent("click")
+    await mine.getByText("Back to List", { exact: true }).dispatchEvent("click")
+    await expect(mine.getByRole("link", { name: / · Created$/u })).toBeVisible()
+    await mine.getByText("Close", { exact: true }).dispatchEvent("click")
     await expect(mine.getByText("Edited", { exact: true })).toBeVisible()
     await expect(mine.getByText("仕様どおりです。")).toBeVisible()
     expect(await savedResult(workspace)).toStrictEqual({ reasons: ["仕様どおりです。"], replies: [{}, { state: "not_planned" }] })
