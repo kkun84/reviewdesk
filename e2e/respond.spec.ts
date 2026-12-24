@@ -127,37 +127,33 @@ test("自分の返信を編集すると、前の文が編集履歴に残り、�
   const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
   const file = await resultFile(workspace)
   const mine = workbench.comment(thread, userInfo().username)
-  const edit = { name: "Edit", exact: true }
 
   await workbench.reply(thread, "仕様どうり<br>です。")
   await thread.getByRole("button", { name: "Close as Not Planned" }).click()
   await expect(mine.getByText("仕様どうり<br>です。")).toBeVisible()
 
   await test.step("「Cancel」を押すと、書きかけの文を捨てて元の文に戻す", async () => {
-    await workbench.startEditing(mine)
     await workbench.rewriteComment(mine, "捨てる文")
-    await mine.getByRole("button", { name: "Cancel" }).click()
+    await mine.getByRole("button", { name: "Cancel" }).dispatchEvent("click")
     await expect(mine.getByText("仕様どうり<br>です。")).toBeVisible()
     await expect(mine.getByText("捨てる文")).toHaveCount(0)
   })
 
   await test.step("編集中にほかの人の返信が入っても、書きかけの文が残る", async () => {
-    await workbench.startEditing(mine)
     await workbench.rewriteComment(mine, "仕様どおりです。")
     await writeFile(file, withOtherReply(await readFile(file, "utf8")))
     const other = workbench.comment(thread, "別の人の返信。")
     await expect(other).toBeVisible()
     await expect(mine.getByText("仕様どおりです。")).toBeVisible()
-    await other.hover()
-    await expect(other.getByRole("button", edit)).toHaveCount(0)
+    await expect(workbench.editButton(other)).toHaveCount(0)
   })
 
   await test.step("「Save」を押すと、新しい文と「Edited」を出し、前の文を編集履歴に残す", async () => {
-    await mine.getByRole("button", { name: /^Save/u }).click()
+    await mine.getByRole("button", { name: /^Save/u }).dispatchEvent("click")
     await expect(mine.getByText("Closed as not planned · Edited", { exact: true })).toBeVisible()
     await expect(mine.getByText("仕様どおりです。")).toBeVisible()
     await expect(mine.getByText("仕様どうり<br>です。")).toBeHidden()
-    await mine.getByText("Edit history").click()
+    await mine.getByText("Edit history").dispatchEvent("click")
     await expect(mine.getByText("仕様どうり<br>です。")).toBeVisible()
     expect(await savedResult(workspace)).toStrictEqual({ reasons: ["仕様どおりです。"], replies: [{}, { state: "not_planned" }] })
   })

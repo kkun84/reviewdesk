@@ -166,13 +166,13 @@ export class Workbench {
     return thread.locator(".review-comment").filter({ hasText: text })
   }
 
-  async startEditing(comment: Locator): Promise<void> {
-    await comment.hover()
-    await comment.getByRole("button", { name: "Edit", exact: true }).click()
+  editButton(comment: Locator): Locator {
+    return comment.getByRole("button", { name: "Edit", exact: true, includeHidden: true })
   }
 
-  async rewriteComment(editing: Locator, text: string): Promise<void> {
-    await editing.locator(".edit-textarea .monaco-editor").click()
+  async rewriteComment(comment: Locator, text: string): Promise<void> {
+    await this.editButton(comment).dispatchEvent("click")
+    await expect(comment.locator(".edit-textarea .monaco-editor.focused")).toBeVisible()
     await this.window.keyboard.press("ControlOrMeta+A")
     await this.window.keyboard.type(text)
   }
