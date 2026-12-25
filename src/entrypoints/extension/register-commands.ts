@@ -13,4 +13,4 @@ export const registerCommands = (
   comments: FindingComments,
   extensionId: string
 ): ReadonlyArray<vscode.Disposable> =>
-  registerAll(runtime, [...openCommands(store, extensionId), ...runCommands(store), ...findingCommands(store, comments)])
+  registerAll(runtime, [...openCommands(store, comments, extensionId), ...runCommands(store), ...findingCommands(store, comments)])
