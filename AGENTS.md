@@ -19,12 +19,11 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 
 ## 完了の条件
 
-変更を終える前に、次の2つを実行し、両方が成功することを確かめます。
+マージの前に、最新のmainを取り込み、`nix develop .#e2e --command pnpm verify`を通してpushします。通した記録が無いPRは、マージできません。その後は、衝突しない限りmainを取り込みません。
 
-- `pnpm check`: lint、型検査、テストとカバレッジ、ビルド、サイズの上限、`.vsix`の中身
-- `pnpm test:e2e`: 実際のエディタを起動するE2Eテスト。Linuxでは`nix develop .#e2e`の中で`xvfb-run -a pnpm test:e2e`
+Windowsで確かめる時や、手元で動かせない時は、`gh workflow run ci.yml --ref <ブランチ>`を使います。mainのCIが落ちたら、直るまで他をマージしません。
 
-`src/core`か`src/services`かそのテストを変えたら、`pnpm mutation:diff`の結果も見直します。テストが検出できないミュータントがあっても失敗にはなりません。
+`src/core`か`src/services`かそのテストを変えたら、`pnpm mutation:diff`の結果も見直します。
 
 - 検出できないミュータントは、テストが足りないのか、コードが不要なのかを判断します
 - テストを足す時は、呼び出す側から見える振る舞いを確かめます。ミュータントを落とすためだけに実装をなぞるテストは書きません

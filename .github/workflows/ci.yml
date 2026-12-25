@@ -8,12 +8,14 @@
 # Linuxでは、pnpmのストアをActionsのキャッシュに置かない。256MBを戻すより、パッケージを取り直す方が速い。
 # Gitのフック(lefthook)は手元でだけ入れる。CIでは設定が正しいかだけを確かめる。
 #
-# 非公開のリポジトリではActionsの時間に料金がかかるので、PRとmainで同じ検査を2回動かさない。
-# - PR: Linuxの検査とE2E。E2Eは、製品とE2Eのどちらにも届かない変更(文書、単体テストなど)では動かさない。
-# - mainへのpush: Linuxの検査、WindowsのテストとE2E。全部通った時だけプレリリースを出す
-# - nixのジョブは、どちらでも、確かめる対象(Nixの開発環境、ワークフロー、シェルスクリプト)が変わる時だけ動かす
+# 非公開のリポジトリではActionsの時間に料金がかかるので、PRでは、料金のかかる1分に収まる検査だけを動かす。
+# - PR: check (Linux)だけ。時間のかかる、PythonとPowerShellの書き出しスクリプトのテスト(vitest.config.tsのruntimes)は動かさない。
+#   DependabotのPRは手元で確かめる人がいないので、全部のテスト、E2E、nixも動かす
+# - mainへのpush: LinuxとWindowsの全部のテストとE2E。全部通った時だけプレリリースを出す
+# - nixのジョブは、確かめる対象(Nixの開発環境、ワークフロー、シェルスクリプト)が変わる時だけ動かす
+# PRで動かさない検査は、マージの前に手元のpnpm verifyで動かす。その記録が最新の中身に無いPRは、check (Linux)が落ち、
+# マージできない。手元で動かせない時は、手動の実行が通った後で、落ちたcheck (Linux)を再実行する。
 # どちらでも、時間のかかるジョブはcheck (Linux)が通った後に始め、そこで落ちるコミットに料金をかけない。
-# 単価がLinuxより高いWindowsは、マージの後に1回だけ動かす。Windowsで落ちた変更は、mainには入るがプレリリースにはならない。
 # マージの前にWindowsで確かめたい時は、ブランチを選んで手動で動かす(gh workflow run ci.yml --ref <ブランチ>)。
 # PRで動かさないジョブは、ジョブのifで飛ばす。飛ばしたジョブは、マージの条件のチェックでは成功と同じに扱われる。
 # ミューテーションテストは指標なので、ここでは動かさず、mutation.ymlで動かす。
@@ -79,9 +81,11 @@ jobs:
     name: check (Linux)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
     outputs:
       vsix: ${{ steps.package.outputs.vsix }}
-      e2e: ${{ steps.changes.outputs.e2e }}
       nix: ${{ steps.changes.outputs.nix }}
     defaults:
       run:
@@ -104,7 +108,11 @@ jobs:
         run: pnpm lint
       - name: Type check
         run: pnpm typecheck
+      - name: Fast tests with coverage
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        run: pnpm test:coverage --project unit
       - name: Tests with coverage
+        if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
         run: pnpm test:coverage
       - name: Build
         run: pnpm build
@@ -123,21 +131,14 @@ jobs:
             exit 1
           fi
           echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
-      # PRの変更が、製品とE2Eに届かないファイルだけなら、E2Eを動かさない。
-      # 下の一覧に無いファイルが1つでもあれば動かすので、新しい種類のファイルは動かす側になる。
-      # nixのジョブは、確かめる対象が変わる時に動かす。Dependabotのflake.lockの更新も、マージの前に確かめる。
+      # nixのジョブは、確かめる対象が変わる時に動かす。
       # HEADは、PRではmainとのマージコミット、mainではスカッシュしたコミットで、どちらも1つ目の親が変更の前のmainである。
       # 移動は、元と先の両方を変更として数える。
       # gitは日本語や引用符のあるパスを引用符で囲んで書き出し、一覧の^と$が合わなくなるので、-zで囲ませず、NUL区切りで読む。
-      - name: Decide which jobs the changes need
+      - name: Decide whether to run nix
         id: changes
         run: |
           git diff -z --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
-          if grep -zqvE '^(docs|examples|scripts/lint|scripts/mutation-summary|\.github/settings)/|^[^/]+\.md$|^(src|scripts)/.*\.test\.ts$|^mutator\.[a-z]+\.json$|^\.github/(dependabot|workflows/(mutation|security))\.yml$' "$RUNNER_TEMP/changed.txt"; then
-            echo "e2e=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "e2e=false" >> "$GITHUB_OUTPUT"
-          fi
           if grep -zqE '^flake\.(nix|lock)$|^\.node-version$|^package\.json$|^scripts/check-env\.ts$|^\.github/workflows/|\.sh$' "$RUNNER_TEMP/changed.txt"; then
             echo "nix=true" >> "$GITHUB_OUTPUT"
           else
@@ -158,11 +159,27 @@ jobs:
           archive: false
           if-no-files-found: error
           retention-days: 14
+      # PRで動かさない検査を、手元で通したかを確かめる。記録は、手元のpnpm verifyが、中身のハッシュと一緒にコミットに書く。
+      # HEAD^2は、PRの最新のコミットである。同じコミットで手動の全部の検査が通っていれば、記録は無くてよい。
+      # GitHubは、手動の実行が通っても、PRの実行の失敗を取り消さないので、通った後でこのジョブを再実行する。
+      # 他の検査の結果も見えるよう、最後に確かめる。
+      - name: Check that the full verification has passed
+        if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=workflow_dispatch&status=success&head_sha=$HEAD_SHA" --jq .total_count)"
+          if [ "$passed" -gt 0 ]; then
+            echo "手動の実行で、全部の検査が通っています。"
+          else
+            scripts/verified.sh HEAD^2
+          fi
 
   e2e:
     name: e2e (Linux)
     needs: [check]
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.check.outputs.e2e == 'true')
+    if: github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
@@ -249,7 +266,7 @@ jobs:
   nix:
     name: nix
     needs: [check]
-    if: github.event_name == 'workflow_dispatch' || needs.check.outputs.nix == 'true'
+    if: github.event_name == 'workflow_dispatch' || (needs.check.outputs.nix == 'true' && (github.event_name != 'pull_request' || github.event.pull_request.user.login == 'dependabot[bot]'))
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -278,11 +295,11 @@ jobs:
   # GitHubが作るプルリクエストの一覧を載せる。
   # タグはコミットごとに違うので、続けてマージしても並べて待たせずに出せる。
   # 同じタグのReleaseが既にあれば、再実行とみなして何もしない。
-  # リリースノートを作るジョブ。プルリクエストでも動かし、依存関係の入れ忘れやスクリプトの誤りを
-  # マージの前に見つける。プルリクエストでは、マージした時に出るリリースノートをジョブの概要に書く。
+  # リリースノートを作るジョブ。手動の実行でも動かし、できたリリースノートをジョブの概要に書く。
   # 1分で終わる軽いジョブなので、単価が3分の1のubuntu-slimで動かす。
   release-notes:
     name: release notes
+    if: github.event_name != 'pull_request'
     runs-on: ubuntu-slim
     timeout-minutes: 10
     defaults:
@@ -303,7 +320,6 @@ jobs:
       # リリースノートのスクリプトが使うのは、製品の依存(effect)だけである。
       - name: Install
         run: pnpm install --prod --frozen-lockfile
-      # プルリクエストでは、HEADはmainにマージしたコミットなので、マージした時と同じバージョンになる。
       - name: Release notes
         id: notes
         env:
@@ -341,9 +357,10 @@ jobs:
     name: prerelease
     # 飛ばしたジョブがneedsにあると、既定ではこのジョブも飛ぶ。nixは対象が変わらなければ飛ばすので、結果を自分で確かめる。
     if: >-
-      !cancelled() && needs.tag.outputs.tag != '' && needs.windows.result == 'success' && needs.release-notes.result == 'success' &&
+      !cancelled() && needs.tag.outputs.tag != '' && needs.e2e.result == 'success' && needs.windows.result == 'success' &&
+      needs.release-notes.result == 'success' &&
       (needs.nix.result == 'success' || needs.nix.result == 'skipped')
-    needs: [tag, check, windows, nix, release-notes]
+    needs: [tag, check, e2e, windows, nix, release-notes]
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:

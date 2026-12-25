@@ -284,7 +284,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 - `CHANGELOG.md`は[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)の形で、利用者に関わる変更を書く。`.vsix`に入れると、VS Codeの拡張機能のページの「変更履歴」に出る。安定版をまだ出していないので、変更は全部Unreleasedの節に書く。プレリリースのたびに節を作ると、プレリリースはmainのコミットと同じ数だけあるので、コミットの一覧と変わらなくなる。`scripts/release/changelog.ts`が形を検査し、テストでこのリポジトリの`CHANGELOG.md`を確かめる
 - `budgets.json`に、バンドルの大きさの上限を書く
 
-最低のVS Codeは1.150とする。ESMの読み込みに1.100以降が必要で、Node.js 24を同梱している必要がある。そのうえで、手元のE2Eが使うnixpkgsのVS Codeが1.150なので、これを最低のバージョンにした。CIのLinuxのE2Eが、`engines.vscode`に書いた最低のバージョンそのもので確かめる。`@types/vscode`は、1.150以下で公開から7日以上経っている最も新しい1.146に固定し、最低のバージョンより新しいAPIを型の段階で使えなくする。
+最低のVS Codeは1.150とする。ESMの読み込みに1.100以降が必要で、Node.js 24を同梱している必要がある。そのうえで、手元のE2Eを作った時のnixpkgsのVS Codeが1.150だったので、これを最低のバージョンにした。CIのLinuxのE2Eが、`engines.vscode`に書いた最低のバージョンそのもので確かめる。`@types/vscode`は、1.150以下で公開から7日以上経っている最も新しい1.146に固定し、最低のバージョンより新しいAPIを型の段階で使えなくする。
 
 ## テスト
 
@@ -382,7 +382,7 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 
 ダウンロードは、Playwrightの`globalSetup`(`e2e/global-setup.ts`)で一度だけ行い、パスを`VSCODE_EXECUTABLE`に入れてワーカーに渡す。ワーカーごとにダウンロードすると、同じ`.vscode-test`に同時に展開し、片方が書き込み中の`Code.exe`をもう片方が起動して、Windowsで起動に失敗した。
 
-- 手元のLinuxでは、Nixの`e2e`シェルが`VSCODE_EXECUTABLE`にnixpkgsのVS Codeを渡す。VSCodiumは1.143で更新が止まっているため使わず、`flake.nix`で`vscode`だけunfreeを許可している。unfreeなので`cache.nixos.org`には無く、Microsoftのサーバーから取った配布物を、手元でNixのパッケージに作り直す
+- 手元のLinuxでは、Nixの`e2e`シェルが`VSCODE_EXECUTABLE`に最低のバージョンのVS Codeを渡す。VSCodiumは1.143で更新が止まっているため使わず、`flake.nix`で`vscode`だけunfreeを許可している。unfreeなので`cache.nixos.org`には無く、Microsoftのaptリポジトリの`.deb`から手元で作る。nixpkgsが使う`update.code.visualstudio.com`には、クラウドの作業環境から繋がらないことがある
 - CIのLinuxでは最低のバージョンを、Windowsでは最新の安定版をダウンロードする
 - こうすると、CI全体で最低のバージョンと最新のバージョンの両方を確かめられる
 - Playwrightは`_electron`でVS Codeを起動するだけで、ブラウザは使わない。そのためPlaywrightのブラウザのダウンロードは不要で、`@playwright/test`のバージョンをnixpkgsに合わせる必要もない
@@ -415,15 +415,17 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 - `.envrc`に`use flake`を置く。direnvは補助で、無くても`nix develop`で同じ環境に入れる
 - pnpmは、公開から7日以上経ったバージョンだけを入れる。依存のインストールスクリプトは、`allowBuilds`で許可したものだけを動かす
 - 開発はLinuxかWSLの上で、Nixの開発環境で行う。開発のツールを入れる仕組みをNixとpnpmの2つに限るためである。Windowsの上で動くことは、mainへのpushと手動で動くCIの`check (Windows)`で確かめる
-- lefthookで、pre-commitに変更したファイルの整形とlint、pre-pushに`pnpm check`を動かす。設定は`lefthook.yml`にある
+- lefthookで、pre-commitに変更したファイルの整形とlint、pre-pushに`pnpm check`と、変えたワークフローとシェルスクリプトの検査を動かす。設定は`lefthook.yml`にある
 - lefthookはnpmで入れ、バージョンを`package.json`で固定する。他のlintのツールと同じく、pnpmの供給網対策とDependabotの更新が効く。インストールスクリプトは動かさず(`allowBuilds`で`false`)、`pnpm install`の`prepare`が`lefthook install`を実行する
 
 ## CI
 
-- 非公開のリポジトリではActionsの時間に料金がかかり、Windowsの単価はLinuxの約1.7倍なので、PRとmainで同じ検査を2回動かさない。PRではLinuxの検査とE2Eを動かし、WindowsのテストとE2Eはmainへのpushと手動でだけ動かす。mainへのpushでは、PRで通ったLinuxのE2Eは動かし直さない。Windowsで落ちた変更はmainには入るが、プレリリースにはならない。Windowsに関わる変更は、マージの前にブランチで`ci.yml`を手動で動かして確かめる
+- 非公開のリポジトリではActionsの時間に料金がかかり、1分に切り上げられるので、PRでは1分に収まる検査だけを`check (Linux)`の1つのジョブで動かす。E2Eと、`python3`とPowerShellを何度も起動する`scripts/runtimes-*.test.ts`は、マージの前に手元の`pnpm verify`で動かし、mainへのpushと手動でも動かす。
+- `pnpm verify`は、最新のmainが入っていることを確かめ、`nix flake check`以外のLinuxの検査を全部通した時だけ、中身のハッシュ(`Verified-tree`)を書いた空のコミットを足す。`check (Linux)`は、PRの最新のコミットの中身とハッシュが合わなければ落ちる。検査した後にmainが進んでも、ブランチに取り込まなければ記録は有効で、組み合わせはmainのCIで確かめる。記録を手で書くことまでは防がない
+- DependabotのPRは手元で確かめる人がいないので、全部のテスト、LinuxのE2E、`nix`も動かす。Windowsで落ちた変更はmainには入るが、プレリリースにはならない
 - 時間のかかるジョブ(LinuxのE2E、Windows、`nix`)は、`check (Linux)`が通った後に始める。lintや型検査で落ちるコミットに、E2Eや単価の高いWindowsの料金をかけない
-- PRのE2Eは、変更が製品かE2Eに届きうる時だけ動かす。届かないファイル(文書、単体テスト、自作のlintなど)の一覧を`ci.yml`に置き、一覧に無いファイルが1つでもあれば動かす
-- `nix`のジョブは、手元のNixの開発環境が壊れていないこと(`nix flake check`)、そのNode.jsとpnpmが`.node-version`と`packageManager`に一致すること(`scripts/check-env.ts`)、シェルスクリプトとワークフローの書き方(shellcheckとactionlint)を確かめる。結果は対象のファイルだけで決まるので、PRでもmainへのpushでも、対象が変わる時だけ動かす。Dependabotが毎週出す`flake.lock`の更新も、マージの前に確かめる
+- 単体テストは`vitest.config.ts`の`projects`で、`runtimes`と、残り全部の`unit`に分ける。新しいテストは、名前を`scripts/runtimes-`で始めない限り、PRで動く`unit`に入る
+- `nix`のジョブは、手元のNixの開発環境が壊れていないこと(`nix flake check`)、そのNode.jsとpnpmが`.node-version`と`packageManager`に一致すること(`scripts/check-env.ts`)、シェルスクリプトとワークフローの書き方(shellcheckとactionlint)を確かめる。結果は対象のファイルだけで決まるので、対象が変わる時だけ動かす。Dependabotが毎週出す`flake.lock`の更新も、マージの前に確かめる
 - PRで動かさないジョブは、ワークフローから外さず、ジョブの`if`で飛ばす。飛ばしたジョブは成功と同じに扱われるので、マージの条件のチェックが待ち続けない。ジョブの`if`はmatrixより先に評価され、飛ばしたジョブの名前はmatrixの値で埋まらないので、マージの条件にするジョブにはmatrixを使わない。`scripts/ci-steps.test.ts`が、マージの条件の名前がジョブの名前にそのままあることを確かめる
 - 1分前後で終わる軽いジョブは、単価がLinuxの3分の1の`ubuntu-slim`で動かす。`check (Linux)`とLinuxのE2Eは、単価がx64の6分の5の`ubuntu-24.04-arm`で動かす。`.vsix`にCPUごとの実行ファイルは入らない
 - LinuxとWindowsで、lint、型検査、テスト、ビルド、E2Eを動かす。有名な拡張機能の多くがこの2つを使っている。どちらも`pnpm/setup`でpnpmの単体の実行ファイルを入れ、そのpnpmでNode.jsを入れる。Nixの開発環境はWindowsで動かず、Linuxでもジョブごとに用意すると時間がかかるので、`nix`のジョブだけで使う。バージョンは`.node-version`と`package.json`の`packageManager`から読む。`pnpm/action-setup`と`actions/setup-node`の組み合わせは使わない。npmでpnpmを入れてから目的のバージョンに入れ替えるので、Windowsで20〜30秒かかっていた。`engines.node`は`^24.22.3`の範囲にする。完全に固定すると、Node.jsを自前で用意するDependabotがインストールで止まるため。`nix`のジョブが、Nixの入れたNode.jsとpnpmがこの2つと一致することを検査する。こうして、バージョンを書く場所を`flake.lock`、`.node-version`、`package.json`に限り、食い違えばCIで落とす
@@ -439,7 +441,7 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 - 依存関係の更新はDependabotに任せる。npm、GitHub Actions、Nixのいずれも、公開から7日経つまで更新しない。Renovateは使わない。Dependabotは設定ファイルだけで動き、GitHubのアプリを入れる必要がないため
 - Linuxの検査のジョブが`.vsix`を作り、`dist/reviewdesk-viewer.html`と一緒にActionsの成果物に残す。`actions/upload-artifact`のv7からの`archive: false`で、1ファイルずつzipに包まずに上げる。実行の画面からそのままダウンロードして使える。この形では、成果物の名前がそれぞれのファイル名になる
 - mainへのpushでは、`tag`のジョブが、検査を待たずにそのコミットへタグ(`v`とバージョン)を付ける。GitHubは、`.github/workflows`がmainと違うコミットへのタグとReleaseの作成を`GITHUB_TOKEN`には許さないので、検査の間に`.github/workflows`が変わっても出せるように、コミットがmainの先頭であるうちに付ける。検査で落ちたコミットのタグも消さない。落ちたジョブを再実行して通れば、そのタグでプレリリースを出せる
-- `release notes`のジョブが、`scripts/release-notes.ts`でリリースノートを作る。リリースノートには、前のプレリリースのタグの`CHANGELOG.md`と比べて新しく増えたUnreleasedの項目を載せる。プレリリースになっていないタグは飛ばす。このジョブはプルリクエストでも動かし、マージした時に出るリリースノートをジョブの概要に書く。プルリクエストのHEADはmainにマージしたコミットなので、マージした時と同じバージョンになる。mainで初めて動くジョブにすると、依存関係の入れ忘れのような誤りがマージの後まで分からない。#65 では、このジョブを分けていなかったので、マージの後で`effect`が見つからずに失敗した
+- `release notes`のジョブが、`scripts/release-notes.ts`でリリースノートを作る。リリースノートには、前のプレリリースのタグの`CHANGELOG.md`と比べて新しく増えたUnreleasedの項目を載せる。プレリリースになっていないタグは飛ばす
 - mainへのpushでは、全部の検査を通った後で、`prerelease`のジョブが`check (Linux)`の作った`.vsix`と`reviewdesk-viewer.html`をそのまま添付して、GitHubのReleasesにプレリリースを出す。検査したものと出すものが同じになるよう、作り直さない。タグが無ければ失敗にし、別のコミットに付けない。リリースノートには`release notes`のジョブが作ったものと、GitHubが作るプルリクエストの一覧を載せる。書き込みの権限を持つのは`tag`と`prerelease`のジョブだけで、どちらもリポジトリのコードを動かさない。`scripts/ci-steps.test.ts`が、`ci.yml`の他のジョブに書き込みの権限が無いことを確かめる。同じタグのReleaseがあれば何もしないので、ジョブを再実行しても二重に出ない。mainの実行はコミットごとに別のconcurrencyのグループにし、続けてマージしても前の実行を止めない。Marketplaceには公開しない。安定版を出す仕組みはまだ無い
 - 添付ファイルのSHA-256は書き出さない。GitHubのReleasesが、添付したファイルごとにSHA-256を出す
 
