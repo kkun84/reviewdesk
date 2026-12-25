@@ -74,7 +74,9 @@ const SWALLOWING = effectFunctions(
     "option",
     "orDie",
     "orElseSucceed",
+    "repeatOrElse",
     "result",
+    "retryOrElse",
     "sandbox"
   ],
   SWALLOWING_MESSAGE
@@ -85,23 +87,27 @@ const MATCHING = effectFunctions(
   SWALLOWING_MESSAGE
 )
 
-const RUNNING = effectFunctions(
-  [
-    "runCallback",
-    "runCallbackWith",
-    "runFork",
-    "runForkWith",
-    "runPromise",
-    "runPromiseExit",
-    "runPromiseExitWith",
-    "runPromiseWith",
-    "runSync",
-    "runSyncExit",
-    "runSyncExitWith",
-    "runSyncWith"
-  ],
-  "Effectは入口の1か所で実行する。拡張機能ではextension.tsのManagedRuntimeを、層の中ではrunnerOfが返すrunかstartを使う。書き出しスクリプトではcli-result.tsのrunCommandを使う"
-)
+const RUNNERS = [
+  "runCallback",
+  "runCallbackWith",
+  "runFork",
+  "runForkWith",
+  "runPromise",
+  "runPromiseExit",
+  "runPromiseExitWith",
+  "runPromiseWith",
+  "runSync",
+  "runSyncExit",
+  "runSyncExitWith",
+  "runSyncWith"
+]
+
+const RUNNING_MESSAGE =
+  "Effectは入口の1か所で実行する。直に実行すると、想定外の失敗がログに残らない。拡張機能ではextension.tsのManagedRuntimeを、層の中ではrunnerOfが返すrunかstartを使う。書き出しスクリプトではcli-result.tsのrunCommandを使う"
+
+const EFFECT_RUNNING = effectFunctions(RUNNERS, RUNNING_MESSAGE)
+
+const RUNNING = RUNNERS.map((property) => ({ property, message: RUNNING_MESSAGE }))
 
 interface RestrictedProperty {
   readonly object?: string
@@ -120,7 +126,11 @@ const restrictedInSrc = (...properties: ReadonlyArray<RestrictedProperty>): ["er
   ...properties
 ]
 
-const LAYER_PROPERTIES = [JSON_PARSE, ...CATCH_CAUSE, ...SWALLOWING, ...MATCHING, ...RUNNING]
+const LAYER_ERROR_PROPERTIES = [JSON_PARSE, ...SWALLOWING, ...MATCHING]
+
+const LAYER_PROPERTIES = [...LAYER_ERROR_PROPERTIES, ...CATCH_CAUSE, ...RUNNING]
+
+const RUNTIME_PROPERTIES = [...LAYER_ERROR_PROPERTIES, ...EFFECT_RUNNING]
 
 const VSCODE_PROPERTIES = [
   {
@@ -311,6 +321,7 @@ export default defineConfig({
       files: ["src/**"],
       rules: {
         "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
+        "typescript/no-non-null-assertion": "error",
         "node/no-process-env": "error",
         "node/no-sync": "error",
         "no-restricted-globals": ["error", { globals: SRC_GLOBALS, checkGlobalObject: true }]
@@ -425,12 +436,20 @@ export default defineConfig({
       rules: { "no-restricted-properties": restrictedInSrc(...LAYER_PROPERTIES, ...VSCODE_PROPERTIES) }
     },
     {
+      files: ["src/layers/vscode/index.ts"],
+      rules: { "no-restricted-properties": restrictedInSrc(...RUNTIME_PROPERTIES, ...CATCH_CAUSE, ...VSCODE_PROPERTIES) }
+    },
+    {
+      files: ["src/entrypoints/extension/extension.ts"],
+      rules: { "no-restricted-properties": restrictedInSrc(...RUNTIME_PROPERTIES, ...CATCH_CAUSE) }
+    },
+    {
       files: ["src/entrypoints/extension/commands.ts"],
-      rules: { "no-restricted-properties": restrictedInSrc(JSON_PARSE, ...SWALLOWING, ...MATCHING, ...RUNNING) }
+      rules: { "no-restricted-properties": restrictedInSrc(...RUNTIME_PROPERTIES) }
     },
     {
       files: ["src/layers/node/cli-result.ts"],
-      rules: { "no-restricted-properties": restrictedInSrc(JSON_PARSE, ...CATCH_CAUSE, ...SWALLOWING, ...MATCHING) }
+      rules: { "no-restricted-properties": restrictedInSrc(...LAYER_ERROR_PROPERTIES, ...CATCH_CAUSE) }
     },
     {
       files: ["src/layers/web/**"],
@@ -438,7 +457,7 @@ export default defineConfig({
     },
     {
       files: ["src/entrypoints/web/**"],
-      rules: { "no-restricted-properties": restrictedInSrc(JSON_PARSE, ...CATCH_CAUSE, ...SWALLOWING, ...MATCHING) }
+      rules: { "no-restricted-properties": restrictedInSrc(...LAYER_ERROR_PROPERTIES, ...CATCH_CAUSE) }
     },
     {
       files: ["src/layers/web/**"],
