@@ -150,7 +150,13 @@ jobs:
         id: package
         run: |
           pnpm package
-          echo "vsix=$(ls -- *.vsix)" >> "$GITHUB_OUTPUT"
+          vsix="$(ls -- *.vsix)"
+          expected="reviewdesk-$(node scripts/release-version.ts).vsix"
+          if [ "$vsix" != "$expected" ]; then
+            echo "::error::.vsixのファイル名($vsix)が、リリースのバージョンから決まる名前($expected)と合いません"
+            exit 1
+          fi
+          echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
       # zipに包まずそのまま残し、実行の画面からそのままダウンロードできるようにする。
       # archive: falseでは1ステップ1ファイルで、成果物の名前はファイル名になる。
       # 既定の90日残すと、GitHub Proの成果物の保存容量(1GB)を超えるので、14日で消す。mainのものはReleasesに残る。
@@ -290,7 +296,6 @@ jobs:
   # 1分で終わる軽いジョブなので、単価が3分の1のubuntu-slimで動かす。
   release-notes:
     name: release notes
-    needs: [check]
     runs-on: ubuntu-slim
     timeout-minutes: 10
     defaults:
@@ -308,22 +313,16 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           install: false
-          cache: true
-          save-cache: ${{ github.event_name != 'pull_request' }}
+      # リリースノートのスクリプトが使うのは、製品の依存(effect)だけである。
       - name: Install
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --prod --frozen-lockfile
       # プルリクエストでは、HEADはmainにマージしたコミットなので、マージした時と同じバージョンになる。
       - name: Release notes
         id: notes
         env:
           GH_TOKEN: ${{ github.token }}
-          VSIX: ${{ needs.check.outputs.vsix }}
         run: |
           tag="v$(node scripts/release-version.ts)"
-          if [ "$VSIX" != "reviewdesk-${tag#v}.vsix" ]; then
-            echo "::error::.vsixのファイル名($VSIX)がタグ($tag)と合いません"
-            exit 1
-          fi
           gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName' > "$RUNNER_TEMP/released.txt"
           git tag --list 'v*' --merged HEAD^ --sort=-version:refname > "$RUNNER_TEMP/tags.txt"
           previous="$(grep -m 1 -Fxf "$RUNNER_TEMP/released.txt" "$RUNNER_TEMP/tags.txt" || true)"
