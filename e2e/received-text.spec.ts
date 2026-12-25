@@ -63,12 +63,27 @@ test.describe("リンクとHTMLを書いた結果ファイル", () => {
   })
 })
 
-test.describe("読み込めない理由にリンクを書いた結果ファイル", () => {
-  test.use({ files: received((result) => result.replace(/(?<="location": \{[^}]*"uriBaseId": ")[^"]*/u, LINK)) })
+test.describe("読み込めない結果ファイル", () => {
+  test.use({ files: received((result) => result.replace(/(?<="location": \{[^}]*"uriBaseId": ")[^"]*/u, "UNKNOWN")) })
 
-  test("返信を取り込めない理由の通知で、結果ファイルに書いたリンクを文字で表示する", async ({ workbench }) => {
+  test("通知には結果ファイルの名前だけを出し、「Show Log」で開くログに理由を出す", async ({ workbench }) => {
     const view = await workbench.openHistory()
     await workbench.contextMenu(workbench.treeItem(view, /Could not load/u), "Import Replies from Clipboard")
+
+    await expect(workbench.notification(/^Could not load the result file [\w-]+\.reviewdesk\.sarif\.$/u)).toBeVisible()
+    await workbench.notificationButton("Show Log").click()
+    await expect(workbench.output).toContainText("UNKNOWN")
+  })
+})
+
+test.describe("ファイルの名前にリンクを書いた結果ファイル", () => {
+  test.use({ files: received((result) => result.replaceAll('"src/main.c"', JSON.stringify(encodeURI(`src/${LINK}`)))) })
+
+  test("ワークスペースに無いファイルの名前に書いたリンクを、通知に文字のまま表示する", async ({ workbench }) => {
+    const view = await workbench.openHistory()
+    await workbench.openRunFile(view, /1 finding in 1 file/u, /ログを表示/u)
+    await expect(workbench.commentThreads).toBeVisible()
+    await workbench.editorAction("Open Current File").click()
 
     await expect(workbench.notification("[ログを表示] (command:workbench.action.terminal.new)")).toBeVisible()
   })

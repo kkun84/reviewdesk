@@ -21,6 +21,7 @@ const explain = Match.type<CommandFailure>().pipe(
     InvalidFindings: (error) => ["誤りがあります。直してから、もう一度同じコマンドを実行してください:", ...error.errors].join("\n"),
     InvalidResultFile: (error) => `${error.file}を結果ファイルとして読み込めません: ${error.detail}`,
     ReplyRejected: (error) => `${error.file}に返信を書き込めません: ${error.detail}`,
+    ClockBehind: (error) => `${error.file}に返信を書き込めません: ${error.detail}`,
     MissingReplyText: (error) =>
       error.notPlanned ? "--messageに予定なしとしてクローズする理由を書いてください" : "--messageに返信の文を書いてください"
   })

@@ -41,7 +41,10 @@ export const reportFailures =
         const failure = Cause.findErrorOption(cause)
 
         const logged = Option.isSome(failure)
-          ? Effect.logWarning(`${id} failed`, failure.value).pipe(Effect.as(failure.value))
+          ? Effect.logWarning(`${id} failed`).pipe(
+              Effect.annotateLogs(Object.fromEntries(Object.entries(failure.value))),
+              Effect.as(failure.value)
+            )
           : Effect.logError(`${id} failed unexpectedly`, Cause.pretty(cause)).pipe(Effect.as(new UnexpectedFailure()))
 
         return Effect.flatMap(logged, notifyFailure)
