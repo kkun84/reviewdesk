@@ -96,7 +96,7 @@ test("「Close as Not Planned」は、返信欄に理由を書くまで結果フ
     await workbench.rewriteReply(thread, "テスト用のコードなので対象外。")
     await close.click()
 
-    await expect(thread.getByText("テスト用のコードなので対象外。")).toBeVisible()
+    await expect(workbench.posted(thread, "テスト用のコードなので対象外。")).toBeVisible()
     await expect(thread.getByText("Closed as not planned", { exact: true })).toBeVisible()
     await expect(thread.getByRole("button", { name: "Reopen" })).toBeVisible()
     await expect(close).toHaveCount(0)
@@ -116,7 +116,7 @@ test("書きかけの返信があるうちに他の人の返信が結果ファ�
   await writeFile(file, withReply(await readFile(file, "utf8"), "別の人の返信。"))
 
   await expect(workbench.commentThread(MESSAGE).getByText("別の人の返信。")).toBeVisible()
-  await expect(workbench.commentThread(MESSAGE).getByText("書きかけの返信")).toBeVisible()
+  await expect(workbench.draft(workbench.commentThread(MESSAGE), "書きかけの返信")).toBeVisible()
   await expect(workbench.commentThreads).toHaveCount(1)
 })
 
@@ -154,7 +154,7 @@ test("自分の返信を編集すると、「Edit history ▾」の一覧から�
     await writeFile(file, withOtherReply(await readFile(file, "utf8"), "4b3c2d1e-0f9a-4b8c-9d7e-6f5a4b3c2d1e", "別の人の返信。"))
     const other = workbench.comment(thread, "別の人の返信。")
     await expect(other).toBeVisible()
-    await expect(mine.getByText("仕様どおりです。")).toBeVisible()
+    await expect(workbench.draft(mine, "仕様どおりです。")).toBeVisible()
     await expect(workbench.editButton(other)).toHaveCount(0)
   })
 
@@ -165,7 +165,7 @@ test("自分の返信を編集すると、「Edit history ▾」の一覧から�
 
   await test.step("「Update Comment」を押すと、新しい文を保存して「Edit history ▾」を出す", async () => {
     await mine.getByRole("button", { name: /^Update Comment/u }).dispatchEvent("click")
-    await expect(mine.getByText("仕様どおりです。")).toBeVisible()
+    await expect(workbench.posted(mine, "仕様どおりです。")).toBeVisible()
     await expect(edited).toBeVisible()
     expect(await savedResult(workspace)).toStrictEqual({ reasons: ["仕様どおりです。"], replies: [{}, { state: "not_planned" }] })
   })
@@ -194,7 +194,7 @@ test("自分の返信を編集すると、「Edit history ▾」の一覧から�
     await selectable.dispatchEvent("click")
     await expect(mine.getByText("仕様どうり<br>$(check)です。")).toBeVisible()
     await workbench.editButton(mine).dispatchEvent("click")
-    await expect(mine.locator(".edit-textarea").getByText("仕様どおりです。")).toBeVisible()
+    await expect(workbench.draft(mine, "仕様どおりです。")).toBeVisible()
   })
 })
 
@@ -228,7 +228,7 @@ test("返信欄が空でも「Close as Completed」でクローズでき、「Re
     await closeAsCompleted(workbench, view, "名前をcountに直した。")
     await expect(closed).toHaveCount(2)
     await expect(closed.nth(1)).toBeVisible()
-    await expect(thread.getByText("名前をcountに直した。")).toBeVisible()
+    await expect(workbench.posted(thread, "名前をcountに直した。")).toBeVisible()
     expect(await savedResult(workspace)).toStrictEqual({
       reasons: [],
       replies: [{ state: "completed" }, { state: "open" }, { state: "completed" }]
@@ -285,7 +285,7 @@ test.describe("返信の直後に取り込む", { lock: "clipboard" }, () => {
 
     await expect(workbench.notification(/Imported 1 reply\. 0 findings still need action\./u)).toBeVisible()
     await expect(workbench.commentThread(MESSAGE).getByText("取り込む返信。")).toBeVisible()
-    await expect(workbench.commentThread(MESSAGE).getByText("名前を直した。")).toBeVisible()
+    await expect(workbench.posted(workbench.commentThread(MESSAGE), "名前を直した。")).toBeVisible()
     expect(await savedResult(workspace)).toStrictEqual({ reasons: [], replies: [{}, { state: "completed" }] })
   })
 })
