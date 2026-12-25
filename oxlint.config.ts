@@ -4,6 +4,14 @@ const NETWORK = "この拡張機能は外と通信しない。通信を足す時
 
 const NETWORK_GLOBALS = ["fetch", "XMLHttpRequest", "WebSocket", "EventSource"].map((name) => ({ name, message: NETWORK }))
 
+const DIALOG_GLOBALS = ["alert", "confirm", "prompt"].map((name) => ({
+  name,
+  message:
+    "確認はページの中に出す。ブラウザのダイアログは、ページの埋め込み方によっては開かない。confirm()はいつも「いいえ」になり、先へ進めなくなる"
+}))
+
+const SRC_GLOBALS = [...NETWORK_GLOBALS, ...DIALOG_GLOBALS]
+
 const BROWSER_GLOBALS = [
   "document",
   "window",
@@ -95,6 +103,38 @@ const RUNNING = effectFunctions(
   "Effectは入口の1か所で実行する。拡張機能ではextension.tsのManagedRuntimeを、層の中ではrunnerOfが返すrunかstartを使う。書き出しスクリプトではcli-result.tsのrunCommandを使う"
 )
 
+interface RestrictedProperty {
+  readonly object?: string
+  readonly property: string
+  readonly message: string
+}
+
+const LOCALE_FORMATS = ["toLocaleString", "toLocaleDateString", "toLocaleTimeString"].map((property) => ({
+  property,
+  message: "人に見せる日時は、src/core/local-time.tsで書式を決める。地域の書式は、月と日の並びが変わる"
+}))
+
+const restrictedInSrc = (...properties: ReadonlyArray<RestrictedProperty>): ["error", ...Array<RestrictedProperty>] => [
+  "error",
+  ...LOCALE_FORMATS,
+  ...properties
+]
+
+const LAYER_PROPERTIES = [JSON_PARSE, ...CATCH_CAUSE, ...SWALLOWING, ...MATCHING, ...RUNNING]
+
+const VSCODE_PROPERTIES = [
+  {
+    property: "rename",
+    message:
+      "結果ファイルは、FileStoreのreplaceで、vscode.workspace.fs.writeFileを使ってその場で書き換える。renameの上書きは、VS Codeが移す先のファイルを先に消すので、開いているエディタのタブが閉じ、エクスプローラーの行が一度消える"
+  },
+  {
+    property: "tooltip",
+    message:
+      "ツールチップを付けず、行のlabelかdescription、レビューの概要に出す。マウスを置いた時にしか見えない情報は、マウスを使わない人やタッチの画面では見られない"
+  }
+]
+
 const CORE_VALUES = "coreは純粋な関数だけにする。ファイルや時刻などの外とのやりとりと、Effectで組む手順はservicesに置く"
 
 const except = (modules: ReadonlyArray<string>) => modules.map((name) => `!${name}`)
@@ -118,16 +158,13 @@ const ORACLE_PROPERTY = {
     "src/layers/test/oracles.tsのoraclePropertyを使う。法則がわざと間違えた答えを拒むことを確かめるcalibrationsを、型で必須にしている"
 }
 
-const NODE_MODULES = [
-  "effect",
-  "node:child_process",
-  "node:crypto",
-  "node:events",
-  "node:fs",
-  "node:fs/promises",
-  "node:path",
-  "node:timers/promises"
-]
+const NODE_MODULES = ["effect", "node:crypto", "node:events", "node:fs", "node:fs/promises", "node:path", "node:timers/promises"]
+
+const onlyNodeModules = (modules: ReadonlyArray<string>) =>
+  onlyModules(
+    modules,
+    "書き出しスクリプトは、effectと、ここに挙げたNode.jsの組み込みモジュールだけで動かす。他のプログラムを動かすのは、flockで排他を取るresult-lock.tsだけにする。差分は、エージェントがGitやSVNで作って渡す"
+  )
 
 const TEST_MODULES = [
   "effect",
@@ -276,7 +313,7 @@ export default defineConfig({
         "typescript/consistent-type-assertions": ["error", { assertionStyle: "never" }],
         "node/no-process-env": "error",
         "node/no-sync": "error",
-        "no-restricted-globals": ["error", ...NETWORK_GLOBALS]
+        "no-restricted-globals": ["error", { globals: SRC_GLOBALS, checkGlobalObject: true }]
       }
     },
     {
@@ -331,14 +368,11 @@ export default defineConfig({
     },
     {
       files: ["src/layers/node/**", "src/entrypoints/cli/**"],
-      rules: {
-        "no-restricted-imports": [
-          "error",
-          {
-            patterns: [onlyModules(NODE_MODULES, "書き出しスクリプトは、effectと、ここに挙げたNode.jsの組み込みモジュールだけで動かす")]
-          }
-        ]
-      }
+      rules: { "no-restricted-imports": ["error", { patterns: [onlyNodeModules(NODE_MODULES)] }] }
+    },
+    {
+      files: ["src/layers/node/result-lock.ts"],
+      rules: { "no-restricted-imports": ["error", { patterns: [onlyNodeModules([...NODE_MODULES, "node:child_process"])] }] }
     },
     {
       files: ["src/layers/test/**"],
@@ -375,37 +409,41 @@ export default defineConfig({
     {
       files: ["src/core/**", "src/services/**"],
       rules: {
-        "no-restricted-properties": ["error", JSON_PARSE, ...NONDETERMINISM, ...CATCH_CAUSE, ...SWALLOWING, ...MATCHING, ...RUNNING]
+        "no-restricted-properties": restrictedInSrc(JSON_PARSE, ...NONDETERMINISM, ...CATCH_CAUSE, ...SWALLOWING, ...MATCHING, ...RUNNING)
       }
     },
     {
       files: ["src/core/json-reader.ts"],
-      rules: { "no-restricted-properties": ["error", ...NONDETERMINISM, ...CATCH_CAUSE, ...SWALLOWING, ...MATCHING, ...RUNNING] }
+      rules: { "no-restricted-properties": restrictedInSrc(...NONDETERMINISM, ...CATCH_CAUSE, ...SWALLOWING, ...MATCHING, ...RUNNING) }
     },
     {
       files: ["src/layers/**", "src/entrypoints/**"],
-      rules: { "no-restricted-properties": ["error", JSON_PARSE, ...CATCH_CAUSE, ...SWALLOWING, ...MATCHING, ...RUNNING] }
+      rules: { "no-restricted-properties": restrictedInSrc(...LAYER_PROPERTIES) }
+    },
+    {
+      files: ["src/layers/vscode/**"],
+      rules: { "no-restricted-properties": restrictedInSrc(...LAYER_PROPERTIES, ...VSCODE_PROPERTIES) }
     },
     {
       files: ["src/entrypoints/extension/commands.ts"],
-      rules: { "no-restricted-properties": ["error", JSON_PARSE, ...SWALLOWING, ...MATCHING, ...RUNNING] }
+      rules: { "no-restricted-properties": restrictedInSrc(JSON_PARSE, ...SWALLOWING, ...MATCHING, ...RUNNING) }
     },
     {
       files: ["src/layers/node/cli-result.ts"],
-      rules: { "no-restricted-properties": ["error", JSON_PARSE, ...CATCH_CAUSE, ...SWALLOWING, ...MATCHING] }
+      rules: { "no-restricted-properties": restrictedInSrc(JSON_PARSE, ...CATCH_CAUSE, ...SWALLOWING, ...MATCHING) }
     },
     {
       files: ["src/layers/web/**"],
-      rules: { "no-restricted-properties": ["error", JSON_PARSE, ...NONDETERMINISM, ...CATCH_CAUSE, ...SWALLOWING, ...RUNNING] }
+      rules: { "no-restricted-properties": restrictedInSrc(JSON_PARSE, ...NONDETERMINISM, ...CATCH_CAUSE, ...SWALLOWING, ...RUNNING) }
     },
     {
       files: ["src/entrypoints/web/**"],
-      rules: { "no-restricted-properties": ["error", JSON_PARSE, ...CATCH_CAUSE, ...SWALLOWING, ...MATCHING] }
+      rules: { "no-restricted-properties": restrictedInSrc(JSON_PARSE, ...CATCH_CAUSE, ...SWALLOWING, ...MATCHING) }
     },
     {
       files: ["src/layers/web/**"],
       excludeFiles: ["src/layers/web/viewer/viewer-commands.ts", ...TEST_FILES],
-      rules: { "no-restricted-globals": ["error", ...NETWORK_GLOBALS, ...BROWSER_GLOBALS] }
+      rules: { "no-restricted-globals": ["error", ...SRC_GLOBALS, ...BROWSER_GLOBALS] }
     },
     {
       files: TEST_FILES,

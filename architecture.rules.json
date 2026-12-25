@@ -2,7 +2,7 @@
   "$schema": "https://raw.githubusercontent.com/fallow-rs/fallow/main/rule-pack-schema.json",
   "version": 1,
   "name": "architecture",
-  "description": "Architecture rules from docs/design.md for networking modules, which no file may import, and for VS Code API calls that only one file may make.",
+  "description": "Networking modules and calls that no file may use, and VS Code API calls that only one file may make.",
   "rules": [
     {
       "id": "ARCH-NETWORK-001",
@@ -26,6 +26,22 @@
         "node:tls"
       ],
       "message": "neither the extension nor the skill script talks to the network: do not import networking modules. Before allowing one, review the design and explain why in the pull request description.",
+      "severity": "error"
+    },
+    {
+      "id": "ARCH-LM-001",
+      "kind": "banned-call",
+      "files": ["src/**"],
+      "callees": ["vscode.lm.*", "vscode.chat.*"],
+      "message": "the extension does not depend on a specific model or agent product: do not use the Language Model API or the Chat API. An agent runs the review through the skills, and the extension only shows the result.",
+      "severity": "error"
+    },
+    {
+      "id": "ARCH-LOCALE-001",
+      "kind": "banned-call",
+      "files": ["src/**"],
+      "callees": ["Intl.DateTimeFormat", "DateTime.format", "DateTime.formatIntl", "DateTime.formatLocal", "DateTime.formatUtc"],
+      "message": "format dates with src/core/local-time.ts: the order of month and day in a locale format changes from region to region.",
       "severity": "error"
     },
     {

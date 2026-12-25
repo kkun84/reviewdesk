@@ -1,9 +1,9 @@
 import * as vscode from "vscode"
-import { documentEntries, documentText, type DocumentEntries, type DocumentRef } from "../../../core/document-ref.ts"
+import { DOCUMENT_SCHEME, documentEntries, documentText, type DocumentEntries, type DocumentRef } from "../../../core/document-ref.ts"
 import type { ReviewRun } from "../../../core/review-run.ts"
 import type { RunStore } from "../../../services/run-store.ts"
 import type { RunEffect } from "../index.ts"
-import { parseDocumentUri, SCHEME } from "./document-uri.ts"
+import { parseDocumentUri } from "./document-uri.ts"
 import { reviewedUris } from "./reviewed-file.ts"
 
 type Node =
@@ -97,7 +97,7 @@ export const reviewDocuments = (store: RunStore, run: RunEffect, beforeOpen: (ur
   }
 
   return vscode.Disposable.from(
-    vscode.workspace.registerFileSystemProvider(SCHEME, provider, { isCaseSensitive: true, isReadonly: true }),
+    vscode.workspace.registerFileSystemProvider(DOCUMENT_SCHEME, provider, { isCaseSensitive: true, isReadonly: true }),
     store.onDidChange(reportChanges),
     changed
   )

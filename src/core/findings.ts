@@ -49,10 +49,13 @@ export interface ParsedFindingsFile {
 
 type Checked<A> = Result.Result<A, ReadonlyArray<string>>
 
-const FILE_KEYS = ["$schema", "criterion", "findings"]
-const CRITERION_KEYS = ["file", "title"]
-const FINDING_KEYS = ["file", "startLine", "startColumn", "endLine", "endColumn", "level", "message", "fix"]
-const FIX_KEYS = ["description", "lines"]
+export const FINDINGS_FILE_KEYS = {
+  file: ["$schema", "criterion", "findings"],
+  criterion: ["file", "title"],
+  finding: ["file", "startLine", "startColumn", "endLine", "endColumn", "level", "message", "fix"],
+  fix: ["description", "lines"]
+}
+
 const TITLE_LIMIT = 1024
 
 const readCriterionFile = (text: string, path: string): Read<string> => {
@@ -71,7 +74,7 @@ const readCriterionTitle = (value: unknown, path: string): Read<string> =>
 const readCriterionRef = (value: unknown, path: string): Read<CriterionRef> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
-    yield* onlyKeys(json, CRITERION_KEYS, path)
+    yield* onlyKeys(json, FINDINGS_FILE_KEYS.criterion, path)
     const file = yield* readCriterionFile(yield* nonEmptyString(json["file"], `${path}.file`), `${path}.file`)
     const title = yield* optional(json["title"], (v) => readCriterionTitle(v, `${path}.title`))
 
@@ -95,7 +98,7 @@ const readFixLine = (value: unknown, path: string): Read<string> =>
 const readFix = (value: unknown, path: string): Read<Fix> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
-    yield* onlyKeys(json, FIX_KEYS, path)
+    yield* onlyKeys(json, FINDINGS_FILE_KEYS.fix, path)
 
     return {
       description: yield* nonEmptyString(json["description"], `${path}.description`),
@@ -106,7 +109,7 @@ const readFix = (value: unknown, path: string): Read<Fix> =>
 const readFinding = (kind: ReviewKind, value: unknown, path: string): Read<FindingDraft> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
-    yield* onlyKeys(json, FINDING_KEYS, path)
+    yield* onlyKeys(json, FINDINGS_FILE_KEYS.finding, path)
     const location = yield* readLocation(kind, json["file"], `${path}.file`)
     yield* positiveInteger(json["startLine"], `${path}.startLine`)
     const fix = yield* optional(json["fix"], (v) => readFix(v, `${path}.fix`))
@@ -128,7 +131,7 @@ interface Envelope {
 
 const readEnvelope = (json: JsonObject, sourceFile: string): Read<Envelope> =>
   Result.gen(function* () {
-    yield* onlyKeys(json, FILE_KEYS, sourceFile)
+    yield* onlyKeys(json, FINDINGS_FILE_KEYS.file, sourceFile)
     const criterion = yield* optional(json["criterion"], (v) => readCriterionRef(v, `${sourceFile}: criterion`))
     const items = yield* array(json["findings"], `${sourceFile}: findings`)
 
