@@ -109,6 +109,7 @@ describe("文書の場所と、結果ファイルのURI", () => {
     { segment: "files", path: "src/a b.c" },
     { segment: "before", path: "日本語/a.c" },
     { segment: "after", path: "a.c" },
+    { segment: "empty", path: "src/a.c" },
     { segment: "criteria", path: "security/input.md" }
   ])("$segmentの$pathを、パスにして元に戻せる", (location) => {
     expect(documentRef(authority, documentPath(location))).toStrictEqual(at(location))
@@ -148,39 +149,18 @@ describe("レビューの中の文書", () => {
     expect(resolveLocation(run, { segment: "after", path: "src/f0.c" })).toStrictEqual({ kind: "current", document })
   })
 
-  it("足したファイルの変更前は、空の文書にする", () => {
+  it("足したファイルの変更前は、emptyに置いた空の文書にする", () => {
     const run = diffRun(["added"])
     const before = beforeLocation(comparedIn(run))
 
-    expect(before).toStrictEqual({ segment: "before", path: "src/f0.c" })
+    expect(before).toStrictEqual({ segment: "empty", path: "src/f0.c" })
     expect(documentText(run, before)).toBe("")
-  })
-
-  it("足したファイルと同じパスの変更前のファイルがあれば、空の文書ではなく、そのファイルの中身を開く", () => {
-    const added: ReviewedDocument = { kind: "compared", status: "added", before: null, current: { path: "a.c", contents: "int added;\n" } }
-
-    const renamed: ReviewedDocument = {
-      kind: "compared",
-      status: "renamed",
-      before: { path: "a.c", contents: "int old;\n" },
-      current: { path: "b.c", contents: "int moved;\n" }
-    }
-
-    const changes: ReadonlyArray<DiffChange> = [
-      { status: "added", before: null, after: "a.c" },
-      { status: "renamed", before: "a.c", after: "b.c" }
-    ]
-
-    const texts = [
-      [added, renamed],
-      [renamed, added]
-    ].map((documents) => documentText(runWith(documents, changes), { segment: "before", path: "a.c" }))
-
-    expect(texts).toStrictEqual(["int old;\n", "int old;\n"])
   })
 
   it.each<FileLocation>([
     { segment: "before", path: "other.c" },
+    { segment: "before", path: "src/f0.c" },
+    { segment: "empty", path: "other.c" },
     { segment: "files", path: "src/f0.c" },
     { segment: "files", path: "naming.md" },
     { segment: "criteria", path: "src/f0.c" },
@@ -208,6 +188,53 @@ describe("レビューの中の文書", () => {
     expect(documentsUnder(run, "/criteria/")).toStrictEqual([documentPath(criterionLocation(outside))])
     expect(textAt(run, documentPath(criterionLocation(outside)))).toContain("# 観点")
     expect(workspacePathOf(run, criterionLocation(outside))).toBeUndefined()
+  })
+})
+
+describe("a.cの名前をb.cに変え、新しいa.cを足した差分", () => {
+  const added: ComparedDocument = { kind: "compared", status: "added", before: null, current: { path: "a.c", contents: "int added;\n" } }
+
+  const renamed: ComparedDocument = {
+    kind: "compared",
+    status: "renamed",
+    before: { path: "a.c", contents: "int old;\n" },
+    current: { path: "b.c", contents: "int moved;\n" }
+  }
+
+  const changes: ReadonlyArray<DiffChange> = [
+    { status: "added", before: null, after: "a.c" },
+    { status: "renamed", before: "a.c", after: "b.c" }
+  ]
+
+  it.each([
+    ["足したファイルが先", [added, renamed]],
+    ["名前を変えたファイルが先", [renamed, added]]
+  ])("足したa.cの変更前は空に、b.cの変更前は元のa.cの中身になる(指摘は%s)", (_, documents) => {
+    const run = runWith(documents, changes)
+
+    expect(documentText(run, beforeLocation(added))).toBe("")
+    expect(documentText(run, beforeLocation(renamed))).toBe("int old;\n")
+  })
+
+  it("一覧では、空の文書と変更前のファイルが別のフォルダに並ぶ", () => {
+    const run = runWith([added, renamed], changes)
+
+    expect(Object.fromEntries(documentEntries(run, ROOT))).toStrictEqual({
+      after: "directory",
+      before: "directory",
+      criteria: "directory",
+      empty: "directory"
+    })
+    expect([...documentEntries(run, at({ segment: "empty", path: "" }))]).toStrictEqual([["a.c", "file"]])
+    expect([...documentEntries(run, at({ segment: "before", path: "" }))]).toStrictEqual([["a.c", "file"]])
+  })
+
+  it("足したa.cがワークスペースにあっても、変更前の側には対応するファイルが無い", () => {
+    const run = runWith([added, renamed], changes)
+
+    expect(workspacePathOf(run, currentLocation(run, added))).toBe("a.c")
+    expect(workspacePathOf(run, beforeLocation(added))).toBeUndefined()
+    expect(workspacePathOf(run, beforeLocation(renamed))).toBeUndefined()
   })
 })
 
