@@ -3,6 +3,8 @@ import { workspaceFileOf } from "./replies.ts"
 import { criteriaOf, criterionOf, type Artifact, type Criterion, type DiffPair, type DiffSide, type ReviewRun } from "./review-run.ts"
 import { artifactContents, pairView } from "./run-view.ts"
 
+export const DOCUMENT_SCHEME = "reviewdesk"
+
 type Segment = DiffSide | "files" | "criteria"
 
 const SEGMENTS: ReadonlyArray<string> = ["files", "before", "after", "criteria"] satisfies ReadonlyArray<Segment>
