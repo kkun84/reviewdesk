@@ -9,6 +9,7 @@ import { Language, TEXTS } from "./texts.ts"
 import { CopyText, DownloadResult, ExpireCopyNotice, LeaveGuard, ReadClipboard, ReadResultFile, StampReply } from "./viewer-commands.ts"
 import {
   AuthorBox,
+  FoldButton,
   canRespondTo,
   downloadName,
   EMPTY,
@@ -87,7 +88,7 @@ export const Viewer = Html.component({
     },
     FailedReadClipboard: ($) => (isEmpty($.model) ? { ...$.model, clipboardFailed: true } : $.model),
     SelectedFile: ($, { index }) => onLoaded($.model, (loaded) => ({ ...loaded, selected: index })),
-    ToggledFold: ($, { fold }) => onLoaded($.model, (loaded) => toggleFold(loaded, fold)),
+    ToggledFold: ($, { fold }) => $.set(onLoaded($.model, (loaded) => toggleFold(loaded, fold))).run(focus(FoldButton.at(fold))),
     UpdatedAuthor: ($, { name }) => onLoaded($.model, (loaded) => ({ ...loaded, author: name })),
     ClickedEnterAuthor: ($) => $.run(focus(AuthorBox)),
     ChangedHistory: ($, { id, view }) => onLoaded($.model, (loaded) => ({ ...loaded, histories: { ...loaded.histories, [id]: view } })),

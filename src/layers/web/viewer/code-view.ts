@@ -7,17 +7,18 @@ import type { Texts } from "./texts.ts"
 
 const SIGNS = { context: " ", added: "+", removed: "-" } as const
 
-const lineNumber = <M>(h: Html.H<M>, line: number | null) => h.td.class("num").children(line === null ? "" : String(line + 1))
+const lineNumber = <M>(h: Html.H<M>, line: number | null, fold?: View.Content<M>) =>
+  h.td.class("num").children(fold, line === null ? "" : String(line + 1))
 
 const rowKey = (row: CodeRow): string => `row-${row.before}-${row.after}`
 
-const Line = <M>(h: Html.H<M>, row: CodeRow, marks: ReadonlyArray<Segment> | undefined) =>
+const Line = <M>(h: Html.H<M>, row: CodeRow, marks: ReadonlyArray<Segment> | undefined, unfolded: boolean, fold?: View.Content<M>) =>
   h.tr
     .key(rowKey(row))
-    .class(row.kind !== "plain" && row.kind, marks !== undefined && "flagged")
+    .class(row.kind !== "plain" && row.kind, marks !== undefined && "flagged", unfolded && "unfolded")
     .children(
-      row.kind !== "plain" && lineNumber(h, row.before),
-      lineNumber(h, row.after),
+      row.kind !== "plain" && lineNumber(h, row.before, fold),
+      row.kind === "plain" ? lineNumber(h, row.after, fold) : lineNumber(h, row.after),
       row.kind !== "plain" && h.td.class("sign").children(SIGNS[row.kind]),
       h.td
         .class("code")
@@ -43,7 +44,7 @@ export const CodeTable = <M>(h: Html.H<M>, texts: Texts, layout: FileLayout, { f
 
   const codeRow = (row: CodeRow) => {
     const flagged = row.after === null ? undefined : layout.flagged.get(row.after)
-    const line = h.lazy(Line, row, flagged?.segments)
+    const line = h.lazy(Line, row, flagged?.segments, false)
 
     return flagged === undefined || flagged.ending.length === 0
       ? [line]
@@ -58,7 +59,9 @@ export const CodeTable = <M>(h: Html.H<M>, texts: Texts, layout: FileLayout, { f
     const name = rowKey(first)
     const { opened, toggle } = fold(name, rows.length)
 
-    return [wide(`${name}-fold`, "fold-row", toggle), ...(opened ? rows.flatMap((row) => codeRow(row)) : [])]
+    return opened
+      ? rows.map((row) => (row === first ? Line(h, row, undefined, true, toggle) : h.lazy(Line, row, undefined, true)))
+      : [wide(`${name}-fold`, "fold-row", toggle)]
   }
 
   return h.div.class("code-view").children(

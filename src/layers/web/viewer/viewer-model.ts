@@ -94,6 +94,8 @@ export const OpenAnotherFile = Html.ref("reviewdesk/OpenAnotherFile", "input")
 
 export const KeepButton = Html.ref("reviewdesk/KeepButton", "button")
 
+export const FoldButton = Html.ref("reviewdesk/FoldButton", "button")
+
 export const openShown = (model: Model, shown: Shown, fileName: string | null): Loaded =>
   ViewerModel.Loaded({
     shown,

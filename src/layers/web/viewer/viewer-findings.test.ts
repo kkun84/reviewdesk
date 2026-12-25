@@ -1,10 +1,11 @@
 import { describe, it } from "@effect/vitest"
 import { Effect } from "effect"
+import { HtmlCommand } from "effect/ui/html"
 import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import { renderSarif } from "../../../core/review-run.ts"
 import { findingGuid, toRun } from "../../test/runs.ts"
-import { button, nth } from "./testing/locators.ts"
+import { button, focused, nth } from "./testing/locators.ts"
 import { pastedScene } from "./testing/scenes.ts"
 
 const finding = (file: number, level: "error" | "warning" | "note", startLine: number, lines = 0) => ({
@@ -127,6 +128,7 @@ describe("Viewerで差分のレビューを見る", () => {
         .expect(HtmlLocator.role("columnheader"))
         .toHaveCount(2)
         .click(button("非表示1494行"))
+        .resolve(HtmlCommand.Focus, focused)
         .expect(Locator.className("num"))
         .toHaveCount(1500)
         .expect(Locator.className("flagged"))

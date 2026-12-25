@@ -415,6 +415,10 @@
         user-select: none;
         white-space: nowrap;
       }
+      .lines .num:first-child {
+        position: relative;
+        padding-left: 1.5rem;
+      }
       .lines .sign {
         width: 1%;
         padding: 0 0.25rem;
@@ -427,32 +431,49 @@
         padding: 0;
         background: var(--panel);
       }
+      .fold,
+      .unfold {
+        border: 0;
+        color: var(--muted);
+        background: none;
+      }
+      .fold:hover,
+      .unfold:hover {
+        color: var(--fg);
+      }
+      .fold:focus-visible,
+      .unfold:focus-visible {
+        outline-offset: -2px;
+      }
+      .fold svg,
+      .unfold svg {
+        fill: none;
+        stroke: currentColor;
+        vertical-align: middle;
+      }
       .fold {
+        position: absolute;
+        inset: 0 auto 0 0;
+        width: 1.5rem;
+        min-height: 0;
+        padding: 0;
+        line-height: 1;
+      }
+      .unfold {
         position: sticky;
         left: 0;
         width: 100cqi;
         min-height: 1.75rem;
-        padding: 0.125rem 1rem;
-        border: 0;
+        padding: 0.125rem 0.25rem;
         text-align: left;
         font: 0.8125rem/1.5 var(--sans);
-        color: var(--muted);
-        background: none;
         scroll-margin-top: 10rem;
       }
-      .fold:focus-visible {
-        outline-offset: -2px;
+      .unfold svg {
+        margin-right: 0.75rem;
       }
-      .fold::before {
-        display: inline-block;
-        width: 1rem;
-        content: "▸" / "";
-      }
-      .fold[aria-expanded="true"]::before {
-        content: "▾" / "";
-      }
-      .fold:hover {
-        color: var(--fg);
+      .unfolded {
+        background: var(--panel);
       }
       .added {
         background: var(--added);
@@ -637,7 +658,7 @@
       }
       @media (pointer: coarse) {
         button,
-        .fold,
+        .unfold,
         .file-button,
         .jump a {
           min-height: 2.75rem;
