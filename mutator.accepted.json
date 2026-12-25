@@ -227,10 +227,6 @@
     "reason": "今のファイルの表はワークスペースのファイルのパスだけをキーに持つので、undefinedで引いても見つからず、判定は変わらない",
     "where": "src/core/replies.ts:137:7 workspaceFile === undefined -> false"
   },
-  "1wlb1s50lgk": {
-    "reason": "変更前のある文書の空の中身は、同じパスの実際の変更前の中身を後から入れて置き換えるので、結果は変わらない",
-    "where": "src/core/document-ref.ts:78:37 document.before === null -> true"
-  },
   "1yp3f25w9ch": {
     "reason": "読めない値は引用符の中をそのまま使うだけで、誤りの場所の文字列は使われない",
     "where": "src/core/front-matter.ts:39:73 \"scalar\" -> \"\""

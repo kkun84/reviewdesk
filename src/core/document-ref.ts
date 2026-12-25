@@ -1,6 +1,5 @@
 import { isAbsolutePath, joinPath, normalizePath } from "./paths.ts"
 import {
-  beforeOf,
   criteriaOf,
   criterionOf,
   documentsOf,
@@ -13,9 +12,9 @@ import {
 
 export const DOCUMENT_SCHEME = "reviewdesk"
 
-type Segment = DiffSide | "files" | "criteria"
+type Segment = DiffSide | "empty" | "files" | "criteria"
 
-const SEGMENTS: ReadonlyArray<string> = ["files", "before", "after", "criteria"] satisfies ReadonlyArray<Segment>
+const SEGMENTS: ReadonlyArray<string> = ["files", "before", "after", "empty", "criteria"] satisfies ReadonlyArray<Segment>
 
 const isSegment = (name: string): name is Segment => SEGMENTS.includes(name)
 
@@ -58,10 +57,8 @@ export const currentLocation = (run: ReviewRun, { current }: ReviewedDocument): 
   path: current.path
 })
 
-export const beforeLocation = ({ before, current }: ComparedDocument): FileLocation => ({
-  segment: "before",
-  path: (before ?? current).path
-})
+export const beforeLocation = ({ before, current }: ComparedDocument): FileLocation =>
+  before === null ? { segment: "empty", path: current.path } : { segment: "before", path: before.path }
 
 export const criterionLocation = (ruleId: string): FileLocation => ({ segment: "criteria", path: ruleId })
 
@@ -73,21 +70,12 @@ type Located = LocatedFile | { readonly kind: "criterion"; readonly criterion: C
 
 type LocatedEntry = readonly [path: string, file: LocatedFile]
 
-const emptyBefores = (documents: ReadonlyArray<ReviewedDocument>): ReadonlyArray<LocatedEntry> =>
+const beforeEntries = (documents: ReadonlyArray<ReviewedDocument>): ReadonlyArray<LocatedEntry> =>
   documents.flatMap((document) =>
-    document.kind === "compared" && document.before === null
-      ? [[documentPath(beforeLocation(document)), { kind: "before", contents: "" }] as const]
+    document.kind === "compared"
+      ? [[documentPath(beforeLocation(document)), { kind: "before", contents: document.before?.contents ?? "" }] as const]
       : []
   )
-
-const storedBefores = (documents: ReadonlyArray<ReviewedDocument>): ReadonlyArray<LocatedEntry> =>
-  documents.flatMap((document) => {
-    const before = beforeOf(document)
-
-    return before === null
-      ? []
-      : [[documentPath({ segment: "before", path: before.path }), { kind: "before", contents: before.contents }] as const]
-  })
 
 const locatedFiles = new WeakMap<ReviewRun, ReadonlyMap<string, LocatedFile>>()
 
@@ -100,8 +88,7 @@ const filesOf = (run: ReviewRun): ReadonlyMap<string, LocatedFile> => {
 
   const files = new Map<string, LocatedFile>([
     ...documents.map((document) => [documentPath(currentLocation(run, document)), { kind: "current", document }] as const),
-    ...emptyBefores(documents),
-    ...storedBefores(documents)
+    ...beforeEntries(documents)
   ])
 
   locatedFiles.set(run, files)

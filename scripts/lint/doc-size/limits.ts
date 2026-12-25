@@ -3,7 +3,7 @@ import type { DocPolicy } from "./rule.ts"
 export const POLICY: DocPolicy = {
   limits: new Map([
     ["AGENTS.md", 5060],
-    ["docs/design.md", 118836],
+    ["docs/design.md", 118826],
     ["docs/review-run-format.md", 51667]
   ]),
   unlimited: [/^README\.md$/u, /^CHANGELOG\.md$/u, /^examples\//u, /^skills\/[^/]+\/SKILL\.md$/u]
