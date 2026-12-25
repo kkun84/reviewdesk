@@ -1,8 +1,8 @@
 import * as vscode from "vscode"
-import { Match } from "effect"
+import { flow, Match } from "effect"
 import type { CommandError } from "./command-errors.ts"
 
-export const errorMessage = Match.type<CommandError>().pipe(
+const failureText = Match.type<CommandError>().pipe(
   Match.tagsExhaustive({
     NoWorkspaceFolder: () => vscode.l10n.t("Open a folder to see the review history."),
     FileAccessFailed: (error) => vscode.l10n.t("Could not access {0}.", error.path),
@@ -19,6 +19,10 @@ export const errorMessage = Match.type<CommandError>().pipe(
       vscode.l10n.t("The lines of this finding in {0} changed after the review, so the suggested change cannot be applied.", error.file)
   })
 )
+
+const withoutLinks = (text: string): string => text.replaceAll("](", "] (")
+
+export const errorMessage = flow(failureText, withoutLinks)
 
 export const hasLoggedDetail = Match.type<CommandError>().pipe(
   Match.tags({ UnexpectedFailure: () => true, FileAccessFailed: () => true, InvalidCommandArguments: () => true }),
