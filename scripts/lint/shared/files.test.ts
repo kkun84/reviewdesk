@@ -52,11 +52,7 @@ describe("listFiles", () => {
 })
 
 describe("report", () => {
-  it("違反が無ければ終了コード0", () => {
-    expect(report("x", [])).toStrictEqual({ output: "x: no violations found\n", exitCode: 0 })
-  })
-
-  it("違反があれば一覧と件数を出し、終了コード1", () => {
+  it("違反の有無で一覧と終了コードを変える", () => {
     expect(report("x", ["a", "b"])).toStrictEqual({ output: "a\nb\nx: 2 violation(s) found\n", exitCode: 1 })
     expect(report("x", ["a"], "直し方")).toStrictEqual({ output: "a\nx: 1 violation(s) found\n直し方\n", exitCode: 1 })
     expect(report("x", [], "直し方")).toStrictEqual({ output: "x: no violations found\n", exitCode: 0 })

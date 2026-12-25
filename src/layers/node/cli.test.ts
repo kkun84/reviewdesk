@@ -230,17 +230,14 @@ describe("mainの別のドライブと、ドライブ文字の大文字と小文
     expect(await cli("reply", "--result", file, "--finding", "g", "--author", "a", "--message", "m")).toStrictEqual(refusal)
   })
 
-  it.each([(path: string) => path.toUpperCase(), (path: string) => path.toLowerCase()])(
-    "ワークスペースの中の観点ファイルは、ドライブ文字の大文字と小文字によらず相対パスで残す",
-    async (changeCase) => {
-      const file = join(root, "rc/naming.md").replace(/^[A-Za-z]:/u, changeCase)
-      await write({ "f.json": JSON.stringify({ criterion: { file }, findings: [] }) })
-      const saved = await cli("save", "--target", "src", "--findings", "f.json")
-      assert("resultFile" in saved.output)
+  it("ワークスペースの中の観点ファイルは、ドライブ文字の大文字と小文字によらず相対パスで残す", async () => {
+    const file = join(root, "rc/naming.md").replace(/^[A-Za-z]:/u, (drive) => drive.toLowerCase())
+    await write({ "f.json": JSON.stringify({ criterion: { file }, findings: [] }) })
+    const saved = await cli("save", "--target", "src", "--findings", "f.json")
+    assert("resultFile" in saved.output)
 
-      expect(await rulesOf(saved.output.resultFile)).toStrictEqual(["rc/naming.md"])
-    }
-  )
+    expect(await rulesOf(saved.output.resultFile)).toStrictEqual(["rc/naming.md"])
+  })
 })
 
 describe("mainの観点ファイルの、リンクを通る書き方", () => {

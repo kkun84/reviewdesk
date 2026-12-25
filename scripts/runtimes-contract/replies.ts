@@ -16,7 +16,7 @@ interface Call {
   readonly env?: NodeJS.ProcessEnv
 }
 
-export type Start = (scripts: string, call: Call) => ChildProcess
+type Start = (scripts: string, call: Call) => ChildProcess
 
 const argvOf = ({ message, result = RESULT }: Call): ReadonlyArray<string> => [
   "reply",

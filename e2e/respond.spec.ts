@@ -312,8 +312,7 @@ test.describe("結果ファイルを開いたまま返信する", () => {
     await workbench.openRunFile(view, /1 needs action · src · 1 finding in 1 file/u, /^main\.c/u)
     const thread = workbench.commentThread(MESSAGE)
     await expect(thread).toBeVisible()
-    await runItem.hover()
-    await runItem.getByRole("button", { name: "Reveal in Explorer" }).click()
+    await workbench.rowAction(runItem, "Reveal in Explorer")
     const explorerRow = workbench.explorerRow(/\.reviewdesk\.sarif$/u)
     await expect(explorerRow).toBeVisible()
 

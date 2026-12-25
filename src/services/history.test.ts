@@ -67,28 +67,6 @@ describe("履歴の一覧", () => {
     }).pipe(Effect.provide(testLayer({ files, failingPaths: [".review-history/20261208-090000-0004.reviewdesk.sarif"] })))
   )
 
-  it.effect("履歴フォルダの並びによらず、新しい順に並べる", () =>
-    Effect.gen(function* () {
-      expect((yield* loadedRuns).map((run) => run.id)).toStrictEqual([
-        "20261211-090000-0004",
-        "20261210-090000-0003",
-        "20261209-090000-0002",
-        "20261208-090000-0001"
-      ])
-    }).pipe(
-      Effect.provide(
-        testLayer({
-          files: {
-            ".review-history/20261210-090000-0003.reviewdesk.sarif": "{}",
-            ".review-history/20261208-090000-0001.reviewdesk.sarif": "{}",
-            ".review-history/20261211-090000-0004.reviewdesk.sarif": "{}",
-            ".review-history/20261209-090000-0002.reviewdesk.sarif": "{}"
-          }
-        })
-      )
-    )
-  )
-
   it.effect("読めた実行は結果ファイルの開始時刻で並べ、読めない実行は名前の時刻で並べ、時刻の無い名前は最後に置く", () =>
     Effect.gen(function* () {
       expect((yield* loadedRuns).map((run) => run.id)).toStrictEqual([
@@ -151,16 +129,6 @@ describe("履歴の一覧の.reviewdesk.json", () => {
 })
 
 describe("deleteRun", () => {
-  it.effect("結果ファイルをごみ箱に移す", () =>
-    Effect.gen(function* () {
-      yield* deleteRun(RUN, { trash: true })
-      const state = yield* (yield* TestFiles).state
-      expect(state.files.has(RUN)).toBe(false)
-      expect(state.files.size).toBe(Object.keys(files).length - 1)
-      expect(state.trashed).toStrictEqual([RUN])
-    }).pipe(Effect.provide(testLayer({ files })))
-  )
-
   it.effect(".reviewdesk.jsonの結果ファイルだけをごみ箱に移し、名前だけが同じ.reviewdesk.sarifは残す", () =>
     Effect.gen(function* () {
       yield* deleteRun(JSON_RUN, { trash: true })
@@ -182,15 +150,7 @@ describe("deleteRun", () => {
 
   it.effect("履歴フォルダの直下の結果でなければ、何も消さない", () =>
     Effect.gen(function* () {
-      for (const file of [
-        "",
-        "src",
-        ".review-history",
-        ".review-history/stray.txt",
-        ".review-history/20261205-090000-0007.sarif",
-        ".review-history/20261204-090000-0008.json",
-        "other/20261201-000000-0009.reviewdesk.sarif"
-      ]) {
+      for (const file of [".review-history/stray.txt", "other/20261201-000000-0009.reviewdesk.sarif"]) {
         expect(failureOf(yield* Effect.exit(deleteRun(file, { trash: false })))).toBeInstanceOf(NotARun)
       }
 

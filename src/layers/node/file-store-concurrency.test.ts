@@ -51,8 +51,10 @@ const overlapped = Effect.gen(function* () {
 })
 
 describe("nodeFileStoreLayerの置換と、並行した読み込み", () => {
+  const ran = inTemporaryStore(overlapped)
+
   it("続けて置換している間に読み込んでも、読み込みは常に1回分の完全な結果ファイルを返す", async () => {
-    const { reads } = await inTemporaryStore(overlapped)
+    const { reads } = await ran
     const allowed = Array.from({ length: WRITES }, (_, at) => [messageOf(at)])
 
     expect(reads).toHaveLength(READERS)
@@ -60,7 +62,7 @@ describe("nodeFileStoreLayerの置換と、並行した読み込み", () => {
   })
 
   it("置換が全て終わると、最後の置換の完全な結果ファイルだけが残り、一時ファイルは残らない", async () => {
-    const { last, names } = await inTemporaryStore(overlapped)
+    const { last, names } = await ran
 
     expect(names).toStrictEqual([NAME])
     expect(messagesOf(last)).toStrictEqual([messageOf(WRITES - 1)])

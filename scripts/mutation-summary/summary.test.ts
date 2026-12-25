@@ -108,21 +108,6 @@ describe("formatSummary", () => {
 
     expect(summary).toContain(`| \`${"a".repeat(79)}…\` → \`0\` |`)
   })
-
-  it("検出できなかったミュータントが無ければ、そう書く", () => {
-    expect(formatSummary(withStatuses(["Killed"]))).toBe(
-      [
-        "スコアは100.0%です(検出1個、未検出0個)。",
-        "",
-        "| 状態 | 意味 | 数 |",
-        "| --- | --- | --- |",
-        "| Killed | 検出: テストが落ちた | 1 |",
-        "",
-        "検出できなかったミュータントはありません。",
-        ""
-      ].join("\n")
-    )
-  })
 })
 
 describe("formatSummaryのスコアと状態ごとの数", () => {

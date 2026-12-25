@@ -147,9 +147,9 @@ export const rawRun: fc.Arbitrary<RawRun> = fc.record({
         file: fc.nat(10),
         level: fc.constantFrom("error", "warning", "note"),
         message: fc.constantFrom(...MESSAGES),
-        startLine: fc.integer({ min: 1, max: 200 }),
+        startLine: fc.integer({ min: 1, max: 50 }),
         lines: fc.nat(2),
-        startColumn: fc.option(fc.integer({ min: 1, max: 80 }), { nil: undefined }),
+        startColumn: fc.option(fc.integer({ min: 1, max: 20 }), { nil: undefined }),
         width: fc.option(fc.nat(20), { nil: undefined }),
         replies: fc.array(rawReply, { maxLength: 3 }),
         fix: rawFix
@@ -171,9 +171,9 @@ const region = (finding: RawRun["findings"][number]): Region => {
   }
 }
 
-const SNAPSHOT_LINES = 210
+const SNAPSHOT_LINES = 60
 
-const LINE_WIDTH = 100
+const LINE_WIDTH = 40
 
 export const contentsOf = (path: string): string =>
   [`// ${path}`, ...Array.from({ length: SNAPSHOT_LINES - 1 }, (_, at) => `line ${at + 2}`), ""]

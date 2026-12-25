@@ -9,7 +9,7 @@ export default defineConfig({
   forbidOnly: process.env["CI"] !== undefined,
   retries: 0,
   timeout: 90_000,
-  expect: { timeout: 30_000 },
+  expect: { timeout: 30_000, toPass: { timeout: 30_000 } },
   fullyParallel: true,
   workers: process.env["CI"] === undefined ? "50%" : CI_WORKERS,
   reporter: process.env["CI"] === undefined ? "list" : [["list"], ["github"]],

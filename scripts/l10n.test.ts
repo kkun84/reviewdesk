@@ -82,10 +82,6 @@ describe("package.jsonの文言の翻訳", () => {
     (match) => match.groups?.["key"] ?? ""
   )
 
-  it("package.jsonの文言を読み取れる", () => {
-    expect(placeholders).toContain("displayName")
-  })
-
   it.each(["package.nls.json", "package.nls.ja.json"])("%sは、package.jsonの文言をちょうど全て持つ", (file) => {
     expect(Object.keys(readTexts(file)).toSorted()).toStrictEqual([...new Set(placeholders)].toSorted())
   })

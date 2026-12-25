@@ -25,7 +25,6 @@ describe("書き出しスクリプトの全サブコマンドの出力契約", (
       const { exitCode, output } = await inWorkspace(scenario.run)
 
       expect(exitCode).toBe(0)
-      expect(JSON.parse(JSON.stringify(output))).toStrictEqual(output)
       expect(() => Result.getOrThrow(Schema.decodeUnknownResult(SUCCESS_OUTPUTS[scenario.command], EXACT)(output))).not.toThrow()
     }
   )

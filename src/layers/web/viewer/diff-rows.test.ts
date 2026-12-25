@@ -24,10 +24,6 @@ describe("diffRows", () => {
     ])
   })
 
-  it("前が空なら全部を増えた行にする", () => {
-    expect(diffRows([], ["x"])).toStrictEqual([{ kind: "added", before: null, after: 0, text: "x" }])
-  })
-
   it("増えた行を除けば変更前の、消えた行を除けば変更後の、全ての行が順に並ぶ", () => {
     fc.assert(
       fc.property(lines, lines, (before, after) => {

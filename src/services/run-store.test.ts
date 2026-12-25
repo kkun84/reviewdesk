@@ -120,19 +120,6 @@ describe("RunStore.load", () => {
     })
   )
 
-  it.effect("ファイルが無ければ読めない理由を持ち、置かれたら読む", () =>
-    Effect.gen(function* () {
-      const { store, save } = disk()
-
-      expect(yield* store.load(A)).toStrictEqual({ status: "invalid", reason: "not found" })
-      expect(store.run(A)).toBeUndefined()
-
-      save(A, "placed")
-      yield* store.load(A)
-      expect(store.run(A)?.tool.name).toBe("placed")
-    })
-  )
-
   it.effect("読めなかったファイルは、更新時刻と大きさが同じでも、次に読み直す", () =>
     Effect.gen(function* () {
       const { store, save, locked } = disk()

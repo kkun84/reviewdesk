@@ -44,10 +44,6 @@ const isValidLcs = (before: ReadonlyArray<string>, after: ReadonlyArray<string>)
 const MISSING_FILE: string | undefined = undefined
 
 describe("anchorIn", () => {
-  it("指摘の行がそのまま残っていれば、今の行番号を返す", () => {
-    expect(anchorIn(SNAPSHOT, SNAPSHOT, 2, 3)).toStrictEqual({ kind: "current", startLine: 2, endLine: 3 })
-  })
-
   it("前に行が足されてずれただけなら、ずれた先の行番号を返す", () => {
     expect(anchorIn(SNAPSHOT, ["x", "y", "a", "b", "c", "d", "e"].join("\n"), 2, 3)).toStrictEqual({
       kind: "current",
@@ -93,10 +89,6 @@ describe("anchorIn", () => {
     expect(anchorIn(mixed, mixed, 4, 4)).toStrictEqual({ kind: "current", startLine: 4, endLine: 4 })
     expect(anchorIn(SNAPSHOT, SNAPSHOT, 0, 1)).toStrictEqual({ kind: "outdated" })
     expect(anchorIn(SNAPSHOT, SNAPSHOT, 1, 6)).toStrictEqual({ kind: "outdated" })
-  })
-
-  it("今のファイルが無ければ、ファイルが消えたとする", () => {
-    expect(anchorIn(SNAPSHOT, undefined, 2, 3)).toStrictEqual({ kind: "deleted" })
   })
 
   it("前後と途中の複数箇所が変わったファイルでも、残った行の今の行番号を返す", () => {

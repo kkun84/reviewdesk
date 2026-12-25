@@ -43,7 +43,7 @@ describe("Viewerで指摘の無い部分を畳む", () => {
         .toHaveText("17")
         .expect(nth(lines, 6))
         .toHaveText("23")
-        .expect(button("非表示188行"))
+        .expect(button("非表示38行"))
         .toHaveAttribute("aria-expanded", "false")
         .click(button("非表示16行"))
         .resolve(HtmlCommand.Focus, focused)
@@ -90,7 +90,7 @@ describe("Viewerで指摘の無い部分を畳む", () => {
       const artifacts = run.artifacts.map(({ side, path, contents }) => ({
         side,
         path,
-        contents: side === "after" ? contents.replace("line 100 ", "changed ") : contents
+        contents: side === "after" ? contents.replace("line 40 ", "changed ") : contents
       }))
 
       const s = yield* pastedScene(renderSarif({ ...run, artifacts }))
@@ -98,10 +98,10 @@ describe("Viewerで指摘の無い部分を畳む", () => {
       s.expect(added)
         .toHaveCount(2)
         .expect(nth(added, 1))
-        .toHaveText(/^100\+changed/u)
-        .expect(button("非表示92行"))
+        .toHaveText(/^40\+changed/u)
+        .expect(button("非表示32行"))
         .toExist()
-        .expect(button("非表示108行"))
+        .expect(button("非表示18行"))
         .toExist()
     })
   )

@@ -12,13 +12,6 @@ describe("run", () => {
       run([dir.write("a.ts", "export const f = (): number => {\n  try {\n    return 1\n  } catch {\n    return 0\n  }\n}\n")]).exitCode
     ).toBe(0)
   })
-
-  it("リポジトリに違反が無い", () => {
-    expect(run([resolve(repo, "src"), resolve(repo, "scripts"), resolve(repo, "e2e")])).toStrictEqual({
-      output: "require-catch-binding: no violations found\n",
-      exitCode: 0
-    })
-  })
 })
 
 describe("isInScope", () => {

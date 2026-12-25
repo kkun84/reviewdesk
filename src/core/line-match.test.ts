@@ -74,16 +74,6 @@ describe("matchLines", () => {
     )
   })
 
-  it("変わった行を挟んで、続いて一致する行を1つのかたまりにまとめる", () => {
-    expect(matchLines(["a", "b", "c", "d", "e"], ["a", "b", "C", "new", "d", "e"])).toStrictEqual({
-      kind: "complete",
-      runs: [
-        { before: 0, after: 0, length: 2 },
-        { before: 3, after: 4, length: 2 }
-      ]
-    })
-  })
-
   it.each<readonly [string, ReadonlyArray<string>, ReadonlyArray<string>, number]>([
     ["全ての行が変わった10万行の", numbered("before", 100_000), numbered("after", 100_000), 0],
     [

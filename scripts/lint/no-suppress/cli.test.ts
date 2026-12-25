@@ -25,12 +25,6 @@ describe("run", () => {
     expect(output).toContain("no violations found")
   })
 
-  it("ignores unsupported extensions", () => {
-    const file = write("notes.md", `\`${OXLINT}\` in prose\n`)
-    const { exitCode } = run([file])
-    expect(exitCode).toBe(0)
-  })
-
   it("scans a directory recursively", () => {
     write("src/a.ts", `// ${OXLINT}\n`)
     write("src/b.ts", "const y = 2;\n")

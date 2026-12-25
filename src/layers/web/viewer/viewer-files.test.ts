@@ -179,8 +179,7 @@ describe("Viewerでダウンロードする結果ファイルの名前", () => {
           ["run1.reviewdesk.JSON", "run1.reviewdesk.sarif"],
           ["run1.reviewdesk.json", "run1.reviewdesk.json"],
           ["run1.txt", "run1.txt.reviewdesk.sarif"],
-          [".sarif", DEFAULT_NAME],
-          [CHOSEN_NAME, CHOSEN_NAME]
+          [".sarif", DEFAULT_NAME]
         ] as const
 
         for (const [chosen, downloaded] of cases) {

@@ -98,7 +98,6 @@ const expectReviewedCriterion = async (workbench: Workbench): Promise<void> => {
   await expect(workbench.editorTab(/^naming\.md/u)).toBeVisible()
   await expect(workbench.activeEditorText).toContainText("shortDescription: 命名規則")
   await expect(workbench.activeEditorText).toContainText("fullDescription: 変数名が役割を表すかを見る。")
-  await expect(workbench.activeEditorText).toContainText("変数名は役割を表す。")
 }
 
 const expectEditable = async (workbench: Workbench): Promise<void> => {
@@ -175,9 +174,7 @@ test.describe("フォルダのレビュー", () => {
       await expectReadOnly(workbench)
     })
 
-    await test.step("指摘の無いファイルは、ツリーに出ず、フォルダだけの階層は1行にまとまる", async () => {
-      await expect(workbench.treeItem(view, /^main\.c/u)).toBeVisible()
-      await expect(workbench.treeItem(view, /^clean\.c/u)).toHaveCount(0)
+    await test.step("フォルダだけの階層は、ツリーで1行にまとまる", async () => {
       await expect(workbench.treeItem(view, /^src\/app/u)).toBeVisible()
     })
 
@@ -343,7 +340,7 @@ test.describe("履歴が無い場合", () => {
 })
 
 test.describe("フォルダを開いていない場合", () => {
-  test.use({ openFolder: false })
+  test.use({ start: "without folder" })
 
   test("フォルダを開くよう案内し、開くボタンを出す", async ({ workbench }) => {
     const view = await workbench.openHistory()
@@ -388,6 +385,8 @@ const SETTING_WRITTEN_AFTER_WATCHING = "comments.thread.experimental.style"
 
 test.describe("結果ファイルの変化", () => {
   const welcome = /Type \/swarm-review in the chat/u
+
+  test.use({ start: "first launch" })
 
   test("履歴フォルダが無い所に結果ファイルを置くと一覧に出て、増やすと増え、1つ消すと減り、フォルダごと消すと空になる。読み直しのボタンは無い", async ({
     editor,

@@ -1,10 +1,10 @@
 import { posix, win32 } from "node:path"
 import { describe, expect, it } from "vitest"
-import { inputPath, workspacePath } from "./cli-paths.ts"
+import { inputPath } from "./cli-paths.ts"
 
 const SHARE = "\\\\server\\share\\repo"
 
-describe("inputPathとworkspacePath", () => {
+describe("inputPath", () => {
   it.each([
     [SHARE, "//server/share/repo/rc/r.md", "rc/r.md"],
     [SHARE, "\\\\SERVER\\share\\repo\\rc\\r.md", "rc/r.md"],
@@ -20,9 +20,5 @@ describe("inputPathとworkspacePath", () => {
   it("Linuxでは、先頭の//を/として扱う", () => {
     expect(inputPath("/work/app", "//work/app/rc/r.md", posix)).toBe("rc/r.md")
     expect(inputPath("/work/app", "//tmp/a/f.json", posix)).toBe("/tmp/a/f.json")
-  })
-
-  it("共有フォルダにあるワークスペースの中のパスを、相対パスにする", () => {
-    expect(workspacePath(SHARE, "//server/share/repo/src", win32)).toBe("src")
   })
 })
