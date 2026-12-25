@@ -288,7 +288,7 @@ export const REQUIREMENTS = [
     id: "NFR-L10N-PALETTE",
     category: "non-functional",
     statement: "拡張機能のコマンドをコマンドパレットに一切出さず、キーボードショートカットも割り当てない",
-    verifications: [{ kind: "test", file: "scripts/command-palette.test.ts" }]
+    verifications: [{ kind: "test", file: "scripts/package-json.test.ts" }]
   },
   {
     id: "NFR-MAINT-LAYERS",
