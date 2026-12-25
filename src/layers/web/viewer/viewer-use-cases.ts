@@ -32,6 +32,7 @@ export const viewerUseCase = (message: ViewerMessage): UseCaseId =>
     SelectedFile: useCase("snapshot.open"),
     UpdatedAuthor: RESPOND,
     ClickedEnterAuthor: RESPOND,
+    ChangedHistory: useCase("finding.view-history"),
     UpdatedReply: RESPOND,
     ClickedRespond: RESPOND,
     Stamped: RESPOND,

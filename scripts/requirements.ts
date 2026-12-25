@@ -142,7 +142,7 @@ export const REQUIREMENTS = [
     id: "FUNC-RESPOND",
     category: "functional",
     statement: "指摘に、状態と書いた人に応じて許される対応だけを、返信として書き足す",
-    useCases: ["finding.respond"],
+    useCases: ["finding.respond", "finding.edit-reply"],
     verifications: [
       { kind: "type", module: "src/core/finding-response.ts" },
       { kind: "test", file: "src/services/finding-response-contract.test.ts" },
@@ -196,6 +196,17 @@ export const REQUIREMENTS = [
         reason:
           "エクスプローラーで表示(run.reveal)は、OSのウィンドウを起動する操作を確かめていない。E2Eはメニューに出ることだけを確かめている"
       }
+    ]
+  },
+  {
+    id: "FUNC-VIEW-REPLY-HISTORY",
+    category: "functional",
+    statement: "編集した返信について、選んだ時点の文を表示する。一覧の開閉と、どの時点の文を表示するかは、別々に変えられる",
+    useCases: ["finding.view-history"],
+    verifications: [
+      { kind: "test", file: "src/core/reply-history.test.ts" },
+      { kind: "test", file: "src/layers/web/viewer/viewer-history.test.ts" },
+      { kind: "e2e", file: "e2e/respond.spec.ts" }
     ]
   },
   {
