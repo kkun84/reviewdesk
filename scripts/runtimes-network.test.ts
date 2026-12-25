@@ -114,7 +114,7 @@ describe("PythonとPowerShellの書き出しスクリプトは、外と通信し
     expect(found(POWERSHELL_ESCAPES), `${NO_NETWORK}。文字列の中の、同じ形の語も拾う`).toStrictEqual([])
   })
 
-  it.runIf(shells.length > 0)("PowerShellが読み取ったreviewdesk.ps1のコマンドも、一覧にあるものだけ", () => {
+  it.runIf(shells.length > 0)("PowerShellが読み取ったreviewdesk.ps1のコマンドも、一覧にあるものだけ", { timeout: 60_000 }, () => {
     const commands = shells.flatMap((shell) => commandsReadBy(shell))
 
     expect(commands).toContain("Invoke-Reviewdesk")

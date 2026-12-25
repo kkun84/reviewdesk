@@ -1,9 +1,11 @@
 import * as vscode from "vscode"
-import { Effect } from "effect"
+import { Effect, Option } from "effect"
 import type { LineSpan } from "../../../core/review-run.ts"
 import type { RunStore } from "../../../services/run-store.ts"
 import type { FindingComments } from "./finding-comments.ts"
 import { foldsIn, openTabUris } from "./folds.ts"
+
+const FOLDS_READY_WITHIN = "2 seconds"
 
 const waitForFolds = (): Thenable<unknown> => vscode.commands.executeCommand("editor.fold", { selectionLines: [], levels: 1 })
 
@@ -29,15 +31,14 @@ export const snapshotFolder = (store: RunStore, comments: FindingComments): Effe
     if (folds.length === 0) return
 
     folded.add(key)
-    yield* Effect.promise(waitForFolds)
+    yield* comments.hiddenDuring(
+      editor.document.uri,
+      Effect.gen(function* () {
+        const ready = yield* Effect.timeoutOption(Effect.promise(waitForFolds), FOLDS_READY_WITHIN)
 
-    if (vscode.window.activeTextEditor !== editor) {
-      folded.delete(key)
-
-      return
-    }
-
-    yield* Effect.promise(() => foldLines(editor, folds))
-    yield* comments.recreate(editor.document.uri)
+        if (Option.isSome(ready) && vscode.window.activeTextEditor === editor) yield* Effect.promise(() => foldLines(editor, folds))
+        else folded.delete(key)
+      })
+    )
   })
 }
