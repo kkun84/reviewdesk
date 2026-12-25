@@ -13,7 +13,8 @@
 #   DependabotのPRは手元で確かめる人がいないので、全部のテスト、E2E、nixも動かす
 # - mainへのpush: LinuxとWindowsの全部のテストとE2E。全部通った時だけプレリリースを出す
 # - nixのジョブは、確かめる対象(Nixの開発環境、ワークフロー、シェルスクリプト)が変わる時だけ動かす
-# PRで動かさない検査は、マージの前に手元のpnpm verifyで動かす。その記録が最新の中身に無いPRは、check (Linux)が落ち、マージできない。
+# PRで動かさない検査は、マージの前に手元のpnpm verifyで動かす。その記録が最新の中身に無いPRは、check (Linux)が落ち、
+# マージできない。手元で動かせない時は、手動の実行が通った後で、落ちたcheck (Linux)を再実行する。
 # どちらでも、時間のかかるジョブはcheck (Linux)が通った後に始め、そこで落ちるコミットに料金をかけない。
 # マージの前にWindowsで確かめたい時は、ブランチを選んで手動で動かす(gh workflow run ci.yml --ref <ブランチ>)。
 # PRで動かさないジョブは、ジョブのifで飛ばす。飛ばしたジョブは、マージの条件のチェックでは成功と同じに扱われる。
@@ -80,6 +81,9 @@ jobs:
     name: check (Linux)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
+    permissions:
+      contents: read
+      actions: read
     outputs:
       vsix: ${{ steps.package.outputs.vsix }}
       nix: ${{ steps.changes.outputs.nix }}
@@ -156,10 +160,21 @@ jobs:
           if-no-files-found: error
           retention-days: 14
       # PRで動かさない検査を、手元で通したかを確かめる。記録は、手元のpnpm verifyが、中身のハッシュと一緒にコミットに書く。
-      # HEAD^2は、PRの最新のコミットである。他の検査の結果も見えるよう、最後に確かめる。
+      # HEAD^2は、PRの最新のコミットである。同じコミットで手動の全部の検査が通っていれば、記録は無くてよい。
+      # GitHubは、手動の実行が通っても、PRの実行の失敗を取り消さないので、通った後でこのジョブを再実行する。
+      # 他の検査の結果も見えるよう、最後に確かめる。
       - name: Check that the full verification has passed
         if: github.event_name == 'pull_request' && github.event.pull_request.user.login != 'dependabot[bot]'
-        run: scripts/verified.sh HEAD^2
+        env:
+          GH_TOKEN: ${{ github.token }}
+          HEAD_SHA: ${{ github.event.pull_request.head.sha }}
+        run: |
+          passed="$(gh api "repos/$GITHUB_REPOSITORY/actions/workflows/ci.yml/runs?event=workflow_dispatch&status=success&head_sha=$HEAD_SHA" --jq .total_count)"
+          if [ "$passed" -gt 0 ]; then
+            echo "手動の実行で、全部の検査が通っています。"
+          else
+            scripts/verified.sh HEAD^2
+          fi
 
   e2e:
     name: e2e (Linux)
