@@ -89,7 +89,7 @@
 - `/swarm-review`の観点に、フォルダのほか、複数のファイルとエージェントスキルを指定できるようにする。観点ファイルの置き場所と書き方の決まりを無くし、フロントマターが無ければ、先頭の見出しかファイル名を観点の題にする([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - **Breaking:** 結果ファイルの形式のバージョンを3にし、観点のIDを観点ファイルのパスにする。前のバージョンの結果ファイルは開けない([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - **Breaking:** 書き出しスクリプトの`begin`、`check`、`finish`を、`validate`と`save`に置き換える。引数を全て名前付きにし、指摘ファイルの形をJSONにする。結果ファイルは`--result`で渡す([#132](https://github.com/kkun84/reviewdesk/pull/132))
-- レビュー時点のコードを一覧から初めて開いた時は、指摘の行とその前後3行を残して、ほかの行を畳む。差分ビューでは畳まない([#156](https://github.com/kkun84/reviewdesk/pull/156))
+- レビュー時点のコードを一覧から初めて開いた時は、指摘の行とその前後3行を残して、ほかの行を「非表示106行」のような1行に畳む。差分ビューでは畳まない([#156](https://github.com/kkun84/reviewdesk/pull/156))
 
 ### Removed
 

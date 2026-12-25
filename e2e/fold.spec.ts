@@ -36,6 +36,7 @@ test("指摘の無い部分は、最初に開いた時だけ畳まれ、開い�
   const code = workbench.activeEditorText
 
   const expectOpenedTop = async (): Promise<void> => {
+    await expect(code.getByText("int value_1;")).toBeInViewport()
     await expect(code).toContainText("int value_4;")
     await expect(workbench.collapsedFolds).toHaveCount(0)
   }
@@ -54,9 +55,10 @@ test("指摘の無い部分は、最初に開いた時だけ畳まれ、開い�
     }
   }
 
-  await test.step("指摘の行と、その前の3行を残して畳む", async () => {
+  await test.step("指摘の行と、その前の3行を残して、畳んだ行数を出す", async () => {
     await workbench.openRunFile(view, RUN, /^long\.c/u)
     await expect(workbench.collapsedFolds).toHaveCount(1)
+    await workbench.expectFoldBand("int value_1;", "56 hidden lines")
     await expect(code).toContainText("int value_57;")
     await expect(code).toContainText("int value_60;")
     await expect(code).not.toContainText("int value_4;")
@@ -64,14 +66,19 @@ test("指摘の無い部分は、最初に開いた時だけ畳まれ、開い�
   })
 
   await test.step("畳んだ部分は1回のクリックで開く", async () => {
-    await workbench.collapsedFolds.click()
+    await workbench.foldBand("int value_1;").click()
     await expectOpenedTop()
   })
 
   await test.step("短いファイルは畳まない。戻っても、開いた部分は開いたまま", reopenLongFileTwice)
 
+  await test.step("ダブルクリックで初めて開いても、文字は選ばれない", async () => {
+    await workbench.treeItem(view, /^pair\.c/u).dblclick()
+    await workbench.expectFoldBand("int value_1;", "6 hidden lines")
+    await expect(workbench.selectedText).toHaveCount(0)
+  })
+
   await test.step("前後の指摘に移動しても、指摘の無い部分は畳まれたまま", async () => {
-    await workbench.treeItem(view, /^pair\.c/u).click()
     await expect(code).toContainText("int value_7;")
     await expect(code).not.toContainText("int value_6;")
     await workbench.commentThread(LINE_10).getByRole("button", { name: "Go to Next Finding" }).click()

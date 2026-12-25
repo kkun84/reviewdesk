@@ -126,6 +126,21 @@ export class Workbench {
     return this.window.locator(".editor-group-container.active .monaco-editor .codicon-folding-manual-collapsed")
   }
 
+  get selectedText(): Locator {
+    return this.window.locator(".editor-group-container.active .monaco-editor .selected-text")
+  }
+
+  foldBand(firstLine: string): Locator {
+    return this.activeEditorText.locator(".view-line").filter({ hasText: firstLine })
+  }
+
+  async expectFoldBand(firstLine: string, label: string): Promise<void> {
+    const band = this.foldBand(firstLine)
+    await expect(band.locator("[class*=ced-]").first()).toHaveCSS("content", new RegExp(label, "u"), { pseudo: "before" })
+    await expect(band.locator(".inline-folded")).toHaveCount(1)
+    await expect(band.locator(".inline-folded")).not.toBeInViewport()
+  }
+
   get commentThreads(): Locator {
     return this.window.locator(".review-widget")
   }
