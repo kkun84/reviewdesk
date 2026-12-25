@@ -151,7 +151,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 
 3つの実行環境について。
 
-- 書き出しスクリプトは、Node.js、Python、PowerShellの3つで動く。Node.jsの無い環境でも、LinuxとmacOSならPython 3.8以降が、WindowsならWindows PowerShell 5.1があれば動かせる。どれも、標準で入っているものだけを使う
+- 書き出しスクリプトは、Node.js、Python、PowerShellの3つで動く。Node.jsの無い環境でも、LinuxとmacOSならPython 3.8以降が、WindowsならWindows PowerShell 5.1があれば動かせる
 - 基準はNode.jsの実装(`reviewdesk.mjs`)で、拡張機能と同じ`core`と`services`を使う。`scripts/runtimes`の`reviewdesk.py`と`reviewdesk.ps1`は、`validate`、`save`、`findings`、`reply`を同じ出力になるよう移したものである
 - 入口は`reviewdesk.sh`と`reviewdesk.ps1`である。隣に`reviewdesk.mjs`があり、Node.js 20以降が動けばそれに引数を渡し、無ければ`reviewdesk.sh`は`reviewdesk.py`を、`reviewdesk.ps1`は自分の中の実装を動かす
 - `core`か`services`の振る舞いを変えたら、PythonとPowerShellの実装も同じ変更で直す。`scripts/runtimes-contract.test.ts`が、同じ入力を全ての実行環境に渡し、出力、終了コード、残したファイルがNode.jsと同じかを確かめる
