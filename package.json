@@ -39,6 +39,7 @@
     "check-env": "node scripts/check-env.ts",
     "check:vsix": "node scripts/check-vsix.ts",
     "check": "pnpm -s lint && pnpm -s typecheck && pnpm -s test:coverage && pnpm -s build && pnpm -s budget && pnpm -s check:vsix",
+    "verify": "bash scripts/verify.sh",
     "prepare": "node scripts/install-hooks.ts"
   },
   "dependencies": {

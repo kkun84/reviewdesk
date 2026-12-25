@@ -1,6 +1,6 @@
 # lefthookの設定(https://lefthook.dev/configuration/)。
 #
-# pre-commitは変更したファイルだけを整えてstageし直す。全体の検査はpre-pushで1回だけ動かす。
+# pre-commitは変更したファイルだけを整えてstageし直す。全体の検査はpre-pushで1回だけ動かし、pnpm verifyの記録があれば省く。
 # 一部だけstageしたファイルは、stageしていない変更を隠してから整える。
 
 pre-commit:
@@ -23,6 +23,8 @@ pre-commit:
 pre-push:
   jobs:
     - name: check
+      skip:
+        - run: scripts/verified.sh > /dev/null
       run: pnpm check
     - name: actionlint
       glob: ".github/workflows/*.yml"

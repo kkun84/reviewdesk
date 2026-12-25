@@ -284,7 +284,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 - `CHANGELOG.md`は[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)の形で、利用者に関わる変更を書く。`.vsix`に入れると、VS Codeの拡張機能のページの「変更履歴」に出る。安定版をまだ出していないので、変更は全部Unreleasedの節に書く。プレリリースのたびに節を作ると、プレリリースはmainのコミットと同じ数だけあるので、コミットの一覧と変わらなくなる。`scripts/release/changelog.ts`が形を検査し、テストでこのリポジトリの`CHANGELOG.md`を確かめる
 - `budgets.json`に、バンドルの大きさの上限を書く
 
-最低のVS Codeは1.150とする。ESMの読み込みに1.100以降が必要で、Node.js 24を同梱している必要がある。そのうえで、手元のE2Eが使うnixpkgsのVS Codeが1.150なので、これを最低のバージョンにした。CIのLinuxのE2Eが、`engines.vscode`に書いた最低のバージョンそのもので確かめる。`@types/vscode`は、1.150以下で公開から7日以上経っている最も新しい1.146に固定し、最低のバージョンより新しいAPIを型の段階で使えなくする。
+最低のVS Codeは1.150とする。ESMの読み込みに1.100以降が必要で、Node.js 24を同梱している必要がある。そのうえで、手元のE2Eを作った時のnixpkgsのVS Codeが1.150だったので、これを最低のバージョンにした。CIのLinuxのE2Eが、`engines.vscode`に書いた最低のバージョンそのもので確かめる。`@types/vscode`は、1.150以下で公開から7日以上経っている最も新しい1.146に固定し、最低のバージョンより新しいAPIを型の段階で使えなくする。
 
 ## テスト
 
@@ -382,7 +382,7 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 
 ダウンロードは、Playwrightの`globalSetup`(`e2e/global-setup.ts`)で一度だけ行い、パスを`VSCODE_EXECUTABLE`に入れてワーカーに渡す。ワーカーごとにダウンロードすると、同じ`.vscode-test`に同時に展開し、片方が書き込み中の`Code.exe`をもう片方が起動して、Windowsで起動に失敗した。
 
-- 手元のLinuxでは、Nixの`e2e`シェルが`VSCODE_EXECUTABLE`にnixpkgsのVS Codeを渡す。VSCodiumは1.143で更新が止まっているため使わず、`flake.nix`で`vscode`だけunfreeを許可している。unfreeなので`cache.nixos.org`には無く、Microsoftのサーバーから取った配布物を、手元でNixのパッケージに作り直す
+- 手元のLinuxでは、Nixの`e2e`シェルが`VSCODE_EXECUTABLE`に最低のバージョンのVS Codeを渡す。VSCodiumは1.143で更新が止まっているため使わず、`flake.nix`で`vscode`だけunfreeを許可している。unfreeなので`cache.nixos.org`には無く、Microsoftのaptリポジトリの`.deb`から手元で作る。nixpkgsが使う`update.code.visualstudio.com`には、クラウドの作業環境から繋がらないことがある
 - CIのLinuxでは最低のバージョンを、Windowsでは最新の安定版をダウンロードする
 - こうすると、CI全体で最低のバージョンと最新のバージョンの両方を確かめられる
 - Playwrightは`_electron`でVS Codeを起動するだけで、ブラウザは使わない。そのためPlaywrightのブラウザのダウンロードは不要で、`@playwright/test`のバージョンをnixpkgsに合わせる必要もない
@@ -420,7 +420,9 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 
 ## CI
 
-- 非公開のリポジトリではActionsの時間に料金がかかり、1分に切り上げられるので、PRでは1分に収まる検査だけを`check (Linux)`の1つのジョブで動かす。E2Eと、`python3`とPowerShellを何度も起動する`scripts/runtimes-*.test.ts`は、mainへのpushと手動で動かす。DependabotのPRは手元で確かめる人がいないので、全部のテスト、LinuxのE2E、`nix`も動かす。Windowsで落ちた変更はmainには入るが、プレリリースにはならない
+- 非公開のリポジトリではActionsの時間に料金がかかり、1分に切り上げられるので、PRでは1分に収まる検査だけを`check (Linux)`の1つのジョブで動かす。E2Eと、`python3`とPowerShellを何度も起動する`scripts/runtimes-*.test.ts`は、マージの前に手元の`pnpm verify`で動かし、mainへのpushと手動でも動かす。
+- `pnpm verify`は、最新のmainが入っていることを確かめ、Linuxの検査を全部通した時だけ、中身のハッシュ(`Verified-tree`)を書いた空のコミットを足す。`check (Linux)`は、PRの最新のコミットの中身とハッシュが合わなければ落ちる。検査した後にmainが進んだだけなら、記録は有効なままにし、組み合わせはmainのCIで確かめる。記録を手で書くことまでは防がない
+- DependabotのPRは手元で確かめる人がいないので、全部のテスト、LinuxのE2E、`nix`も動かす。Windowsで落ちた変更はmainには入るが、プレリリースにはならない
 - 時間のかかるジョブ(LinuxのE2E、Windows、`nix`)は、`check (Linux)`が通った後に始める。lintや型検査で落ちるコミットに、E2Eや単価の高いWindowsの料金をかけない
 - 単体テストは`vitest.config.ts`の`projects`で、`runtimes`と、残り全部の`unit`に分ける。新しいテストは、名前を`scripts/runtimes-`で始めない限り、PRで動く`unit`に入る
 - `nix`のジョブは、手元のNixの開発環境が壊れていないこと(`nix flake check`)、そのNode.jsとpnpmが`.node-version`と`packageManager`に一致すること(`scripts/check-env.ts`)、シェルスクリプトとワークフローの書き方(shellcheckとactionlint)を確かめる。結果は対象のファイルだけで決まるので、対象が変わる時だけ動かす。Dependabotが毎週出す`flake.lock`の更新も、マージの前に確かめる

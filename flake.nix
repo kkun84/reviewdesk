@@ -25,6 +25,38 @@
           )
         );
 
+      # nixpkgsのvscodeの取り元のupdate.code.visualstudio.comは、クラウドの作業環境から繋がらないことがある。
+      # Microsoftの公式のaptリポジトリにある、同じバージョンの.debから作る。
+      vscode =
+        pkgs:
+        let
+          deb =
+            {
+              x86_64-linux = {
+                file = "code_1.150.0-1796795979_amd64.deb";
+                sha256 = "62f0f3444fd6da00b5cbb5112e35c32d974913be7d19aa9c3b42eafc20dd706e";
+              };
+              aarch64-linux = {
+                file = "code_1.150.0-1796796028_arm64.deb";
+                sha256 = "1993b01db5776d0bdfa79244ff74debd0328fa37ce0f99260bc58532a74825a3";
+              };
+            }
+            .${pkgs.stdenv.hostPlatform.system};
+        in
+        pkgs.vscode.overrideAttrs (old: {
+          version = "1.150.0";
+          src = pkgs.fetchurl {
+            url = "https://packages.microsoft.com/repos/code/pool/main/c/code/${deb.file}";
+            inherit (deb) sha256;
+          };
+          nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.dpkg ];
+          sourceRoot = "usr/share/code";
+          unpackCmd = "dpkg-deb --fsys-tarfile $curSrc | tar --extract --no-same-owner --no-same-permissions ./usr/share/code";
+          # nixpkgsの手当ては、tar.gzの中身の並びに合わせたもので、.debには当てはまらない。E2Eを動かすだけなら要らない。
+          postPatch = "";
+          postFixup = "";
+        });
+
       # 素の開発環境とE2E用の環境で共通のツール。
       basePackages = pkgs: [
         pkgs.nodejs_24
@@ -47,11 +79,11 @@
           packages =
             basePackages pkgs
             ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
-              pkgs.vscode
+              (vscode pkgs)
               pkgs.xvfb-run
             ];
           env = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {
-            VSCODE_EXECUTABLE = "${pkgs.vscode}/lib/vscode/code";
+            VSCODE_EXECUTABLE = "${vscode pkgs}/lib/vscode/code";
           };
         };
       });
