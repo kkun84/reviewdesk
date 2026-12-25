@@ -168,7 +168,7 @@ test.describe("フォルダのレビュー", () => {
 
     await test.step("ファイルの行をクリックすると、レビュー時点のコードが読み取り専用で開き、指摘がコメントで出る", async () => {
       await workbench.openRunFile(view, RUN, /^main\.c/u)
-      await expectReviewedCode(workbench, /^main\.c \(review \d{4}-\d{2}-\d{2} \d{2}:\d{2}\)/u, "int tmp2 = 0;", MESSAGE)
+      await expectReviewedCode(workbench, /^main\.c \(review \d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}\)/u, "int tmp2 = 0;", MESSAGE)
       await expectFindingComment(workbench)
       await expect(view.getByText(MESSAGE)).toHaveCount(0)
       await expectReadOnly(workbench)
