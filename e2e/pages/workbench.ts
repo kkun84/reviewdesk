@@ -197,6 +197,10 @@ export class Workbench {
 
   async contextMenu(item: Locator, label: string): Promise<void> {
     await expect(async () => {
+      if ((await this.window.getByRole("menu").count()) > 0) {
+        await this.closeContextMenu()
+      }
+
       const menu = await this.openContextMenu(item)
       await menu.getByRole("menuitem", { name: label }).click({ delay: MENU_CLICK_DELAY_MS, timeout: REOPEN_AFTER_MS })
     }).toPass()

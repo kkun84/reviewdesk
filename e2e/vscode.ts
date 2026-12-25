@@ -169,6 +169,7 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
 }
 
 const openInSameWindow = async ({ app, window }: Editor, workspace: string): Promise<void> => {
+  await window.locator(".monaco-workbench").waitFor()
   const loaded = window.waitForEvent("domcontentloaded")
   await app.evaluate(
     ({ BrowserWindow }: ElectronWindows, path: string) => {

@@ -18,7 +18,9 @@ describe("fencedText", () => {
 
   it.each([
     ["囲みが無い", "# 見出し"],
-    ["区切りが中身のバッククォートより短い", "```markdown\na ```` b\n```"]
+    ["言語名が違う", "```text\n理由\n```"],
+    ["区切りが中身のバッククォートより短い", "```markdown\na ```` b\n```"],
+    ["区切りしか無い", "```"]
   ])("fencedBlockで書き直せない文は読まない(%s)", (_, block) => {
     expect(fencedText(block, "markdown")).toBeUndefined()
   })
