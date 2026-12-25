@@ -19,9 +19,9 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 
 ## 完了の条件
 
-マージの前に、最新のmainを取り込み、`nix develop .#e2e --command pnpm verify`で全部の検査を通してpushします。通した記録が最新の中身に無いPRは、CIが落ちてマージできません。
+マージの前に、最新のmainを取り込み、`nix develop .#e2e --command pnpm verify`を通してpushします。通した記録が無いPRは、マージできません。その後は、衝突しない限りmainを取り込みません。
 
-Windowsで確かめたい変更や、手元で動かせない時は、`gh workflow run ci.yml --ref <ブランチ>`を使います。mainのCIが落ちたら、直るまで他をマージしません。
+Windowsで確かめる時や、手元で動かせない時は、`gh workflow run ci.yml --ref <ブランチ>`を使います。mainのCIが落ちたら、直るまで他をマージしません。
 
 `src/core`か`src/services`かそのテストを変えたら、`pnpm mutation:diff`の結果も見直します。
 

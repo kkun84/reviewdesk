@@ -421,7 +421,7 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 ## CI
 
 - 非公開のリポジトリではActionsの時間に料金がかかり、1分に切り上げられるので、PRでは1分に収まる検査だけを`check (Linux)`の1つのジョブで動かす。E2Eと、`python3`とPowerShellを何度も起動する`scripts/runtimes-*.test.ts`は、マージの前に手元の`pnpm verify`で動かし、mainへのpushと手動でも動かす。
-- `pnpm verify`は、最新のmainが入っていることを確かめ、Linuxの検査を全部通した時だけ、中身のハッシュ(`Verified-tree`)を書いた空のコミットを足す。`check (Linux)`は、PRの最新のコミットの中身とハッシュが合わなければ落ちる。検査した後にmainが進んだだけなら、記録は有効なままにし、組み合わせはmainのCIで確かめる。記録を手で書くことまでは防がない
+- `pnpm verify`は、最新のmainが入っていることを確かめ、`nix flake check`以外のLinuxの検査を全部通した時だけ、中身のハッシュ(`Verified-tree`)を書いた空のコミットを足す。`check (Linux)`は、PRの最新のコミットの中身とハッシュが合わなければ落ちる。検査した後にmainが進んでも、ブランチに取り込まなければ記録は有効で、組み合わせはmainのCIで確かめる。記録を手で書くことまでは防がない
 - DependabotのPRは手元で確かめる人がいないので、全部のテスト、LinuxのE2E、`nix`も動かす。Windowsで落ちた変更はmainには入るが、プレリリースにはならない
 - 時間のかかるジョブ(LinuxのE2E、Windows、`nix`)は、`check (Linux)`が通った後に始める。lintや型検査で落ちるコミットに、E2Eや単価の高いWindowsの料金をかけない
 - 単体テストは`vitest.config.ts`の`projects`で、`runtimes`と、残り全部の`unit`に分ける。新しいテストは、名前を`scripts/runtimes-`で始めない限り、PRで動く`unit`に入る

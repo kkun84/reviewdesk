@@ -52,7 +52,8 @@
           nativeBuildInputs = old.nativeBuildInputs ++ [ pkgs.dpkg ];
           sourceRoot = "usr/share/code";
           unpackCmd = "dpkg-deb --fsys-tarfile $curSrc | tar --extract --no-same-owner --no-same-permissions ./usr/share/code";
-          # nixpkgsの手当ては、tar.gzの中身の並びに合わせたもので、.debには当てはまらない。E2Eを動かすだけなら要らない。
+          # .debには、node_modules.asarに載っている隠しファイルが4つ無く、nixpkgsのpostPatchの展開が失敗する。
+          # postFixupはその展開に頼る。どちらもE2Eを動かすだけなら要らない。
           postPatch = "";
           postFixup = "";
         });
@@ -71,15 +72,17 @@
       devShells = forAll (pkgs: {
         default = pkgs.mkShellNoCC { packages = basePackages pkgs; };
 
-        # E2Eは本物のエディタを動かす。LinuxではnixpkgsのVS Codeを使う。
+        # E2Eは本物のエディタを動かす。Linuxでは、上のvscodeを使う。
         # VSCodiumは1.143で更新が止まっているため使わず、vscodeだけunfreeを許可する。
-        # 最低の対応バージョン(package.jsonのengines.vscode)は、このバージョンに合わせた。
+        # vscodeのバージョンは、最低の対応バージョン(package.jsonのengines.vscode)にする。
+        # PowerShellは、書き出しスクリプトのテストで使う。
         # Linux以外では環境変数を渡さず、E2Eが最新のVS Codeをダウンロードする。
         e2e = pkgs.mkShellNoCC {
           packages =
             basePackages pkgs
             ++ pkgs.lib.optionals pkgs.stdenv.hostPlatform.isLinux [
               (vscode pkgs)
+              pkgs.powershell
               pkgs.xvfb-run
             ];
           env = pkgs.lib.optionalAttrs pkgs.stdenv.hostPlatform.isLinux {

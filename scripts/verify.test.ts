@@ -16,12 +16,26 @@ shift
 "$@"
 `
 
+const createCommands = (bin: string): void => {
+  mkdirSync(bin)
+
+  for (const [name, content] of [
+    ["pnpm", FAKE_PNPM],
+    ["actionlint", "#!/bin/sh\n"],
+    ["shellcheck", "#!/bin/sh\n"],
+    ["xvfb-run", FAKE_XVFB_RUN]
+  ] as const) {
+    writeFileSync(join(bin, name), content, { mode: 0o755 })
+  }
+}
+
 describe.runIf(process.platform !== "win32")("手元の検査の記録", () => {
   let folder = ""
   let repository = ""
 
   const env = () => ({
     PATH: `${join(folder, "bin")}${delimiter}${PATH}`,
+    VSCODE_EXECUTABLE: "code",
     GIT_AUTHOR_NAME: "test",
     GIT_AUTHOR_EMAIL: "test@example.com",
     GIT_COMMITTER_NAME: "test",
@@ -43,16 +57,7 @@ describe.runIf(process.platform !== "win32")("手元の検査の記録", () => {
   beforeEach(() => {
     folder = mkdtempSync(join(tmpdir(), "reviewdesk-verify-"))
     repository = join(folder, "repository")
-    mkdirSync(join(folder, "bin"))
-
-    for (const [name, content] of Object.entries({
-      pnpm: FAKE_PNPM,
-      actionlint: "#!/bin/sh\n",
-      shellcheck: "#!/bin/sh\n",
-      "xvfb-run": FAKE_XVFB_RUN
-    })) {
-      writeFileSync(join(folder, "bin", name), content, { mode: 0o755 })
-    }
+    createCommands(join(folder, "bin"))
 
     git(folder, "init", "--quiet", "--initial-branch=main", "origin")
     commitFile(join(folder, "origin"), "code.txt", "1")
@@ -92,6 +97,7 @@ describe.runIf(process.platform !== "win32")("手元の検査の記録", () => {
   })
 
   it.each([
+    ["E2EのVS Codeが決まっていない時", { VSCODE_EXECUTABLE: "" }],
     ["pnpm checkが落ちた時", { FAILS_IN: "check" }],
     ["E2Eが落ちた時", { FAILS_IN: "test:e2e" }],
     ["検査の間にファイルが変わった時", { CHANGES_FILE_IN: "check" }]

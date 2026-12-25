@@ -1,6 +1,13 @@
 #!/usr/bin/env bash
 set -euo pipefail
 
+export CI=true
+
+if [ -z "${VSCODE_EXECUTABLE:-}" ]; then
+  echo "E2Eの環境ではありません。nix develop .#e2e --command pnpm verify で動かしてください。" >&2
+  exit 1
+fi
+
 if [ -n "$(git status --porcelain)" ]; then
   echo "コミットしていない変更があります。コミットしてから、もう一度動かしてください。" >&2
   exit 1
@@ -14,6 +21,7 @@ fi
 
 tree="$(git rev-parse 'HEAD^{tree}')"
 
+pnpm install --frozen-lockfile
 pnpm check
 actionlint
 shellcheck scripts/*.sh scripts/runtimes/*.sh
