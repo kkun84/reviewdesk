@@ -48,4 +48,4 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 - `src/entrypoints`には、`activate`とコマンドの登録だけを書きます
 - テストの部品は、`testing`フォルダか`src/layers/test`に置きます
 - インストールが通らない時は、`pnpm-workspace.yaml`の設定、`scripts/lint/pnpm-policy`の例外の一覧、コマンドの引数を緩めずに報告します
-- 型と設計の原則の当てはめ方は[docs/design.md](docs/design.md)の「型と設計の原則」の節に、テストの置き場所と書き方、TanStack Oraclesの法則の書き方は「テスト」の節に従います
+- テストの置き場所と書き方、TanStack Oraclesの法則の書き方は、[docs/design.md](docs/design.md)の「テスト」の節に従います

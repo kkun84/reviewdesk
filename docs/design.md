@@ -15,35 +15,6 @@ Reviewdeskの構成と、その構成にした理由を書く。
 - テストからモックライブラリを無くす。VS Codeとの境界はEffectの層で差し替える
 - 規約は、文書に書く前に、型、lint、fallowの境界検査、テストで機械的に守らせる。文書に書いた規約は守られないものとして扱う
 
-## ディレクトリ
-
-```text
-src/
-  core/          純粋な計算。effectのほかに依存しない
-  services/      Context.Serviceの定義と、それを組み合わせる手順
-  layers/
-    vscode/      VS Code APIで書いたLive実装。拡張機能で使う
-    node/        Node.jsの組み込みモジュールを使うLive実装。スキルの書き出しスクリプトで使う
-    test/        インメモリのTest実装
-    web/         ブラウザで動くHTMLのビューアの画面
-  entrypoints/
-    extension/   拡張機能の入口。実行環境の組み立て、ビュー、コマンドの登録
-    cli/         スキルの書き出しスクリプトの入口
-    web/         HTMLのビューアの入口と、1つのHTMLにまとめる元の雛形
-skills/
-  reviewdesk-record/     指摘を検証して結果ファイルに保存するスキル。scripts/はpnpm buildが作る
-  swarm-review/          並列にレビューするスキル。スクリプトは持たない
-  reviewdesk-respond/    指摘を直して返信するスキル。scripts/はpnpm buildが作る
-e2e/
-  vscode.ts      エディタの起動と後片付け
-  fixtures.ts    テストに渡すフィクスチャ
-  pages/         VS CodeとHTMLのビューアの画面を操作するページオブジェクト
-  *.spec.ts      E2Eのテスト
-scripts/         ビルド、パッケージ化、自作lint
-  runtimes/      書き出しスクリプトのPythonとPowerShellの実装と、シェルの入口
-l10n/            実行時の文言の翻訳
-```
-
 ## 層の向き
 
 依存は次の向きにだけ流れる。層の間の向きはfallowの`boundaries`で、層ごとに読んでよい外のモジュールはoxlintの`no-restricted-imports`で検査する。
@@ -56,61 +27,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 
 テストだけが使う部品は、対象の層の`testing`フォルダか`layers/test`に置く。製品のコードからは読めない。
 
-## EffectとVS Codeのつなぎ方
-
-`entrypoints/extension`が、`activate`の中で`ManagedRuntime`を作る。Effectは全てこの実行環境の上で動かし、`deactivate`で`ManagedRuntime`を破棄する。破棄すると、層が`Effect.acquireRelease`で確保した出力チャネルなどの資源が逆順に解放される。コマンドの他の入口、つまりVS CodeがPromiseを求める所(文書の中身、カスタムエディタ)、コメントの更新、ファイルの監視では、`layers/vscode/index.ts`の`runnerOf`が返す関数でこの実行環境を使い、想定外の失敗をログに残す。`Effect.runPromise`や`Effect.runFork`を直に呼ぶと、ロガーの無い実行環境で動き、失敗がログに残らないためである。
-
-`ManagedRuntime`が持つのは、ロガーと、その出力チャネルを開く`LogView`だけである。`FileStore`と`Settings`はワークスペースフォルダごとに違うので、処理を動かす時に`layers/vscode/workspace.ts`の`inFolder`でそのフォルダの層を渡す。
-
-- コマンドは、ID、引数のSchema、処理のEffectを1組にした定義で登録する。`vscode.commands.registerCommand`に渡す関数は、引数をSchemaでdecodeしてから処理のEffectを実行する
-- 処理が型付きのエラーで失敗したら、エラーの種類に応じた翻訳済みの文言を通知する。想定外の欠陥で失敗したら、詳細をログに残し、一般的な文言を通知する。利用者が直せない細かい理由と、結果ファイルの中の値は、通知に出さずにログへ書き、出力チャネルを開く「ログを表示」のボタンを通知に付ける
-- ログはEffectの`Logger`を、VS Codeの`LogOutputChannel`へ流す
-- 時刻はEffectの`Clock`から取る。結合テストでは`TestClock`で固定できる
-- `entrypoints/extension`のコマンドの定義は、ID、引数のSchema、`layers/vscode/viewer`の処理を結ぶだけにする。何を開くか、どの指摘に返信するかを決めるのは`layers/vscode/viewer`である
-
-## Effectと書き出しスクリプトのつなぎ方
-
-サブコマンドは、受け取るオプションの一覧と、出力を返すEffectの組(`layers/node/cli-command.ts`の`defineCommand`)で書く。`layers/node/cli-result.ts`の`runCommand`だけがEffectを実行し、終わり方を終了コードと出力のJSONに変える。
-
-- 引数の誤りも型付きのエラー(`InvalidArguments`)で返す。他のサブコマンドのオプションを渡した時も誤りにし、黙って無視しない
-
-## 型と設計の原則
-
-次の5つの原則を、文章ではなく型とlintで守らせる。
-
-| 原則                                                                | 守らせるもの                                                                                                                                                                       |
-| ------------------------------------------------------------------- | ---------------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 検証せず、解析する(Parse, don't validate)                           | `JSON.parse`は`core/json-reader.ts`の外で使えない。`src`では`as`で型を決め付けられない(oxlintの`no-restricted-properties`と`consistent-type-assertions`)                           |
-| 不正な状態を表せない型にする(Make illegal states unrepresentable)   | 判別共用体の型と、tsconfigの`exactOptionalPropertyTypes`と`noUncheckedIndexedAccess`                                                                                               |
-| 誤りは値で返す(Errors as values)                                    | `core`と`services`で`throw`と`try`を使えない(`errors-as-values`)。型付きのエラーを握りつぶすEffectの関数を使えない(oxlintの`no-restricted-properties`)                             |
-| 純粋な中核と、外とやりとりする殻(Functional core, imperative shell) | `core`が読める外のモジュールは`effect`だけで、使えるのは`Array`、`Order`、`Option`、`Predicate`、`Result`だけである(oxlintの`no-restricted-imports`)                               |
-| 作り方を限った関数で値を作る(Smart constructor)                     | 判別共用体だけでは表せない制約がある値にだけ使う。返信の時刻と文はモジュールの外で作れないブランド型にし、`as`での決め付けをoxlintが禁じるので、作る関数を通らないと返信を作れない |
-
-当てはめた場所は次のとおり。
-
-- 外から入る値: 設定値、コマンドの引数、スナップショットのURIは、EffectのSchemaでdecodeする。結果ファイル、指摘ファイル、変更の一覧のJSONは、`core/json-reader.ts`の読み取り関数で読む。`core`を`Schema`に依存させずに保つためと、誤りの場所をJSONのパス(`runs[0].results[3].ruleIndex`)で日本語の理由と一緒に返し、エージェントが一度で直せるようにするためである
-- 判別共用体: `ReviewRun`は`kind`で、`DiffPair`は`status`で分かれる。差分のレビューの変更前と変更後は同じ型`DiffState`で、リビジョンかフォルダのどちらか一方だけを持つ。保存形式は文書の形のまま変えず、読む時に共用体へ解析し、型で表せない組み合わせ(`added`なのに変更前のファイルがあるなど)は誤りとして返す
-- 誤りの値: `core`は`Result`を返し、`services`は`Effect.fromResult`で受けて型付きのエラーに移す。複数の誤りを一度に返したい所(指摘ファイルの各指摘)では、誤りを集めてから返す。外の関数が投げる例外は`Result.try`で包む
-- 中核と殻: `validate`と`save`は、`services/prepare-run.ts`の同じ検査を通る。`services/run-subject.ts`が対象と差分を、`services/run-findings.ts`が指摘ファイルと観点ファイルを、`services/run-snapshots.ts`がスナップショットを読む。判断は`core`にある。`core/findings.ts`が指摘ファイルを、`core/diff-spec.ts`が変更の一覧を、`core/patch.ts`が差分を、`core/front-matter.ts`が観点の題と説明を読み、`core/assemble.ts`がスナップショットの割り振りと結果のまとめを決める。`services/record-run.ts`の`save`だけが、時刻と乱数を取り、結果ファイルを書く
-- 作り方を限った関数: `core/review-run.ts`の`reviewRun`と`diffPair`、`core/finding-response.ts`の`createReply`と`respondToFinding`
-- 返信の決まり: 1件の返信として正しいか(`id`がUUID v4、書いた人の名前と文が空白だけでない、時刻がSARIFの日時の形、エージェントは予定なしとしてクローズできない)は、結果ファイルを読む時、返信を足す時、返信を取り込む時の全てで`createReply`が確かめる。状態遷移は、新しく返信を足す時だけ`respondToFinding`が許可の表(`ALLOWED_RESPONSE_ACTIONS`と`ALLOWED_ACTOR_ACTIONS`)で確かめ、履歴には課さない。別々に足した返信を取り込むと、同じ状態への返信が続くことがあるためである。返信は(`timeUtc`, `id`)の順に並べ、状態はその順で最後に状態を変えた返信で決める。並びを結果ファイルの中の位置に頼らないので、2つの結果ファイルの返信を合わせる操作が可換、結合的、冪等になる。新しい返信の時刻がその指摘の最後の返信より前なら、足した返信が状態に効かなくなるので、`appendReply`が断る。返信の`id`は`Entropy`の乱数から作る。拡張機能、HTMLのビューア、書き出しスクリプトは、表示する操作と押せるかをこの表から決め、同じ関数で返信を足す
-- ユースケース: `core/use-cases.ts`が、アクター(人とエージェント)、画面とツール、ユースケースを並べる。拡張機能のコマンド(`entrypoints/extension/command-use-cases.ts`)、書き出しスクリプトのサブコマンド(`layers/node/cli.ts`の`CLI_USE_CASES`)、HTMLのビューアのメッセージ(`layers/web/viewer/viewer-use-cases.ts`)は、どれかのユースケースを型で指す
-
 ## 機能の組み立て
-
-| 部分               | 置き場所                                                                                             | 役割                                                                                                                                                                          |
-| ------------------ | ---------------------------------------------------------------------------------------------------- | ----------------------------------------------------------------------------------------------------------------------------------------------------------------------------- |
-| 保存形式           | `core/review-run.ts`、`core/parse-run.ts`                                                            | `ReviewRun`と結果ファイルの相互変換と検証                                                                                                                                     |
-| 指摘の検証とまとめ | `core/findings.ts`、`core/diff-spec.ts`、`core/patch.ts`、`core/front-matter.ts`、`core/assemble.ts` | サブエージェントの指摘、変更の一覧、差分、観点ファイルを読み、1つの`ReviewRun`にまとめる                                                                                      |
-| 検証と保存         | `services/prepare-run.ts`、`services/record-run.ts`                                                  | スキルの書き出しスクリプトの`validate`と`save`                                                                                                                                |
-| 履歴を読む         | `services/history.ts`、`services/run-store.ts`、`services/changes.ts`                                | 実行の一覧と削除。読めない実行は一覧に「開けない実行」として載せる                                                                                                            |
-| 対応の決まり       | `core/finding-response.ts`                                                                           | 返信の型と作り方、指摘の状態と、書く人ごとの許可の表。全ての画面とツールが使う                                                                                                |
-| ユースケース       | `core/use-cases.ts`                                                                                  | アクター、画面とツール、ユースケースの一覧                                                                                                                                    |
-| 対応の記録         | `core/replies.ts`、`core/finding-table.ts`、`core/anchor.ts`、`services/result-file.ts`              | スクリプトの`findings`と`reply`、拡張機能の返信と取り込み、HTMLのビューアの返信と表のコピー、対応スキル。返信と状態を足し、指摘の一覧を表にし、今のファイルとの対応を判定する |
-| ファイル           | `services/ports.ts`の`FileStore`                                                                     | 拡張機能は`vscode.workspace.fs`、スクリプトはNode.jsの`fs`で実装する                                                                                                          |
-| 行の対応付け       | `core/line-match.ts`                                                                                 | 2つのファイルで共通する行を求める。今のファイルとの対応の判定と、HTMLのビューアの差分が使う                                                                                   |
-| 表示の変換         | `core/run-view.ts`、`core/run-overview.ts`、`core/document-ref.ts`                                   | 実行から、ファイルの一覧、件数、対象の名前、指摘の位置、概要、読み取り専用の文書のアドレスと中身を作る                                                                        |
-| ビューア           | `layers/vscode/viewer`、`entrypoints/extension/finding-commands.ts`                                  | 履歴ツリー、読み取り専用の文書、コメント、差分ビュー、返信と状態のコマンド                                                                                                    |
 
 ### スキルと書き出しスクリプト
 
@@ -250,26 +167,10 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 - 16,384文字以上の行が、同じ長さで、先頭の長い部分も同じまま何百行も並ぶと、番号に置き換える手間は行数の2乗に近い形で増える。V8は16,383文字を超える文字列のハッシュを長さだけで決めるので、`Map`の中で全ての行がぶつかり、行どうしを先頭から違いのある所まで比べるためである。末尾だけが違う行を450行ずつ比べると、16,383文字では約25ミリ秒、16,384文字では約1.3秒かかる。長さが違う行や、先頭の近くで違う行では起きない
 - 上限は使う側ごとに変えない。実際の差分はどの使う側でも上限より十分に小さく、分ける理由が無いためである
 
-## 日時
-
-結果ファイルなどの保存形式と、人に見せる文字を分ける。
-
-- 保存形式の日時は、SARIFの決まり(§3.9)どおり、UTCのISO 8601(`2026-12-11T08:13:00.000Z`)で書く。スクリプトの出力に書く日時も、エージェントが読むので同じ形にする
-- 人に見せる日時(履歴ツリー、実行の概要、エディタのタブ、編集履歴、HTMLのビューアの返信と表のコピー)は、`core/local-time.ts`の`localTimeLabel`で、閲覧しているPCのローカル時刻にして`2026/12/11 17:13:00`の形で出す。Excelは貼り付けたこの形を日時として読む
-- VS Codeの指摘と返信のコメントの日時は、Comments APIに`Date`を渡し、VS Codeが表示の形を決める
-- 結果ファイルの名前(実行ID)は人がエクスプローラーなどで見るので、ローカルの開始時刻と16進4桁の乱数をハイフンでつないだ`20261211-171300-3fa9`の形(`YYYYMMDD-HHMMSS-<hex4>`)で書く。Windowsのファイル名にはコロンを使えず、空白はシェルで引用符が必要なため、日付と時刻の数字を詰めてハイフン区切りにしている。名前の時刻にはタイムゾーンが無いので、履歴の並びは結果ファイルの中の開始時刻で決める
-- テストは`vitest.config.ts`でタイムゾーンを`Asia/Tokyo`に固定し、UTCのまま見せる誤りを落とす
-
 ## 文言の翻訳
 
-英語と日本語を用意する。
-
-- package.jsonに書く文言は`package.nls.json`と`package.nls.ja.json`に置く
-- 実行時の文言は`vscode.l10n.t`で翻訳し、`l10n/bundle.l10n.ja.json`に置く
-- 件数の入る文言は、英語で単数と複数を書き分ける(`1 finding`、`2 findings`)。`vscode.l10n.t`には複数形の仕組みが無いので、単数と複数の文言を別に持ち、件数で選ぶ(`layers/vscode/viewer/counts.ts`)。HTMLのビューアの文言も同じく書き分ける
-- `scripts/l10n.test.ts`が、`src`の`vscode.l10n.t`の文言と`l10n/bundle.l10n.ja.json`、`package.json`の`%キー%`と`package.nls.json`、`package.nls.ja.json`が、過不足なく合っていることを確かめる。翻訳の入れ忘れは、日本語の画面に英語が混ざるまで気付けないためである
-- 拡張機能が利用者に見せる文言は、`core`と`services`に持たせない。何を伝えるかをタグ付きの値で返し、`layers/vscode`の実装が翻訳する
-- 例外として、エージェントに向けた文言は`core`と`services`に日本語で持つ。結果ファイルと指摘ファイルの検証理由と、スキルの書き出しスクリプトの誤りである。決まった規則から作る文で、エージェントが読んで直すためのものなので翻訳しない。拡張機能は、開けない実行の理由としてこの文をそのまま表示する
+- エージェントが読んで直すための誤りの文(結果ファイルと指摘ファイルの検証、書き出しスクリプトの引数など)は、`src/core`、`src/services`、`src/layers/node`に日本語で書き、翻訳しない。英語の画面でも、実行の概要とHTMLのビューアにそのまま出す。拡張機能の通知には出さず、ログに書く。利用者が読んでも直せず、結果ファイルの中の値も入るためである
+- 拡張機能が利用者だけに見せる文は、`src/core`と`src/services`から種類を表す値で返し、`src/layers/vscode`で翻訳する
 
 ## ビルド
 
@@ -386,37 +287,6 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 - CIのLinuxでは最低のバージョンを、Windowsでは最新の安定版をダウンロードする
 - こうすると、CI全体で最低のバージョンと最新のバージョンの両方を確かめられる
 - Playwrightは`_electron`でVS Codeを起動するだけで、ブラウザは使わない。そのためPlaywrightのブラウザのダウンロードは不要で、`@playwright/test`のバージョンをnixpkgsに合わせる必要もない
-
-## 静的な検査
-
-- oxlintで、型を使うルールも含めて検査する。設定は、層ごとに同じ一覧を使い回せるように`oxlint.config.ts`に書く
-- `effect`を上げてエラーを受ける関数が増えたら、`oxlint.config.ts`の`SWALLOWING`か`MATCHING`に足す
-- `src/core`は、`tsconfig.node.json`と`tsconfig.web.json`の両方の`include`に入れる。片方だけでは、DOMかNode.jsの型を使っても止まらない
-- oxfmtで整形する
-- fallowで、層の境界、禁止した呼び出し、未使用のコード、循環参照、重複を検査する
-- rumdlでMarkdownを検査する
-- 文書の例とCIの設定は、`scripts`のテストで実装と突き合わせる
-- 要求(`NEED-`)、機能要件(`FUNC-`)、非機能要件(`NFR-`)は、`scripts/requirements.ts`にIDを付けて並べ、それぞれの検証の手段(型、lint、テスト、E2E)を持たせる。`scripts/requirements.test.ts`が、IDの重複が無いこと、全てのユースケースを機能要件のどれかが参照していること、参照先のファイルとルールと文書の見出しが実在することを確かめる
-  - `test`は、`pnpm check`の中で、破ると失敗するファイルを指す。`scripts/budget.ts`のような検査のスクリプトも含む
-  - `validation-only`は、人が判断するしかない要求だけに使う。自動で確かめられるのにまだ確かめていないものは、`unverified`に理由を書いて残す
-  - 台帳は`src`から読まない。ビルドの成果物に入れないためである
-- 自作のlintを7つ持つ
-  - `ja-space`は、和文と英数字の間の半角空白を検出し、直す
-  - `no-suppress`は、lintや型検査、ミューテーションテストを黙らせるコメントを禁止する
-  - `no-comments`は、TypeScriptとJavaScriptのソースのコメントを全て禁止する
-  - `pnpm-policy`は、供給網対策のpnpmの設定が消えたり緩められたりしていないかを検査する
-  - `errors-as-values`は、`core`と`services`の`throw`と`try`を禁止する
-  - `require-catch-binding`は、エラーを受けない`catch`を禁止する
-  - `doc-size`は、文書の大きさの上限を守らせる
-
-## 開発環境
-
-- Nixのflakeが、Node.js 24、pnpm 12、Python 3、shellcheck、actionlintを固定する。Python 3は、書き出しスクリプトのPythonの実装を動かすテストが使う。E2E用の`e2e`シェルは、VS Codeとxvfbも加える。nixpkgsは安定版のチャンネルにし、7日以上前のrevに固定する
-- `.envrc`に`use flake`を置く。direnvは補助で、無くても`nix develop`で同じ環境に入れる
-- pnpmは、公開から7日以上経ったバージョンだけを入れる。依存のインストールスクリプトは、`allowBuilds`で許可したものだけを動かす
-- 開発はLinuxかWSLの上で、Nixの開発環境で行う。開発のツールを入れる仕組みをNixとpnpmの2つに限るためである。Windowsの上で動くことは、mainへのpushと手動で動くCIの`check (Windows)`で確かめる
-- lefthookで、pre-commitに変更したファイルの整形とlint、pre-pushに`pnpm check`を動かす。設定は`lefthook.yml`にある
-- lefthookはnpmで入れ、バージョンを`package.json`で固定する。他のlintのツールと同じく、pnpmの供給網対策とDependabotの更新が効く。インストールスクリプトは動かさず(`allowBuilds`で`false`)、`pnpm install`の`prepare`が`lefthook install`を実行する
 
 ## CI
 
