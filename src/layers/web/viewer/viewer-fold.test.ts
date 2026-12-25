@@ -10,25 +10,23 @@ const lines = Locator.className("num")
 
 const added = Locator.className("added")
 
-const reviewed = (kind: "paths" | "diff", startLine: number): ReviewRun =>
+const reviewed = (kind: "paths" | "diff", startLine: number, files: ReadonlyArray<string> = ["a.c"]): ReviewRun =>
   toRun({
     kind,
     successful: true,
     criteria: ["naming"],
-    files: ["a.c"],
-    statuses: ["modified"],
-    findings: [
-      {
-        criterion: 0,
-        file: 0,
-        level: "warning",
-        message: "指摘。",
-        startLine,
-        lines: 0,
-        startColumn: undefined,
-        width: undefined
-      }
-    ]
+    files,
+    statuses: files.map(() => "modified"),
+    findings: files.map((_, file) => ({
+      criterion: 0,
+      file,
+      level: "warning",
+      message: "指摘。",
+      startLine,
+      lines: 0,
+      startColumn: undefined,
+      width: undefined
+    }))
   })
 
 describe("Viewerで指摘の無い部分を畳む", () => {
@@ -54,6 +52,22 @@ describe("Viewerで指摘の無い部分を畳む", () => {
         .click(button("折りたたみ"))
         .expect(lines)
         .toHaveCount(7)
+    })
+  )
+
+  it.effect("1つのファイルで開いても、別のファイルの同じ行は畳まれたまま", () =>
+    Effect.gen(function* () {
+      const s = yield* pastedScene(renderSarif(reviewed("paths", 20, ["a.c", "b.c"])))
+
+      s.click(button("非表示16行"))
+        .expect(lines)
+        .toHaveCount(23)
+        .click(button(/^b\.c/u))
+        .expect(lines)
+        .toHaveCount(7)
+        .click(button(/^a\.c/u))
+        .expect(lines)
+        .toHaveCount(23)
     })
   )
 
