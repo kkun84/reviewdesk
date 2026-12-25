@@ -1,66 +1,61 @@
 import type { Html } from "effect/ui/html"
 import { allowedActions, replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
+import { CLOSED_HISTORY, historyOf, type History, type HistoryView } from "../../../core/reply-history.ts"
 import { stateOf, type Finding } from "../../../core/review-run.ts"
 import { Time } from "./parts.ts"
 import { canRespondIn, type Draft } from "./response-draft.ts"
 import type { Texts } from "./texts.ts"
-import { ViewerMessage } from "./viewer-model.ts"
+import { ViewerMessage, type Loaded } from "./viewer-model.ts"
 
 type H = Html.H<typeof ViewerMessage.Type>
 
 const asksReason = (state: FindingState): boolean => allowedActions(state).includes("dismiss")
 
-const popoverButton = (h: H, target: string, action: "toggle" | "hide") =>
-  h.button.class("link").attrs({ type: "button", popovertarget: target, popovertargetaction: action })
+const historyButton = (h: H, id: string, view: HistoryView) =>
+  h.button.class("link").attrs({ type: "button" }).on("click", ViewerMessage.ChangedHistory({ id, view }))
 
-const Versions = (h: H, texts: Texts, list: string, { versions = [] }: Reply) =>
-  h.div
-    .class("versions")
-    .attrs({ id: list, popover: "auto" })
-    .children(
-      h.p.class("reply-head").children(texts.editCount(versions.length - 1)),
-      h.ol.children(
-        versions
-          .map(({ time, text }, at) => {
-            const version = `${list}-${at}`
-
-            return h.li.key(version).children(
-              popoverButton(h, version, "toggle").children(Time(h, time)),
-              h.div
-                .class("versions")
-                .attrs({ id: version, popover: "auto" })
-                .children(
-                  h.p.class("reply-head").children(Time(h, time), " · ", popoverButton(h, list, "hide").children(texts.showLatestVersion)),
-                  h.p.class("reply-text").children(text)
-                )
-            )
-          })
-          .toReversed()
+const Versions = (h: H, texts: Texts, id: string, { editCount, rows }: History) =>
+  h.div.class("versions").children(
+    h.p.class("reply-head").children(texts.editCount(editCount)),
+    h.ol.children(
+      rows.map(({ time, shown, view }, at) =>
+        h.li.key(`version-${at}`).children(
+          historyButton(h, id, view)
+            .attrs({ "aria-current": shown ? "true" : undefined })
+            .children(Time(h, time))
+        )
       )
     )
+  )
 
-const ReplyItem = (h: H, texts: Texts, reply: Reply, at: number) => {
+const ReplyItem = (h: H, texts: Texts, reply: Reply, history: History | undefined, at: number) => {
   const state = replyState(reply)
-  const text = replyText(reply)
-  const versions = `versions-${reply.id}`
+  const text = history?.text ?? replyText(reply)
 
   return h.li
     .key(`reply-${at}`)
     .class("reply")
     .children(
-      h.p
-        .class("reply-head")
-        .children(
-          h.strong(reply.author.name),
-          reply.author.kind === "agent" ? ` · ${texts.agent}` : "",
-          " · ",
-          Time(h, reply.time),
-          state === undefined ? "" : ` · ${texts.change[state]}`,
-          reply.versions === undefined ? "" : " · ",
-          reply.versions === undefined ? null : popoverButton(h, versions, "toggle").children(texts.edited)
-        ),
-      text === "" ? null : h.p.class("reply-text").children(text),
-      reply.versions === undefined ? null : Versions(h, texts, versions, reply)
+      h.p.class("reply-head").children(
+        h.strong(reply.author.name),
+        reply.author.kind === "agent" ? ` · ${texts.agent}` : "",
+        " · ",
+        Time(h, reply.time),
+        state === undefined ? "" : ` · ${texts.change[state]}`,
+        history === undefined ? "" : " · ",
+        history === undefined
+          ? null
+          : historyButton(h, reply.id, history.toggled)
+              .attrs({ "aria-expanded": history.open ? "true" : "false" })
+              .children(`${texts.editHistory} ${history.open ? "▴" : "▾"}`)
+      ),
+      history?.open === true ? Versions(h, texts, reply.id, history) : null,
+      history?.pastTime === undefined
+        ? null
+        : h.p
+            .class("reply-head")
+            .children(Time(h, history.pastTime), " · ", historyButton(h, reply.id, history.latestShown).children(texts.showLatestVersion)),
+      text === "" ? null : h.p.class("reply-text").children(text)
     )
 }
 
@@ -79,7 +74,7 @@ const Hint = (h: H, texts: Texts, id: string, named: boolean, state: FindingStat
   return asksReason(state) ? h.p.class("hint").attr("id", id).children(texts.reasonHint) : null
 }
 
-export const Discussion = (h: H, texts: Texts, finding: Finding, draft: Draft) => {
+export const Discussion = (h: H, texts: Texts, finding: Finding, draft: Draft, histories: Loaded["histories"]) => {
   const { guid } = finding
   const state = stateOf(finding)
   const named = draft.author.trim() !== ""
@@ -88,7 +83,13 @@ export const Discussion = (h: H, texts: Texts, finding: Finding, draft: Draft) =
   return h.div.class("discussion").children(
     finding.replies.length === 0
       ? null
-      : h.ol.class("replies").children(finding.replies.map((reply, at) => ReplyItem(h, texts, reply, at))),
+      : h.ol.class("replies").children(
+          finding.replies.map((reply, at) => {
+            const history = reply.versions === undefined ? undefined : historyOf(reply, histories[reply.id] ?? CLOSED_HISTORY)
+
+            return ReplyItem(h, texts, reply, history, at)
+          })
+        ),
     h.textarea
       .attrs({ rows: "2", "aria-label": texts.replyText, "aria-describedby": named && !asksReason(state) ? undefined : hint })
       .value(draft.text)

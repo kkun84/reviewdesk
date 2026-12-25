@@ -1,10 +1,11 @@
 import type * as vscode from "vscode"
 import type { Anchor } from "../../../core/anchor.ts"
 import type { Reply } from "../../../core/finding-response.ts"
+import type { HistoryView } from "../../../core/reply-history.ts"
 import { stateOf, type ReviewRun } from "../../../core/review-run.ts"
 import { numberFindings, type PlacedFinding } from "../../../core/run-view.ts"
 import type { Anchors } from "./anchors.ts"
-import { createThread, replyOf, showHistory, stopEditing, updateThread, type FindingTarget, type HistoryView } from "./finding-thread.ts"
+import { createThread, replyOf, showHistory, stopEditing, updateThread, type FindingTarget } from "./finding-thread.ts"
 import { placedIn, type ReviewedFile } from "./reviewed-file.ts"
 
 interface ShownThread {
@@ -34,7 +35,7 @@ export interface DocumentThreads {
   readonly hasAll: (reviewed: ReviewedFile) => boolean
   readonly targetOf: (argument: ThreadArgument) => FindingTarget | undefined
   readonly replyAt: (argument: CommentArgument) => ShownReply | undefined
-  readonly showHistory: (id: string, view?: HistoryView) => void
+  readonly showHistory: (id: string, view: HistoryView) => void
   readonly stopEditing: (thread: vscode.CommentThread, comment: vscode.Comment) => void
   readonly threadOf: (argument: ThreadArgument) => vscode.CommentThread | undefined
   readonly show: (reviewed: ReviewedFile, anchors: Anchors) => { readonly expanded: boolean }

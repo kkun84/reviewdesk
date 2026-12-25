@@ -544,25 +544,11 @@
       .reply-head strong {
         color: var(--fg);
       }
-      .reply {
-        anchor-scope: --edited;
-      }
-      .reply > .reply-head > .link {
-        anchor-name: --edited;
-      }
       .versions {
-        position-anchor: --edited;
-        position-try-fallbacks: flip-block;
-        inset: anchor(bottom) auto auto clamp(5vw, anchor(left), 95vw - 30rem);
-        max-width: min(30rem, 90vw);
-        max-height: 50vh;
         margin: 0.25rem 0;
-        padding: 0.5rem 0.75rem;
+        padding: 0.375rem 0.75rem;
         border: 1px solid var(--line);
         border-radius: 0.375rem;
-        overflow: auto;
-        background: var(--bg);
-        color: var(--fg);
       }
       .versions ol {
         margin: 0;
@@ -572,11 +558,16 @@
       .versions li {
         margin-top: 0.25rem;
       }
-      .versions:has(:popover-open) {
-        visibility: hidden;
+      .versions button::before {
+        content: "";
+        display: inline-block;
+        width: 1.25em;
       }
-      .versions :popover-open {
-        visibility: visible;
+      .versions [aria-current] {
+        font-weight: 600;
+      }
+      .versions [aria-current]::before {
+        content: "✓";
       }
       .discussion textarea {
         margin: 0 0 0.375rem;

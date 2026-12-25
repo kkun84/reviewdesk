@@ -199,6 +199,17 @@ export const REQUIREMENTS = [
     ]
   },
   {
+    id: "FUNC-VIEW-REPLY-HISTORY",
+    category: "functional",
+    statement: "編集した返信について、選んだ時点の文を表示する。一覧の開閉と、どの時点の文を表示するかは、別々に変えられる",
+    useCases: ["finding.view-history"],
+    verifications: [
+      { kind: "test", file: "src/core/reply-history.test.ts" },
+      { kind: "test", file: "src/layers/web/viewer/viewer-history.test.ts" },
+      { kind: "e2e", file: "e2e/respond.spec.ts" }
+    ]
+  },
+  {
     id: "FUNC-NAVIGATE-FINDINGS",
     category: "functional",
     statement: "ファイルの中の指摘に何件中の何件目かを表示し、範囲の開始位置の順で前後の指摘に移動する",

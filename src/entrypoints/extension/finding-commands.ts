@@ -13,7 +13,7 @@ const CommentReplyArgs = Schema.Struct({ thread: Schema.Unknown, text: Schema.St
 
 const ReplyHistoryArgs = Schema.Struct({
   id: Schema.String,
-  view: Schema.optionalKey(Schema.Union([Schema.Literal("list"), Schema.Finite]))
+  view: Schema.Struct({ open: Schema.Boolean, time: Schema.optional(Schema.String) })
 })
 
 export const findingCommands = (store: RunStore, { targetOf, replyAt, showHistory, stopEditing, move }: FindingComments) => {
@@ -34,7 +34,7 @@ export const findingCommands = (store: RunStore, { targetOf, replyAt, showHistor
     defineCommand("reviewdesk.cancelEdit", "finding.edit-reply", Schema.Unknown, (comment) =>
       Effect.flatMap(replyAt({ comment }), stopEditing)
     ),
-    defineCommand(SHOW_HISTORY_COMMAND, "finding.edit-reply", ReplyHistoryArgs, ({ id, view }) => showHistory(id, view)),
+    defineCommand(SHOW_HISTORY_COMMAND, "finding.view-history", ReplyHistoryArgs, ({ id, view }) => showHistory(id, view)),
     defineCommand("reviewdesk.openCurrent", "workspace-file.open", Schema.Unknown, (thread) =>
       Effect.flatMap(targetOf({ thread }), openCurrent)
     ),

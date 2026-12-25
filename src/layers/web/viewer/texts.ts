@@ -54,7 +54,7 @@ export interface Texts {
   readonly state: Readonly<Record<FindingState, string>>
   readonly change: Readonly<Record<FindingState, string>>
   readonly agent: string
-  readonly edited: string
+  readonly editHistory: string
   readonly editCount: Count
   readonly showLatestVersion: string
   readonly notSaved: string
@@ -132,7 +132,7 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     state: { open: "オープン", completed: "クローズ(完了)", not_planned: "クローズ(予定なし)" },
     change: { open: "再オープン", completed: "完了としてクローズ", not_planned: "予定なしとしてクローズ" },
     agent: "エージェント",
-    edited: "編集済み ▾",
+    editHistory: "編集履歴",
     editCount: (count) => `${count}回編集`,
     showLatestVersion: "最新版を表示",
     notSaved: "返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして保存してください。",
@@ -205,7 +205,7 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     state: { open: "Open", completed: "Closed as completed", not_planned: "Closed as not planned" },
     change: { open: "Reopened", completed: "Closed as completed", not_planned: "Closed as not planned" },
     agent: "Agent",
-    edited: "Edited ▾",
+    editHistory: "Edit history",
     editCount: (count) => `Edited ${plural(count, "time", "times")}`,
     showLatestVersion: "Show latest version",
     notSaved: "Replies live only in this page. Download or copy the review result to take them back.",

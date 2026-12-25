@@ -6,7 +6,7 @@ import { InvalidCommandArguments } from "../command-errors.ts"
 import type { Report, Runner } from "../index.ts"
 import { anchorsOf } from "./anchors.ts"
 import { documentThreads, type CommentArgument, type DocumentThreads, type ShownReply, type ThreadArgument } from "./document-threads.ts"
-import { moveFrom, rangeDecorations, type FindingTarget, type HistoryView, type Move } from "./finding-thread.ts"
+import { moveFrom, rangeDecorations, type FindingTarget, type Move } from "./finding-thread.ts"
 import { isCurrentFileChanged, isReviewed, placedIn, reviewedFileAt, reviewedUris } from "./reviewed-file.ts"
 
 const THREAD_CHANGES_SENT_WITHIN = "130 millis"
@@ -15,7 +15,7 @@ export interface FindingComments {
   readonly disposable: vscode.Disposable
   readonly targetOf: (argument: ThreadArgument) => Effect.Effect<FindingTarget, InvalidCommandArguments>
   readonly replyAt: (argument: CommentArgument) => Effect.Effect<ShownReply, InvalidCommandArguments>
-  readonly showHistory: (id: string, view?: HistoryView) => Effect.Effect<void>
+  readonly showHistory: (...shown: Parameters<DocumentThreads["showHistory"]>) => Effect.Effect<void>
   readonly stopEditing: (shown: ShownReply) => Effect.Effect<void>
   readonly move: (argument: ThreadArgument, move: Move) => Effect.Effect<void, InvalidCommandArguments>
   readonly prepare: (uri: vscode.Uri) => Promise<void>
