@@ -114,16 +114,24 @@ const parsedResult = (file: string, text: string): Effect.Effect<ParsedLog, Inva
   return Result.isSuccess(parsed) ? Effect.succeed(parsed.success) : Effect.fail(new InvalidResultFile({ file, detail: parsed.failure }))
 }
 
-const commit = Effect.fn("commit")(function* <E>(file: string, rewritten: Rewritten, conflict: (detail: string) => E) {
-  const merged = mergeParsedReplies(yield* parsedResult(file, yield* readResultText(file)), rewritten.text)
+const rewriteResult = Effect.fn("rewriteResult")(function* <A extends Rewritten, E>(
+  file: string,
+  change: (current: ParsedLog) => Effect.Effect<A, E>
+) {
+  let text = yield* readResultText(file)
 
-  if (Result.isFailure(merged)) {
-    return yield* Effect.fail(conflict(merged.failure))
+  for (;;) {
+    const rewritten = yield* change(yield* parsedResult(file, text))
+    const latest = yield* readResultText(file)
+
+    if (latest === text) {
+      yield* replace(file, rewritten.text)
+
+      return rewritten
+    }
+
+    text = latest
   }
-
-  yield* replace(file, merged.success.text)
-
-  return merged.success.run
 })
 
 const rejected = (file: string, failure: ReplyFailure): MissingReplyText | ClockBehind | ReplyRejected => {
@@ -136,41 +144,37 @@ const rejected = (file: string, failure: ReplyFailure): MissingReplyText | Clock
     : new ReplyRejected({ file, detail })
 }
 
-const saveAnswer = Effect.fn("saveAnswer")(function* (file: string, guid: string, answer: Result.Result<Answered, ReplyFailure>) {
-  if (Result.isFailure(answer)) {
-    return yield* rejected(file, answer.failure)
-  }
+const saveAnswer = Effect.fn("saveAnswer")(function* (
+  file: string,
+  guid: string,
+  answer: (current: ParsedLog, time: string) => Result.Result<Answered, ReplyFailure>
+) {
+  const { reply, run } = yield* rewriteResult(
+    file,
+    Effect.fnUntraced(function* (current) {
+      const answered = answer(current, DateTime.formatIso(yield* DateTime.now))
 
-  const run = yield* commit(file, answer.success, (detail) => new ReplyRejected({ file, detail }))
+      return Result.isSuccess(answered) ? answered.success : yield* rejected(file, answered.failure)
+    })
+  )
 
-  return { open: openCount(run), guid, reply: answer.success.reply, run } satisfies Replied
+  return { open: openCount(run), guid, reply, run } satisfies Replied
 })
 
 export const replyToFinding = Effect.fn("replyToFinding")(function* ({ resultFile, guid, author, action, text }: ReplyRequest) {
-  const parsed = yield* parsedResult(resultFile, yield* readResultText(resultFile))
   const id = replyIdFrom(yield* (yield* Entropy).bytes(REPLY_ID_BYTES))
-  const time = DateTime.formatIso(yield* DateTime.now)
 
-  return yield* saveAnswer(resultFile, guid, addParsedReply(parsed, guid, { id, time, author, action, text }))
+  return yield* saveAnswer(resultFile, guid, (current, time) => addParsedReply(current, guid, { id, time, author, action, text }))
 }) satisfies (request: ReplyRequest) => Effect.Effect<Replied, ReplyError, FileStore | Entropy>
 
 export const saveReplyEdit = Effect.fn("saveReplyEdit")(function* ({ resultFile, guid, replyId, editor, text }: EditRequest) {
-  const parsed = yield* parsedResult(resultFile, yield* readResultText(resultFile))
-  const time = DateTime.formatIso(yield* DateTime.now)
-
-  return yield* saveAnswer(resultFile, guid, editParsedReply(parsed, guid, replyId, { editor, time, text }))
+  return yield* saveAnswer(resultFile, guid, (current, time) => editParsedReply(current, guid, replyId, { editor, time, text }))
 }) satisfies (request: EditRequest) => Effect.Effect<Replied, ReplyError, FileStore>
 
 export const importReplies = Effect.fn("importReplies")(function* (file: string, incoming: string) {
-  const text = yield* readResultText(file)
-  const before = yield* parsedResult(file, text)
-  const merged = mergeParsedReplies(before, incoming)
+  const { imported, run } = yield* rewriteResult(file, (current) =>
+    Effect.fromResult(Result.mapError(mergeParsedReplies(current, incoming), (detail) => new ImportRejected({ file, detail })))
+  )
 
-  if (Result.isFailure(merged)) {
-    return yield* new ImportRejected({ file, detail: merged.failure })
-  }
-
-  const run = yield* commit(file, merged.success, (detail) => new ImportRejected({ file, detail }))
-
-  return { imported: merged.success.imported, open: openCount(run), run } satisfies Imported
+  return { imported, open: openCount(run), run } satisfies Imported
 }) satisfies (file: string, incoming: string) => Effect.Effect<Imported, ImportError, FileStore>

@@ -305,7 +305,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 
 `layers/node/file-store-concurrency.test.ts`は、実際のファイルシステムで結果ファイルを続けて置き換えながら読み込み、常に1回分の完全な内容を読めることを確かめる。書き出しスクリプトの`FileStore`の`replace`は、置き換えごとに別の名前の一時ファイルへ書いてから名前を変える。書き込みか名前の変更が失敗したら、前の結果ファイルを残して一時ファイルを消す(`layers/node/replace-file.test.ts`)。Windowsでは、他のプロセスが結果ファイルを開いている間は名前の変更が`EPERM`などで失敗するので、少し待ってやり直す。
 
-返信を失わないために、返信の追加(`replyToFinding`)と取り込み(`importReplies`)は、同じ結果ファイルでは1つずつ動かす。順番を守る仕組みは、拡張機能では`services/run-store.ts`の`write`、書き出しスクリプトでは次に書くOSの排他の1つずつにし、`services/result-file.ts`と`FileStore`のポートには持たせない。書き出しスクリプトは1回の起動で返信を1つだけ書くので、プロセスの中の順番は要らない。どちらの関数も、書く直前に結果ファイルを読み直し、その中身に今の返信を`mergeParsedReplies`で合わせてから置き換える。読んでから書くまでの間に他のプロセスが返信を足していても、その返信を残すためである。拡張機能の中で重なった返信と取り込みは全て残り、`services/run-store-replies.test.ts`と、E2Eの`e2e/respond.spec.ts`(拡張機能の層、返信の直後の取り込み)が確かめる。拡張機能の`writeFile`によるその場の書き換えと`FileSystemWatcher`の競合は、実際のエディタでは確かめていない。
+返信を失わないために、返信の追加(`replyToFinding`)、編集(`saveReplyEdit`)、取り込み(`importReplies`)は、同じ結果ファイルでは1つずつ動かす。順番を守る仕組みは、拡張機能では`services/run-store.ts`の`write`、書き出しスクリプトでは次に書くOSの排他の1つずつにし、`services/result-file.ts`と`FileStore`のポートには持たせない。書き出しスクリプトは1回の起動で返信を1つだけ書くので、プロセスの中の順番は要らない。どの関数も、書く直前に読み直し、中身が変わっていたら、読むところからやり直す。読んでから書くまでの間に他のプロセスが書いた返信を残し、書く時の状態で許される返信だけを書くためである。拡張機能の中で重なった返信と取り込みは全て残り、`services/run-store-replies.test.ts`と、E2Eの`e2e/respond.spec.ts`(拡張機能の層、返信の直後の取り込み)が確かめる。拡張機能の`writeFile`によるその場の書き換えと`FileSystemWatcher`の競合は、実際のエディタでは確かめていない。
 
 別々のプロセスの返信は、書き出しスクリプトの`reply`の全体を、OSの排他の中で動かして1つずつ順に行う。エージェントは複数の`reply`を同時に実行することがあり、読み直しだけでは、読み直しと置き換えの間に他のプロセスが書いた返信が消えるためである。Node.jsの実装は`layers/node/result-lock.ts`にあり、PythonとPowerShellの実装も、同じ排他のファイル(`<結果ファイル>.reviewdesk-lock`)を使う。
 

@@ -4,16 +4,20 @@ import { TestClock } from "effect/testing"
 import { parseSarif } from "../core/parse-run.ts"
 import { renderSarif } from "../core/review-run.ts"
 import { TestFiles, testLayer } from "../layers/test/index.ts"
+import { copyFile, interleaveBeforeRead } from "../layers/test/interleaved-store.ts"
 import { findingGuid, replyFrom, sampleRun } from "../layers/test/runs.ts"
 import { ClockBehind, ImportRejected, InvalidResultFile, MissingReplyText, ReplyRejected } from "./errors.ts"
 import { importReplies, listFindings, readResultText, replyToFinding, saveReplyEdit } from "./result-file.ts"
 
 const RESULT = ".review-history/20261213-073503-e688.reviewdesk.sarif"
+const OTHER = ".review-history/20261213-073503-0002.reviewdesk.sarif"
 const NOW = Date.parse("2026-12-14T01:02:03.000Z")
 const guid = findingGuid(0)
 const agent = { name: "Copilot", kind: "agent" as const }
 
 const layer = (text: string) => testLayer({ files: { [RESULT]: text } })
+
+const layerWithOther = (text: string, other = text) => testLayer({ files: { [RESULT]: text, [OTHER]: other } })
 
 const writtenRun = Effect.gen(function* () {
   const files = yield* (yield* TestFiles).read
@@ -140,6 +144,51 @@ describe("時計の遅れ", () => {
   )
 })
 
+describe("replyToFindingの途中で、他の書き込みが入った時", () => {
+  const person = { name: "tanaka", kind: "person" as const }
+
+  it.effect("人が予定なしとしてクローズしていたら、エージェントの完了を断り、人のクローズだけを残す", () =>
+    Effect.gen(function* () {
+      const { reply } = yield* replyToFinding({ resultFile: OTHER, guid, author: person, action: "dismiss", text: "対象外。" })
+
+      const error = yield* replyToFinding({ resultFile: RESULT, guid, author: agent, action: "complete", text: "直した。" }).pipe(
+        interleaveBeforeRead(2, copyFile(OTHER, RESULT)),
+        Effect.flip
+      )
+
+      const { run } = yield* writtenRun
+
+      expect(error).toStrictEqual(new ReplyRejected({ file: RESULT, detail: "状態がnot_plannedの指摘は、openにだけ変えられます" }))
+      expect(run.findings[0]?.replies).toStrictEqual([reply])
+    }).pipe(Effect.provide(layerWithOther(renderSarif(sampleRun))))
+  )
+
+  it.effect("後の時刻の返信が入っていても、時刻を取り直して足し、両方の返信を残す", () =>
+    Effect.gen(function* () {
+      yield* TestClock.setTime(NOW + 1000)
+      const other = yield* replyToFinding({ resultFile: OTHER, guid, author: person, action: "comment", text: "先に書いた。" })
+      yield* TestClock.setTime(NOW)
+
+      const replied = yield* replyToFinding({ resultFile: RESULT, guid, author: agent, action: "complete", text: "直した。" }).pipe(
+        interleaveBeforeRead(2, Effect.andThen(TestClock.setTime(NOW + 2000), copyFile(OTHER, RESULT)))
+      )
+
+      const { run } = yield* writtenRun
+
+      const reply = replyFrom({
+        id: "10111213-1415-4617-9819-1a1b1c1d1e1f",
+        time: "2026-12-14T01:02:05.000Z",
+        author: agent,
+        action: "complete",
+        text: "直した。"
+      })
+
+      expect(replied).toStrictEqual({ open: 0, guid, reply, run })
+      expect(run.findings[0]?.replies).toStrictEqual([other.reply, reply])
+    }).pipe(Effect.provide(layerWithOther(renderSarif(sampleRun))))
+  )
+})
+
 describe("saveReplyEdit", () => {
   const person = { name: "suzuki", kind: "person" as const }
 
@@ -176,6 +225,33 @@ describe("saveReplyEdit", () => {
 
       expect(error).toBeInstanceOf(ClockBehind)
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
+  )
+
+  it.effect("途中で他の編集と返信が入っていたら、その後に編集し直し、書いた返信と実行を返す", () =>
+    Effect.gen(function* () {
+      const request = yield* commented
+      yield* TestClock.setTime(NOW + 1000)
+      yield* copyFile(RESULT, OTHER)
+      yield* saveReplyEdit({ ...request, resultFile: OTHER, text: "仕様。" })
+      const other = yield* replyToFinding({ resultFile: OTHER, guid, author: agent, action: "comment", text: "見た。" })
+
+      const edited = yield* saveReplyEdit({ ...request, text: "仕様どおり。" }).pipe(
+        interleaveBeforeRead(2, Effect.andThen(TestClock.setTime(NOW + 2000), copyFile(OTHER, RESULT)))
+      )
+
+      const { run } = yield* writtenRun
+
+      expect(edited.reply).toMatchObject({
+        reason: "仕様どおり。",
+        versions: [
+          { time: "2026-12-14T01:02:03.000Z", text: "仕様どうり。" },
+          { time: "2026-12-14T01:02:04.000Z", text: "仕様。" },
+          { time: "2026-12-14T01:02:05.000Z", text: "仕様どおり。" }
+        ]
+      })
+      expect(edited.run).toStrictEqual(run)
+      expect(run.findings[0]?.replies).toStrictEqual([edited.reply, other.reply])
+    }).pipe(Effect.provide(layerWithOther(renderSarif(sampleRun))))
   )
 
   it.effect("理由を空にする編集と、ほかの人の返信の編集は、結果ファイルを変えずに断る", () =>
@@ -240,6 +316,17 @@ describe("importReplies", () => {
 
       expect(imported).toStrictEqual({ imported: 0, open: 0, run })
     }).pipe(Effect.provide(layer(answered)))
+  )
+
+  it.effect("途中で同じ返信が取り込まれていたら、足した数を0とする", () =>
+    Effect.gen(function* () {
+      const imported = yield* importReplies(RESULT, answered).pipe(interleaveBeforeRead(2, copyFile(OTHER, RESULT)))
+
+      const { run } = yield* writtenRun
+
+      expect(imported).toStrictEqual({ imported: 0, open: 0, run })
+      expect(run.findings.map((written) => written.replies)).toStrictEqual([[reply]])
+    }).pipe(Effect.provide(layerWithOther(renderSarif(sampleRun), answered)))
   )
 
   it.effect("指摘の違う結果ファイルは理由を返し、手元の結果ファイルを変えない", () =>

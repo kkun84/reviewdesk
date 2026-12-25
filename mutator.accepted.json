@@ -59,6 +59,10 @@
     "reason": "16進の文字だけと確かめた文字列を2文字ずつに分けるので、uフラグの有無で分け方は変わらない",
     "where": "src/core/document-ref.ts:31:81 /../gu -> /../g"
   },
+  "18w2hidqaf3": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/result-file.ts:141:30 \"saveAnswer\" -> \"\""
+  },
   "18ybpcusfzz": {
     "reason": "同時に読む数だけを変える指定なので、1つずつ読んでも、返す指摘の一覧は変わらない",
     "where": "src/services/result-file.ts:93:53 { concurrency: 16 } -> {}"
@@ -131,6 +135,10 @@
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/history.ts:52:27 \"runFile\" -> \"\""
   },
+  "1gbnwcd8ys4": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/result-file.ts:164:40 \"saveReplyEdit\" -> \"\""
+  },
   "1gdowlk69q8": {
     "reason": "ASCIIの文字とクラスだけの正規表現なので、uフラグの有無で一致する範囲は変わらない",
     "where": "src/core/front-matter.ts:13:22 /^([|>])[0-9+-]*$/u -> /^([|>])[0-9+-]*$/"
@@ -142,10 +150,6 @@
   "1jsji5yx9kc": {
     "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
     "where": "src/services/record-run.ts:46:38 \"validateRun\" -> \"\""
-  },
-  "1k5gpdrnv06": {
-    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
-    "where": "src/services/result-file.ts:134:26 \"commit\" -> \"\""
   },
   "1kobkftqf0m": {
     "reason": "戻す物の無い文字列を早く返すだけの条件で、条件を通らなくても同じ文字列になる",
@@ -474,6 +478,10 @@
   "khkehyemtd": {
     "reason": "行の頭と末尾の文字はASCIIで、.はサロゲートペアを1文字で数えても2文字で数えても同じ範囲に一致するので、uフラグの有無で結果は変わらない",
     "where": "src/core/front-matter.ts:11:20 /^([A-Za-z][A-Za-z0-9_-]*)[ \\t]*:[ \\t]*(.*?)[ \\t]*$/u -> /^([A-Za-z][A-Za-z0-9_-]*)[ \\t]*:[ \\t]*(.*?)[ \\t]*$/"
+  },
+  "kp2ev19wj5": {
+    "reason": "Effect.fnの名前はトレースのspan名にだけ使われ、呼び出す側から見える振る舞いは変わらない",
+    "where": "src/services/result-file.ts:116:33 \"rewriteResult\" -> \"\""
   },
   "lo6ldyitqf": {
     "reason": "知らない役割は読まれないので、役割の無い要素と同じ結果になる",
