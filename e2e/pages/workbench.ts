@@ -231,6 +231,10 @@ export class Workbench {
     return this.window.locator(".notifications-toasts").getByText(text)
   }
 
+  notificationButton(name: string): Locator {
+    return this.window.locator(".notifications-toasts").getByRole("button", { name, exact: true })
+  }
+
   async openContextMenu(item: Locator): Promise<Locator> {
     await item.click({ button: "right" })
 
@@ -258,6 +262,10 @@ export class Workbench {
       await row.hover()
       await row.getByRole("button", { name }).click({ timeout: REOPEN_AFTER_MS })
     }).toPass()
+  }
+
+  get output(): Locator {
+    return this.window.locator(".part.panel .output-view")
   }
 
   get dialog(): Locator {

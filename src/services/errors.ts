@@ -27,6 +27,11 @@ export class ReplyRejected extends Schema.TaggedError<ReplyRejected, { readonly 
   detail: Schema.String
 }) {}
 
+export class ClockBehind extends Schema.TaggedError<ClockBehind, { readonly brand: unique symbol }>()("ClockBehind", {
+  file: Schema.String,
+  detail: Schema.String
+}) {}
+
 export class ImportRejected extends Schema.TaggedError<ImportRejected, { readonly brand: unique symbol }>()("ImportRejected", {
   file: Schema.String,
   detail: Schema.String
@@ -40,6 +45,6 @@ export type RecordError = FileAccessFailed | InvalidTarget | InvalidFindings
 
 export type ResultFileError = FileAccessFailed | InvalidResultFile
 
-export type ReplyError = ResultFileError | ReplyRejected | MissingReplyText
+export type ReplyError = ResultFileError | ReplyRejected | ClockBehind | MissingReplyText
 
 export type ImportError = ResultFileError | ImportRejected
