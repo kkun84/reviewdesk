@@ -284,7 +284,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 - `CHANGELOG.md`は[Keep a Changelog 2.0.0](https://keepachangelog.com/en/2.0.0/)の形で、利用者に関わる変更を書く。`.vsix`に入れると、VS Codeの拡張機能のページの「変更履歴」に出る。安定版をまだ出していないので、変更は全部Unreleasedの節に書く。プレリリースのたびに節を作ると、プレリリースはmainのコミットと同じ数だけあるので、コミットの一覧と変わらなくなる。`scripts/release/changelog.ts`が形を検査し、テストでこのリポジトリの`CHANGELOG.md`を確かめる
 - `budgets.json`に、バンドルの大きさの上限を書く
 
-最低のVS Codeは1.150とする。ESMの読み込みに1.100以降が必要で、Node.js 24を同梱している必要がある。そのうえで、CIのLinuxのE2Eが使うnixpkgsのVS Codeが1.150なので、実際に確かめているバージョンを最低のバージョンにした。`@types/vscode`は、1.150以下で公開から7日以上経っている最も新しい1.146に固定し、最低のバージョンより新しいAPIを型の段階で使えなくする。
+最低のVS Codeは1.150とする。ESMの読み込みに1.100以降が必要で、Node.js 24を同梱している必要がある。そのうえで、手元のE2Eが使うnixpkgsのVS Codeが1.150なので、これを最低のバージョンにした。CIのLinuxのE2Eが、`engines.vscode`に書いた最低のバージョンそのもので確かめる。`@types/vscode`は、1.150以下で公開から7日以上経っている最も新しい1.146に固定し、最低のバージョンより新しいAPIを型の段階で使えなくする。
 
 ## テスト
 
@@ -359,7 +359,7 @@ HTMLのビューアのコマンドの中身は、`viewer-commands.test.ts`が、
 ### E2Eの決まり
 
 - 操作は画面から行う。利用者と同じく、クリックと入力欄を使い、コマンドパレットは使わない
-- Nixの`xvfb-run`の画面は標準で640×480なので、ウィンドウが狭く、Reviewdeskのアイコンはアクティビティバーの「Additional Views」の中に入る。このメニューの項目は、描画から100ミリ秒はマウスのボタンを離す操作を受け付けない(VS Codeの実装で確認)。そのため、項目はボタンを押してから離すまでを空けてクリックする(`e2e/pages/workbench.ts`の`MENU_CLICK_DELAY_MS`)。空けないと、エディタが暇な時にはクリックが100ミリ秒以内に届き、ビューが開かない
+- Nixの`xvfb-run`の画面は標準で640×480で、CIのLinuxでも同じ大きさにするので、ウィンドウが狭く、Reviewdeskのアイコンはアクティビティバーの「Additional Views」の中に入る。このメニューの項目は、描画から100ミリ秒はマウスのボタンを離す操作を受け付けない(VS Codeの実装で確認)。そのため、項目はボタンを押してから離すまでを空けてクリックする(`e2e/pages/workbench.ts`の`MENU_CLICK_DELAY_MS`)。空けないと、エディタが暇な時にはクリックが100ミリ秒以内に届き、ビューが開かない
 - 同じ画面では高さも足りず、返信欄が畳まれるとエディタが動き、返信欄を開くボタンがタブの裏に隠れることがある。畳まれた返信欄を開き直す時(`e2e/pages/workbench.ts`の`rewriteReply`)は、位置によらず押せるよう、ボタンに`click`のイベントを直に送る
 - 合否は画面に出たもので決める。拡張機能が保存したファイルのように、利用者が後で開けば見られる結果は、直接読んでよい
 - 準備は、起動前に書くファイルで行う。ユーザー設定は`settings.json`に、開くファイルは一時的なワークスペースに書く。テストは`settings`、`files`、`openFolder`のオプションで指定する
@@ -375,12 +375,12 @@ HTMLのビューアのコマンドの中身は、`viewer-commands.test.ts`が、
 - ロケーターはroleとラベルで書き、VS CodeとHTMLのビューアの画面の操作は`e2e/pages`にまとめる
 - 確認ダイアログを操作するテストは、設定`window.dialogStyle`を`custom`にして、画面の中のダイアログとして操作する。ごみ箱へ移せない環境(ヘッドレスのLinuxなど)では、確認が「Delete Permanently」に続くので、`e2e/pages`の`deleteReview`が、行が消えるか2つ目の確認が出るかを待って答える
 
-VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそれを使い、無ければ`@vscode/test-electron`で最新の安定版をダウンロードする。
+VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそれを使い、無ければ`@vscode/test-electron`でダウンロードする。`VSCODE_VERSION`が`minimum`なら`engines.vscode`の最低のバージョン、無ければ最新の安定版にする。
 
 ダウンロードは、Playwrightの`globalSetup`(`e2e/global-setup.ts`)で一度だけ行い、パスを`VSCODE_EXECUTABLE`に入れてワーカーに渡す。ワーカーごとにダウンロードすると、同じ`.vscode-test`に同時に展開し、片方が書き込み中の`Code.exe`をもう片方が起動して、Windowsで起動に失敗した。
 
-- Linuxでは、Nixの`e2e`シェルが`VSCODE_EXECUTABLE`にnixpkgsのVS Codeを渡す。VSCodiumは1.143で更新が止まっているため使わず、`flake.nix`で`vscode`だけunfreeを許可している。unfreeなので`cache.nixos.org`には無く、Microsoftのサーバーから取った配布物を、手元やランナーでNixのパッケージに作り直す。このバージョンは最低のバージョンでもある
-- Windowsでは、最新の安定版をダウンロードする
+- 手元のLinuxでは、Nixの`e2e`シェルが`VSCODE_EXECUTABLE`にnixpkgsのVS Codeを渡す。VSCodiumは1.143で更新が止まっているため使わず、`flake.nix`で`vscode`だけunfreeを許可している。unfreeなので`cache.nixos.org`には無く、Microsoftのサーバーから取った配布物を、手元でNixのパッケージに作り直す
+- CIのLinuxでは最低のバージョンを、Windowsでは最新の安定版をダウンロードする
 - こうすると、CI全体で最低のバージョンと最新のバージョンの両方を確かめられる
 - Playwrightは`_electron`でVS Codeを起動するだけで、ブラウザは使わない。そのためPlaywrightのブラウザのダウンロードは不要で、`@playwright/test`のバージョンをnixpkgsに合わせる必要もない
 
@@ -420,14 +420,14 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 - 非公開のリポジトリではActionsの時間に料金がかかり、Windowsの単価はLinuxの約1.7倍なので、PRとmainで同じ検査を2回動かさない。PRではLinuxの検査とE2Eを動かし、WindowsのテストとE2Eはmainへのpushと手動でだけ動かす。mainへのpushでは、PRで通ったLinuxのE2Eは動かし直さない。Windowsで落ちた変更はmainには入るが、プレリリースにはならない。Windowsに関わる変更は、マージの前にブランチで`ci.yml`を手動で動かして確かめる
 - 時間のかかるジョブ(LinuxのE2E、Windows、`nix`)は、`check (Linux)`が通った後に始める。lintや型検査で落ちるコミットに、E2Eや単価の高いWindowsの料金をかけない
 - PRのE2Eは、変更が製品かE2Eに届きうる時だけ動かす。届かないファイル(文書、単体テスト、自作のlintなど)の一覧を`ci.yml`に置き、一覧に無いファイルが1つでもあれば動かす
-- `nix`のジョブ(`nix flake check`)は、mainへのpushと手動の他に、PRが`flake.nix`、`flake.lock`、`.github/actions/`のどれかを変える時に動かす。Dependabotが毎週出す`flake.lock`の更新を、マージの前に確かめる
+- `nix`のジョブは、手元のNixの開発環境が壊れていないこと(`nix flake check`)、そのNode.jsとpnpmが`.node-version`と`packageManager`に一致すること(`scripts/check-env.ts`)、シェルスクリプトとワークフローの書き方(shellcheckとactionlint)を確かめる。結果は対象のファイルだけで決まるので、PRでもmainへのpushでも、対象が変わる時だけ動かす。Dependabotが毎週出す`flake.lock`の更新も、マージの前に確かめる
 - PRで動かさないジョブは、ワークフローから外さず、ジョブの`if`で飛ばす。飛ばしたジョブは成功と同じに扱われるので、マージの条件のチェックが待ち続けない。ジョブの`if`はmatrixより先に評価され、飛ばしたジョブの名前はmatrixの値で埋まらないので、マージの条件にするジョブにはmatrixを使わない。`scripts/ci-steps.test.ts`が、マージの条件の名前がジョブの名前にそのままあることを確かめる
-- 1分前後で終わり、Nixの要らないジョブは、単価がLinuxの3分の1の`ubuntu-slim`で動かす
-- LinuxとWindowsで、lint、型検査、テスト、ビルド、E2Eを動かす。有名な拡張機能の多くがこの2つを使っている。WindowsではNixが動かないので、`pnpm/setup`でpnpmの単体の実行ファイルを入れ、そのpnpmでNode.jsを入れる。バージョンは`.node-version`と`package.json`の`packageManager`から読む。`pnpm/action-setup`と`actions/setup-node`の組み合わせは使わない。npmでpnpmを入れてから目的のバージョンに入れ替えるので、Windowsで20〜30秒かかっていた。`engines.node`は`^24.22.3`の範囲にする。完全に固定すると、Node.jsを自前で用意するDependabotがインストールで止まるため。Linuxでは`scripts/check-env.ts`が、Nixの入れたNode.jsとpnpmがこの2つと一致することを検査する。こうして、バージョンを書く場所を`flake.lock`、`.node-version`、`package.json`に限り、食い違えばCIで落とす
+- 1分前後で終わる軽いジョブは、単価がLinuxの3分の1の`ubuntu-slim`で動かす
+- LinuxとWindowsで、lint、型検査、テスト、ビルド、E2Eを動かす。有名な拡張機能の多くがこの2つを使っている。どちらも`pnpm/setup`でpnpmの単体の実行ファイルを入れ、そのpnpmでNode.jsを入れる。Nixの開発環境はWindowsで動かず、Linuxでもジョブごとに用意すると時間がかかるので、`nix`のジョブだけで使う。バージョンは`.node-version`と`package.json`の`packageManager`から読む。`pnpm/action-setup`と`actions/setup-node`の組み合わせは使わない。npmでpnpmを入れてから目的のバージョンに入れ替えるので、Windowsで20〜30秒かかっていた。`engines.node`は`^24.22.3`の範囲にする。完全に固定すると、Node.jsを自前で用意するDependabotがインストールで止まるため。`nix`のジョブが、Nixの入れたNode.jsとpnpmがこの2つと一致することを検査する。こうして、バージョンを書く場所を`flake.lock`、`.node-version`、`package.json`に限り、食い違えばCIで落とす
 - ミューテーションテストはPRでは動かさない。全件の実行では、ランナーのCPUの数だけ並列に動かす。mutatorの既定は半分である。mutatorは公式のAction(`mizchi/mutator`)で動かす。ActionのステップはNixの開発環境の外で動くので、`command`に`nix develop --command bash scripts/mutator-ci.sh`を渡す。このスクリプトは`node_modules/.bin/mutator`を動かすので、手元と同じNode.jsと、`package.json`で固定したバージョンのmutatorで動く。渡さないと、ActionはランナーのNode.jsを使い、`node_modules`に無ければnpxで別のバージョンを取ってくる
 - ミューテーションテストの結果(`.mutator`)は、ActionがActionsのキャッシュから戻し、実行が失敗しても残す。mutatorは、コードと届くテストが変わっていないミュータントの判定を再利用する。Actionはレポート(`.mutator/report`)もキャッシュに含めるので、ジョブの概要はmutatorが成功した時だけ書き、前回のレポートを書かない
 - 全件のミューテーションテストは週1回、TanStack Oraclesのgapは月1回、`mutation.yml`で動かす。どちらも手動でも動かせる。mainへのpushのたびに全件を動かすと、1回に20〜35分かかり、CIの中で最も料金がかかるためである。全件は前回の判定から始めるので、変わっていないミュータントは動かし直さない。Actionsのキャッシュは7日使われないと消えるので、これより間を空けない。定期実行が遅れて消えた時は、全件を動かし直す。Actionのキャッシュのキーはref、コミット、試行回数(`GITHUB_RUN_ATTEMPT`)で決まり、実行IDを含まない。Actionsのキャッシュは同じキーで上書きできないので、前の全件からmainが変わっていない時の実行は、判定を進めても残せない。残したい時は、前の実行をやり直す。実行中の全件は止めず、次の実行を待たせる。2つのジョブに分け、gapを数える時間がミューテーションテストの時間の上限とジョブの時間切れに食い込まないようにする
-- Nixのパッケージはcache.nixos.orgから取り、Actionsのキャッシュには置かない。Actionsのキャッシュから戻すより速い。VS Codeだけはcache.nixos.orgに無く、ランナーで作ると約40秒かかるので、動くのに必要なパッケージと一緒にNixのバイナリキャッシュの形で書き出し、Actionsのキャッシュに置く(`.github/actions/setup-nix-e2e`)。キーは`flake.nix`と`flake.lock`から決め、`nix`のジョブがmainへのpushと手動の実行で保存する。PRのキャッシュは他のPRから読めないので、PRでは保存しない。Nixはストアのパスが一致した時だけ使うので、キャッシュが古くても違うVS Codeでは動かない。キャッシュが無い時と、中身が壊れていてNixのストアに戻せない時は、ランナーで作る。戻せない時は警告を出し、ジョブは失敗にしない。以前使っていた`magic-nix-cache-action`は、ストアのパスを1つずつActionsのキャッシュに上げる。2026年1月からのActionsのキャッシュの上限(リポジトリごとに1分200件)に当たり、後始末に最大12分かかったうえ、同じリポジトリの他のキャッシュも429で読めなくなっていた
+- Nixのパッケージはcache.nixos.orgから取り、Actionsのキャッシュには置かない。Actionsのキャッシュから戻すより速い。`magic-nix-cache-action`は、ストアのパスを1つずつActionsのキャッシュに上げる。2026年1月からのActionsのキャッシュの上限(リポジトリごとに1分200件)に当たり、後始末に最大12分かかったうえ、同じリポジトリの他のキャッシュも429で読めなくなっていた
 - Windowsでは、`@vscode/test-electron`がダウンロードしたVS Code(`.vscode-test`)をActionsのキャッシュに置く。キーは、その時の最新の安定版のバージョンにする。新しい版が出ればキーが変わり、その版をダウンロードするので、常に最新の安定版で確かめる
 - CIは、手元の`pnpm check`がまとめて動かす検査を、1つずつのステップに分けて動かす。どの検査で落ちたかが一覧で分かる。`scripts/ci-steps.test.ts`が、`pnpm check`の検査がLinuxとWindowsのジョブに全部あることを確かめる
 - CodeQLと、プルリクエストで増える依存関係のレビューを動かす。どちらも個人のアカウントでは公開のリポジトリでしか使えないので、非公開の間は飛ばす。既に入っている依存の`pnpm audit`は、週1回の定期実行で動かす。プルリクエストで動かすと、修正版の無い勧告が出た時に無関係な変更まで落ちる
