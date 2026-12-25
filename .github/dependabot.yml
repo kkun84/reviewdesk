@@ -20,10 +20,8 @@ updates:
       # VS Codeの型は、最低の対応バージョン(engines.vscode)を上げる時に一緒に上げる。
       - dependency-name: "@types/vscode"
 
-  # "/"が見るのは、.github/workflowsとリポジトリの直下のaction.ymlだけである。
-  # 組み合わせた手順(.github/actions/setup-nix-e2e)は含まれないので、フォルダを並べて書く。
   - package-ecosystem: github-actions
-    directories: ["/", "/.github/actions/setup-nix-e2e"]
+    directory: "/"
     schedule:
       interval: weekly
     cooldown:
