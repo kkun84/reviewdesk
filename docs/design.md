@@ -422,7 +422,7 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 ## CI
 
 - 非公開のリポジトリではActionsの時間に料金がかかり、Windowsの単価はLinuxの約1.7倍なので、PRとmainで同じ検査を2回動かさない。PRではLinuxの検査とE2Eを動かし、WindowsのテストとE2Eはmainへのpushと手動でだけ動かす。mainへのpushでは、PRで通ったLinuxのE2Eは動かし直さない。Windowsで落ちた変更はmainには入るが、プレリリースにはならない。Windowsに関わる変更は、マージの前にブランチで`ci.yml`を手動で動かして確かめる
-- 時間のかかるジョブ(LinuxのE2E、Windows、`nix`)は、`check (Linux)`が通った後に始める。lintや型検査で落ちるコミットに、E2Eや単価の高いWindowsの料金をかけない
+- ジョブは互いを待たずに同時に始め、待ち時間を最も長いジョブ1つ分にする
 - PRのE2Eは、変更が製品かE2Eに届きうる時だけ動かす。届かないファイル(文書、単体テスト、自作のlintなど)の一覧を`ci.yml`に置き、一覧に無いファイルが1つでもあれば動かす
 - `nix`のジョブは、手元のNixの開発環境が壊れていないこと(`nix flake check`)、そのNode.jsとpnpmが`.node-version`と`packageManager`に一致すること(`scripts/check-env.ts`)、シェルスクリプトとワークフローの書き方(shellcheckとactionlint)を確かめる。結果は対象のファイルだけで決まるので、PRでもmainへのpushでも、対象が変わる時だけ動かす。Dependabotが毎週出す`flake.lock`の更新も、マージの前に確かめる
 - PRで動かさないジョブは、ワークフローから外さず、ジョブの`if`で飛ばす。飛ばしたジョブは成功と同じに扱われるので、マージの条件のチェックが待ち続けない。ジョブの`if`はmatrixより先に評価され、飛ばしたジョブの名前はmatrixの値で埋まらないので、マージの条件にするジョブにはmatrixを使わない。`scripts/ci-steps.test.ts`が、マージの条件の名前がジョブの名前にそのままあることを確かめる
