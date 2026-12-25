@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import type { Anchor } from "../../../core/anchor.ts"
 import { fixDiff } from "../../../core/fix.ts"
 import { isWrittenBy, replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
-import { localTimeLabel } from "../../../core/local-time.ts"
+import { localTimeLabelToSecond } from "../../../core/local-time.ts"
 import { CLOSED_HISTORY, historyOf, type History, type HistoryView } from "../../../core/reply-history.ts"
 import { criterionOf, lineSpan, stateOf, type Finding, type Level, type ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents, type NumberedFinding, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
@@ -100,27 +100,19 @@ export const SHOW_HISTORY_COMMAND = "reviewdesk.showReplyHistory"
 const historyLink = (label: string, id: string, view: HistoryView): string =>
   `[${label}](command:${SHOW_HISTORY_COMMAND}?${encodeURIComponent(JSON.stringify([{ id, view }]))})`
 
-const timeLabel = (time: string): string => localTimeLabel(new Date(time))
+const timeLabel = (time: string): string => localTimeLabelToSecond(new Date(time))
 
-const editCountLabel = (count: number): string =>
-  count === 1 ? vscode.l10n.t("Edited {0} time", count) : vscode.l10n.t("Edited {0} times", count)
-
-const historyList = (id: string, { editCount, rows }: History): ReadonlyArray<string> => [
-  [
-    editCountLabel(editCount),
-    ...rows.map(({ time, shown, view }) =>
-      shown ? `$(check) **${timeLabel(time)}**` : `$(blank) ${historyLink(timeLabel(time), id, view)}`
-    )
-  ].join("  \n"),
-  "---"
-]
+const historyList = (id: string, rows: History["rows"]): string =>
+  rows
+    .map(({ time, shown, view }) => (shown ? `$(check) **${timeLabel(time)}**` : `$(blank) ${historyLink(timeLabel(time), id, view)}`))
+    .join("  \n")
 
 const historyLines = (id: string, history: History): ReadonlyArray<string> => {
-  const { open, toggled, pastTime, latestShown } = history
+  const { open, toggled, rows, pastTime, latestShown } = history
 
   return [
     historyLink(`${vscode.l10n.t("Edit history")} ${open ? "▴" : "▾"}`, id, toggled),
-    ...(open ? historyList(id, history) : []),
+    ...(open ? [historyList(id, rows), "---"] : []),
     ...(pastTime === undefined ? [] : [`${timeLabel(pastTime)} · ${historyLink(vscode.l10n.t("Show latest version"), id, latestShown)}`])
   ]
 }

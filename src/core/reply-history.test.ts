@@ -21,10 +21,10 @@ const shownTimes = (view: Parameters<typeof historyOf>[1]): ReadonlyArray<string
     .map(({ time }) => time)
 
 describe("historyOf", () => {
-  it("最初は一覧を閉じて最新の文を出し、書いた日時を新しい順に並べて、編集した回数を数える", () => {
+  it("最初は一覧を閉じて最新の文を出し、書いた日時を新しい順に並べる", () => {
     const history = historyOf(reply, CLOSED_HISTORY)
 
-    expect(history).toMatchObject({ open: false, editCount: 2, pastTime: undefined, text: "3つ目。" })
+    expect(history).toMatchObject({ open: false, pastTime: undefined, text: "3つ目。" })
     expect(history.rows.map(({ time }) => time)).toStrictEqual([LATEST, SECOND, FIRST])
   })
 

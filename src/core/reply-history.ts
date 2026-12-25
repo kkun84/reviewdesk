@@ -16,7 +16,6 @@ interface HistoryRow {
 export interface History {
   readonly open: boolean
   readonly toggled: HistoryView
-  readonly editCount: number
   readonly rows: ReadonlyArray<HistoryRow>
   readonly pastTime: string | undefined
   readonly latestShown: HistoryView
@@ -32,7 +31,6 @@ export const historyOf = (reply: Reply, { open, time }: HistoryView): History =>
   return {
     open,
     toggled: { open: !open, time },
-    editCount: versions.length - 1,
     rows: versions
       .map((version) => ({
         time: version.time,

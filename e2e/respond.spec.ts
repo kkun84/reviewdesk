@@ -151,7 +151,7 @@ test("自分の返信を編集すると、「Edit history ▾」の一覧から�
   const edited = mine.getByRole("link", { name: "Edit history ▾" })
   const close = mine.getByRole("link", { name: "Edit history ▴" })
   const showLatest = mine.getByRole("link", { name: "Show latest version" })
-  const selectable = mine.getByRole("link", { name: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/u })
+  const selectable = mine.getByRole("link", { name: /^\d{4}\/\d{2}\/\d{2} \d{2}:\d{2}:\d{2}$/u })
 
   await test.step("「Update Comment」を押すと、新しい文を保存して「Edit history ▾」を出す", async () => {
     await mine.getByRole("button", { name: /^Update Comment/u }).dispatchEvent("click")
@@ -162,7 +162,6 @@ test("自分の返信を編集すると、「Edit history ▾」の一覧から�
 
   await test.step("「Edit history ▾」で一覧を開いて日時を選ぶと、一覧は開いたまま、その時点の文に変わる", async () => {
     await edited.dispatchEvent("click")
-    await expect(mine.getByText("Edited 1 time")).toBeVisible()
     await expect(mine.getByText("仕様どおりです。")).toBeVisible()
     await selectable.dispatchEvent("click")
     await expect(mine.getByText("仕様どうり<br>$(check)です。")).toBeVisible()

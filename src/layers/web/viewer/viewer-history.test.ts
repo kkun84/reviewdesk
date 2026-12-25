@@ -11,9 +11,9 @@ const close = button("編集履歴 ▴")
 
 const list = Locator.className("versions")
 
-const latestRow = button(/2026-12-13 11:00$/u)
+const latestRow = button("2026/12/13 11:00:00")
 
-const firstRow = button(/2026-12-13 10:00$/u)
+const firstRow = button("2026/12/13 10:00:00")
 
 const showLatest = button("最新版を表示")
 
@@ -33,7 +33,7 @@ describe("Viewerで返信の編集履歴を見る", () => {
 
       s.click(open)
         .expect(list)
-        .toHaveText("1回編集2026-12-13 11:002026-12-13 10:00")
+        .toHaveText("2026/12/13 11:00:002026/12/13 10:00:00")
         .expect(latestRow)
         .toHaveAttribute("aria-current", "true")
         .expect(showLatest)
@@ -41,7 +41,7 @@ describe("Viewerで返信の編集履歴を見る", () => {
 
       s.click(firstRow)
         .expect(list)
-        .toHaveText("1回編集2026-12-13 11:002026-12-13 10:00")
+        .toHaveText("2026/12/13 11:00:002026/12/13 10:00:00")
         .expect(said)
         .toHaveText("直しました。")
         .expect(showLatest)

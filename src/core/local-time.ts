@@ -23,3 +23,9 @@ export const localTimeLabel = (time: Date): string => {
 
   return `${year}-${month}-${day} ${hours}:${minutes}`
 }
+
+export const localTimeLabelToSecond = (time: Date): string => {
+  const { year, month, day, hours, minutes, seconds } = localFields(time)
+
+  return `${year}/${month}/${day} ${hours}:${minutes}:${seconds}`
+}

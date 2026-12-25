@@ -2,7 +2,7 @@ import type { Html } from "effect/ui/html"
 import { allowedActions, replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
 import { CLOSED_HISTORY, historyOf, type History, type HistoryView } from "../../../core/reply-history.ts"
 import { stateOf, type Finding } from "../../../core/review-run.ts"
-import { Time } from "./parts.ts"
+import { Time, TimeToSecond } from "./parts.ts"
 import { canRespondIn, type Draft } from "./response-draft.ts"
 import type { Texts } from "./texts.ts"
 import { ViewerMessage, type Loaded } from "./viewer-model.ts"
@@ -14,15 +14,14 @@ const asksReason = (state: FindingState): boolean => allowedActions(state).inclu
 const historyButton = (h: H, id: string, view: HistoryView) =>
   h.button.class("link").attrs({ type: "button" }).on("click", ViewerMessage.ChangedHistory({ id, view }))
 
-const Versions = (h: H, texts: Texts, id: string, { editCount, rows }: History) =>
+const Versions = (h: H, id: string, { rows }: History) =>
   h.div.class("versions").children(
-    h.p.class("reply-head").children(texts.editCount(editCount)),
     h.ol.children(
       rows.map(({ time, shown, view }, at) =>
         h.li.key(`version-${at}`).children(
           historyButton(h, id, view)
             .attrs({ "aria-current": shown ? "true" : undefined })
-            .children(Time(h, time))
+            .children(TimeToSecond(h, time))
         )
       )
     )
@@ -49,12 +48,16 @@ const ReplyItem = (h: H, texts: Texts, reply: Reply, history: History | undefine
               .attrs({ "aria-expanded": history.open ? "true" : "false" })
               .children(`${texts.editHistory} ${history.open ? "▴" : "▾"}`)
       ),
-      history?.open === true ? Versions(h, texts, reply.id, history) : null,
+      history?.open === true ? Versions(h, reply.id, history) : null,
       history?.pastTime === undefined
         ? null
         : h.p
             .class("reply-head")
-            .children(Time(h, history.pastTime), " · ", historyButton(h, reply.id, history.latestShown).children(texts.showLatestVersion)),
+            .children(
+              TimeToSecond(h, history.pastTime),
+              " · ",
+              historyButton(h, reply.id, history.latestShown).children(texts.showLatestVersion)
+            ),
       text === "" ? null : h.p.class("reply-text").children(text)
     )
 }
