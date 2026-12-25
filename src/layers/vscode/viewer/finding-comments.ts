@@ -19,7 +19,7 @@ export interface FindingComments {
   readonly stopEditing: (shown: ShownReply) => Effect.Effect<void>
   readonly move: (argument: ThreadArgument, move: Move) => Effect.Effect<void, InvalidCommandArguments>
   readonly prepare: (uri: vscode.Uri) => Promise<void>
-  readonly recreate: (uri: vscode.Uri) => Effect.Effect<void>
+  readonly hiddenDuring: (uri: vscode.Uri, work: Effect.Effect<void>) => Effect.Effect<void>
   readonly reanchor: (changes: Changes) => ReturnType<Report>
 }
 
@@ -160,7 +160,7 @@ export const findingComments = (store: RunStore, { run, start }: Runner, report:
         })
       ),
     prepare: (uri) => run(report(show(uri))),
-    recreate: (uri) => Effect.andThen(hide(uri), show(uri)),
+    hiddenDuring: (uri, work) => Effect.andThen(hide(uri), Effect.ensuring(work, Effect.andThen(hide(uri), show(uri)))),
     reanchor: (changes) => report(reanchor(changes))
   }
 }
