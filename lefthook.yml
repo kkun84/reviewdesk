@@ -24,3 +24,11 @@ pre-push:
   jobs:
     - name: check
       run: pnpm check
+    - name: actionlint
+      glob: ".github/workflows/*.yml"
+      files: git diff --name-only --diff-filter=d origin/main...HEAD
+      run: actionlint {files}
+    - name: shellcheck
+      glob: "**/*.sh"
+      files: git diff --name-only --diff-filter=d origin/main...HEAD
+      run: shellcheck {files}

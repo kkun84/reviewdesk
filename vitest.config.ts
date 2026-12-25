@@ -1,8 +1,13 @@
 import { defineConfig } from "vitest/config"
 
+const RUNTIMES = "scripts/runtimes-*.test.ts"
+
 export default defineConfig({
   test: {
-    include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
+    projects: [
+      { extends: true, test: { name: "unit", include: ["src/**/*.test.ts", "scripts/**/*.test.ts"], exclude: [RUNTIMES] } },
+      { extends: true, test: { name: "runtimes", include: [RUNTIMES] } }
+    ],
     environment: "node",
     isolate: false,
     ...(process.env["CI"] === undefined ? {} : { maxWorkers: "100%" }),

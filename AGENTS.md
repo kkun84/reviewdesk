@@ -19,12 +19,14 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 
 ## 完了の条件
 
-変更を終える前に、次の2つを実行し、両方が成功することを確かめます。
+PRのCIは速い検査だけを動かします。マージの前に、最新のmainに合わせて次の2つを通し、結果をPRに書きます。
 
-- `pnpm check`: lint、型検査、テストとカバレッジ、ビルド、サイズの上限、`.vsix`の中身
-- `pnpm test:e2e`: 実際のエディタを起動するE2Eテスト。Linuxでは`nix develop .#e2e`の中で`xvfb-run -a pnpm test:e2e`
+- `pnpm check`
+- `pnpm test:e2e`。Linuxでは`nix develop .#e2e`の中で`xvfb-run -a pnpm test:e2e`
 
-`src/core`か`src/services`かそのテストを変えたら、`pnpm mutation:diff`の結果も見直します。テストが検出できないミュータントがあっても失敗にはなりません。
+手元で確かめられない変更は、`gh workflow run ci.yml --ref <ブランチ>`で確かめます。mainのCIが落ちたら、直るまで他をマージしません。
+
+`src/core`か`src/services`かそのテストを変えたら、`pnpm mutation:diff`の結果も見直します。
 
 - 検出できないミュータントは、テストが足りないのか、コードが不要なのかを判断します
 - テストを足す時は、呼び出す側から見える振る舞いを確かめます。ミュータントを落とすためだけに実装をなぞるテストは書きません
