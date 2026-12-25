@@ -2,7 +2,7 @@ import type { Html } from "effect/ui/html"
 import { allowedActions, replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
 import { CLOSED_HISTORY, historyOf, type History, type HistoryView } from "../../../core/reply-history.ts"
 import { stateOf, type Finding } from "../../../core/review-run.ts"
-import { Time, TimeToSecond } from "./parts.ts"
+import { Time } from "./parts.ts"
 import { canRespondIn, type Draft } from "./response-draft.ts"
 import type { Texts } from "./texts.ts"
 import { ViewerMessage, type Loaded } from "./viewer-model.ts"
@@ -21,7 +21,7 @@ const Versions = (h: H, id: string, { rows }: History) =>
         h.li.key(`version-${at}`).children(
           historyButton(h, id, view)
             .attrs({ "aria-current": shown ? "true" : undefined })
-            .children(TimeToSecond(h, time))
+            .children(Time(h, time))
         )
       )
     )
@@ -53,11 +53,7 @@ const ReplyItem = (h: H, texts: Texts, reply: Reply, history: History | undefine
         ? null
         : h.p
             .class("reply-head")
-            .children(
-              TimeToSecond(h, history.pastTime),
-              " · ",
-              historyButton(h, reply.id, history.latestShown).children(texts.showLatestVersion)
-            ),
+            .children(Time(h, history.pastTime), " · ", historyButton(h, reply.id, history.latestShown).children(texts.showLatestVersion)),
       text === "" ? null : h.p.class("reply-text").children(text)
     )
 }

@@ -3,7 +3,7 @@ import { Effect } from "effect"
 import type { Anchor } from "../../../core/anchor.ts"
 import { fixDiff } from "../../../core/fix.ts"
 import { replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
-import { localTimeLabelToSecond } from "../../../core/local-time.ts"
+import { localTimeLabel } from "../../../core/local-time.ts"
 import { CLOSED_HISTORY, historyOf, type History, type HistoryView } from "../../../core/reply-history.ts"
 import { criterionOf, lineSpan, stateOf, type Finding, type Level, type ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents, type NumberedFinding, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
@@ -100,7 +100,7 @@ export const SHOW_HISTORY_COMMAND = "reviewdesk.showReplyHistory"
 const historyLink = (label: string, id: string, view: HistoryView): string =>
   `[${label}](command:${SHOW_HISTORY_COMMAND}?${encodeURIComponent(JSON.stringify([{ id, view }]))})`
 
-const timeLabel = (time: string): string => localTimeLabelToSecond(new Date(time))
+const timeLabel = (time: string): string => localTimeLabel(new Date(time))
 
 const historyList = (id: string, rows: History["rows"]): string =>
   rows
