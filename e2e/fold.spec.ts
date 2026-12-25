@@ -41,6 +41,7 @@ test("指摘の無い部分は、最初に開いた時だけ畳まれ、開い�
     await expect(code.getByText("int value_1;")).toBeInViewport()
     await expect(code).toContainText("int value_4;")
     await expect(workbench.collapsedFolds).toHaveCount(0)
+    await workbench.expectUnfoldedBackground(true)
   }
 
   const openShortFile = async (): Promise<void> => {
@@ -61,13 +62,14 @@ test("指摘の無い部分は、最初に開いた時だけ畳まれ、開い�
     await workbench.openRunFile(view, RUN, /^long\.c/u)
     await expect(workbench.collapsedFolds).toHaveCount(1)
     await workbench.expectFoldBand("int value_1;", "56 hidden lines")
+    await workbench.expectUnfoldedBackground(false)
     await expect(code).toContainText("int value_57;")
     await expect(code).toContainText("int value_60;")
     await expect(code).not.toContainText("int value_4;")
     await expect(code).not.toContainText("int value_56;")
   })
 
-  await test.step("畳んだ部分は1回のクリックで開く", async () => {
+  await test.step("畳んだ部分は1回のクリックで開き、背景が灰色になる", async () => {
     await workbench.foldBand("int value_1;").click()
     await expectOpenedTop()
   })

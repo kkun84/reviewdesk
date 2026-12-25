@@ -1,6 +1,6 @@
 import * as vscode from "vscode"
 import { Effect } from "effect"
-import { collapsedFolds } from "../../../core/folding.ts"
+import { collapsedFolds, unfoldedLines } from "../../../core/folding.ts"
 import type { LineSpan } from "../../../core/review-run.ts"
 import type { RunStore } from "../../../services/run-store.ts"
 import type { Report, Runner } from "../index.ts"
@@ -25,14 +25,14 @@ const isReviewedText = ({ document, viewColumn }: vscode.TextEditor): boolean =>
       column === viewColumn && activeTab?.input instanceof vscode.TabInputText && activeTab.input.uri.toString() === document.uri.toString()
   )
 
-const collapsedIn = (store: RunStore, editor: vscode.TextEditor): ReadonlyArray<LineSpan> =>
-  isReviewedText(editor)
-    ? collapsedFolds(
-        lastFilledLine(editor.document),
-        foldsIn(store, editor.document),
-        editor.visibleRanges.map(({ start, end }) => ({ startLine: start.line + 1, endLine: end.line + 1 }))
-      )
-    : []
+const visibleLines = ({ visibleRanges }: vscode.TextEditor): ReadonlyArray<LineSpan> =>
+  visibleRanges.map(({ start, end }) => ({ startLine: start.line + 1, endLine: end.line + 1 }))
+
+const foldsShownIn = (store: RunStore, editor: vscode.TextEditor): ReadonlyArray<LineSpan> =>
+  isReviewedText(editor) ? foldsIn(store, editor.document) : []
+
+const collapsedIn = (folds: ReadonlyArray<LineSpan>, editor: vscode.TextEditor): ReadonlyArray<LineSpan> =>
+  collapsedFolds(lastFilledLine(editor.document), folds, visibleLines(editor))
 
 const bandOptions = ({ startLine, endLine }: LineSpan): vscode.DecorationInstanceRenderOptions => ({
   before: { contentText: `\u00A0\u00A0\u00A0${vscode.l10n.t("{0} hidden lines", endLine - startLine + 1)}` },
@@ -71,17 +71,16 @@ export const foldBands = (store: RunStore, { start }: Runner, report: Report): v
   const folded = new Set(openTabUris())
 
   const show = (editor: vscode.TextEditor): void => {
-    const collapsed = collapsedIn(store, editor)
+    const folds = foldsShownIn(store, editor)
+    const collapsed = collapsedIn(folds, editor)
     const key = editor.document.uri.toString()
 
     if (collapsed.length > 0) folded.add(key)
 
     editor.setDecorations(
       unfolded,
-      isReviewedText(editor) && folded.has(key)
-        ? foldsIn(store, editor.document)
-            .filter(({ startLine }) => !collapsed.some((fold) => fold.startLine === startLine))
-            .map(({ startLine, endLine }) => new vscode.Range(startLine - 1, 0, endLine - 1, 0))
+      folded.has(key)
+        ? unfoldedLines(folds, visibleLines(editor)).map(({ startLine, endLine }) => new vscode.Range(startLine - 1, 0, endLine - 1, 0))
         : []
     )
     editor.setDecorations(
@@ -100,7 +99,11 @@ export const foldBands = (store: RunStore, { start }: Runner, report: Report): v
   const unfold = (event: vscode.TextEditorSelectionChangeEvent): void => {
     const { line } = event.textEditor.selection.active
 
-    if (!isPressed(event) || !collapsedIn(store, event.textEditor).some(({ startLine }) => startLine === line + 1)) return
+    if (
+      !isPressed(event) ||
+      !collapsedIn(foldsShownIn(store, event.textEditor), event.textEditor).some(({ startLine }) => startLine === line + 1)
+    )
+      return
 
     start(
       report(
