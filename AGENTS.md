@@ -44,8 +44,7 @@ guide doesn't cover, search through the source code in `node_modules/effect/src`
 - コードは、今ある機能と今起きている問題のためだけに書きます
 - 拡張機能の利用者に関わる変更(機能、設定、結果ファイルの形、表示、直した不具合)をしたら、同じ変更で`CHANGELOG.md`の`## [Unreleased]`の節に1行の項目を足します。種類はAdded、Changed、Deprecated、Removed、Fixed、Securityのどれかにし、項目は日本語で、何ができるようになったか、何が変わったかを利用者の言葉で書き、末尾にプルリクエストへのリンクを付けます。依存関係の更新、テスト、CI、lint、文書だけの変更は書きません。コミットの一覧を貼りません。互換性の無い変更は項目の先頭に`**Breaking:**`を付けます
 - 結果ファイル(`<実行ID>.reviewdesk.sarif`)の形を変えたら、`docs/review-run-format.md`も同じ変更で直します
-- スキルの指摘ファイル、変更の一覧(`changes.json`)、差分の形と読み方を変えたら、`skills/reviewdesk-record`の`SKILL.md`と`schemas/`のJSON Schemaも直します
-- 書き出しスクリプトの`validate`と`save`の入出力を変えたら`skills/reviewdesk-record/SKILL.md`を、`findings`と`reply`の入出力を変えたら`skills/reviewdesk-respond/SKILL.md`を直します
+- 書き出しスクリプトの動きか、指摘ファイル、変更の一覧(`changes.json`)、差分の形か読み方を変えたら、それを説明する`SKILL.md`の文も直します
 - `src/entrypoints`には、`activate`とコマンドの登録だけを書きます
 - テストの部品は、`testing`フォルダか`src/layers/test`に置きます
 - インストールが通らない時は、`pnpm-workspace.yaml`の設定、`scripts/lint/pnpm-policy`の例外の一覧、コマンドの引数を緩めずに報告します

@@ -79,7 +79,10 @@ export const REQUIREMENTS = [
     id: "NEED-NO-LANGUAGE-MODEL-API",
     category: "need",
     statement: "拡張機能はLanguage Model APIを使わず、特定のモデルやエージェント製品に依存したくない",
-    verifications: [purpose]
+    verifications: [
+      { kind: "lint", source: "architecture", rule: "ARCH-LM-001" },
+      { kind: "test", file: "scripts/skills.test.ts" }
+    ]
   },
   {
     id: "NEED-MECHANICAL-RULES",
@@ -112,9 +115,10 @@ export const REQUIREMENTS = [
     useCases: ["review.post-pull-request"],
     verifications: [
       { kind: "test", file: "scripts/use-cases.test.ts" },
+      { kind: "test", file: "scripts/action.test.ts" },
       {
         kind: "unverified",
-        reason: "action.ymlをActionsで動かして投稿まで確かめるテストは無い。ステップ名とユースケースの対応だけを確かめている"
+        reason: "本物のCopilot CLIとreviewdogを動かして、投稿まで確かめるテストは無い"
       }
     ]
   },
@@ -242,7 +246,8 @@ export const REQUIREMENTS = [
     statement: "拡張機能も書き出しスクリプトも、外と通信しない",
     verifications: [
       { kind: "lint", source: "architecture", rule: "ARCH-NETWORK-001" },
-      { kind: "lint", source: "oxlint", rule: "no-restricted-globals" }
+      { kind: "lint", source: "oxlint", rule: "no-restricted-globals" },
+      { kind: "test", file: "scripts/runtimes-network.test.ts" }
     ]
   },
   {
@@ -288,7 +293,7 @@ export const REQUIREMENTS = [
     id: "NFR-L10N-PALETTE",
     category: "non-functional",
     statement: "拡張機能のコマンドをコマンドパレットに一切出さず、キーボードショートカットも割り当てない",
-    verifications: [{ kind: "test", file: "scripts/command-palette.test.ts" }]
+    verifications: [{ kind: "test", file: "scripts/package-json.test.ts" }]
   },
   {
     id: "NFR-MAINT-LAYERS",
