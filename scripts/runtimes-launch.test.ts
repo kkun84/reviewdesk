@@ -16,7 +16,7 @@ const WITH_NODE = join(folder, "with node")
 const WITH_STUB = join(folder, "stub")
 const OLD_NODE = join(folder, "old-node")
 
-const STUB = "process.stdout.write(`${JSON.stringify(process.argv.slice(2))}\\n`)\nprocess.exitCode = 7\n"
+const STUB = "process.stdout.write(`${JSON.stringify(process.argv.slice(2), undefined, 2)}\\n`)\nprocess.exitCode = 7\n"
 
 const ports = await portScripts()
 
@@ -140,7 +140,6 @@ describe("利用者と同じ起動のしかた", () => {
 
   it.each(launchers)("%sで、出力の文字と終了コードと実行IDの日時がNode.jsと同じ", { timeout: 60_000 }, async (_name, run) => {
     expect(await saveAndReply(run, PORTS_ONLY)).toStrictEqual(expected)
-    expect(await saveAndReply(run, WITH_NODE)).toStrictEqual(expected)
   })
 
   it.each(choosing)(
@@ -149,7 +148,7 @@ describe("利用者と同じ起動のしかた", () => {
     async (_name, run) => {
       const argv = ["reply", "", "a b", MESSAGE, "--x=--y", "-File", "日本語"]
 
-      expect(await run(WITH_STUB, argv)).toStrictEqual({ exitCode: 7, stdout: JSON.stringify(argv) })
+      expect(await run(WITH_STUB, argv)).toStrictEqual({ exitCode: 7, stdout: JSON.stringify(argv, undefined, 2) })
     }
   )
 

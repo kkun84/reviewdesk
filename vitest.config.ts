@@ -5,6 +5,7 @@ export default defineConfig({
     include: ["src/**/*.test.ts", "scripts/**/*.test.ts"],
     environment: "node",
     isolate: false,
+    maxWorkers: "100%",
     env: { TZ: "Asia/Tokyo" },
     passWithNoTests: false,
     coverage: {

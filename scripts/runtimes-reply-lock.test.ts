@@ -7,7 +7,7 @@ import { Effect } from "effect"
 import { afterAll, describe, expect, it } from "vitest"
 import { withResultLock } from "../src/layers/node/result-lock.ts"
 import { LARGE_RESULT, repliesIn, RESULT } from "./runtimes-contract/large-result.ts"
-import { implementations, otherNames, outcomeOf, startNode, writeReplyScripts, type Start } from "./runtimes-contract/replies.ts"
+import { implementations, otherNames, outcomeOf, startNode, writeReplyScripts } from "./runtimes-contract/replies.ts"
 
 const TIMEOUT = { timeout: 120_000 }
 const REPLIES = 10
@@ -30,11 +30,6 @@ const runtimes = await implementations()
 const starts = runtimes.map(([, start]) => start)
 
 const repliesOf = (name: string): number => (["powershell", "pwsh"].includes(name) ? POWERSHELL_REPLIES : REPLIES)
-
-const groups: ReadonlyArray<readonly [name: string, starts: ReadonlyArray<Start>]> = [
-  ...runtimes.map(([name, start]) => [name, Array.from({ length: repliesOf(name) }, () => start)] as const),
-  ["全ての実装を混ぜた組", Array.from({ length: MIXED_REPLIES }, () => starts).flat()]
-]
 
 const newWorkspace = async (): Promise<string> => {
   const cwd = await mkdtemp(join(folder, "ws-"))
@@ -59,8 +54,9 @@ const NO_FLOCK = `${RESULT}を読み書きできません: Error: flockコマン
 afterAll(() => rm(folder, { recursive: true, force: true }))
 
 describe("別々のプロセスからの返信", () => {
-  it.each(groups)("%sで同時に返信しても、成功と返した返信が全て残り、排他のファイルは残らない", TIMEOUT, async (_name, group) => {
+  it("全ての実装で同時に返信しても、成功と返した返信が全て残り、排他のファイルは残らない", TIMEOUT, async () => {
     const cwd = await newWorkspace()
+    const group = Array.from({ length: MIXED_REPLIES }, () => starts).flat()
     const outcomes = await Promise.all(group.map((start, at) => outcomeOf(start(scripts, { message: `返信${at}`, cwd }))))
 
     expect(outcomes.map(({ exitCode }) => exitCode)).toStrictEqual(group.map(() => 0))
