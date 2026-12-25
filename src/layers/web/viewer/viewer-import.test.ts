@@ -46,12 +46,12 @@ describe("Viewerで別の結果ファイルから返信を取り込む", () => {
   )
 
   it.effect(
-    "編集した返信を取り込むと、最新の文と「編集済み」を出し、書いた日時を新しい順に並べて選んだ時点の文を読めるようにし、未保存の返信として扱う",
+    "編集した返信を取り込むと、最新の文と「編集済み ▾」を出し、編集した回数と書いた日時を新しい順に並べて選んだ時点の文を読めるようにし、未保存の返信として扱う",
     () =>
       Effect.gen(function* () {
         const s = yield* chosenScene(replied)
 
-        s.expect(text("編集済み"))
+        s.expect(text("編集済み ▾"))
           .toBeAbsent()
           .change(importFile, { files: [pickedFile] })
           .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: editedReply, purpose: "import" }))
@@ -59,15 +59,17 @@ describe("Viewerで別の結果ファイルから返信を取り込む", () => {
           .toHaveText(`${OTHER_NAME}から返信を1件取り込みました。`)
           .expect(text("名前をcountに直しました。"))
           .toExist()
-          .expect(text("sato · 2026-12-13 10:00 · 編集済み"))
+          .expect(text("sato · 2026-12-13 10:00 · 編集済み ▾"))
           .toExist()
-          .expect(Locator.and(Locator.tag("ol"), Locator.className("versions")))
+          .expect(text("1回編集"))
+          .toExist()
+          .expect(Locator.inside(Locator.className("versions"), Locator.tag("ol")))
           .toHaveText(
             [
               ["2026-12-13 11:00", "名前をcountに直しました。"],
               ["2026-12-13 10:00", "直しました。"]
             ]
-              .map(([version, said]) => `${version}${version} · 戻る · 閉じる${said}`)
+              .map(([version, said]) => `${version}${version} · 最新版を表示${said}`)
               .join("")
           )
         expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])

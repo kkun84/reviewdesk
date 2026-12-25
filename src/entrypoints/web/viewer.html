@@ -563,9 +563,13 @@
         overflow: auto;
         background: var(--bg);
         color: var(--fg);
+      }
+      .versions ol {
+        margin: 0;
+        padding: 0;
         list-style: none;
       }
-      .versions li + li {
+      .versions li {
         margin-top: 0.25rem;
       }
       .versions:has(:popover-open) {

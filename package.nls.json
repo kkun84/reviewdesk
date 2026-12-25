@@ -15,7 +15,7 @@
   "command.reopen.title": "Reopen",
   "command.editReply.title": "Edit",
   "command.showReplyHistory.title": "Show Reply Edit History",
-  "command.saveReply.title": "Save",
+  "command.saveReply.title": "Update Comment",
   "command.cancelEdit.title": "Cancel",
   "command.applyFix.title": "Apply Suggested Change",
   "command.openCurrent.title": "Open Current File",

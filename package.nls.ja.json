@@ -15,7 +15,7 @@
   "command.reopen.title": "再オープン",
   "command.editReply.title": "編集",
   "command.showReplyHistory.title": "返信の編集履歴を表示",
-  "command.saveReply.title": "保存",
+  "command.saveReply.title": "コメントの更新",
   "command.cancelEdit.title": "キャンセル",
   "command.applyFix.title": "修正案を適用",
   "command.openCurrent.title": "現在のファイルを開く",

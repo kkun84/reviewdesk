@@ -120,7 +120,7 @@ test("書きかけの返信があるうちに他の人の返信が結果ファ�
   await expect(workbench.commentThreads).toHaveCount(1)
 })
 
-test("自分の返信を編集すると、「Edited」の一覧からその時点の文を選んで見られ、編集中にほかの人の返信が入っても書きかけの文が消えない", async ({
+test("自分の返信を編集すると、「Edited ▾」の一覧からその時点の文を選んで見られ、編集中にほかの人の返信が入っても書きかけの文が消えない", async ({
   workbench,
   workspace
 }) => {
@@ -148,20 +148,23 @@ test("自分の返信を編集すると、「Edited」の一覧からその時�
     await expect(workbench.editButton(other)).toHaveCount(0)
   })
 
-  await test.step("「Save」を押すと、新しい文を出し、「Edited」の一覧から選ぶと前の文に、「Close」で新しい文に切り替わる", async () => {
-    await mine.getByRole("button", { name: /^Save/u }).dispatchEvent("click")
+  await test.step("「Update Comment」を押すと、新しい文を出し、「Edited ▾」の一覧から選ぶと前の文に、「Show latest version」で新しい文に切り替わる", async () => {
+    await mine.getByRole("button", { name: /^Update Comment/u }).dispatchEvent("click")
     await expect(mine.getByText("仕様どおりです。")).toBeVisible()
-    await mine.getByText("Edited", { exact: true }).dispatchEvent("click")
+    const edited = mine.getByRole("link", { name: "Edited ▾" })
+    await edited.dispatchEvent("click")
+    await expect(mine.getByText("Edited 1 time", { exact: true })).toBeVisible()
     const written = mine.getByRole("link", { name: /^\d{4}-\d{2}-\d{2} \d{2}:\d{2}$/u })
     await expect(written).toHaveCount(2)
     await expect(mine.getByText("仕様どおりです。")).toBeVisible()
     await written.last().dispatchEvent("click")
     await expect(mine.getByText("仕様どうり<br>です。")).toBeVisible()
-    await mine.getByText("Back", { exact: true }).dispatchEvent("click")
-    await expect(written).toHaveCount(2)
-    await mine.getByText("Close", { exact: true }).dispatchEvent("click")
-    await expect(mine.getByText("Edited", { exact: true })).toBeVisible()
+    await mine.getByRole("link", { name: "Show latest version" }).dispatchEvent("click")
     await expect(mine.getByText("仕様どおりです。")).toBeVisible()
+    await edited.dispatchEvent("click")
+    await expect(written).toHaveCount(2)
+    await edited.dispatchEvent("click")
+    await expect(written).toHaveCount(0)
     expect(await savedResult(workspace)).toStrictEqual({ reasons: ["仕様どおりです。"], replies: [{}, { state: "not_planned" }] })
   })
 })

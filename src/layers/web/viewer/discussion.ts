@@ -14,34 +14,29 @@ const popoverButton = (h: H, target: string, action: "toggle" | "hide") =>
   h.button.class("link").attrs({ type: "button", popovertarget: target, popovertargetaction: action })
 
 const Versions = (h: H, texts: Texts, list: string, { versions = [] }: Reply) =>
-  h.ol
+  h.div
     .class("versions")
     .attrs({ id: list, popover: "auto" })
     .children(
-      versions
-        .map(({ time, text }, at) => {
-          const version = `${list}-${at}`
+      h.p.class("reply-head").children(texts.editCount(versions.length - 1)),
+      h.ol.children(
+        versions
+          .map(({ time, text }, at) => {
+            const version = `${list}-${at}`
 
-          return h.li.key(version).children(
-            popoverButton(h, version, "toggle").children(Time(h, time)),
-            h.div
-              .class("versions")
-              .attrs({ id: version, popover: "auto" })
-              .children(
-                h.p
-                  .class("reply-head")
-                  .children(
-                    Time(h, time),
-                    " · ",
-                    popoverButton(h, version, "hide").children(texts.back),
-                    " · ",
-                    popoverButton(h, list, "hide").children(texts.close)
-                  ),
-                h.p.class("reply-text").children(text)
-              )
-          )
-        })
-        .toReversed()
+            return h.li.key(version).children(
+              popoverButton(h, version, "toggle").children(Time(h, time)),
+              h.div
+                .class("versions")
+                .attrs({ id: version, popover: "auto" })
+                .children(
+                  h.p.class("reply-head").children(Time(h, time), " · ", popoverButton(h, list, "hide").children(texts.showLatestVersion)),
+                  h.p.class("reply-text").children(text)
+                )
+            )
+          })
+          .toReversed()
+      )
     )
 
 const ReplyItem = (h: H, texts: Texts, reply: Reply, at: number) => {

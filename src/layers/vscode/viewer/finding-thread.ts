@@ -101,6 +101,11 @@ export type HistoryView = "list" | number
 const historyLink = (label: string, id: string, view?: HistoryView): string =>
   `[${label}](command:${SHOW_HISTORY_COMMAND}?${encodeURIComponent(JSON.stringify([{ id, view }]))})`
 
+const editedLink = (id: string, view?: HistoryView): string => historyLink(`${vscode.l10n.t("Edited")} ▾`, id, view)
+
+const editCount = (count: number): string =>
+  count === 1 ? vscode.l10n.t("Edited {0} time", count) : vscode.l10n.t("Edited {0} times", count)
+
 const historyList = (id: string, times: ReadonlyArray<string>): string =>
   times
     .map((time, at) => `- ${historyLink(time, id, at)}`)
@@ -108,12 +113,11 @@ const historyList = (id: string, times: ReadonlyArray<string>): string =>
     .join("\n")
 
 const historyLines = ({ id, versions = [] }: Reply, view: HistoryView): ReadonlyArray<string> => {
-  const close = historyLink(vscode.l10n.t("Close"), id)
   const times = versions.map(({ time }) => localTimeLabel(new Date(time)))
 
   return view === "list"
-    ? [`${vscode.l10n.t("Edited")} · ${close}`, historyList(id, times), "---"]
-    : [[times[view], historyLink(vscode.l10n.t("Back"), id, "list"), close].join(" · ")]
+    ? [editedLink(id), editCount(times.length - 1), historyList(id, times), "---"]
+    : [`${times[view]} · ${historyLink(vscode.l10n.t("Show latest version"), id)}`]
 }
 
 const replyBody = (reply: Reply, view?: HistoryView): vscode.MarkdownString => {
@@ -121,7 +125,7 @@ const replyBody = (reply: Reply, view?: HistoryView): vscode.MarkdownString => {
 
   if (reply.versions === undefined) return new vscode.MarkdownString(plainText(latest))
 
-  const lines = view === undefined ? [historyLink(vscode.l10n.t("Edited"), reply.id, "list")] : historyLines(reply, view)
+  const lines = view === undefined ? [editedLink(reply.id, "list")] : historyLines(reply, view)
   const shown = view === undefined || view === "list" ? latest : (reply.versions[view]?.text ?? latest)
   const body = new vscode.MarkdownString([...lines, plainText(shown)].join("\n\n"))
   body.isTrusted = { enabledCommands: [SHOW_HISTORY_COMMAND] }
