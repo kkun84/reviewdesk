@@ -231,6 +231,24 @@ jobs:
         run: pnpm budget
       - name: Check the .vsix contents
         run: pnpm check:vsix
+
+  e2e-windows:
+    name: e2e (Windows)
+    if: github.event_name != 'pull_request'
+    runs-on: windows-2025
+    timeout-minutes: 25
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+      # pnpmの単体の実行ファイルを入れ、そのpnpmでNode.jsを入れる。npmを経由しない。
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
+          cache: true
+          save-cache: false
+      - name: Install
+        run: pnpm install --frozen-lockfile
       # @vscode/test-electronが最新の安定版を決める時と同じ一覧を読む。新しい版が出ればキーが変わり、その版をダウンロードする。
       - name: Resolve the latest stable VS Code
         id: vscode
@@ -354,9 +372,9 @@ jobs:
     name: prerelease
     # 飛ばしたジョブがneedsにあると、既定ではこのジョブも飛ぶ。nixは対象が変わらなければ飛ばすので、結果を自分で確かめる。
     if: >-
-      !cancelled() && needs.tag.outputs.tag != '' && needs.check.result == 'success' && needs.windows.result == 'success' && needs.release-notes.result == 'success' &&
+      !cancelled() && needs.tag.outputs.tag != '' && needs.check.result == 'success' && needs.windows.result == 'success' && needs.e2e-windows.result == 'success' && needs.release-notes.result == 'success' &&
       (needs.nix.result == 'success' || (needs.nix.result == 'skipped' && needs.changes.outputs.nix == 'false'))
-    needs: [tag, changes, check, windows, nix, release-notes]
+    needs: [tag, changes, check, windows, e2e-windows, nix, release-notes]
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:

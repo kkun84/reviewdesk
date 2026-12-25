@@ -415,7 +415,7 @@ VS Codeの実行ファイルは、環境変数`VSCODE_EXECUTABLE`があればそ
 - Nixのflakeが、Node.js 24、pnpm 12、Python 3、shellcheck、actionlintを固定する。Python 3は、書き出しスクリプトのPythonの実装を動かすテストが使う。E2E用の`e2e`シェルは、VS Codeとxvfbも加える。nixpkgsは安定版のチャンネルにし、7日以上前のrevに固定する
 - `.envrc`に`use flake`を置く。direnvは補助で、無くても`nix develop`で同じ環境に入れる
 - pnpmは、公開から7日以上経ったバージョンだけを入れる。依存のインストールスクリプトは、`allowBuilds`で許可したものだけを動かす
-- 開発はLinuxかWSLの上で、Nixの開発環境で行う。開発のツールを入れる仕組みをNixとpnpmの2つに限るためである。Windowsの上で動くことは、mainへのpushと手動で動くCIの`check (Windows)`で確かめる
+- 開発はLinuxかWSLの上で、Nixの開発環境で行う。開発のツールを入れる仕組みをNixとpnpmの2つに限るためである。Windowsの上で動くことは、mainへのpushと手動で動くCIの`check (Windows)`と`e2e (Windows)`で確かめる
 - lefthookで、pre-commitに変更したファイルの整形とlint、pre-pushに`pnpm check`を動かす。設定は`lefthook.yml`にある
 - lefthookはnpmで入れ、バージョンを`package.json`で固定する。他のlintのツールと同じく、pnpmの供給網対策とDependabotの更新が効く。インストールスクリプトは動かさず(`allowBuilds`で`false`)、`pnpm install`の`prepare`が`lefthook install`を実行する
 
