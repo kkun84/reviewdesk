@@ -246,7 +246,8 @@ export const REQUIREMENTS = [
     statement: "拡張機能も書き出しスクリプトも、外と通信しない",
     verifications: [
       { kind: "lint", source: "architecture", rule: "ARCH-NETWORK-001" },
-      { kind: "lint", source: "oxlint", rule: "no-restricted-globals" }
+      { kind: "lint", source: "oxlint", rule: "no-restricted-globals" },
+      { kind: "test", file: "scripts/runtimes-network.test.ts" }
     ]
   },
   {
