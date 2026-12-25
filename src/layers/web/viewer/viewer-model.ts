@@ -10,6 +10,8 @@ import { canRespondIn, ResponseAction, responseOf, type Draft } from "./response
 
 export const CopyTarget = UiSchema.TaggedEnum({ Result: {}, Table: {}, Fix: { guid: Schema.String } })
 
+const HistoryView = Schema.Struct({ open: Schema.Boolean, time: Schema.optional(Schema.String) })
+
 const Files = Schema.Array(Schema.instanceOf(File))
 
 export const ViewerMessage = UiSchema.TaggedEnum({
@@ -26,6 +28,7 @@ export const ViewerMessage = UiSchema.TaggedEnum({
   ToggledFold: { fold: Schema.String },
   UpdatedAuthor: { name: Schema.String },
   ClickedEnterAuthor: {},
+  ChangedHistory: { id: Schema.String, view: HistoryView },
   UpdatedReply: { guid: Schema.String, text: Schema.String },
   ClickedRespond: { guid: Schema.String, action: ResponseAction },
   Stamped: { guid: Schema.String, action: ResponseAction, id: Schema.String, time: Schema.String },
@@ -61,6 +64,7 @@ export const ViewerModel = UiSchema.TaggedEnum({
     unfolded: Schema.Array(Schema.String),
     author: Schema.String,
     drafts: Schema.Record(Schema.String, Schema.String),
+    histories: Schema.Record(Schema.String, HistoryView),
     unsaved: Schema.Boolean,
     discarding: Schema.NullOr(Schema.Struct({ name: Schema.String, shown: Shown })),
     failure: Schema.NullOr(Schema.String),
@@ -99,6 +103,7 @@ export const openShown = (model: Model, shown: Shown, fileName: string | null): 
     unfolded: [],
     author: "",
     drafts: {},
+    histories: {},
     unsaved: false,
     discarding: null,
     failure: null,
@@ -136,15 +141,15 @@ export const importReplies = (loaded: Loaded, name: string, incoming: string): L
   if (Result.isFailure(merged))
     return { ...loaded, discarding: null, fileProblem: FileProblem.NotImported({ name, reason: merged.failure }), notice: null }
 
-  const { text, run, added } = merged.success
+  const { text, run, imported } = merged.success
 
   return {
     ...loaded,
     shown: { text, run },
-    revision: added > 0 ? loaded.revision + 1 : loaded.revision,
-    unsaved: loaded.unsaved || added > 0,
+    revision: imported > 0 ? loaded.revision + 1 : loaded.revision,
+    unsaved: loaded.unsaved || imported > 0,
     fileProblem: null,
-    notice: Notice.Imported({ name, added }),
+    notice: Notice.Imported({ name, count: imported }),
     copy: null
   }
 }

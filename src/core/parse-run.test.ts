@@ -1461,6 +1461,42 @@ describe("parseSarifの返信の誤りの場所", () => {
   })
 })
 
+const version = (timeUtc: string, text: string) => ({ timeUtc, message: { text } })
+
+describe("parseSarifの編集した返信", () => {
+  const VERSIONS: ReadonlyArray<Key> = [...RESULT, "properties", "reviewRun", "replies", 0, "versions"]
+  const VERSIONS_AT = "runs[0].results[0].properties.reviewRun.replies[0].versions"
+  const FIRST = version("2026-12-12T00:00:00.000Z", "前の理由")
+  const LAST = "仕様どおりなので直さない。{0}も文字のまま"
+  const MISMATCH = ": 要素を2つ以上にし、最初のtimeUtcを返信のtimeUtcと、最後のmessage.textを返信のmessage.textと同じにしてください"
+
+  it("投稿した時から最新までの文を往復する", () => {
+    const parsed = edited(REPLIED, VERSIONS, [FIRST, version("2026-12-12T01:00:00.000Z", LAST)])
+    assert(parsed.ok)
+
+    expect(parseSarif(renderSarif(parsed.run))).toStrictEqual(parsed)
+    expect(parsed.run.findings[0]?.replies[0]?.versions).toStrictEqual([
+      { time: "2026-12-12T00:00:00.000Z", text: "前の理由" },
+      { time: "2026-12-12T01:00:00.000Z", text: LAST }
+    ])
+  })
+
+  it.each([
+    ["日時の形でない時刻", [version("x", "前")], "[0].timeUtc: UTCの日時(2026-12-13T07:35:03.000Zの形)ではありません(x)"],
+    ["空白だけの文", [version("2026-12-12T00:00:00.000Z", " ")], "[0].message.text: 予定なしとしてクローズする理由が空です"],
+    [
+      "前の文より前の時刻",
+      [FIRST, version("2026-12-11T02:00:00.000Z", LAST)],
+      "[1].timeUtc: 編集の時刻(2026-12-11T02:00:00.000Z)が、この返信の最後の更新時刻(2026-12-12T00:00:00.000Z)以前です。時計が合っているかを確かめてください"
+    ],
+    ["文が1つだけの配列", [version("2026-12-12T00:00:00.000Z", LAST)], MISMATCH],
+    ["返信と違う最初の時刻", [version("2026-12-12T00:30:00.000Z", "前"), version("2026-12-12T01:00:00.000Z", LAST)], MISMATCH],
+    ["返信と違う最後の文", [FIRST, version("2026-12-12T01:00:00.000Z", "違う理由")], MISMATCH]
+  ] as const)("%sを持つ返信を拒む", (_name, versions, reason) => {
+    expect(edited(REPLIED, VERSIONS, versions)).toStrictEqual({ ok: false, reason: `${VERSIONS_AT}${reason}` })
+  })
+})
+
 describe("parseSarifの返信のidと履歴", () => {
   it("同じ指摘に同じidの返信が2つある実行を拒む", () => {
     const twice = toRun({

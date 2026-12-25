@@ -969,6 +969,31 @@ def make_reply(new_reply):
     return Ok(Reply(*new_reply)) if problem is None else Err(problem)
 
 
+VERSIONS_MISMATCH = "要素を2つ以上にし、最初のtimeUtcを返信のtimeUtcと、最後のmessage.textを返信のmessage.textと同じにしてください"
+
+
+def versions_problem(reply, versions):
+    """編集した返信の、投稿した時から最新までの文の誤りを、versionsからの位置と文の組で返す。"""
+    last = reply.time
+    for at, (time_utc, text) in enumerate(versions):
+        if utc_millis(time_utc) is None:
+            return "[{}].timeUtc".format(at), "{}({})".format(UTC_DATE_TIME_EXPECTED, time_utc)
+        problem = reply_problem(reply._replace(text=text))
+        if problem is not None:
+            return "[{}].{}".format(at, problem[0]), problem[1]
+        if utc_millis(time_utc) < utc_millis(last):
+            return (
+                "[{}].timeUtc".format(at),
+                "編集の時刻({})が、この返信の最後の更新時刻({})以前です。時計が合っているかを確かめてください".format(
+                    time_utc, last
+                ),
+            )
+        last = time_utc
+    if len(versions) < 2 or versions[0][0] != reply.time or versions[-1][1] != reply.text:
+        return "", VERSIONS_MISMATCH
+    return None
+
+
 def sort_replies(replies):
     return tuple(sorted(replies, key=lambda reply: (utc_millis(reply.time), utf16_key(reply.id))))
 
@@ -1818,6 +1843,14 @@ def read_reference(value, path, entries, indexed):
 
 
 @steps
+def read_version(value, path):
+    json_value = yield as_object(value, path)
+    time_utc = yield as_string(field(json_value, "timeUtc"), path + ".timeUtc")
+    message = yield as_object(field(json_value, "message"), path + ".message")
+    return time_utc, (yield as_string(field(message, "text"), path + ".message.text"))
+
+
+@steps
 def read_reply(value, path):
     json_value = yield as_object(value, path)
     author = yield as_object(field(json_value, "author"), path + ".author")
@@ -1831,6 +1864,10 @@ def read_reply(value, path):
     reply = make_reply(NewReply(reply_id, time_utc, name, kind, STATE_ACTIONS[state], text))
     if isinstance(reply, Err):
         yield fail("{}.{}".format(path, reply.error[0]), reply.error[1])
+    versions = yield optional(field(json_value, "versions"), array_of, path + ".versions", read_version)
+    problem = None if versions is None else versions_problem(reply.value, versions)
+    if problem is not None:
+        yield fail("{}.versions{}".format(path, problem[0]), problem[1])
     return reply.value
 
 

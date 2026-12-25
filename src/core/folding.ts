@@ -18,3 +18,15 @@ export const foldedLines = (lineCount: number, shown: ReadonlyArray<LineSpan>): 
         ({ startLine, endLine }) => endLine - startLine + 1 >= MINIMUM_FOLDED_LINES
       )
 }
+
+export const collapsedFolds = (
+  lineCount: number,
+  folds: ReadonlyArray<LineSpan>,
+  visible: ReadonlyArray<LineSpan>
+): ReadonlyArray<LineSpan> =>
+  folds.filter(({ startLine, endLine }) => {
+    const at = visible.findIndex((range) => range.endLine === startLine)
+    const next = visible[at + 1]
+
+    return at !== -1 && (next === undefined ? endLine === lineCount : next.startLine > endLine)
+  })

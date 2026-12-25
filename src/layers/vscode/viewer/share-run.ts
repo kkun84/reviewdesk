@@ -24,6 +24,6 @@ interface HistoryFile {
 
 export const importRun = Effect.fn("importRun")(function* (store: RunStore, { folder, file, source }: HistoryFile) {
   const incoming = yield* Effect.promise(() => vscode.env.clipboard.readText())
-  const { added, open } = yield* store.write(source, inFolder(folder.key)(importReplies(file, incoming)))
-  yield* inform(vscode.l10n.t("Imported {0}. {1}", repliesLabel(added), stillNeedActionLabel(open)))
+  const { imported, open } = yield* store.write(source, inFolder(folder.key)(importReplies(file, incoming)))
+  yield* inform(vscode.l10n.t("Imported {0}. {1}", repliesLabel(imported), stillNeedActionLabel(open)))
 })

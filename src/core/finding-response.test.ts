@@ -4,20 +4,22 @@ import * as fc from "fast-check"
 import { describe, expect, it } from "vitest"
 import { observeOutcome, oracleProperty } from "../layers/test/oracles.ts"
 import { ALLOWED_CASES, labeled, REFUSED_CASES, RESPONSE_AUTHORS, RESPONSE_CASES, RESPONSE_TEXT } from "../layers/test/response-matrix.ts"
-import { findingGuid, rawRun, sampleRun, sampleSarif, toRun, type RawRun } from "../layers/test/runs.ts"
-import { addReply, mergeReplies, openCount, parseRunLog, replyIdFrom } from "./replies.ts"
+import { findingGuid, rawRun, replyFrom, sampleRun, sampleSarif, toRun, type RawRun } from "../layers/test/runs.ts"
+import { addReply, editParsedReply, mergeReplies, openCount, parseRunLog, replyIdFrom } from "./replies.ts"
 import { notPlannedReason, renderSarif, replyJson, stateOf, suppressionsJson } from "./review-run.ts"
 import {
   actionOfState,
   AUTHOR_KINDS,
   canRespond,
   createReply,
+  editReply,
   replyState,
   replyText,
   requiresText,
   RESPONSE_ACTION_KINDS,
   respondToFinding,
   responseErrorMessage,
+  versionsOf,
   type AuthorKind,
   type FindingState,
   type Reply,
@@ -191,7 +193,10 @@ describe("responseErrorMessage", () => {
       { kind: "InvalidTransition", from: "open", action: "reopen" },
       { kind: "InvalidTransition", from: "completed", action: "dismiss" },
       { kind: "InvalidTransition", from: "not_planned", action: "complete" },
-      { kind: "BeforeLastReply", time: "2026-12-13T00:00:00.000Z", last: TIME }
+      { kind: "BeforeLastReply", time: "2026-12-13T00:00:00.000Z", last: TIME },
+      { kind: "BeforeLastEdit", time: "2026-12-13T00:00:00.000Z", last: TIME },
+      { kind: "VersionsMismatch" },
+      { kind: "NotAuthor", author: "suzuki" }
     ]
 
     expect(errors.map((error) => responseErrorMessage(error))).toStrictEqual([
@@ -204,7 +209,75 @@ describe("responseErrorMessage", () => {
       "状態がopenの指摘は、completed、not_plannedにだけ変えられます",
       "状態がcompletedの指摘は、openにだけ変えられます",
       "状態がnot_plannedの指摘は、openにだけ変えられます",
-      "返信の時刻(2026-12-13T00:00:00.000Z)が、この指摘の最後の返信の時刻(2026-12-13T01:00:00.000Z)より前です。時計が合っているかを確かめてください"
+      "返信の時刻(2026-12-13T00:00:00.000Z)が、この指摘の最後の返信の時刻(2026-12-13T01:00:00.000Z)より前です。時計が合っているかを確かめてください",
+      "編集の時刻(2026-12-13T00:00:00.000Z)が、この返信の最後の更新時刻(2026-12-13T01:00:00.000Z)以前です。時計が合っているかを確かめてください",
+      "要素を2つ以上にし、最初のtimeUtcを返信のtimeUtcと、最後のmessage.textを返信のmessage.textと同じにしてください",
+      "この返信を編集できるのは、投稿したsuzukiだけです"
+    ])
+  })
+})
+
+const writtenReply = (overrides: Partial<ReplyInput> = {}): Reply => replyFrom(input(overrides))
+
+describe("editReply", () => {
+  const LATER = "2026-12-13T02:00:00.000Z"
+  const LATEST = "2026-12-13T03:00:00.000Z"
+  const editor = RESPONSE_AUTHORS.person
+  const editedOnce = Result.getOrThrow(editReply(writtenReply(), { editor, time: LATER, text: "見て直した。" }))
+
+  it("文を新しくし、返信の時刻と状態は変えず、投稿した時から最新までの文を、それぞれの時刻とともに古い順に並べる", () => {
+    const twice = Result.getOrThrow(editReply(editedOnce, { editor, time: LATEST, text: "直した。" }))
+
+    expect([replyText(twice), twice.time, twice.id, twice.action]).toStrictEqual(["直した。", TIME, ID, "comment"])
+    expect(twice.versions).toStrictEqual([
+      { time: TIME, text: "見た。" },
+      { time: LATER, text: "見て直した。" },
+      { time: LATEST, text: "直した。" }
+    ])
+    expect(writtenReply().versions).toBeUndefined()
+  })
+
+  it("予定なしとしてクローズした返信を編集すると、理由が変わる", () => {
+    const dismissed = Result.getOrThrow(editReply(writtenReply({ action: "dismiss" }), { editor, time: LATER, text: "仕様どおり。" }))
+
+    expect([replyState(dismissed), replyText(dismissed)]).toStrictEqual(["not_planned", "仕様どおり。"])
+  })
+
+  it("文が同じなら、編集したことにしない", () => {
+    expect(editReply(writtenReply(), { editor, time: LATER, text: "見た。" })).toStrictEqual(Result.succeed(writtenReply()))
+  })
+
+  it("名前か、人とエージェントの別が違う人の返信は編集できない", () => {
+    const others = [
+      { name: "tanaka", kind: "person" },
+      { name: editor.name, kind: "agent" }
+    ] as const
+
+    expect(others.map((other) => editReply(writtenReply(), { editor: other, time: LATER, text: "x" }))).toStrictEqual(
+      others.map(() => Result.fail({ kind: "NotAuthor", author: editor.name }))
+    )
+  })
+
+  it("文が必要な返信は空にできず、完了と再オープンの文は空にも、空からも変えられる", () => {
+    expect([
+      editReply(writtenReply(), { editor, time: LATER, text: " " }),
+      editReply(writtenReply({ action: "dismiss" }), { editor, time: LATER, text: "" })
+    ]).toStrictEqual([Result.fail({ kind: "EmptyText", action: "comment" }), Result.fail({ kind: "EmptyText", action: "dismiss" })])
+
+    const emptied = Result.getOrThrow(editReply(writtenReply({ action: "complete" }), { editor, time: LATER, text: "" }))
+    const refilled = Result.getOrThrow(editReply(emptied, { editor, time: LATEST, text: "直した。" }))
+    expect([replyText(emptied), replyText(refilled)]).toStrictEqual(["", "直した。"])
+  })
+
+  it("最後に書いた時刻と同じか、それより前の時刻では編集せず、日時の形でない時刻も断る", () => {
+    expect([
+      editReply(writtenReply(), { editor, time: TIME, text: "x" }),
+      editReply(editedOnce, { editor, time: "2026-12-13T01:30:00.000Z", text: "x" }),
+      editReply(writtenReply(), { editor, time: "x", text: "x" })
+    ]).toStrictEqual([
+      Result.fail({ kind: "BeforeLastEdit", time: TIME, last: TIME }),
+      Result.fail({ kind: "BeforeLastEdit", time: "2026-12-13T01:30:00.000Z", last: LATER }),
+      Result.fail({ kind: "InvalidTime", time: "x" })
     ])
   })
 })
@@ -668,6 +741,139 @@ oracleProperty(
           entry.checkpoint === "x+x"
             ? { ...entry, value: { replies: [...ours, ...ours].map((reply) => replyJson(reply)), state: "open" } }
             : entry
+        )
+    }
+  ]
+)
+
+interface RawEdit {
+  readonly minute: number
+  readonly text: string
+}
+
+type EditBranch = ReadonlyArray<RawEdit>
+
+type RawBranch = ReadonlyArray<string | null>
+
+interface Branches {
+  readonly ours: RawBranch
+  readonly theirs: RawBranch
+  readonly others: RawBranch
+}
+
+const FIRST_TEXT = "書いた文"
+
+const rawBranch: fc.Arbitrary<RawBranch> = fc.array(fc.constantFrom(null, FIRST_TEXT, "直した文", "もう一度直した文"), { maxLength: 4 })
+
+const branchText = (edits: EditBranch): string =>
+  edits.reduce(
+    (text, edit) =>
+      Result.getOrThrow(
+        editParsedReply(Result.getOrThrow(parseRunLog(text)), findingGuid(0), ID, {
+          editor: STEP_AUTHORS.person,
+          time: minuteAt(edit.minute),
+          text: edit.text
+        })
+      ).text,
+    withReplies([replyFrom({ id: ID, time: minuteAt(0), author: STEP_AUTHORS.person, action: "dismiss", text: FIRST_TEXT })])
+  )
+
+const versionsIn = (text: string) => {
+  const [finding] = Result.getOrThrow(parseRunLog(text)).run.findings
+  const [reply] = finding?.replies ?? []
+
+  return reply === undefined || finding === undefined
+    ? undefined
+    : { versions: versionsOf(reply), text: replyText(reply), reason: notPlannedReason(finding) }
+}
+
+const recorded = (branch: RawBranch): EditBranch => {
+  const kept: Array<RawEdit> = []
+
+  for (const [at, text] of branch.entries()) {
+    if (text !== null && text !== (kept.at(-1)?.text ?? FIRST_TEXT)) kept.push({ minute: at + 1, text })
+  }
+
+  return kept
+}
+
+const editedBranches = ({ ours, theirs, others }: Branches) => ({
+  ours: recorded(ours),
+  theirs: recorded(theirs),
+  others: recorded(others)
+})
+
+const REACHED = ["not-edited", "one-edited", "both-edited"] as const
+
+oracleProperty(
+  {
+    id: "replies/merge-versions",
+    law: {
+      statement:
+        "同じ返信を別々に編集した結果ファイルを取り込むと、取り込む順と組み方と繰り返しによらず、全ての文が時刻の順に残り、最後に書いた文がその返信の文と予定なしの理由になる",
+      authority: "docs/review-run-format.md「返信と状態」",
+      limits: "編集は1人の1件の返信にする。編集の時刻は分の単位で、同じ分に違う文を書くことがある"
+    },
+    owns: ["src/core/finding-response.ts#mergeVersions", "src/core/replies.ts#editParsedReply"],
+    histories: {
+      arbitrary: fc.record({ ours: rawBranch, theirs: rawBranch, others: rawBranch }),
+      runs: 150,
+      fixedSeeds: [55],
+      states: REACHED,
+      constructed: [
+        {
+          name: "両方で同じ時刻に違う文に編集した",
+          enters: ["both-edited"],
+          build: (): Branches => ({
+            ours: ["直した文"],
+            theirs: ["もう一度直した文"],
+            others: [null, "直した文"]
+          })
+        },
+        {
+          name: "片方だけで編集した",
+          enters: ["one-edited"],
+          build: (): Branches => ({ ours: [], theirs: ["直した文"], others: [] })
+        },
+        { name: "編集していない", enters: ["not-edited"], build: (): Branches => ({ ours: [], theirs: [], others: [] }) }
+      ]
+    },
+    resolve: editedBranches,
+    model: ({ ours, theirs, others }) => {
+      const edits = new Map([...ours, ...theirs, ...others].map((edit) => [`${edit.minute} ${edit.text}`, edit]))
+      const versions = [{ minute: 0, text: FIRST_TEXT }, ...[...edits].toSorted(([a], [b]) => (a < b ? -1 : 1)).map(([, edit]) => edit)]
+      const last = versions.at(-1)?.text
+
+      return {
+        versions: versions.map(({ minute, text }) => ({ time: minuteAt(minute), text })),
+        text: last,
+        reason: last
+      }
+    },
+    driver: ({ ours, theirs, others }, observe) => {
+      const [a, b, c] = [branchText(ours), branchText(theirs), branchText(others)]
+
+      observe("reach", REACHED[[ours, theirs].filter((edits) => edits.length > 0).length] ?? "not-edited")
+      observeOutcome(observe, "(a+b)+c", () => versionsIn(mergedText(mergedText(a, b), c)))
+      observeOutcome(observe, "a+(b+c)", () => versionsIn(mergedText(a, mergedText(b, c))))
+      observeOutcome(observe, "(c+b)+a", () => versionsIn(mergedText(mergedText(c, b), a)))
+      observeOutcome(observe, "x+x", () => versionsIn(mergedText(mergedText(mergedText(a, b), c), mergedText(mergedText(a, b), c))))
+    },
+    check: (_plan, observations, expected) =>
+      differs("(a+b)+c", "merge", observations.find(isAt("(a+b)+c"))?.value, expected) ??
+      differs("a+(b+c)", "associative", observations.find(isAt("a+(b+c)"))?.value, expected) ??
+      differs("(c+b)+a", "commutative", observations.find(isAt("(c+b)+a"))?.value, expected) ??
+      differs("x+x", "idempotent", observations.find(isAt("x+x"))?.value, expected) ??
+      pass
+  },
+  [
+    {
+      name: "取り込む順で最後の文が変わる答え",
+      law: "commutative",
+      history: { constructed: "両方で同じ時刻に違う文に編集した" },
+      corrupt: (trace) =>
+        trace.map((entry) =>
+          entry.checkpoint === "(c+b)+a" ? { ...entry, value: { previous: [], text: FIRST_TEXT, reason: FIRST_TEXT } } : entry
         )
     }
   ]

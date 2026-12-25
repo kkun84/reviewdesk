@@ -23,6 +23,7 @@ const MESSAGES: Readonly<Record<keyof typeof ViewerMessage.cases, ReadonlyArray<
   ToggledFold: [ViewerMessage.ToggledFold({ fold: "" })],
   UpdatedAuthor: [ViewerMessage.UpdatedAuthor({ name: "" })],
   ClickedEnterAuthor: [ViewerMessage.ClickedEnterAuthor()],
+  ChangedHistory: [ViewerMessage.ChangedHistory({ id: "r", view: { open: true } })],
   UpdatedReply: [ViewerMessage.UpdatedReply({ guid: "g", text: "" })],
   ClickedRespond: RESPONSE_ACTION_KINDS.map((action) => ViewerMessage.ClickedRespond({ guid: "g", action })),
   Stamped: RESPONSE_ACTION_KINDS.map((action) =>

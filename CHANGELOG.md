@@ -52,6 +52,7 @@
 - 観点ファイルを使わないレビューの結果を保存し、VS CodeとHTMLのビューアで見る([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - 差分のレビューで、バージョン管理を使わずに、ワークスペースの中の2つのフォルダを比べる([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - スキルの書き出しスクリプトを、Node.jsが無い環境でも、LinuxとmacOSではPython 3.8以降、WindowsではPowerShellで動かす([#132](https://github.com/kkun84/reviewdesk/pull/132))
+- VS Codeの指摘のコメントで、自分の返信を「編集」で書き直せる。クローズや再オープンの時に書いたコメントも編集できる。編集前の文は結果ファイルに残り、VS CodeとHTMLのビューアで返信の「編集履歴」を押すと、日時を選んで読める。同じ返信を別々に編集した結果を取り込むと、最後に編集した文になる。編集した返信を含む結果ファイルは、これより前のバージョンでは取り込めないことがある([#163](https://github.com/kkun84/reviewdesk/pull/163))
 - VS Codeの指摘のコメントの見出しに、ファイルの中で何件中の何件目かと、前後の指摘に移動する↑↓のボタンを表示する([#150](https://github.com/kkun84/reviewdesk/pull/150))
 
 ### Changed
@@ -89,7 +90,7 @@
 - `/swarm-review`の観点に、フォルダのほか、複数のファイルとエージェントスキルを指定できるようにする。観点ファイルの置き場所と書き方の決まりを無くし、フロントマターが無ければ、先頭の見出しかファイル名を観点の題にする([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - **Breaking:** 結果ファイルの形式のバージョンを3にし、観点のIDを観点ファイルのパスにする。前のバージョンの結果ファイルは開けない([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - **Breaking:** 書き出しスクリプトの`begin`、`check`、`finish`を、`validate`と`save`に置き換える。引数を全て名前付きにし、指摘ファイルの形をJSONにする。結果ファイルは`--result`で渡す([#132](https://github.com/kkun84/reviewdesk/pull/132))
-- レビュー時点のコードを一覧から初めて開いた時は、指摘の行とその前後3行を残して、ほかの行を畳む。差分ビューでは畳まない([#156](https://github.com/kkun84/reviewdesk/pull/156))
+- レビュー時点のコードを一覧から初めて開いた時は、指摘の行とその前後3行を残して、ほかの行を「非表示106行」のような1行に畳む。差分ビューでは畳まない([#156](https://github.com/kkun84/reviewdesk/pull/156))
 - HTMLのビューアで、指摘の行、変更された行と、それぞれの前後3行を残して、ほかの行を畳む([#157](https://github.com/kkun84/reviewdesk/pull/157))
 
 ### Removed

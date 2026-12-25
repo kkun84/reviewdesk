@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { foldedLines } from "./folding.ts"
+import { collapsedFolds, foldedLines } from "./folding.ts"
 
 const at = (startLine: number, endLine = startLine) => ({ startLine, endLine })
 
@@ -24,5 +24,31 @@ describe("foldedLines", () => {
 
   it("指摘が無ければ畳まない", () => {
     expect(foldedLines(100, [])).toStrictEqual([])
+  })
+})
+
+describe("collapsedFolds", () => {
+  const folds = [at(1, 16), at(26, 56), at(64, 100)]
+
+  it("先頭の行だけが見え、続きが隠れている部分を返す", () => {
+    expect(collapsedFolds(100, folds, [at(1), at(17, 26), at(57, 64)])).toStrictEqual(folds)
+  })
+
+  it("開いた部分は返さない", () => {
+    expect(collapsedFolds(100, folds, [at(1), at(17, 64)])).toStrictEqual([at(1, 16), at(64, 100)])
+    expect(collapsedFolds(100, folds, [at(1, 40)])).toStrictEqual([])
+  })
+
+  it("途中までしか隠れていない部分は返さない", () => {
+    expect(collapsedFolds(100, folds, [at(17, 26), at(40, 60)])).toStrictEqual([])
+  })
+
+  it("画面の下端で切れて、続きが見えない部分は、ファイルの末尾まで畳む部分だけを返す", () => {
+    expect(collapsedFolds(100, folds, [at(17, 26)])).toStrictEqual([])
+    expect(collapsedFolds(100, folds, [at(57, 64)])).toStrictEqual([at(64, 100)])
+  })
+
+  it("先頭の行が見えない部分は返さない", () => {
+    expect(collapsedFolds(100, folds, [at(18, 24)])).toStrictEqual([])
   })
 })

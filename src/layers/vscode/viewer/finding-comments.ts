@@ -5,7 +5,7 @@ import type { RunStore } from "../../../services/run-store.ts"
 import { InvalidCommandArguments } from "../command-errors.ts"
 import type { Report, Runner } from "../index.ts"
 import { anchorsOf } from "./anchors.ts"
-import { documentThreads, type DocumentThreads, type ThreadArgument } from "./document-threads.ts"
+import { documentThreads, type CommentArgument, type DocumentThreads, type ShownReply, type ThreadArgument } from "./document-threads.ts"
 import { moveFrom, rangeDecorations, type FindingTarget, type Move } from "./finding-thread.ts"
 import { isCurrentFileChanged, isReviewed, placedIn, reviewedFileAt, reviewedUris } from "./reviewed-file.ts"
 
@@ -14,6 +14,9 @@ const THREAD_CHANGES_SENT_WITHIN = "130 millis"
 export interface FindingComments {
   readonly disposable: vscode.Disposable
   readonly targetOf: (argument: ThreadArgument) => Effect.Effect<FindingTarget, InvalidCommandArguments>
+  readonly replyAt: (argument: CommentArgument) => Effect.Effect<ShownReply, InvalidCommandArguments>
+  readonly showHistory: (...shown: Parameters<DocumentThreads["showHistory"]>) => Effect.Effect<void>
+  readonly stopEditing: (shown: ShownReply) => Effect.Effect<void>
   readonly move: (argument: ThreadArgument, move: Move) => Effect.Effect<void, InvalidCommandArguments>
   readonly prepare: (uri: vscode.Uri) => Promise<void>
   readonly recreate: (uri: vscode.Uri) => Effect.Effect<void>
@@ -34,20 +37,8 @@ const decorateVisible = (store: RunStore, ranges: ReturnType<typeof rangeDecorat
   }
 }
 
-const findShown = <A>(
-  documents: ReadonlyMap<string, OpenedDocument>,
-  find: (threads: DocumentThreads) => A | undefined
-): Effect.Effect<A, InvalidCommandArguments> =>
-  Effect.suspend(() => {
-    const found = Array.from(documents.values(), ({ threads }) => find(threads)).find((candidate) => candidate !== undefined)
-
-    return found === undefined ? Effect.fail(new InvalidCommandArguments({ detail: "not a finding thread" })) : Effect.succeed(found)
-  })
-
-export const findingComments = (store: RunStore, { run, start }: Runner, report: Report): FindingComments => {
-  const controller = vscode.comments.createCommentController("reviewdesk", vscode.l10n.t("Reviewdesk"))
+const openedDocuments = (controller: vscode.CommentController) => {
   const documents = new Map<string, OpenedDocument>()
-  const ranges = rangeDecorations()
 
   const inTurn = (uri: vscode.Uri, use: (threads: DocumentThreads) => Effect.Effect<void>): Effect.Effect<void> =>
     Effect.suspend(() => {
@@ -57,6 +48,28 @@ export const findingComments = (store: RunStore, { run, start }: Runner, report:
 
       return Semaphore.withPermit(turn, use(threads))
     })
+
+  const change = (uri: vscode.Uri, use: (threads: DocumentThreads) => void): Effect.Effect<void> =>
+    inTurn(uri, (threads) =>
+      Effect.sync(() => {
+        use(threads)
+      })
+    )
+
+  const found = <A>(find: (threads: DocumentThreads) => A | undefined, detail: string): Effect.Effect<A, InvalidCommandArguments> =>
+    Effect.suspend(() => {
+      const first = Array.from(documents.values(), ({ threads }) => find(threads)).find((candidate) => candidate !== undefined)
+
+      return first === undefined ? Effect.fail(new InvalidCommandArguments({ detail })) : Effect.succeed(first)
+    })
+
+  return { documents, inTurn, change, found }
+}
+
+export const findingComments = (store: RunStore, { run, start }: Runner, report: Report): FindingComments => {
+  const controller = vscode.comments.createCommentController("reviewdesk", vscode.l10n.t("Reviewdesk"))
+  const { documents, inTurn, change, found } = openedDocuments(controller)
+  const ranges = rangeDecorations()
 
   const show = (uri: vscode.Uri, moved = false): Effect.Effect<void> =>
     inTurn(uri, (threads) =>
@@ -79,11 +92,9 @@ export const findingComments = (store: RunStore, { run, start }: Runner, report:
     )
 
   const hide = (uri: vscode.Uri): Effect.Effect<void> =>
-    inTurn(uri, (threads) =>
-      Effect.sync(() => {
-        threads.hide()
-      })
-    )
+    change(uri, (threads) => {
+      threads.hide()
+    })
 
   const reanchor = (changes: Changes): Effect.Effect<void> =>
     Effect.suspend(() => {
@@ -130,11 +141,23 @@ export const findingComments = (store: RunStore, { run, start }: Runner, report:
 
   return {
     disposable,
-    targetOf: (argument) => findShown(documents, (threads) => threads.targetOf(argument)),
+    targetOf: (argument) => found((threads) => threads.targetOf(argument), "not a finding thread"),
     move: (argument, move) =>
       Effect.flatMap(
-        findShown(documents, (threads) => threads.threadOf(argument)),
+        found((threads) => threads.threadOf(argument), "not a finding thread"),
         (thread) => moveFrom(thread, move)
+      ),
+    replyAt: (argument) => found((threads) => threads.replyAt(argument), "not a reply"),
+    showHistory: (id, view) =>
+      Effect.sync(() => {
+        for (const { threads } of documents.values()) threads.showHistory(id, view)
+      }),
+    stopEditing: ({ thread, comment }) =>
+      Effect.andThen(
+        show(thread.uri),
+        change(thread.uri, (threads) => {
+          threads.stopEditing(thread, comment)
+        })
       ),
     prepare: (uri) => run(report(show(uri))),
     recreate: (uri) => Effect.andThen(hide(uri), show(uri)),

@@ -1132,7 +1132,45 @@ class Reply {
         $checked = [Reader]::new()
         $reply = [Reply]::Of($checked, $replyId, $timeUtc, $name, $kind, $newState, $body)
         if ($checked.Failed()) { return $reader.Fail("$path.$($checked.Failure[0])", $checked.Failure[1]) }
+        $versions = [Reader]::Field($json, 'versions')
+        if (-not [Reader]::IsMissing($versions)) { [Reply]::CheckVersions($reader, $versions, "$path.versions", $reply) }
         return $reply
+    }
+
+    # 編集した返信の、投稿した時から最新までの文を確かめる。結果ファイルにそのまま残すので、読んだ値は持たない。
+    static [void] CheckVersions([Reader]$reader, [object]$value, [string]$path, [Reply]$reply) {
+        $items = $reader.OptionalArray($value, $path)
+        $times = [Collections.Generic.List[string]]::new()
+        $texts = [Collections.Generic.List[string]]::new()
+        for ($at = 0; $at -lt $items.Length -and -not $reader.Failed(); $at++) {
+            $json = $reader.Object($items[$at], "${path}[$at]")
+            $times.Add($reader.String([Reader]::Field($json, 'timeUtc'), "${path}[$at].timeUtc"))
+            $message = $reader.Object([Reader]::Field($json, 'message'), "${path}[$at].message")
+            $texts.Add($reader.String([Reader]::Field($message, 'text'), "${path}[$at].message.text"))
+        }
+        if ($reader.Failed()) { return }
+        $last = $reply.Time
+        for ($at = 0; $at -lt $times.get_Count(); $at++) {
+            $writtenAt = [Clock]::Millis($times[$at])
+            if ($null -eq $writtenAt) {
+                $null = $reader.Fail("${path}[$at].timeUtc", "$([Clock]::Expected)($($times[$at]))")
+                return
+            }
+            $found = [Reply]::Problem($reply.Id, $reply.Time, $reply.Author, $reply.AuthorKind, $reply.State, $texts[$at])
+            if ($null -ne $found) {
+                $null = $reader.Fail("${path}[$at].$($found[0])", $found[1])
+                return
+            }
+            if ($writtenAt -lt [Clock]::Millis($last)) {
+                $null = $reader.Fail("${path}[$at].timeUtc", "編集の時刻($($times[$at]))が、この返信の最後の更新時刻($last)以前です。時計が合っているかを確かめてください")
+                return
+            }
+            $last = $times[$at]
+        }
+        $count = $times.get_Count()
+        if ($count -lt 2 -or -not [Text]::Same($times[0], $reply.Time) -or -not [Text]::Same($texts[$count - 1], $reply.Text)) {
+            $null = $reader.Fail($path, '要素を2つ以上にし、最初のtimeUtcを返信のtimeUtcと、最後のmessage.textを返信のmessage.textと同じにしてください')
+        }
     }
 
     # 時刻とidの順に並べる。

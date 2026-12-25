@@ -90,6 +90,7 @@ export const Viewer = Html.component({
     ToggledFold: ($, { fold }) => onLoaded($.model, (loaded) => toggleFold(loaded, fold)),
     UpdatedAuthor: ($, { name }) => onLoaded($.model, (loaded) => ({ ...loaded, author: name })),
     ClickedEnterAuthor: ($) => $.run(focus(AuthorBox)),
+    ChangedHistory: ($, { id, view }) => onLoaded($.model, (loaded) => ({ ...loaded, histories: { ...loaded.histories, [id]: view } })),
     UpdatedReply: ($, { guid, text }) => onLoaded($.model, (loaded) => ({ ...loaded, drafts: { ...loaded.drafts, [guid]: text } })),
     ClickedRespond: ($, { guid, action }) =>
       isLoaded($.model) && canRespondTo($.model, guid, action) ? $.run(StampReply.make({ guid, action })) : $.model,

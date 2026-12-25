@@ -17,7 +17,7 @@ export type FileProblem = typeof FileProblem.Type
 
 export const Notice = UiSchema.TaggedEnum({
   Downloaded: { name: Schema.String },
-  Imported: { name: Schema.String, added: Schema.Int }
+  Imported: { name: Schema.String, count: Schema.Int }
 })
 
 export const MAX_FILE_BYTES = 32 * 1024 * 1024

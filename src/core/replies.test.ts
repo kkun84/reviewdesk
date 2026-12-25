@@ -4,7 +4,7 @@ import { contentsOf, findingGuid, replyFrom, RUN_GUID, sampleRun, toRun } from "
 import type { Reply, ReplyInput } from "./finding-response.ts"
 import { array, object, parseJson, type JsonObject } from "./json-reader.ts"
 import { parseSarif } from "./parse-run.ts"
-import { addReply, findingViews, mergeReplies, openCount } from "./replies.ts"
+import { addReply, editParsedReply, findingViews, mergeReplies, openCount, parseRunLog } from "./replies.ts"
 import { notPlannedReason, renderSarif, replyJson, stateOf, suppressionsJson, type ReviewRun } from "./review-run.ts"
 
 const finding = (level: "error" | "warning" | "note") => ({
@@ -110,6 +110,8 @@ const rawRepliesIn = (result: JsonObject): ReadonlyArray<JsonObject> =>
       return yield* Result.all((yield* array(reviewRun["replies"], "replies")).map((reply) => object(reply, "reply")))
     })
   )
+
+const repliesIn = (text: string): ReadonlyArray<JsonObject> => resultsOf(text).flatMap((result) => rawRepliesIn(result))
 
 const withoutProperties = ({ properties: _properties, ...result }: JsonObject): JsonObject => result
 
@@ -327,6 +329,145 @@ describe("addReplyの書かない返信", () => {
   })
 })
 
+const editedText = (
+  text: string,
+  id: string,
+  editing: { readonly time: string; readonly text: string; readonly editor?: ReplyInput["author"] }
+) => editParsedReply(Result.getOrThrow(parseRunLog(text)), findingGuid(0), id, { editor: dismissing.author, ...editing })
+
+describe("editParsedReply", () => {
+  const sample = renderSarif(sampleRun)
+  const guid = findingGuid(0)
+  const dismissed = added(added(sample, guid, commenting), guid, dismissing)
+  const editing = { time: "2026-12-13T06:00:00.000Z", text: "外部の仕様に合わせている。" }
+
+  it("文を書き換え、投稿した時から最新までの文を並べ、予定なしの理由も新しい文にし、ほかは変えない", () => {
+    const { text, run, reply } = Result.getOrThrow(editedText(dismissed, dismissing.id, editing))
+
+    const written = {
+      ...replyJson(notPlanned),
+      message: { text: editing.text },
+      versions: [
+        { timeUtc: dismissing.time, message: { text: dismissing.text } },
+        { timeUtc: editing.time, message: { text: editing.text } }
+      ]
+    }
+
+    expect(run).toEqual(read(text))
+    expect(run.findings[0]?.replies).toStrictEqual([comment, reply])
+    expect(resultsOf(text)[0]).toMatchObject({
+      suppressions: [{ kind: "external", status: "accepted", justification: editing.text }],
+      properties: { reviewRun: { replies: [replyJson(comment), written] } }
+    })
+    expect(withoutResults(text)).toEqual(withoutResults(dismissed))
+  })
+
+  it("返信の独自の項目を残す", () => {
+    const text = withExtra(dismissed, { x: "残す" })
+
+    expect(repliesIn(Result.getOrThrow(editedText(text, dismissing.id, editing)).text)).toMatchObject([
+      { id: commenting.id, x: "残す" },
+      { id: dismissing.id, x: "残す", message: { text: editing.text } }
+    ])
+  })
+
+  it("指摘か返信が無いか、編集できない返信なら、理由を返す", () => {
+    expect([
+      editParsedReply(Result.getOrThrow(parseRunLog(dismissed)), findingGuid(5), dismissing.id, { editor: dismissing.author, ...editing }),
+      editedText(dismissed, reopening.id, editing),
+      editedText(dismissed, commenting.id, editing)
+    ]).toStrictEqual([
+      Result.fail({ kind: "InvalidResult", reason: `guid: 結果ファイルにこの指摘がありません(${findingGuid(5)})` }),
+      Result.fail({ kind: "InvalidResult", reason: `id: この指摘にこのidの返信がありません(${reopening.id})` }),
+      Result.fail({ kind: "NotAuthor", author: commenting.author.name })
+    ])
+  })
+})
+
+describe("編集した返信のmergeReplies", () => {
+  const sample = renderSarif(sampleRun)
+  const guid = findingGuid(0)
+  const dismissed = added(sample, guid, dismissing)
+  const edited = Result.getOrThrow(editedText(dismissed, dismissing.id, { time: "2026-12-13T06:00:00.000Z", text: "手元で直した。" })).text
+
+  const editedElsewhere = Result.getOrThrow(
+    editedText(dismissed, dismissing.id, { time: "2026-12-13T07:00:00.000Z", text: "別の場所で直した。" })
+  ).text
+
+  it("編集した返信も取り込んだ数に数え、同じ編集はもう数えない", () => {
+    expect([
+      Result.getOrThrow(mergeReplies(dismissed, edited)).imported,
+      Result.getOrThrow(mergeReplies(edited, dismissed)).imported,
+      Result.getOrThrow(mergeReplies(edited, editedElsewhere)).imported
+    ]).toStrictEqual([1, 0, 1])
+  })
+
+  it("手元の返信の独自の項目を残して、取り込んだ編集を書く", () => {
+    const merged = Result.getOrThrow(mergeReplies(withExtra(edited, { local: true }), editedElsewhere)).text
+
+    expect(repliesIn(merged)).toStrictEqual([
+      {
+        ...replyJson(notPlanned),
+        local: true,
+        message: { text: "別の場所で直した。" },
+        versions: [
+          { timeUtc: dismissing.time, message: { text: dismissing.text } },
+          { timeUtc: "2026-12-13T06:00:00.000Z", message: { text: "手元で直した。" } },
+          { timeUtc: "2026-12-13T07:00:00.000Z", message: { text: "別の場所で直した。" } }
+        ]
+      }
+    ])
+  })
+
+  it("編集の有無に関わらず、最初に書いた文が違う返信は、競合として合わせない", () => {
+    const other = Result.getOrThrow(
+      editedText(added(sample, guid, { ...dismissing, text: "別の理由。" }), dismissing.id, {
+        time: "2026-12-13T06:00:00.000Z",
+        text: "手元で直した。"
+      })
+    ).text
+
+    expect(mergeReplies(edited, other)).toStrictEqual(
+      Result.fail(`runs[0].results[0].properties.reviewRun.replies: 同じidで内容が異なる返信があります(${dismissing.id})`)
+    )
+  })
+})
+
+const version = (time: string, text: string, extra: JsonObject = {}) => ({ timeUtc: time, message: { text }, ...extra })
+
+describe("ほかのツールが書いたversionsのmergeReplies", () => {
+  const mine = { ...commenting, author: dismissing.author }
+  const commented = added(renderSarif(sampleRun), findingGuid(0), mine)
+  const [sixth, seventh] = ["2026-12-13T06:00:00.000Z", "2026-12-13T07:00:00.000Z"]
+  const first = version(mine.time, mine.text)
+  const edited = Result.getOrThrow(editedText(commented, mine.id, { time: seventh, text: "直した。" })).text
+
+  const withVersions = (versions: ReadonlyArray<ReturnType<typeof version>>) =>
+    withExtra(commented, { message: versions.at(-1)?.message, versions })
+
+  it("同じ時刻の文が順不同に並ぶ返信を、時刻と文の順に並べ直し、最後の文を返信の文にする", () => {
+    const [a, b] = [version(sixth, "a"), version(sixth, "b")]
+    const merged = Result.getOrThrow(mergeReplies(commented, withVersions([first, b, a])))
+
+    expect(repliesIn(merged.text)).toMatchObject([{ message: { text: "b" }, versions: [first, a, b] }])
+    expect(merged.run).toEqual(read(merged.text))
+  })
+
+  it("同じ文が重なって並ぶ返信にも、取り込んだ編集を書く", () => {
+    const merged = Result.getOrThrow(mergeReplies(withVersions([first, first]), edited))
+
+    expect(repliesIn(merged.text)).toMatchObject([{ message: { text: "直した。" }, versions: [first, version(seventh, "直した。")] }])
+    expect(merged.run).toEqual(read(merged.text))
+  })
+
+  it("前からある文に付いた独自の項目を残す", () => {
+    const known = [version(mine.time, mine.text, { x: "残す" }), version(sixth, "手元で直した。", { x: "残す" })]
+    const merged = Result.getOrThrow(mergeReplies(withVersions(known), edited)).text
+
+    expect(repliesIn(merged)).toMatchObject([{ versions: [...known, version(seventh, "直した。")] }])
+  })
+})
+
 describe("mergeReplies", () => {
   const sample = renderSarif(sampleRun)
   const guid = findingGuid(0)
@@ -347,7 +488,7 @@ describe("mergeReplies", () => {
     const merged = Result.getOrThrow(mergeReplies(local, incoming))
 
     expect(merged.run).toEqual(read(merged.text))
-    expect([merged.added, Result.getOrThrow(mergeReplies(incoming, local)).added]).toStrictEqual([2, 0])
+    expect([merged.imported, Result.getOrThrow(mergeReplies(incoming, local)).imported]).toStrictEqual([2, 0])
   })
 
   it("同じ時刻の返信はidの順に並べ、秒の小数の有無が違っても時刻の順に並べる", () => {

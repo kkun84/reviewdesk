@@ -126,6 +126,21 @@ export class Workbench {
     return this.window.locator(".editor-group-container.active .monaco-editor .codicon-folding-manual-collapsed")
   }
 
+  get selectedText(): Locator {
+    return this.window.locator(".editor-group-container.active .monaco-editor .selected-text")
+  }
+
+  foldBand(firstLine: string): Locator {
+    return this.activeEditorText.locator(".view-line").filter({ hasText: firstLine })
+  }
+
+  async expectFoldBand(firstLine: string, label: string): Promise<void> {
+    const band = this.foldBand(firstLine)
+    await expect(band.locator("[class*=ced-]").first()).toHaveCSS("content", new RegExp(label, "u"), { pseudo: "before" })
+    await expect(band.locator(".inline-folded")).toHaveCount(1)
+    await expect(band.locator(".inline-folded")).not.toBeInViewport()
+  }
+
   get commentThreads(): Locator {
     return this.window.locator(".review-widget")
   }
@@ -172,6 +187,22 @@ export class Workbench {
 
       return isLabels(removed) ? removed : [`unexpected: ${JSON.stringify(removed)}`]
     }
+  }
+
+  comment(thread: Locator, text: string | RegExp): Locator {
+    return thread.locator(".review-comment").filter({ hasText: text })
+  }
+
+  editButton(comment: Locator): Locator {
+    return comment.getByRole("button", { name: "Edit", exact: true, includeHidden: true })
+  }
+
+  async rewriteComment(comment: Locator, text: string): Promise<void> {
+    await this.editButton(comment).dispatchEvent("click")
+    await expect(comment.locator(".edit-textarea .monaco-editor.focused")).toBeVisible()
+    await this.window.keyboard.press("ControlOrMeta+A")
+    await this.window.keyboard.press("Delete")
+    await this.window.keyboard.type(text)
   }
 
   notification(text: string | RegExp): Locator {

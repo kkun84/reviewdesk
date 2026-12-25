@@ -27,6 +27,8 @@ export const USE_CASES = {
   "findings.list": { actors: ["agent"], surfaces: ["skill", "cli"] },
   "findings.export-table": { actors: ["person"], surfaces: ["web"] },
   "finding.respond": { actors: ["person", "agent"], surfaces: ["vscode", "web", "cli", "skill"] },
+  "finding.edit-reply": { actors: ["person"], surfaces: ["vscode"] },
+  "finding.view-history": { actors: ["person"], surfaces: ["vscode", "web"] },
   "finding.navigate": { actors: ["person"], surfaces: ["vscode"] },
   "run.open": { actors: ["person"], surfaces: ["vscode", "web"] },
   "run.share": { actors: ["person"], surfaces: ["vscode", "web"] },
