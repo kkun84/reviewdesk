@@ -1,5 +1,5 @@
 import { Result } from "effect"
-import { addReply } from "../../core/replies.ts"
+import { addReply, editParsedReply, parseRunLog } from "../../core/replies.ts"
 import { renderSarif } from "../../core/review-run.ts"
 import { findingGuid, RUN_GUID, sampleSarif, toRun } from "./runs.ts"
 
@@ -25,6 +25,20 @@ export const replyTo = (base: string, id: string, action: "comment" | "complete"
   Result.getOrThrow(addReply(base, FIRST_FINDING, { id, time: REPLY_TIME, author: { name, kind: "person" }, action, text: said })).text
 
 export const replied = replyTo(sampleSarif, "00000201-0000-4000-8000-000000000000", "comment", "sato", "直しました。")
+
+const REPLIED_ID = "00000201-0000-4000-8000-000000000000"
+
+const EDIT_TIME = "2026-12-13T02:00:00.000Z"
+
+export const editedReply = Result.getOrThrow(
+  Result.flatMap(parseRunLog(replied), (parsed) =>
+    editParsedReply(parsed, FIRST_FINDING, REPLIED_ID, {
+      editor: { name: "sato", kind: "person" },
+      time: EDIT_TIME,
+      text: "名前をcountに直しました。"
+    })
+  )
+).text
 
 export const SECOND_FINDING = findingGuid(1)
 

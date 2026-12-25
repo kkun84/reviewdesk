@@ -23,6 +23,7 @@ const Card = (
   texts: Texts,
   author: string,
   text: string,
+  histories: Loaded["histories"],
   fix: View.Node<typeof ViewerMessage.Type> | null
 ) => {
   const { finding } = placed
@@ -46,14 +47,14 @@ const Card = (
           h.span.class(`state state-${state}`).children(texts.state[state])
         ),
       h.p.class("message").children(finding.message),
-      h.div.children(fix, Discussion(h, texts, finding, { author, text }))
+      h.div.children(fix, Discussion(h, texts, finding, { author, text }, histories))
     )
 }
 
-export const FindingView = (h: H, placed: PlacedFinding, texts: Texts, { shown, author, drafts, copy }: Loaded) => {
+export const FindingView = (h: H, placed: PlacedFinding, texts: Texts, { shown, author, drafts, histories, copy }: Loaded) => {
   const { finding } = placed
   const copied = copy?.result === "copied" && isFixCopy(copy.target, finding.guid)
   const fix = finding.fix === undefined ? null : h.lazy(FixView, finding.fix, finding, shown.run, texts, copied)
 
-  return h.lazy(Card, placed, texts, author, drafts[finding.guid] ?? "", fix)
+  return h.lazy(Card, placed, texts, author, drafts[finding.guid] ?? "", histories, fix)
 }

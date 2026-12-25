@@ -38,7 +38,7 @@ export interface Texts {
   readonly download: string
   readonly downloaded: Named
   readonly importReplies: string
-  readonly imported: (name: string, added: number) => string
+  readonly imported: (name: string, count: number) => string
   readonly copyTable: string
   readonly copied: string
   readonly copyFailed: string
@@ -54,6 +54,8 @@ export interface Texts {
   readonly state: Readonly<Record<FindingState, string>>
   readonly change: Readonly<Record<FindingState, string>>
   readonly agent: string
+  readonly editHistory: string
+  readonly showLatestVersion: string
   readonly notSaved: string
   readonly respondFailed: string
   readonly openAnother: string
@@ -112,8 +114,8 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     download: "レビュー結果をダウンロード",
     downloaded: (name) => `${name}のダウンロードを開始しました。`,
     importReplies: "別の結果ファイルから返信を取り込む",
-    imported: (name, added) =>
-      added === 0 ? `${name}に取り込む新しい返信はありませんでした。` : `${name}から返信を${added}件取り込みました。`,
+    imported: (name, count) =>
+      count === 0 ? `${name}に取り込む新しい返信はありませんでした。` : `${name}から返信を${count}件取り込みました。`,
     copyTable: "表をコピー",
     copied: "コピーしました。",
     copyFailed: "コピーできませんでした。下の欄の内容を選んでコピーしてください。",
@@ -129,6 +131,8 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     state: { open: "オープン", completed: "クローズ(完了)", not_planned: "クローズ(予定なし)" },
     change: { open: "再オープン", completed: "完了としてクローズ", not_planned: "予定なしとしてクローズ" },
     agent: "エージェント",
+    editHistory: "編集履歴",
+    showLatestVersion: "最新版を表示",
     notSaved: "返信はこのページの中だけにあります。レビュー結果をダウンロードするかコピーして保存してください。",
     respondFailed: "返信を書き込めませんでした: ",
     openAnother: "別のレビュー結果を開く",
@@ -182,8 +186,8 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     download: "Download Review Result",
     downloaded: (name) => `Started downloading ${name}.`,
     importReplies: "Import Replies from Another Result File",
-    imported: (name, added) =>
-      added === 0 ? `${name} has no new replies to import.` : `Imported ${plural(added, "reply", "replies")} from ${name}.`,
+    imported: (name, count) =>
+      count === 0 ? `${name} has no new replies to import.` : `Imported ${plural(count, "reply", "replies")} from ${name}.`,
     copyTable: "Copy Table",
     copied: "Copied.",
     copyFailed: "Could not copy. Select the contents of the box below and copy them.",
@@ -199,6 +203,8 @@ export const TEXTS: Readonly<Record<typeof Language.Type, Texts>> = {
     state: { open: "Open", completed: "Closed as completed", not_planned: "Closed as not planned" },
     change: { open: "Reopened", completed: "Closed as completed", not_planned: "Closed as not planned" },
     agent: "Agent",
+    editHistory: "Edit history",
+    showLatestVersion: "Show latest version",
     notSaved: "Replies live only in this page. Download or copy the review result to take them back.",
     respondFailed: "Could not add the reply: ",
     openAnother: "Open Another Review Result",

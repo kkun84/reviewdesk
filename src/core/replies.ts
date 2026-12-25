@@ -4,11 +4,14 @@ import { fixAnchorWith, type Fix } from "./fix.ts"
 import { array, fail, isObject, object, parseJson, string, type JsonObject, type Read } from "./json-reader.ts"
 import {
   appendReply,
+  editReply,
+  mergeVersions,
   respondToFinding,
   responseErrorMessage,
   sortReplies,
   type FindingState,
   type Reply,
+  type ReplyEditInput,
   type ReplyInput,
   type ResponseError
 } from "./finding-response.ts"
@@ -19,9 +22,9 @@ import { UUID_BYTES, uuidFromBytes } from "./uuid.ts"
 import {
   lineSpan,
   notPlannedReason,
-  replyJson,
   requiresAction,
   stateOf,
+  storedReplyJson,
   suppressionsJson,
   type Artifact,
   type Finding,
@@ -68,6 +71,26 @@ const suppressionsOf = (result: JsonObject, replies: ReadonlyArray<Reply>): { re
   return result["suppressions"] === undefined && suppressions.length === 0 ? {} : { suppressions }
 }
 
+const versionKey = (item: JsonObject): string =>
+  JSON.stringify([item["timeUtc"], Result.map(object(item["message"], "message"), (message) => message["text"])])
+
+const writtenReply = (reply: Reply, raw: JsonObject | undefined): JsonObject => {
+  const stored = storedReplyJson(reply)
+
+  if (raw === undefined) return stored
+
+  if (stored.versions === undefined) return raw
+
+  const known = Result.getOrElse(array(raw["versions"], "versions"), () => [])
+  const knownByKey = new Map(known.flatMap((item) => (isObject(item) ? [[versionKey(item), item] as const] : [])))
+
+  return {
+    ...raw,
+    message: versionKey(raw) === versionKey(stored) ? raw["message"] : stored.message,
+    versions: stored.versions.map((version) => knownByKey.get(versionKey(version)) ?? version)
+  }
+}
+
 const withReplies = (result: JsonObject, replies: ReadonlyArray<Reply>, raw: RawReplies): JsonObject => {
   const { suppressions: _, ...rest } = result
   const updated = { ...rest, ...suppressionsOf(result, replies) }
@@ -76,7 +99,7 @@ const withReplies = (result: JsonObject, replies: ReadonlyArray<Reply>, raw: Raw
 
   const properties = isObject(result["properties"]) ? result["properties"] : {}
   const reviewRun = isObject(properties["reviewRun"]) ? properties["reviewRun"] : {}
-  const written = sortReplies(replies).map((reply) => raw.get(reply.id) ?? replyJson(reply))
+  const written = sortReplies(replies).map((reply) => writtenReply(reply, raw.get(reply.id)))
 
   return { ...updated, properties: { ...properties, reviewRun: { ...reviewRun, replies: written } } }
 }
@@ -119,16 +142,31 @@ const invalidResult = <A>(read: Read<A>): Result.Result<A, ReplyFailure> =>
 export const replyFailureMessage = (failure: ReplyFailure): string =>
   failure.kind === "InvalidResult" ? failure.reason : responseErrorMessage(failure)
 
-interface Added extends Rewritten {
+export interface Answered extends Rewritten {
   readonly reply: Reply
 }
 
-export const addParsedReply = ({ log, run }: ParsedLog, guid: string, input: ReplyInput): Result.Result<Added, ReplyFailure> =>
-  Result.gen(function* () {
-    const target = run.findings.findIndex((finding) => finding.guid === guid)
-    const finding = run.findings[target]
+const withRepliesAt = ({ log, run }: ParsedLog, target: number, replies: ReadonlyArray<Reply>): Read<Rewritten> =>
+  rewrite(log, run, {
+    repliesAt: (at) => (at === target ? replies : (run.findings[at]?.replies ?? [])),
+    rawAt: (_, result) => rawRepliesOf(result)
+  })
 
-    if (finding === undefined) return yield* invalidResult(fail("guid", `結果ファイルにこの指摘がありません(${guid})`))
+interface Target {
+  readonly at: number
+  readonly finding: Finding
+}
+
+const findingIn = (run: ReviewRun, guid: string): Read<Target> => {
+  const at = run.findings.findIndex((finding) => finding.guid === guid)
+  const finding = run.findings[at]
+
+  return finding === undefined ? fail("guid", `結果ファイルにこの指摘がありません(${guid})`) : Result.succeed({ at, finding })
+}
+
+export const addParsedReply = (parsed: ParsedLog, guid: string, input: ReplyInput): Result.Result<Answered, ReplyFailure> =>
+  Result.gen(function* () {
+    const { at, finding } = yield* invalidResult(findingIn(parsed.run, guid))
 
     if (finding.replies.some((reply) => reply.id === input.id)) {
       return yield* invalidResult(fail("id", `この指摘には同じidの返信があります(${input.id})`))
@@ -137,24 +175,35 @@ export const addParsedReply = ({ log, run }: ParsedLog, guid: string, input: Rep
     const reply = yield* respondToFinding(stateOf(finding), input)
     const replies = yield* appendReply(finding.replies, reply)
 
-    const rewritten = yield* invalidResult(
-      rewrite(log, run, {
-        repliesAt: (at) => (at === target ? replies : (run.findings[at]?.replies ?? [])),
-        rawAt: (_, result) => rawRepliesOf(result)
-      })
-    )
-
-    return { ...rewritten, reply }
+    return { ...(yield* invalidResult(withRepliesAt(parsed, at, replies))), reply }
   })
 
-export const addReply = (text: string, guid: string, input: ReplyInput): Result.Result<Added, ReplyFailure> =>
+export const editParsedReply = (
+  parsed: ParsedLog,
+  guid: string,
+  id: string,
+  input: ReplyEditInput
+): Result.Result<Answered, ReplyFailure> =>
+  Result.gen(function* () {
+    const { at, finding } = yield* invalidResult(findingIn(parsed.run, guid))
+    const written = finding.replies.find((reply) => reply.id === id)
+
+    if (written === undefined) return yield* invalidResult(fail("id", `この指摘にこのidの返信がありません(${id})`))
+
+    const reply = yield* editReply(written, input)
+    const replies = finding.replies.map((known) => (known === written ? reply : known))
+
+    return { ...(yield* invalidResult(withRepliesAt(parsed, at, replies))), reply }
+  })
+
+export const addReply = (text: string, guid: string, input: ReplyInput): Result.Result<Answered, ReplyFailure> =>
   Result.flatMap(invalidResult(parseRunLog(text)), (parsed) => addParsedReply(parsed, guid, input))
 
 export const REPLY_ID_BYTES = UUID_BYTES
 
 export const replyIdFrom = (bytes: ReadonlyArray<number>): string => uuidFromBytes(bytes)
 
-const replyKey = (reply: Reply): string => JSON.stringify(replyJson(reply))
+const replyKey = (reply: Reply): string => JSON.stringify(storedReplyJson(reply))
 
 interface ReplyConflict {
   readonly id: string
@@ -165,9 +214,11 @@ const mergeReplyLists = (left: ReadonlyArray<Reply>, right: ReadonlyArray<Reply>
 
   for (const reply of right) {
     const known = byId.get(reply.id)
+    const merged = known === undefined ? reply : mergeVersions(known, reply)
 
-    if (known === undefined) byId.set(reply.id, reply)
-    else if (replyKey(known) !== replyKey(reply)) return Result.fail({ id: reply.id })
+    if (merged === undefined) return Result.fail({ id: reply.id })
+
+    byId.set(reply.id, merged)
   }
 
   return Result.succeed(sortReplies([...byId.values()]))
@@ -205,10 +256,14 @@ const resultsOf = (log: JsonObject): ReadonlyArray<JsonObject> => {
 }
 
 interface Merged extends Rewritten {
-  readonly added: number
+  readonly imported: number
 }
 
-const replyCount = (run: ReviewRun): number => run.findings.reduce((count, finding) => count + finding.replies.length, 0)
+const importedCount = (before: ReviewRun, after: ReviewRun): number => {
+  const known = new Set(before.findings.flatMap(({ guid, replies }) => replies.map((reply) => `${guid} ${replyKey(reply)}`)))
+
+  return after.findings.flatMap(({ guid, replies }) => replies.filter((reply) => !known.has(`${guid} ${replyKey(reply)}`))).length
+}
 
 export const mergeParsedReplies = (base: ParsedLog, incoming: string): Read<Merged> =>
   Result.gen(function* () {
@@ -226,7 +281,7 @@ export const mergeParsedReplies = (base: ParsedLog, incoming: string): Read<Merg
       }
     })
 
-    return { ...rewritten, added: replyCount(rewritten.run) - replyCount(base.run) }
+    return { ...rewritten, imported: importedCount(base.run, rewritten.run) }
   })
 
 export const mergeReplies = (local: string, incoming: string): Read<Merged> =>

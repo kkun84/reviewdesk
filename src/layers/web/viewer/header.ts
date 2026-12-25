@@ -61,7 +61,7 @@ const statusText = (texts: Texts, model: Loaded): string => {
     ? ""
     : Notice.match(model.notice, {
         Downloaded: ({ name }) => texts.downloaded(name),
-        Imported: ({ name, added }) => texts.imported(name, added)
+        Imported: ({ name, count }) => texts.imported(name, count)
       })
 }
 

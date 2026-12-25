@@ -25,6 +25,7 @@ import {
   FINDING_STATES,
   responseErrorMessage,
   sortReplies,
+  readVersions,
   type Reply,
   type ReplyValidationError
 } from "./finding-response.ts"
@@ -386,6 +387,18 @@ const REPLY_FIELDS = {
   EmptyText: "message.text"
 } as const satisfies Readonly<Record<ReplyValidationError["kind"], string>>
 
+const VERSION_FIELDS = { ...REPLY_FIELDS, BeforeLastEdit: "timeUtc" } as const
+
+const readText = (value: unknown, path: string): Read<string> =>
+  Result.flatMap(object(value, path), (message) => string(message["text"], `${path}.text`))
+
+const readVersion = (value: unknown, path: string) =>
+  Result.gen(function* () {
+    const json = yield* object(value, path)
+
+    return { time: yield* string(json["timeUtc"], `${path}.timeUtc`), text: yield* readText(json["message"], `${path}.message`) }
+  })
+
 const readReply = (value: unknown, path: string): Read<Reply> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
@@ -400,10 +413,24 @@ const readReply = (value: unknown, path: string): Read<Reply> =>
         kind: yield* oneOf(author["kind"], AUTHOR_KINDS, `${path}.author.kind`)
       },
       action: actionOfState(state),
-      text: yield* string((yield* object(json["message"], `${path}.message`))["text"], `${path}.message.text`)
+      text: yield* readText(json["message"], `${path}.message`)
     }
 
-    return yield* Result.mapError(createReply(input), (error) => `${path}.${REPLY_FIELDS[error.kind]}: ${responseErrorMessage(error)}`)
+    const reply = yield* Result.mapError(
+      createReply(input),
+      (error) => `${path}.${REPLY_FIELDS[error.kind]}: ${responseErrorMessage(error)}`
+    )
+
+    const versionsPath = `${path}.versions`
+    const versions = yield* optional(json["versions"], (v) => arrayOf(v, versionsPath, readVersion))
+
+    if (versions === undefined) return reply
+
+    return yield* Result.mapError(readVersions(reply, versions), (invalid) =>
+      "at" in invalid
+        ? `${versionsPath}[${invalid.at}].${VERSION_FIELDS[invalid.error.kind]}: ${responseErrorMessage(invalid.error)}`
+        : `${versionsPath}: ${responseErrorMessage(invalid)}`
+    )
   })
 
 export const rawReplies = (result: JsonObject): unknown => {

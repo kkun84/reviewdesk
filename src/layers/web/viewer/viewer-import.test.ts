@@ -6,6 +6,7 @@ import {
   CHOSEN_NAME,
   CHOSEN_TEXT,
   DEFAULT_NAME,
+  editedReply,
   FIRST_FINDING,
   ofOtherRun,
   OTHER_NAME,
@@ -41,6 +42,24 @@ describe("Viewerで別の結果ファイルから返信を取り込む", () => {
         .expectExact(DownloadResult.make({ text: replied, name: CHOSEN_NAME }))
         .resolve(DownloadResult, Component.noop)
       expect(s.subscriptions).toStrictEqual([])
+    })
+  )
+
+  it.effect("編集した返信を取り込むと、最新の文と「編集履歴 ▾」を出し、未保存の返信として扱う", () =>
+    Effect.gen(function* () {
+      const s = yield* chosenScene(replied)
+
+      s.expect(text("編集履歴 ▾"))
+        .toBeAbsent()
+        .change(importFile, { files: [pickedFile] })
+        .resolve(ReadResultFile, ViewerMessage.ReadFile({ name: OTHER_NAME, text: editedReply, purpose: "import" }))
+        .expect(headerStatus)
+        .toHaveText(`${OTHER_NAME}から返信を1件取り込みました。`)
+        .expect(text("名前をcountに直しました。"))
+        .toExist()
+        .expect(text("sato · 2026-12-13 10:00 · 編集履歴 ▾"))
+        .toExist()
+      expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
     })
   )
 

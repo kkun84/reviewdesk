@@ -544,6 +544,34 @@
       .reply-head strong {
         color: var(--fg);
       }
+      .versions {
+        margin: 0.25rem 0;
+        padding: 0.375rem 0.75rem;
+        border: 1px solid var(--line);
+        border-radius: 0.375rem;
+      }
+      .versions ol {
+        margin: 0;
+        padding: 0;
+        list-style: none;
+      }
+      .versions li + li {
+        margin-top: 0.25rem;
+      }
+      .versions button::before {
+        content: "";
+        display: inline-block;
+        width: 1.25em;
+      }
+      .versions [aria-current] {
+        font-weight: 600;
+        text-decoration: none;
+        color: inherit;
+        cursor: default;
+      }
+      .versions [aria-current]::before {
+        content: "✓";
+      }
       .discussion textarea {
         margin: 0 0 0.375rem;
         font: inherit;
