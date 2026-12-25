@@ -114,12 +114,24 @@ export class Workbench {
     return this.window.locator(".editor-group-container.active .monaco-editor .view-lines").first()
   }
 
-  async scrollUp(): Promise<void> {
+  private async scroll(pixels: number): Promise<void> {
     await this.window
       .locator(".editor-group-container.active .monaco-editor")
       .first()
       .hover({ position: { x: 100, y: 30 } })
-    await this.window.mouse.wheel(0, -40)
+    await this.window.mouse.wheel(0, pixels)
+  }
+
+  scrollUp(): Promise<void> {
+    return this.scroll(-40)
+  }
+
+  scrollDown(): Promise<void> {
+    return this.scroll(40)
+  }
+
+  get stickyLine(): Locator {
+    return this.window.locator(".editor-group-container.active .sticky-widget .sticky-line-content")
   }
 
   get collapsedFolds(): Locator {

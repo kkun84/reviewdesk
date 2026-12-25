@@ -34,10 +34,15 @@ const collapsedIn = (store: RunStore, editor: vscode.TextEditor): ReadonlyArray<
       )
     : []
 
-const bandDecorations = () => {
-  const code = vscode.window.createTextEditorDecorationType({ isWholeLine: true, opacity: "0" })
+const bandOptions = ({ startLine, endLine }: LineSpan): vscode.DecorationInstanceRenderOptions => ({
+  before: { contentText: `\u00A0\u00A0\u00A0${vscode.l10n.t("{0} hidden lines", endLine - startLine + 1)}` },
+  after: { margin: `0 -${CODE_SHIFT} 0 0` },
+  light: { after: { contentIconPath: unfoldIcon("#3b3b3b") } },
+  dark: { after: { contentIconPath: unfoldIcon("#cccccc") } }
+})
 
-  const band = vscode.window.createTextEditorDecorationType({
+const bandDecoration = (): vscode.TextEditorDecorationType =>
+  vscode.window.createTextEditorDecorationType({
     before: {
       width: BAND_WIDTH,
       height: "100%",
@@ -46,36 +51,25 @@ const bandDecorations = () => {
       color: new vscode.ThemeColor("diffEditor.unchangedRegionForeground"),
       border: "1px solid"
     },
-    after: { margin: `0 -${CODE_SHIFT} 0 0` },
-    light: { before: { borderColor: "#73737322" }, after: { contentIconPath: unfoldIcon("#3b3b3b") } },
-    dark: { before: { borderColor: "#00000033" }, after: { contentIconPath: unfoldIcon("#cccccc") } }
+    light: { before: { borderColor: "#73737322" } },
+    dark: { before: { borderColor: "#00000033" } }
   })
-
-  return {
-    disposable: vscode.Disposable.from(code, band),
-    show: (editor: vscode.TextEditor, folds: ReadonlyArray<LineSpan>): void => {
-      const lines = folds.map(({ startLine }) => editor.document.lineAt(startLine - 1).range)
-      editor.setDecorations(code, lines)
-      editor.setDecorations(
-        band,
-        folds.map(({ startLine, endLine }) => ({
-          range: new vscode.Range(startLine - 1, 0, startLine - 1, 0),
-          renderOptions: { before: { contentText: `\u00A0\u00A0\u00A0${vscode.l10n.t("{0} hidden lines", endLine - startLine + 1)}` } }
-        }))
-      )
-    }
-  }
-}
 
 const isPressed = ({ kind, selections }: vscode.TextEditorSelectionChangeEvent): boolean =>
   selections.length === 1 &&
   selections.every(({ isSingleLine, isEmpty }) => isSingleLine && (!isEmpty || kind === vscode.TextEditorSelectionChangeKind.Mouse))
 
 export const foldBands = (store: RunStore, { start }: Runner, report: Report): vscode.Disposable => {
-  const bands = bandDecorations()
+  const band = bandDecoration()
 
   const show = (editor: vscode.TextEditor): void => {
-    bands.show(editor, collapsedIn(store, editor))
+    editor.setDecorations(
+      band,
+      collapsedIn(store, editor).map((fold) => ({
+        range: new vscode.Range(fold.startLine - 1, 0, fold.startLine - 1, 0),
+        renderOptions: bandOptions(fold)
+      }))
+    )
   }
 
   const showAll = (): void => {
@@ -87,13 +81,20 @@ export const foldBands = (store: RunStore, { start }: Runner, report: Report): v
 
     if (!isPressed(event) || !collapsedIn(store, event.textEditor).some(({ startLine }) => startLine === line + 1)) return
 
-    start(report(Effect.promise(() => vscode.commands.executeCommand("editor.unfold", { selectionLines: [line] }))))
+    start(
+      report(
+        Effect.promise(async () => {
+          await vscode.commands.executeCommand("editor.unfold", { selectionLines: [line] })
+          event.textEditor.revealRange(new vscode.Range(line + 1, 0, line + 1, 0))
+        })
+      )
+    )
   }
 
   showAll()
 
   return vscode.Disposable.from(
-    bands.disposable,
+    band,
     store.onDidChange(showAll),
     vscode.window.onDidChangeVisibleTextEditors(showAll),
     vscode.window.tabGroups.onDidChangeTabs(showAll),
