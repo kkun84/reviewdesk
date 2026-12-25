@@ -215,6 +215,14 @@ export class Workbench {
     return thread.locator(".review-comment").filter({ hasText: text })
   }
 
+  posted(container: Locator, text: string): Locator {
+    return container.locator(".comment-body").getByText(text)
+  }
+
+  draft(container: Locator, text: string): Locator {
+    return container.locator(".view-lines").getByText(text)
+  }
+
   editButton(comment: Locator): Locator {
     return comment.getByRole("button", { name: "Edit", exact: true, includeHidden: true })
   }

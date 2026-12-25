@@ -308,7 +308,7 @@ test.describe("結果ファイルを直接開く", () => {
       const thread = workbench.commentThread(MESSAGE)
       await workbench.reply(thread, "外部ファイルへの返信。")
       await thread.getByRole("button", { name: "Close as Completed" }).click()
-      await expect(thread.getByText("外部ファイルへの返信。")).toBeVisible()
+      await expect(workbench.posted(thread, "外部ファイルへの返信。")).toBeVisible()
       await expect(thread.getByText("Closed as completed", { exact: true })).toBeVisible()
     })
   })
