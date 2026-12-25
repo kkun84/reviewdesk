@@ -1,10 +1,9 @@
 import * as vscode from "vscode"
-import { artifactLocation } from "../../../core/document-ref.ts"
 import { criterionOf, type DiffState, type DiffStatus, type ReviewKind, type ReviewRun, type Target } from "../../../core/review-run.ts"
 import { runIdTime } from "../../../core/run-id.ts"
 import { runOverview, type Duration, type RunOverview, type ScopeOverview } from "../../../core/run-overview.ts"
 import { localTimeLabel } from "../../../core/local-time.ts"
-import { filesWithFindings, type FileFindings } from "../../../core/run-view.ts"
+import { filesWithFindings, originOf, type FileFindings } from "../../../core/run-view.ts"
 import type { RunEntry } from "../../../services/history.ts"
 import { OPEN_COMMAND, OPEN_CRITERION_COMMAND, type CriterionTarget, type SnapshotTarget } from "./open.ts"
 import { filesLabel, findingsInFilesLabel, levelsLabel, needActionLabel } from "./counts.ts"
@@ -108,16 +107,9 @@ const findingsSection = (overview: RunOverview, run: ReviewRun): string =>
         )}</p>`
   }`
 
-const canOpen = (run: ReviewRun, file: FileFindings): boolean => {
-  if (file.pair !== undefined) return run.kind === "diff" && run.diff.pairs[file.pair] !== undefined
+const firstLine = ({ findings }: FileFindings): number => Math.min(...findings.map(({ region }) => region.startLine))
 
-  return file.artifact !== undefined && artifactLocation(run, file.artifact) !== undefined
-}
-
-const firstLine = (file: FileFindings): number | undefined =>
-  file.findings.length === 0 ? undefined : Math.min(...file.findings.map((finding) => finding.region.startLine))
-
-type OverviewLink = { readonly file: number } | { readonly criterion: number }
+type OverviewLink = { readonly file: string } | { readonly criterion: number }
 
 interface LinkCommand {
   readonly command: string
@@ -131,32 +123,25 @@ export const linkCommand = (run: ReviewRun, source: string, link: OverviewLink):
     return rule === undefined ? undefined : { command: OPEN_CRITERION_COMMAND, target: { source, criterion: rule.id } }
   }
 
-  const file = filesWithFindings(run)[link.file]
+  const file = filesWithFindings(run).find(({ document }) => document.current.path === link.file)
 
-  return file === undefined
-    ? undefined
-    : { command: OPEN_COMMAND, target: { source, artifact: file.artifact, pair: file.pair, line: firstLine(file) } }
+  return file === undefined ? undefined : { command: OPEN_COMMAND, target: { source, path: link.file, line: firstLine(file) } }
 }
 
-const fileLabel = (file: { readonly path: string; readonly from?: string }): string =>
-  escapeHtml(file.from === undefined ? file.path : `${file.path} ← ${file.from}`)
+const fileLabel = (path: string, from: string | undefined): string => escapeHtml(from === undefined ? path : `${path} ← ${from}`)
 
-const fileLink = (overview: RunOverview, run: ReviewRun, at: number | undefined, label: string): string => {
-  const file = at === undefined ? undefined : overview.files[at]
-
-  return file !== undefined && canOpen(run, file) ? `<a href="#" data-file="${at}">${label}</a>` : label
-}
+const fileLink = (path: string, label: string): string => `<a href="#" data-file="${escapeHtml(path)}">${label}</a>`
 
 const changeHeader = (overview: RunOverview): ReadonlyArray<string> => (overview.kind === "diff" ? [vscode.l10n.t("Change")] : [])
 
 const changeCell = (overview: RunOverview, status: DiffStatus | undefined): ReadonlyArray<string> =>
   overview.kind === "diff" ? [status === undefined ? "" : escapeHtml(statusLabel(status))] : []
 
-const findingsCell = (count: number): string =>
-  count === 0 ? `<span class="clean">✓ ${escapeHtml(vscode.l10n.t("No findings"))}</span>` : String(count)
+const findingsCell = (file: FileFindings | undefined): string =>
+  file === undefined ? `<span class="clean">✓ ${escapeHtml(vscode.l10n.t("No findings"))}</span>` : String(file.findings.length)
 
-const reviewedSection = (overview: RunOverview, run: ReviewRun): string => {
-  const clean = overview.reviewed.filter((file) => file.findings === 0).length
+const reviewedSection = (overview: RunOverview): string => {
+  const clean = overview.reviewed.filter(({ file }) => file === undefined).length
   const header = [vscode.l10n.t("File"), ...changeHeader(overview), vscode.l10n.t("Findings")]
 
   const summaryLine = `<p>${escapeHtml(
@@ -173,28 +158,30 @@ const reviewedSection = (overview: RunOverview, run: ReviewRun): string => {
       ? ""
       : htmlTable(
           header.map((cell) => escapeHtml(cell)),
-          overview.reviewed.map((file) => [
-            fileLink(overview, run, file.file, fileLabel(file)),
-            ...changeCell(overview, file.status),
-            findingsCell(file.findings)
+          overview.reviewed.map(({ path, from, status, file }) => [
+            file === undefined ? fileLabel(path, from) : fileLink(path, fileLabel(path, from)),
+            ...changeCell(overview, status),
+            findingsCell(file)
           ])
         )
   }`
 }
 
-const unreviewedSection = (overview: RunOverview, run: ReviewRun): string => {
+const unreviewedSection = (overview: RunOverview): string => {
   if (overview.unreviewed.length === 0) return ""
 
   const header = [vscode.l10n.t("File"), ...changeHeader(overview), vscode.l10n.t("Findings")]
 
   return `<h2>${escapeHtml(vscode.l10n.t("Other files with findings"))}</h2>${htmlTable(
     header.map((cell) => escapeHtml(cell)),
-    overview.unreviewed.flatMap((at) => {
-      const file = overview.files[at]
+    overview.unreviewed.map(({ document, findings }) => {
+      const { path } = document.current
 
-      return file === undefined
-        ? []
-        : [[fileLink(overview, run, at, fileLabel(file)), ...changeCell(overview, file.status), String(file.findings.length)]]
+      return [
+        fileLink(path, fileLabel(path, originOf(document))),
+        ...changeCell(overview, document.kind === "compared" ? document.status : undefined),
+        String(findings.length)
+      ]
     })
   )}`
 }
@@ -231,8 +218,8 @@ const completeBody = (run: ReviewRun, file: string): string => {
     facts(overview, file),
     scopeSection(overview.scope),
     findingsSection(overview, run),
-    reviewedSection(overview, run),
-    unreviewedSection(overview, run),
+    reviewedSection(overview),
+    unreviewedSection(overview),
     criteriaSection(overview, run)
   ].join("")
 }
@@ -249,7 +236,7 @@ const STYLE =
   "body{max-width:960px;margin:0 auto;padding:16px 24px 32px;color:var(--vscode-editor-foreground);background:var(--vscode-editor-background);font:var(--vscode-font-size)/1.6 var(--vscode-font-family)}h1,h2{font-weight:600;line-height:1.3;border-bottom:1px solid var(--vscode-panel-border);padding-bottom:4px}h1{font-size:1.6em;margin:0 0 12px}h2{font-size:1.25em;margin:24px 0 8px}ul{margin:8px 0;padding-left:22px}p,table,pre,dl{margin:8px 0}dl{display:grid;grid-template-columns:max-content 1fr;gap:2px 16px}dt{font-weight:600}dd{margin:0;overflow-wrap:anywhere}.warn{padding:8px 12px;border:1px solid var(--vscode-inputValidation-warningBorder);background:var(--vscode-inputValidation-warningBackground);color:var(--vscode-inputValidation-warningForeground,inherit)}a{color:var(--vscode-textLink-foreground);text-decoration:none}a:hover,a:focus{color:var(--vscode-textLink-activeForeground);text-decoration:underline}a:focus-visible{outline:1px solid var(--vscode-focusBorder);outline-offset:2px}table{border-collapse:collapse}th,td{border:1px solid var(--vscode-panel-border);padding:6px 12px;text-align:left;vertical-align:top;overflow-wrap:anywhere}pre,code{font-family:var(--vscode-editor-font-family)}pre{padding:12px;overflow:auto;background:var(--vscode-textCodeBlock-background)}.clean{color:var(--vscode-testing-iconPassed)}"
 
 const SCRIPT =
-  'const v=acquireVsCodeApi();addEventListener("click",e=>{const a=e.target instanceof Element&&e.target.closest("a[data-file],a[data-criterion]");if(a){e.preventDefault();v.postMessage(a.dataset.file?{file:+a.dataset.file}:{criterion:+a.dataset.criterion})}})'
+  'const v=acquireVsCodeApi();addEventListener("click",e=>{const a=e.target instanceof Element&&e.target.closest("a[data-file],a[data-criterion]");if(a){e.preventDefault();v.postMessage(a.dataset.file?{file:a.dataset.file}:{criterion:+a.dataset.criterion})}})'
 
 export const overviewHtml = (entry: RunEntry, nonce: string): string => {
   const body = entry.status === "complete" ? completeBody(entry.run, entry.file) : invalidBody(entry)

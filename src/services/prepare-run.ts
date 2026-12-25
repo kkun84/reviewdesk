@@ -13,7 +13,8 @@ export const prepareRun = Effect.fn("prepareRun")(function* (subjectInput: Subje
     both(yield* resolveSubject(subjectInput), yield* loadFindings(findingsInput, subjectInput.kind))
   )
 
-  const snapshots = yield* orInvalid(yield* takeSnapshots(resolved, loaded.findings))
+  const { criteria, findings } = loaded
+  const subject = yield* orInvalid(yield* takeSnapshots(resolved, findings))
 
-  return { subject: resolved.subject, ...loaded, ...snapshots }
+  return { subject, ...(criteria === undefined ? {} : { criteria }) }
 })

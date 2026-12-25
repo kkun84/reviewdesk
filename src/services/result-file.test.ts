@@ -2,10 +2,10 @@ import { assert, describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { TestClock } from "effect/testing"
 import { parseSarif } from "../core/parse-run.ts"
-import { renderSarif } from "../core/review-run.ts"
+import { renderSarif } from "../core/write-run.ts"
 import { TestFiles, testLayer } from "../layers/test/index.ts"
 import { copyFile, interleaveBeforeRead } from "../layers/test/interleaved-store.ts"
-import { findingGuid, replyFrom, sampleRun } from "../layers/test/runs.ts"
+import { findingGuid, replyFrom, sampleRun, withReplies } from "../layers/test/runs.ts"
 import { ClockBehind, ImportRejected, InvalidResultFile, MissingReplyText, ReplyRejected } from "./errors.ts"
 import { importReplies, listFindings, readResultText, replyToFinding, saveReplyEdit } from "./result-file.ts"
 
@@ -294,9 +294,7 @@ describe("importReplies", () => {
     text: "対象外。"
   })
 
-  const [finding] = sampleRun.findings
-  assert(finding !== undefined)
-  const answered = renderSarif({ ...sampleRun, findings: [{ ...finding, replies: [reply] }] })
+  const answered = renderSarif(withReplies(sampleRun, [reply]))
 
   it.effect("同じ実行の結果ファイルから返信を取り込み、足した数と対応を求める数を返す", () =>
     Effect.gen(function* () {

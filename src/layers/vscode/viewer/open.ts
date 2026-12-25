@@ -15,8 +15,7 @@ export const OPEN_CRITERION_COMMAND = "reviewdesk.openOverviewCriterion"
 
 export interface SnapshotTarget {
   readonly source: string
-  readonly artifact?: number | undefined
-  readonly pair?: number | undefined
+  readonly path: string
   readonly line?: number | undefined
 }
 

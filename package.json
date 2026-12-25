@@ -31,7 +31,7 @@
     "test:coverage": "vitest run --coverage",
     "mutation": "mutator",
     "mutation:diff": "mutator --since origin/main --include-test-changes",
-    "oracle:gaps": "oracle-gaps --package . --source src/core/position.ts,src/core/review-run.ts,src/core/parse-run.ts,src/core/assemble.ts,src/core/file-tree.ts,src/core/finding-response.ts,src/core/replies.ts --out .oracle-gaps",
+    "oracle:gaps": "oracle-gaps --package . --source src/core/position.ts,src/core/review-run.ts,src/core/write-run.ts,src/core/parse-run.ts,src/core/assemble.ts,src/core/file-tree.ts,src/core/finding-response.ts,src/core/replies.ts --out .oracle-gaps",
     "build": "node scripts/build.ts",
     "budget": "node scripts/budget.ts",
     "package": "node scripts/package.ts && node scripts/check-vsix.ts",

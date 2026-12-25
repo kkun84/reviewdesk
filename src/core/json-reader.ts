@@ -56,8 +56,10 @@ const isInteger = (value: unknown, minimum: number): value is number =>
 export const positiveInteger = (value: unknown, path: string): Read<number> =>
   isInteger(value, 1) ? Result.succeed(value) : fail(path, "1以上の整数ではありません")
 
+export const INDEX_EXPECTED = "0以上の整数ではありません"
+
 export const index = (value: unknown, path: string): Read<number> =>
-  isInteger(value, 0) ? Result.succeed(value) : fail(path, "0以上の整数ではありません")
+  isInteger(value, 0) ? Result.succeed(value) : fail(path, INDEX_EXPECTED)
 
 export const optional = <A>(value: unknown, read: (value: unknown) => Read<A>): Read<A | undefined> =>
   value === undefined ? Result.succeed(value) : read(value)

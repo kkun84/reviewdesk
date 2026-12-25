@@ -1,11 +1,12 @@
 import { Result } from "effect"
 import { assert, describe, expect, it } from "vitest"
-import { contentsOf, findingGuid, replyFrom, RUN_GUID, sampleRun, toRun } from "../layers/test/runs.ts"
+import { contentsOf, findingGuid, replyFrom, RUN_GUID, sampleRun, toRun, withReplies } from "../layers/test/runs.ts"
 import type { Reply, ReplyInput } from "./finding-response.ts"
 import { array, object, parseJson, type JsonObject } from "./json-reader.ts"
 import { parseSarif } from "./parse-run.ts"
 import { addReply, editParsedReply, findingViews, mergeReplies, openCount, parseRunLog } from "./replies.ts"
-import { notPlannedReason, renderSarif, replyJson, stateOf, suppressionsJson, type ReviewRun } from "./review-run.ts"
+import { notPlannedReason, stateOf, type ReviewRun } from "./review-run.ts"
+import { renderSarif, replyJson, suppressionsJson } from "./write-run.ts"
 
 const finding = (level: "error" | "warning" | "note") => ({
   criterion: 0,
@@ -63,8 +64,7 @@ const notPlanned = replyFrom(dismissing)
 const reopened = replyFrom(reopening)
 const comment = replyFrom(commenting)
 
-const answeredSample = (replies: ReadonlyArray<Reply>): string =>
-  renderSarif({ ...sampleRun, findings: sampleRun.findings.map((sample) => ({ ...sample, replies })) })
+const answeredSample = (replies: ReadonlyArray<Reply>): string => renderSarif(withReplies(sampleRun, replies))
 
 const read = (text: string): ReviewRun => {
   const parsed = parseSarif(text)
@@ -496,6 +496,20 @@ describe("mergeReplies", () => {
   })
 })
 
+const withSnapshot = (text: string, contents: string): string =>
+  edit(text, ({ log, run }) => ({
+    ...log,
+    runs: [
+      {
+        ...run,
+        artifacts: [
+          ...Result.getOrThrow(array(run["artifacts"], "artifacts")),
+          { location: { uri: "src/other.c", uriBaseId: "%SRCROOT%" }, roles: ["analysisTarget"], contents: { text: contents } }
+        ]
+      }
+    ]
+  }))
+
 describe("mergeRepliesの独自の項目と、合わせない結果ファイル", () => {
   const sample = renderSarif(sampleRun)
 
@@ -534,6 +548,29 @@ describe("mergeRepliesの独自の項目と、合わせない結果ファイル"
         Result.fail("取り込む結果ファイル: 返信と状態のほかに、指摘、位置、文、スナップショットのどれかが手元の結果ファイルと違います")
       )
     )
+  })
+
+  it("指摘の無いファイルのスナップショットだけが違う結果ファイルからは、返信を取り込む", () => {
+    const local = withSnapshot(sample, "int a;\n")
+    const merged = Result.getOrThrow(mergeReplies(local, withSnapshot(answeredSample([comment]), "int b;\n")))
+
+    expect(merged.imported).toBe(1)
+    expect(withoutResults(merged.text)).toEqual(withoutResults(local))
+  })
+
+  it("差分のレビューで、変更前の中身が違えば合わせない", () => {
+    const diff = renderSarif(
+      toRun({
+        kind: "diff",
+        successful: true,
+        criteria: [],
+        files: ["a.c"],
+        statuses: ["modified"],
+        findings: [finding("error")]
+      })
+    )
+
+    expect(Result.isFailure(mergeReplies(diff, diff.replace("// before/a.c", "// before/b.c")))).toBe(true)
   })
 
   it("読めない結果ファイルは、手元と取り込む側のどちらかを書いて合わせない", () => {

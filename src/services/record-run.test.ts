@@ -3,7 +3,7 @@ import { Cause, Effect, Exit, Option } from "effect"
 import { TestClock } from "effect/testing"
 import type { JsonValue } from "fast-check"
 import { parseSarif } from "../core/parse-run.ts"
-import type { ReviewRun } from "../core/review-run.ts"
+import { beforeOf, type ReviewRun } from "../core/review-run.ts"
 import { parentsOf, TestFiles, testLayer, type TestOptions } from "../layers/test/index.ts"
 import { FileAccessFailed, InvalidFindings, InvalidTarget } from "./errors.ts"
 import { saveRun, validateRun, type SaveOptions, type ValidateOptions } from "./record-run.ts"
@@ -61,6 +61,8 @@ const saved = (overrides: Partial<SaveOptions>, test: TestOptions) =>
     return { result, run: parsed.run, text }
   }).pipe(Effect.provide(testLayer(test)))
 
+const contentsIn = (run: ReviewRun) => run.findings.map(({ document }) => [beforeOf(document)?.contents, document.current.contents])
+
 const withoutWrites = <A, E, R>(effect: Effect.Effect<A, E, R>) =>
   Effect.gen(function* () {
     const store = yield* TestFiles
@@ -100,8 +102,14 @@ describe("saveRunの観点", () => {
         rules: [],
         targets: [{ path: "src", directory: true }],
         files: ["src/a.c", "src/clean.c"],
-        artifacts: [{ path: "src/a.c", contents: "int a;\nint b;\n" }],
-        findings: [{ level: "error", message: "m", region: { startLine: 2 } }]
+        findings: [
+          {
+            level: "error",
+            message: "m",
+            document: { kind: "single", current: { path: "src/a.c", contents: "int a;\nint b;\n" } },
+            region: { startLine: 2 }
+          }
+        ]
       })
       expect([run.criteria, run.findings[0]?.ruleId]).toStrictEqual([undefined, undefined])
     })
@@ -383,7 +391,7 @@ describe("saveRunとワークスペースの外を指すリンク", () => {
 
       const rejected = yield* refused({ subject: DIFF }, { files: { ...DIFF_FILES, [FINDINGS]: findingsFile([]) }, linksToOutside: ["v2"] })
 
-      expect(run.artifacts.map((artifact) => artifact.contents)).toStrictEqual(["int count;\n", "int n;\n"])
+      expect(contentsIn(run)).toStrictEqual([["int n;\n", "int count;\n"]])
       expect(rejected).toMatchObject({ path: "v2/main.c", detail: "outside the workspace" })
     })
   )
@@ -398,9 +406,13 @@ describe("saveRunの差分", () => {
 
       expect(run.diff).toMatchObject({ before: { folder: "v1", label: "変更前" }, after: { folder: "v2", label: "変更後" } })
       expect(run.diff.changes).toHaveLength(2)
-      expect(run.artifacts.map((artifact) => [artifact.side, artifact.path, artifact.contents])).toStrictEqual([
-        ["after", "main.c", "int count;\nend\n"],
-        ["before", "main.c", "int n;\nend\n"]
+      expect(run.findings.map(({ document }) => document)).toStrictEqual([
+        {
+          kind: "compared",
+          status: "modified",
+          before: { path: "main.c", contents: "int n;\nend\n" },
+          current: { path: "main.c", contents: "int count;\nend\n" }
+        }
       ])
     })
   )
@@ -415,7 +427,7 @@ describe("saveRunの差分", () => {
       const { run } = yield* saved({ subject: { ...DIFF, extracted: { before: "/tmp/base" } } }, { files })
       const missing = yield* refused({ subject: DIFF }, { files })
 
-      expect(run.artifacts.map((artifact) => artifact.contents)).toStrictEqual(["int count;\n", "int n;\n"])
+      expect(contentsIn(run)).toStrictEqual([["int n;\n", "int count;\n"]])
       expect(missing).toStrictEqual(
         invalid("--before-dir: beforeにリビジョンを指定した時は、そのリビジョンを取り出したフォルダを指定してください")
       )

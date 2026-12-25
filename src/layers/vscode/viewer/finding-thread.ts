@@ -6,7 +6,7 @@ import { replyState, replyText, type FindingState, type Reply } from "../../../c
 import { localTimeLabel } from "../../../core/local-time.ts"
 import { CLOSED_HISTORY, historyOf, type History, type HistoryView } from "../../../core/reply-history.ts"
 import { criterionOf, lineSpan, stateOf, type Finding, type Level, type ReviewRun } from "../../../core/review-run.ts"
-import { artifactContents, type NumberedFinding, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
+import type { NumberedFinding, PlacedFinding, TextRange } from "../../../core/run-view.ts"
 import { isMine } from "../author.ts"
 
 export interface FindingTarget {
@@ -74,19 +74,19 @@ const changeLabel = (state: FindingState): string =>
     not_planned: vscode.l10n.t({ message: "Closed as not planned", comment: "state change" })
   })[state]
 
-const withFix = (body: vscode.MarkdownString, run: ReviewRun, finding: Finding): vscode.MarkdownString =>
-  finding.fix === undefined
+const withFix = (body: vscode.MarkdownString, { document, fix, region }: Finding): vscode.MarkdownString =>
+  fix === undefined
     ? body
     : body
-        .appendText(`\n\n${vscode.l10n.t("Suggested change: {0}", finding.fix.description)}\n`)
-        .appendCodeblock(fixDiff(artifactContents(run, finding.artifactIndex), lineSpan(finding.region), finding.fix).join("\n"), "diff")
+        .appendText(`\n\n${vscode.l10n.t("Suggested change: {0}", fix.description)}\n`)
+        .appendCodeblock(fixDiff(document.current.contents, lineSpan(region), fix).join("\n"), "diff")
 
 const findingComment = (run: ReviewRun, placed: PlacedFinding): vscode.Comment => {
   const { finding } = placed
 
   return {
     author: { name: run.tool.name },
-    body: withFix(new vscode.MarkdownString().appendText(finding.message), run, finding),
+    body: withFix(new vscode.MarkdownString().appendText(finding.message), finding),
     mode: vscode.CommentMode.Preview,
     label: `${levelLabel(finding)} · ${stateLabel(stateOf(finding))}`,
     timestamp: new Date(run.endTime)

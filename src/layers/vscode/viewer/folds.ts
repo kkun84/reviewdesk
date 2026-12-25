@@ -1,6 +1,7 @@
 import * as vscode from "vscode"
 import { foldedLines } from "../../../core/folding.ts"
 import { lineSpan, type LineSpan } from "../../../core/review-run.ts"
+import { findingsIn } from "../../../core/run-view.ts"
 import type { RunStore } from "../../../services/run-store.ts"
 import { reviewedFileAt } from "./reviewed-file.ts"
 
@@ -19,6 +20,6 @@ export const foldsIn = (store: RunStore, document: vscode.TextDocument): Readonl
     ? []
     : foldedLines(
         lastFilledLine(document),
-        reviewed.run.findings.filter(({ artifactIndex }) => artifactIndex === reviewed.artifact).map(({ region }) => lineSpan(region))
+        findingsIn(reviewed.run, reviewed.document).map(({ region }) => lineSpan(region))
       )
 }

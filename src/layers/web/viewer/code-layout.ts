@@ -1,14 +1,6 @@
 import { foldedLines } from "../../../core/folding.ts"
-import { lineSpan, type ReviewRun } from "../../../core/review-run.ts"
-import {
-  artifactContents,
-  filesWithFindings,
-  pairView,
-  placeFindings,
-  type FileFindings,
-  type PlacedFinding,
-  type TextRange
-} from "../../../core/run-view.ts"
+import { lineSpan, type ReviewedDocument, type ReviewRun } from "../../../core/review-run.ts"
+import { filesWithFindings, placeFindings, type FileFindings, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
 import { splitLines } from "../../../core/text.ts"
 import { diffRows, type DiffRow } from "./diff-rows.ts"
 import { lineSegments, type Segment } from "./text-marks.ts"
@@ -32,13 +24,10 @@ export interface FileLayout {
   readonly flagged: ReadonlyMap<number, FlaggedLine>
 }
 
-const linesOf = (run: ReviewRun, artifact: number | null): ReadonlyArray<string> =>
-  artifact === null ? [] : splitLines(artifactContents(run, artifact))
-
-const flaggedLines = (run: ReviewRun, artifact: number | null, lines: ReadonlyArray<string>): ReadonlyMap<number, FlaggedLine> => {
+const flaggedLines = (run: ReviewRun, document: ReviewedDocument, lines: ReadonlyArray<string>): ReadonlyMap<number, FlaggedLine> => {
   const covered = new Map<number, { readonly ranges: Array<TextRange>; readonly ending: Array<PlacedFinding> }>()
 
-  for (const item of artifact === null ? [] : placeFindings(run, artifact)) {
+  for (const item of placeFindings(run, document)) {
     const last = lineSpan(item.finding.region).endLine - 1
 
     for (let line = item.range.startLine; line <= last; line += 1) {
@@ -74,22 +63,27 @@ const blocksOf = (rows: ReadonlyArray<CodeRow>, flagged: ReadonlyMap<number, Fla
   return next < rows.length ? [...blocks, { rows: rows.slice(next), foldable: false }] : blocks
 }
 
+interface ComparedRows {
+  readonly comparison: FileLayout["comparison"]
+  readonly rows: ReadonlyArray<CodeRow>
+}
+
+const comparedRows = (document: ReviewedDocument, lines: ReadonlyArray<string>): ComparedRows => {
+  const plain = lines.map((text, after) => ({ kind: "plain" as const, before: null, after, text }))
+
+  if (document.kind === "single") return { comparison: "none", rows: plain }
+
+  const rows = diffRows(document.before === null ? [] : splitLines(document.before.contents), lines)
+
+  return rows === undefined ? { comparison: "skipped", rows: plain } : { comparison: "shown", rows }
+}
+
 const layOut = (run: ReviewRun, file: FileFindings): FileLayout => {
-  const pair = file.pair === undefined || run.kind !== "diff" ? undefined : run.diff.pairs[file.pair]
-  const sides = pair === undefined ? undefined : pairView(run, pair)
-  const artifact = sides === undefined ? (file.artifact ?? null) : sides.after.artifact
-  const lines = linesOf(run, artifact)
-  const compared = sides === undefined ? undefined : diffRows(linesOf(run, sides.before.artifact), lines)
+  const lines = splitLines(file.document.current.contents)
+  const { comparison, rows } = comparedRows(file.document, lines)
+  const flagged = flaggedLines(run, file.document, lines)
 
-  const rows = compared ?? lines.map((text, after) => ({ kind: "plain", before: null, after, text }) as const)
-  const flagged = flaggedLines(run, artifact, lines)
-
-  return {
-    file,
-    comparison: sides === undefined ? "none" : compared === undefined ? "skipped" : "shown",
-    blocks: blocksOf(rows, flagged),
-    flagged
-  }
+  return { file, comparison, blocks: blocksOf(rows, flagged), flagged }
 }
 
 const layouts = new WeakMap<ReviewRun, Map<number, FileLayout>>()

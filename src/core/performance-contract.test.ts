@@ -2,9 +2,9 @@ import { assert, describe, expect, it } from "vitest"
 import { findingTable, toTsv } from "./finding-table.ts"
 import { parseSarif } from "./parse-run.ts"
 import { findingViews } from "./replies.ts"
-import { renderSarif, type ReviewRun } from "./review-run.ts"
+import { renderSarif } from "./write-run.ts"
 import { runOverview } from "./run-overview.ts"
-import { toRun, type RawRun } from "../layers/test/runs.ts"
+import { toRun, withContents, type RawRun } from "../layers/test/runs.ts"
 
 const FILES = 5
 const LINES_PER_FILE = 5000
@@ -59,10 +59,7 @@ const rawRun: RawRun = {
 
 const generated = toRun(rawRun)
 
-const reviewed: ReviewRun = {
-  ...generated,
-  artifacts: generated.artifacts.map((artifact, at) => ({ side: artifact.side, path: artifact.path, contents: snapshotOf(at) }))
-}
+const reviewed = withContents(generated, ({ path }) => snapshotOf(paths.indexOf(path)))
 
 const currentOf = (file: number): string => {
   const lines = snapshotOf(file).split("\n")

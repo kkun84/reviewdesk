@@ -1,83 +1,35 @@
 import { regionToRange } from "./position.ts"
-import { ruleLabel, ruleOf, type DiffPair, type DiffState, type DiffStatus, type Finding, type ReviewRun } from "./review-run.ts"
+import { ruleLabel, ruleOf, type DiffState, type Finding, type ReviewedDocument, type ReviewRun } from "./review-run.ts"
 import { splitLines } from "./text.ts"
 
 export interface FileFindings {
-  readonly path: string
-  readonly artifact?: number
-  readonly pair?: number
-  readonly from?: string
-  readonly status?: DiffStatus
+  readonly document: ReviewedDocument
   readonly findings: ReadonlyArray<Finding>
 }
 
-const findingsByArtifact = (run: ReviewRun): ReadonlyMap<number, ReadonlyArray<Finding>> => {
-  const grouped = new Map<number, Array<Finding>>()
+export const filesWithFindings = (run: ReviewRun): ReadonlyArray<FileFindings> => {
+  const grouped = new Map<string, { readonly document: ReviewedDocument; readonly findings: Array<Finding> }>()
 
   for (const finding of run.findings) {
-    const group = grouped.get(finding.artifactIndex) ?? []
-    grouped.set(finding.artifactIndex, group)
-    group.push(finding)
+    const { document } = finding
+    const group = grouped.get(document.current.path) ?? { document, findings: [] }
+    grouped.set(document.current.path, group)
+    group.findings.push(finding)
   }
 
-  return grouped
+  const files = [...grouped].toSorted(([left], [right]) => (left < right ? -1 : 1)).map(([, file]) => file)
+
+  return [...files.filter(({ document }) => document.kind === "compared"), ...files.filter(({ document }) => document.kind === "single")]
 }
 
-const diffFiles = (
-  run: Extract<ReviewRun, { kind: "diff" }>,
-  grouped: ReadonlyMap<number, ReadonlyArray<Finding>>
-): ReadonlyArray<FileFindings> => {
-  const pairByAfter = new Map<number, number>()
+export const originOf = (document: ReviewedDocument): string | undefined =>
+  document.kind === "compared" && (document.status === "renamed" || document.status === "copied") ? document.before.path : undefined
 
-  for (const [at, pair] of run.diff.pairs.entries()) {
-    if (pair.after !== null) pairByAfter.set(pair.after, at)
-  }
+export const fileDescription = ({ document, findings }: FileFindings): string => {
+  const origin = originOf(document)
 
-  const byPair = new Map<number, ReadonlyArray<Finding>>()
-  const unpaired: Array<FileFindings> = []
-
-  for (const [at, findings] of grouped) {
-    const owner = pairByAfter.get(at)
-
-    if (owner === undefined) {
-      unpaired.push({
-        path: run.artifacts[at]?.path ?? "",
-        artifact: at,
-        findings
-      })
-    } else {
-      byPair.set(owner, findings)
-    }
-  }
-
-  const paired = run.diff.pairs.flatMap((pair, at): ReadonlyArray<FileFindings> => {
-    const findings = byPair.get(at) ?? []
-    const from = pair.status === "renamed" || pair.status === "copied" ? pathOf(run, pair.before) : undefined
-
-    return findings.length === 0
-      ? []
-      : [{ path: pairView(run, pair).path, pair: at, status: pair.status, ...(from === undefined ? {} : { from }), findings }]
-  })
-
-  return [...paired, ...unpaired]
+  return [String(findings.length), ...(origin === undefined ? [] : [`← ${origin}`])].join(" · ")
 }
-
-export const filesWithFindings = (run: ReviewRun): ReadonlyArray<FileFindings> => {
-  const grouped = findingsByArtifact(run)
-
-  if (run.kind === "diff") {
-    return diffFiles(run, grouped)
-  }
-
-  return run.artifacts.flatMap((artifact, at) => {
-    const findings = grouped.get(at) ?? []
-
-    return findings.length === 0 ? [] : [{ path: artifact.path, artifact: at, findings }]
-  })
-}
-
-export const fileDescription = (file: FileFindings): string =>
-  [String(file.findings.length), ...(file.from === undefined ? [] : [`← ${file.from}`])].join(" · ")
 
 const pathLabel = (path: string): string => (path === "" ? "." : path)
 
@@ -87,33 +39,6 @@ export const subjectLabel = (run: ReviewRun): string =>
   run.kind === "diff"
     ? `${stateLabel(run.diff.before)} → ${stateLabel(run.diff.after)}`
     : run.targets.map((target) => pathLabel(target.path)).join(", ")
-
-const pathOf = (run: ReviewRun, at: number | null): string | undefined => (at === null ? undefined : run.artifacts[at]?.path)
-
-export const artifactContents = (run: ReviewRun, at: number | null): string => (at === null ? "" : (run.artifacts[at]?.contents ?? ""))
-
-interface PairSide {
-  readonly artifact: number | null
-  readonly path: string
-}
-
-interface PairView {
-  readonly path: string
-  readonly before: PairSide
-  readonly after: PairSide
-}
-
-export const pairView = (run: ReviewRun, pair: DiffPair): PairView => {
-  const beforePath = pathOf(run, pair.before)
-  const afterPath = pathOf(run, pair.after)
-  const path = afterPath ?? beforePath ?? ""
-
-  return {
-    path,
-    before: { artifact: pair.before, path: beforePath ?? path },
-    after: { artifact: pair.after, path: afterPath ?? path }
-  }
-}
 
 export const ruleLabelOf = (run: ReviewRun, ruleId: string): string => {
   const rule = ruleOf(run, ruleId)
@@ -145,20 +70,19 @@ export const numberFindings = (all: ReadonlyArray<PlacedFinding>): ReadonlyArray
     .toSorted(({ range: left }, { range: right }) => left.startLine - right.startLine || left.startCharacter - right.startCharacter)
     .map((placed, at) => ({ placed, number: at + 1, total: all.length }))
 
-export const placeFindings = (run: ReviewRun, artifact: number): ReadonlyArray<PlacedFinding> => {
-  const lineLengths = splitLines(artifactContents(run, artifact)).map((line) => line.length)
+export const findingsIn = (run: ReviewRun, { current }: ReviewedDocument): ReadonlyArray<Finding> =>
+  run.findings.filter(({ document }) => document.current.path === current.path)
 
-  return run.findings.flatMap((finding) => {
-    if (finding.artifactIndex !== artifact) return []
+export const placeFindings = (run: ReviewRun, document: ReviewedDocument): ReadonlyArray<PlacedFinding> => {
+  const lineLengths = splitLines(document.current.contents).map((line) => line.length)
 
+  return findingsIn(run, document).map((finding) => {
     const range = regionToRange(finding.region)
 
-    return [
-      {
-        finding,
-        rule: finding.ruleId === undefined ? undefined : ruleLabelOf(run, finding.ruleId),
-        range: { ...range, endCharacter: range.endCharacter ?? lineLengths[range.endLine] ?? 0 }
-      }
-    ]
+    return {
+      finding,
+      rule: finding.ruleId === undefined ? undefined : ruleLabelOf(run, finding.ruleId),
+      range: { ...range, endCharacter: range.endCharacter ?? lineLengths[range.endLine] ?? 0 }
+    }
   })
 }

@@ -1,6 +1,6 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Cause, Effect, Exit, Option } from "effect"
-import { renderSarif } from "../core/review-run.ts"
+import { renderSarif } from "../core/write-run.ts"
 import { sampleRun } from "../layers/test/runs.ts"
 import { TestFiles, testLayer } from "../layers/test/index.ts"
 import { checkRun, deleteRun, listRunFiles, readRunFile } from "./history.ts"

@@ -1810,9 +1810,13 @@ class Entry {
 
     [bool] Has([string]$role) { return [Array]::IndexOf($this.Roles, $role) -ge 0 }
 
-    [object] ChangeRole() {
-        foreach ($role in 'added', 'modified', 'renamed') { if ($this.Has($role)) { return $role } }
-        return $null
+    # artifactsに1つずつしか置けない要素のキー。変更前のファイルは、中身のある要素と、削除したファイルの要素を別に数える。
+    [string[]] FileKeys() {
+        if (-not [Text]::Same($this.Side, 'before')) { return @("current $($this.Path)") }
+        $keys = [Collections.Generic.List[string]]::new()
+        if ($null -ne $this.Contents) { $keys.Add("contents $($this.Path)") }
+        if ($this.Has('deleted')) { $keys.Add("deleted $($this.Path)") }
+        return $keys.ToArray()
     }
 
     [string] StatusOf([string]$role) {
@@ -1837,6 +1841,8 @@ class SarifReader {
     [bool]$HasCriteria = $false
     [Collections.Generic.List[object]]$Entries = [Collections.Generic.List[object]]::new()
     [Collections.Generic.List[object]]$Artifacts = [Collections.Generic.List[object]]::new()
+    [Collections.Generic.List[object]]$ChangeList = [Collections.Generic.List[object]]::new()
+    [Collections.Generic.List[object]]$PairList = [Collections.Generic.List[object]]::new()
     [Collections.Generic.List[object]]$Rules = [Collections.Generic.List[object]]::new()
     [object]$Documents = [Json]::Object()
 
@@ -1968,6 +1974,22 @@ class SarifReader {
         $this.Entries.Add($entry)
     }
 
+    [void] ReadEntries() {
+        $items = $this.Reader.Array([Reader]::Field($this.Json, 'artifacts'), 'runs[0].artifacts')
+        for ($at = 0; $at -lt $items.Length -and -not $this.Reader.Failed(); $at++) { $this.ReadEntry($items[$at], "runs[0].artifacts[$at]") }
+        if ($this.Reader.Failed()) { return }
+        $seen = [Collections.Generic.HashSet[string]]::new([StringComparer]::Ordinal)
+        for ($at = 0; $at -lt $this.Entries.get_Count(); $at++) {
+            $entry = $this.Entries[$at]
+            foreach ($key in $entry.FileKeys()) {
+                if ($seen.Add($key)) { continue }
+                $null = $this.Reader.Fail("runs[0].artifacts[$at].location", "前の要素と同じファイルです($([SarifWriter]::BaseId($entry.Side)) $($entry.Path))")
+                return
+            }
+        }
+        for ($at = 0; $at -lt $this.Entries.get_Count() -and -not $this.Reader.Failed(); $at++) { $this.ReadChange($at) }
+    }
+
     # contents.textのある要素を指す添字から、スナップショットの添字を返す。
     [object] SnapshotAt([object]$value, [string]$path) {
         $at = $this.Reader.Index($value, $path)
@@ -1989,6 +2011,11 @@ class SarifReader {
         }
         $given = $this.Reader.Index([Reader]::Field($source, 'index'), "$path.index")
         if ($this.Reader.Failed()) { return $null }
+        return $this.EntryAt($given, $path, $file, $base)
+    }
+
+    # 添字の指す要素が、fileとbaseのファイルなら、その添字を返す。
+    [object] EntryAt([object]$given, [string]$path, [string]$file, [string]$base) {
         if ($given -ge $this.Entries.get_Count()) { return $this.Reader.Fail("$path.index", 'artifactsの範囲外です') }
         if ($this.Matches($given, $file, $base)) { return [int]$given }
         return $this.Reader.Fail($path, "uriとuriBaseIdが、indexの指すartifacts[$given]と違います($base $file)")
@@ -2098,6 +2125,8 @@ class SarifReader {
         $physicalPath = "$path.locations[0].physicalLocation"
         $physical = $this.Reader.Object([Reader]::Field($location, 'physicalLocation'), $physicalPath)
         $entry = $this.Reference([Reader]::Field($physical, 'artifactLocation'), "$physicalPath.artifactLocation", $true)
+        if ($this.Reader.Failed()) { return $null }
+        if ([Text]::Same($this.Entries[$entry].Side, 'before')) { return $this.Reader.Fail("$physicalPath.artifactLocation.uriBaseId", 'AFTERではありません(BEFORE)') }
         $found = $this.SnapshotAt([long]$entry, "$physicalPath.artifactLocation.index")
         if ($this.Reader.Failed()) { return $null }
         $region = $this.RegionIn([Reader]::Field($physical, 'region'), "$physicalPath.region", $this.Artifacts[$found].Contents)
@@ -2157,52 +2186,50 @@ class SarifReader {
         return [RevisionState]::new($state, $revision)
     }
 
-    [object] ReadPairs() {
-        $pairs = [Collections.Generic.List[object]]::new()
-        for ($at = 0; $at -lt $this.Entries.get_Count(); $at++) {
-            $entry = $this.Entries[$at]
-            $role = $entry.ChangeRole()
-            if ($null -eq $entry.Snapshot -or $null -eq $role) { continue }
-            $path = "runs[0].artifacts[$at].properties.reviewRun.previous"
-            $old = $null
-            if ($null -ne $entry.PreviousPath) {
-                $old = $this.SnapshotAt($(if ($null -eq $entry.PreviousIndex) { [Reader]::Missing } else { $entry.PreviousIndex }), "$path.index")
-                if ($this.Reader.Failed()) { return $null }
-            }
-            $pair = [Pair]::Of($entry.StatusOf($role), $old, $entry.Snapshot)
-            if ($null -eq $pair) { return $this.Reader.Fail($path, "${role}ですが、変更前のファイルの情報がありません") }
-            $pairs.Add($pair)
+    [object] ReadChangeRole([Entry]$entry, [string]$path) {
+        $found = [Collections.Generic.List[string]]::new()
+        foreach ($role in 'added', 'modified', 'renamed') { if ($entry.Has($role)) { $found.Add($role) } }
+        $isScanned = $entry.Has('analysisTarget')
+        if ($found.get_Count() -gt 1) { return $this.Reader.Fail($path, '変更の種類が2つ以上あります') }
+        if ($found.get_Count() -eq 0) {
+            if ($isScanned) { return $this.Reader.Fail($path, '変更の種類がありません') }
+            return $null
         }
-        return $pairs.ToArray()
+        if (-not $isScanned) { return $this.Reader.Fail($path, '変更の種類がありますが、analysisTargetがありません') }
+        return $found[0]
     }
 
-    [object] ReadChanges() {
-        $changes = [Collections.Generic.List[object]]::new()
-        for ($at = 0; $at -lt $this.Entries.get_Count(); $at++) {
-            $entry = $this.Entries[$at]
-            $path = "runs[0].artifacts[$at]"
-            if (-not $entry.Has('analysisTarget')) { continue }
-            if ([Text]::Same($entry.Side, 'before')) {
-                if (-not $entry.Has('deleted')) { return $this.Reader.Fail("$path.roles", '変更前のファイルですが、deletedがありません') }
-                $changes.Add([Pair]::Of('deleted', $entry.Path, $null))
-                continue
-            }
-            $role = $entry.ChangeRole()
-            if ($null -eq $role) { return $this.Reader.Fail("$path.roles", '変更の種類がありません') }
-            $change = [Pair]::Of($entry.StatusOf($role), $entry.PreviousPath, $entry.Path)
-            if ($null -eq $change) { return $this.Reader.Fail("$path.properties.reviewRun.previous", "${role}ですが、変更前のファイルの情報がありません") }
-            $changes.Add($change)
+    [void] ReadChange([int]$at) {
+        $entry = $this.Entries[$at]
+        $path = "runs[0].artifacts[$at]"
+        $previousPath = "$path.properties.reviewRun.previous"
+        if ($null -ne $entry.PreviousIndex) { $null = $this.EntryAt($entry.PreviousIndex, $previousPath, $entry.PreviousPath, 'BEFORE') }
+        if ($this.Reader.Failed() -or -not $this.IsDiff) { return }
+        if ([Text]::Same($entry.Side, 'before')) {
+            if (-not $entry.Has('analysisTarget')) { return }
+            if (-not $entry.Has('deleted')) { $null = $this.Reader.Fail("$path.roles", '変更前のファイルですが、deletedがありません'); return }
+            $this.ChangeList.Add([Pair]::Of('deleted', $entry.Path, $null))
+            return
         }
-        return [Pair]::SortedChanges($changes.ToArray())
+        $role = $this.ReadChangeRole($entry, "$path.roles")
+        if ($this.Reader.Failed() -or $null -eq $role) { return }
+        $status = $entry.StatusOf($role)
+        $change = [Pair]::Of($status, $entry.PreviousPath, $entry.Path)
+        if ($null -eq $change) { $null = $this.Reader.Fail($previousPath, "${role}ですが、変更前のファイルの情報がありません"); return }
+        $this.ChangeList.Add($change)
+        if ($null -eq $entry.Snapshot) { return }
+        $old = $null
+        if ($null -ne $entry.PreviousPath) {
+            $old = $this.SnapshotAt($(if ($null -eq $entry.PreviousIndex) { [Reader]::Missing } else { $entry.PreviousIndex }), "$previousPath.index")
+        }
+        if (-not $this.Reader.Failed()) { $this.PairList.Add([Pair]::Of($status, $old, $entry.Snapshot)) }
     }
 
     [object] ReadDiffSubject([object]$bases) {
-        $pairs = $this.ReadPairs()
-        $changes = if ($this.Reader.Failed()) { $null } else { $this.ReadChanges() }
-        $old = if ($this.Reader.Failed()) { $null } else { $this.ReadBefore($bases) }
+        $old = $this.ReadBefore($bases)
         $new = if ($this.Reader.Failed()) { $null } else { $this.ReadAfter($bases) }
         if ($this.Reader.Failed()) { return $null }
-        return [DiffSubject]@{ Before = $old; After = $new; Changes = $changes; Pairs = $pairs }
+        return [DiffSubject]@{ Before = $old; After = $new; Changes = [Pair]::SortedChanges($this.ChangeList.ToArray()); Pairs = $this.PairList.ToArray() }
     }
 
     [object] ReadPathsSubject() {
@@ -2290,8 +2317,7 @@ class SarifReader {
         $this.IsDiff = -not [Reader]::IsMissing([Reader]::Field($bases, 'BEFORE'))
         $items = $this.Reader.Array([Reader]::Field($driverJson, 'rules'), "$([SarifReader]::Driver).rules")
         for ($at = 0; $at -lt $items.Length -and -not $this.Reader.Failed(); $at++) { $this.ReadRule($items[$at], "$([SarifReader]::Driver).rules[$at]") }
-        $items = $this.Reader.Array([Reader]::Field($this.Json, 'artifacts'), 'runs[0].artifacts')
-        for ($at = 0; $at -lt $items.Length -and -not $this.Reader.Failed(); $at++) { $this.ReadEntry($items[$at], "runs[0].artifacts[$at]") }
+        $this.ReadEntries()
         if ($this.Reader.Failed()) { return $null }
         $run = $this.ReadHead($driverJson, $source, $bases)
         $items = $this.Reader.Array([Reader]::Field($this.Json, 'results'), 'runs[0].results')

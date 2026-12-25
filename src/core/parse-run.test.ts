@@ -5,7 +5,21 @@ import { observeOutcome, oracleProperty } from "../layers/test/oracles.ts"
 import { checkedRun, contentsOf, findingGuid, rawRun, sampleRun, toRun, type RawRun, type RawStatus } from "../layers/test/runs.ts"
 import { isObject } from "./json-reader.ts"
 import { parseSarif } from "./parse-run.ts"
-import { criteriaOf, criterionOf, renderSarif, ruleLabel, toSarif, type ReviewRun } from "./review-run.ts"
+import { criteriaOf, criterionOf, documentsOf, ruleLabel, type ReviewRun } from "./review-run.ts"
+import { renderSarif, toSarif } from "./write-run.ts"
+
+const finding = (file: number) => ({
+  criterion: 0,
+  file,
+  level: "warning" as const,
+  message: "m",
+  startLine: 1,
+  lines: 0,
+  startColumn: undefined,
+  width: undefined
+})
+
+const writable = { ...finding(0), message: "変数名が役割を表していない。" }
 
 oracleProperty(
   {
@@ -15,15 +29,29 @@ oracleProperty(
       authority: "docs/review-run-format.md「結果ファイルの例」と「各項目」",
       limits: "この拡張機能が書いた形のSARIFだけを確かめる"
     },
-    owns: ["src/core/review-run.ts#renderSarif", "src/core/parse-run.ts#parseSarif"],
+    owns: ["src/core/write-run.ts#renderSarif", "src/core/parse-run.ts#parseSarif"],
     histories: {
       arbitrary: rawRun,
       runs: 150,
       fixedSeeds: [11, 12],
-      states: ["diff", "no-findings", "partial-region", "fix", "deleting-fix"],
+      states: ["diff", "no-findings", "partial-region", "fix", "deleting-fix", "shared-document"],
       constructed: [
-        { name: "差分", enters: ["diff"], build: (raw) => ({ ...raw, kind: "diff" as const }) },
+        {
+          name: "差分",
+          enters: ["diff"],
+          build: (raw) => ({ ...raw, kind: "diff" as const, statuses: ["modified", "modified", "modified", "modified"] })
+        },
         { name: "指摘なし", enters: ["no-findings"], build: (raw) => ({ ...raw, findings: [] }) },
+        {
+          name: "同じファイルへの2つの指摘",
+          enters: ["shared-document"],
+          build: (raw) => ({
+            ...raw,
+            kind: "diff" as const,
+            statuses: ["renamed", "renamed", "renamed", "renamed"],
+            findings: [writable, writable]
+          })
+        },
         {
           name: "行だけの位置",
           enters: ["partial-region"],
@@ -74,11 +102,13 @@ oracleProperty(
 
       if (run.findings.length === 0) observe("reach", "no-findings")
 
-      if (run.findings.some((finding) => finding.region.startColumn === undefined)) observe("reach", "partial-region")
+      if (run.findings.some((item) => item.region.startColumn === undefined)) observe("reach", "partial-region")
 
-      if (run.findings.some((finding) => finding.fix !== undefined)) observe("reach", "fix")
+      if (run.findings.some((item) => item.fix !== undefined)) observe("reach", "fix")
 
-      if (run.findings.some((finding) => finding.fix?.lines.length === 0)) observe("reach", "deleting-fix")
+      if (run.findings.some((item) => item.fix?.lines.length === 0)) observe("reach", "deleting-fix")
+
+      if (documentsOf(run).size < run.findings.length) observe("reach", "shared-document")
       observeOutcome(observe, "parsed", () => parseSarif(renderSarif(run)))
     },
     check: (_run, observations, expected) => {
@@ -103,7 +133,7 @@ oracleProperty(
                 ...entry,
                 value: {
                   ok: true,
-                  run: { ...run, findings: run.findings.map((finding) => ({ ...finding, ruleId: "other" })) }
+                  run: { ...run, findings: run.findings.map((item) => ({ ...item, ruleId: "other" })) }
                 }
               }
             : entry
@@ -122,10 +152,32 @@ oracleProperty(
                   ok: true,
                   run: {
                     ...run,
-                    findings: run.findings.map((finding) => ({
-                      ...finding,
+                    findings: run.findings.map((item) => ({
+                      ...item,
                       fix: { description: "変数名が役割を表していない。", lines: [""] }
                     }))
+                  }
+                }
+              }
+            : entry
+        )
+    },
+    {
+      name: "同じファイルへの2つ目の指摘の、変更前の中身を取り違えた答え",
+      law: "round trip",
+      history: { constructed: "同じファイルへの2つの指摘" },
+      corrupt: (trace, run) =>
+        trace.map((entry) =>
+          entry.checkpoint === "parsed"
+            ? {
+                ...entry,
+                value: {
+                  ok: true,
+                  run: {
+                    ...run,
+                    findings: run.findings.map((item, at) =>
+                      at === 1 ? { ...item, document: { ...item.document, before: { path: "old.c", contents: "" } } } : item
+                    )
                   }
                 }
               }
@@ -137,8 +189,7 @@ oracleProperty(
       law: "round trip",
       history: { constructed: "差分" },
       corrupt: (trace, run) => {
-        const plain = run
-        const withoutDiff = plain.kind === "diff" ? { ...plain, diff: { ...plain.diff, pairs: [] } } : plain
+        const withoutDiff = run.kind === "diff" ? { ...run, diff: { ...run.diff, changes: [] } } : run
 
         return trace.map((entry) => (entry.checkpoint === "parsed" ? { ...entry, value: { ok: true, run: withoutDiff } } : entry))
       }
@@ -188,28 +239,24 @@ const parseEdited = (path: ReadonlyArray<Key>, replacement: unknown) => edited(s
 const editedAll = (run: ReviewRun, edits: ReadonlyArray<readonly [ReadonlyArray<Key>, unknown]>) =>
   parseSarif(JSON.stringify(edits.reduce((sarif, [path, replacement]) => setAt(sarif, path, replacement), sarifOf(run))))
 
-const finding = (file: number) => ({
-  criterion: 0,
-  file,
-  level: "warning" as const,
-  message: "m",
-  startLine: 1,
-  lines: 0,
-  startColumn: undefined,
-  width: undefined
-})
-
 const RESULT: ReadonlyArray<Key> = ["runs", 0, "results", 0]
 const LOCATION: ReadonlyArray<Key> = [...RESULT, "locations", 0, "physicalLocation"]
 const RULE: ReadonlyArray<Key> = ["runs", 0, "tool", "driver", "rules", 0]
 const ARTIFACT: ReadonlyArray<Key> = ["runs", 0, "artifacts", 0]
-const TARGET: ReadonlyArray<Key> = ["runs", 0, "artifacts", 2]
+const TARGET: ReadonlyArray<Key> = ["runs", 0, "artifacts", 1]
 const NOTIFICATION: ReadonlyArray<Key> = ["runs", 0, "invocations", 0, "toolExecutionNotifications", 0]
-const PREVIOUS: ReadonlyArray<Key> = ["runs", 0, "artifacts", 1, "properties", "reviewRun", "previous"]
+const PREVIOUS: ReadonlyArray<Key> = ["runs", 0, "artifacts", 0, "properties", "reviewRun", "previous"]
 
 const REPOSITORY = "https://github.com/example/app.git"
 
-const RAW_DIFF: RawRun = { kind: "diff", successful: true, criteria: ["naming"], files: ["a.c"], statuses: ["modified"], findings: [] }
+const RAW_DIFF: RawRun = {
+  kind: "diff",
+  successful: true,
+  criteria: ["naming"],
+  files: ["a.c"],
+  statuses: ["modified"],
+  findings: [finding(0)]
+}
 
 const diffRun = (statuses: ReadonlyArray<RawStatus>) =>
   toRun({
@@ -218,7 +265,7 @@ const diffRun = (statuses: ReadonlyArray<RawStatus>) =>
     criteria: ["naming"],
     files: ["a.c", "b.c", "c.c"].slice(0, statuses.length),
     statuses,
-    findings: []
+    findings: Array.from({ length: statuses.filter((status) => status !== "deleted").length }, (_, at) => finding(at))
   })
 
 describe("toSarif", () => {
@@ -271,7 +318,7 @@ describe("toSarifのファイルと文", () => {
       criteria: ["naming"],
       files: ["README.md", "src/app/main.c", "b.c"],
       listed: [{ path: "src/clean.c", status: "modified" }],
-      findings: [finding(2)]
+      findings: [finding(0), finding(1), finding(2)]
     })
 
     assert(written.kind === "paths")
@@ -285,8 +332,8 @@ describe("toSarifのファイルと文", () => {
     const [sarifRun] = toSarif(run).runs
     expect(sarifRun?.artifacts.map((artifact) => [artifact.location.uri, artifact.roles, "contents" in artifact])).toStrictEqual([
       ["README.md", ["analysisTarget"], true],
-      ["src/app/main.c", ["analysisTarget"], true],
       ["b.c", ["resultFile"], true],
+      ["src/app/main.c", ["analysisTarget"], true],
       ["docs/guide.md", ["analysisTarget"], false],
       ["src", ["analysisTarget", "directory"], false],
       ["src/clean.c", ["analysisTarget"], false]
@@ -300,7 +347,7 @@ describe("toSarifのファイルと文", () => {
       successful: true,
       criteria: ["naming"],
       files: ["src/lib/a b.ts", "日本語/ファイル.txt"],
-      findings: []
+      findings: [finding(0), finding(1)]
     })
 
     expect(toSarif(run).runs[0]?.artifacts.map((artifact) => artifact.location.uri)).toStrictEqual([
@@ -367,21 +414,21 @@ describe("toSarifの差分", () => {
       AFTER: { uri: "./", uriBaseId: "%SRCROOT%", description: { text: "作業ツリー" } }
     })
     expect(sarifRun?.artifacts).toStrictEqual([
-      { location: { uri: "old/a.c", uriBaseId: "BEFORE" }, contents: { text: contentsOf("before/old/a.c") } },
       {
         location: { uri: "a.c", uriBaseId: "AFTER" },
         roles: ["analysisTarget", "renamed"],
         contents: { text: contentsOf("after/a.c") },
-        properties: { reviewRun: { previous: { uri: "old/a.c", uriBaseId: "BEFORE", index: 0 } } }
+        properties: { reviewRun: { previous: { uri: "old/a.c", uriBaseId: "BEFORE", index: 4 } } }
       },
-      { location: { uri: "b.c", uriBaseId: "BEFORE" }, contents: { text: contentsOf("before/b.c") } },
       {
         location: { uri: "b.c", uriBaseId: "AFTER" },
         roles: ["analysisTarget", "modified"],
         contents: { text: contentsOf("after/b.c") },
-        properties: { reviewRun: { previous: { uri: "b.c", uriBaseId: "BEFORE", index: 2 } } }
+        properties: { reviewRun: { previous: { uri: "b.c", uriBaseId: "BEFORE", index: 3 } } }
       },
-      { location: { uri: "c.c", uriBaseId: "AFTER" }, roles: ["unmodified"], contents: { text: contentsOf("after/c.c") } }
+      { location: { uri: "c.c", uriBaseId: "AFTER" }, roles: ["resultFile", "unmodified"], contents: { text: contentsOf("after/c.c") } },
+      { location: { uri: "b.c", uriBaseId: "BEFORE" }, contents: { text: contentsOf("before/b.c") } },
+      { location: { uri: "old/a.c", uriBaseId: "BEFORE" }, contents: { text: contentsOf("before/old/a.c") } }
     ])
   })
 
@@ -537,7 +584,7 @@ describe("レビューしたファイル", () => {
         { path: "mod.c", status: "modified" },
         { path: "move.c", status: "renamed" }
       ],
-      findings: []
+      findings: [finding(0)]
     })
 
     expect(toSarif(run).runs[0]?.artifacts.slice(2)).toStrictEqual([
@@ -639,8 +686,8 @@ const REJECTED: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown, str
   [
     "スナップショットの無いartifactを指す指摘",
     [...LOCATION, "artifactLocation"],
-    { uri: "src", uriBaseId: "%SRCROOT%", index: 2 },
-    "runs[0].results[0].locations[0].physicalLocation.artifactLocation.index: artifacts[2]にcontents.textがありません"
+    { uri: "src", uriBaseId: "%SRCROOT%", index: 1 },
+    "runs[0].results[0].locations[0].physicalLocation.artifactLocation.index: artifacts[1]にcontents.textがありません"
   ],
   [
     "indexの指すartifactと違うuri",
@@ -799,7 +846,7 @@ const REJECTED: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown, str
     "ワークスペースの外を指す対象",
     [...TARGET, "location", "uri"],
     "../src",
-    "runs[0].artifacts[2].location.uri: %SRCROOT%内を指す相対パスではありません(../src)"
+    "runs[0].artifacts[1].location.uri: %SRCROOT%内を指す相対パスではありません(../src)"
   ]
 ]
 
@@ -894,10 +941,10 @@ describe("parseSarifの拒む形", () => {
     const diff = diffRun(["modified"])
     expect([
       edited(diff, ["runs", 0, "originalUriBaseIds", "AFTER", "uri"], "../other/"),
-      edited(diff, [...ARTIFACT, "location", "uri"], "..%5Ca.c")
+      edited(diff, ["runs", 0, "artifacts", 1, "location", "uri"], "..%5Ca.c")
     ]).toStrictEqual([
       { ok: false, reason: "runs[0].originalUriBaseIds.AFTER.uri: ワークスペース内のフォルダを指す相対パスではありません(../other)" },
-      { ok: false, reason: "runs[0].artifacts[0].location.uri: BEFORE内を指す相対パスではありません(..\\a.c)" }
+      { ok: false, reason: "runs[0].artifacts[1].location.uri: BEFORE内を指す相対パスではありません(..\\a.c)" }
     ])
   })
 
@@ -909,9 +956,9 @@ describe("parseSarifの拒む形", () => {
       edited(listed, ["runs", 0, "artifacts", 2, "properties"], DELETE),
       edited(diff, [...PREVIOUS, "index"], 2)
     ]).toStrictEqual([
-      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous: modifiedですが、変更前のファイルの情報がありません" },
+      { ok: false, reason: "runs[0].artifacts[0].properties.reviewRun.previous: modifiedですが、変更前のファイルの情報がありません" },
       { ok: false, reason: "runs[0].artifacts[2].properties.reviewRun.previous: modifiedですが、変更前のファイルの情報がありません" },
-      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.index: artifactsの範囲外です" }
+      { ok: false, reason: "runs[0].artifacts[0].properties.reviewRun.previous.index: artifactsの範囲外です" }
     ])
   })
 
@@ -926,18 +973,196 @@ describe("parseSarifの拒む形", () => {
       edited(diff, [...PREVIOUS, "uriBaseId"], 1),
       edited(diff, [...PREVIOUS, "uri"], ""),
       edited(diff, [...PREVIOUS, "uri"], "%E0"),
-      edited(diff, ["runs", 0, "artifacts", 1, "roles"], ["analysisTarget"]),
+      edited(diff, [...ARTIFACT, "roles"], ["analysisTarget"]),
       edited(deleted, ["runs", 0, "artifacts", 2, "roles"], ["analysisTarget"])
     ]).toStrictEqual([
-      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.index: 0以上の整数ではありません" },
-      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.uriBaseId: BEFOREではありません(AFTER)" },
-      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.uri: BEFORE内を指す相対パスではありません(../a.c)" },
-      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.uriBaseId: 文字列ではありません" },
-      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.uri: 空の文字列です" },
-      { ok: false, reason: "runs[0].artifacts[1].properties.reviewRun.previous.uri: パーセントエンコードを戻せません(%E0)" },
-      { ok: false, reason: "runs[0].artifacts[1].roles: 変更の種類がありません" },
+      { ok: false, reason: "runs[0].artifacts[0].properties.reviewRun.previous.index: 0以上の整数ではありません" },
+      { ok: false, reason: "runs[0].artifacts[0].properties.reviewRun.previous.uriBaseId: BEFOREではありません(AFTER)" },
+      { ok: false, reason: "runs[0].artifacts[0].properties.reviewRun.previous.uri: BEFORE内を指す相対パスではありません(../a.c)" },
+      { ok: false, reason: "runs[0].artifacts[0].properties.reviewRun.previous.uriBaseId: 文字列ではありません" },
+      { ok: false, reason: "runs[0].artifacts[0].properties.reviewRun.previous.uri: 空の文字列です" },
+      { ok: false, reason: "runs[0].artifacts[0].properties.reviewRun.previous.uri: パーセントエンコードを戻せません(%E0)" },
+      { ok: false, reason: "runs[0].artifacts[0].roles: 変更の種類がありません" },
       { ok: false, reason: "runs[0].artifacts[2].roles: 変更前のファイルですが、deletedがありません" }
     ])
+  })
+})
+
+const artifactAt = (at: number): ReadonlyArray<Key> => ["runs", 0, "artifacts", at]
+
+const LISTED_AT = 3
+
+interface EntryFields {
+  readonly contents?: { readonly text: string }
+  readonly properties?: ReturnType<typeof previousOf>["properties"]
+}
+
+const listedEntry = (uri: string, uriBaseId: string, roles: ReadonlyArray<string>, fields: EntryFields = {}) => ({
+  location: { uri, uriBaseId },
+  roles,
+  ...fields
+})
+
+const previousOf = (uri: string, index?: number) => ({
+  properties: { reviewRun: { previous: { uri, uriBaseId: "BEFORE", ...(index === undefined ? {} : { index }) } } }
+})
+
+const TEXT = { contents: { text: "int x;\n" } }
+
+describe("parseSarifの差分のファイルの重なり", () => {
+  const diff = diffRun(["modified", "unchanged"])
+
+  it.each([
+    ["変更後の同じファイルを指す、中身の無い要素", listedEntry("b.c", "AFTER", ["unmodified"]), "AFTER b.c"],
+    ["変更前の同じファイルの中身を持つ要素", listedEntry("a.c", "BEFORE", [], TEXT), "BEFORE a.c"]
+  ])("%sを拒む", (_name, entry, file) => {
+    expect(edited(diff, artifactAt(LISTED_AT), entry)).toStrictEqual({
+      ok: false,
+      reason: `runs[0].artifacts[3].location: 前の要素と同じファイルです(${file})`
+    })
+  })
+
+  it.each<readonly [string, Partial<RawRun>]>([
+    [
+      "「deleted x.c」という追加ファイルと、削除したx.c",
+      {
+        listed: [
+          { path: "deleted x.c", status: "added" },
+          { path: "x.c", status: "deleted" }
+        ]
+      }
+    ],
+    [
+      "「contents old/a.c」という追加ファイルと、指摘のある名前変更の元のold/a.c",
+      { statuses: ["renamed"], listed: [{ path: "contents old/a.c", status: "added" }] }
+    ]
+  ])("%sがある実行は、書いて読むと元に戻る", (_name, fields) => {
+    const run = toRun({ ...RAW_DIFF, ...fields })
+
+    expect(parseSarif(renderSarif(run))).toStrictEqual({ ok: true, run })
+  })
+
+  it("同じファイルを削除した2つの要素と、パスのレビューの同じファイルの2つの要素を拒む", () => {
+    const deleted = listedEntry("x.c", "BEFORE", ["analysisTarget", "deleted"])
+
+    expect([
+      editedAll(diff, [
+        [artifactAt(LISTED_AT), deleted],
+        [artifactAt(LISTED_AT + 1), deleted]
+      ]),
+      parseEdited(artifactAt(LISTED_AT), listedEntry("src/app/main.c", "%SRCROOT%", []))
+    ]).toStrictEqual([
+      { ok: false, reason: "runs[0].artifacts[4].location: 前の要素と同じファイルです(BEFORE x.c)" },
+      { ok: false, reason: "runs[0].artifacts[3].location: 前の要素と同じファイルです(%SRCROOT% src/app/main.c)" }
+    ])
+  })
+
+  it("削除したファイルの中身の無い要素と、同じファイルを別の名前の変更前として持つ要素は、両方を読む", () => {
+    const parsed = editedAll(diff, [
+      [artifactAt(LISTED_AT), listedEntry("a.c", "BEFORE", ["analysisTarget", "deleted"])],
+      [artifactAt(0), { ...listedEntry("y.c", "AFTER", ["analysisTarget", "renamed"], TEXT), ...previousOf("a.c", 2) }],
+      [[...LOCATION, "artifactLocation", "uri"], "y.c"]
+    ])
+
+    assert(parsed.ok)
+    assert(parsed.run.kind === "diff")
+    expect([parsed.run.diff.changes, parsed.run.findings[0]?.document]).toStrictEqual([
+      [
+        { status: "deleted", before: "a.c", after: null },
+        { status: "renamed", before: "a.c", after: "y.c" }
+      ],
+      {
+        kind: "compared",
+        status: "renamed",
+        before: { path: "a.c", contents: contentsOf("before/a.c") },
+        current: { path: "y.c", contents: "int x;\n" }
+      }
+    ])
+  })
+})
+
+describe("parseSarifの差分の参照と変更の種類", () => {
+  const diff = diffRun(["modified", "unchanged"])
+  const PREVIOUS_AT = "runs[0].artifacts[0].properties.reviewRun.previous"
+  const LOCATION_AT = "runs[0].results[0].locations[0].physicalLocation.artifactLocation"
+
+  it.each([
+    [
+      "変更前のファイルを指す指摘",
+      [...LOCATION, "artifactLocation"],
+      { uri: "a.c", uriBaseId: "BEFORE", index: 2 },
+      `${LOCATION_AT}.uriBaseId: AFTERではありません(BEFORE)`
+    ],
+    [
+      "変更後のファイルを指すprevious",
+      [...PREVIOUS, "index"],
+      0,
+      `${PREVIOUS_AT}: uriとuriBaseIdが、indexの指すartifacts[0]と違います(BEFORE a.c)`
+    ],
+    [
+      "indexの指す要素と違うprevious",
+      [...PREVIOUS, "uri"],
+      "old.c",
+      `${PREVIOUS_AT}: uriとuriBaseIdが、indexの指すartifacts[2]と違います(BEFORE old.c)`
+    ],
+    [
+      "2つの変更の種類",
+      [...ARTIFACT, "roles"],
+      ["analysisTarget", "added", "modified"],
+      "runs[0].artifacts[0].roles: 変更の種類が2つ以上あります"
+    ],
+    [
+      "レビューの対象でないファイルの変更の種類",
+      [...ARTIFACT, "roles"],
+      ["modified"],
+      "runs[0].artifacts[0].roles: 変更の種類がありますが、analysisTargetがありません"
+    ],
+    [
+      "indexの指す要素と違う、中身の無い変更のprevious",
+      artifactAt(LISTED_AT),
+      listedEntry("new.c", "AFTER", ["analysisTarget", "renamed"], previousOf("old.c", 2)),
+      "runs[0].artifacts[3].properties.reviewRun.previous: uriとuriBaseIdが、indexの指すartifacts[2]と違います(BEFORE old.c)"
+    ],
+    [
+      "indexの指す要素に中身の無いprevious",
+      [...artifactAt(2), "contents"],
+      DELETE,
+      `${PREVIOUS_AT}.index: artifacts[2]にcontents.textがありません`
+    ]
+  ] as const)("%sを拒む", (_name, path, replacement, reason) => {
+    expect(edited(diff, path, replacement)).toStrictEqual({ ok: false, reason })
+  })
+
+  it("パスのレビューでも、indexの指す要素と違うpreviousを拒む", () => {
+    expect(parseEdited([...ARTIFACT, "properties"], previousOf("a.c", 0).properties)).toStrictEqual({
+      ok: false,
+      reason: `${PREVIOUS_AT}: uriとuriBaseIdが、indexの指すartifacts[0]と違います(BEFORE a.c)`
+    })
+  })
+
+  it("artifactsの誤りを、指摘の誤りより先に挙げる", () => {
+    expect(
+      editedAll(diff, [
+        [[...RESULT, "guid"], "x"],
+        [[...PREVIOUS, "index"], 0]
+      ])
+    ).toStrictEqual({ ok: false, reason: `${PREVIOUS_AT}: uriとuriBaseIdが、indexの指すartifacts[0]と違います(BEFORE a.c)` })
+  })
+
+  it("指摘の無いファイルのスナップショットは、確かめた上で、変更の一覧だけに読む", () => {
+    const entry = listedEntry("n.c", "AFTER", ["analysisTarget", "added"], TEXT)
+    const parsed = edited(diff, artifactAt(LISTED_AT), entry)
+
+    assert(parsed.ok)
+    assert(parsed.run.kind === "diff")
+    expect([parsed.run.diff.changes.map(({ after }) => after), [...documentsOf(parsed.run).keys()]]).toStrictEqual([
+      ["a.c", "n.c"],
+      ["a.c", "b.c"]
+    ])
+    expect(edited(diff, artifactAt(LISTED_AT), { ...entry, contents: { text: 1 } })).toStrictEqual({
+      ok: false,
+      reason: "runs[0].artifacts[3].contents.text: 文字列ではありません"
+    })
   })
 })
 
@@ -946,7 +1171,7 @@ const FIXED = toRun({
   successful: true,
   criteria: ["naming"],
   files: ["a.c", "b.c"],
-  findings: [{ ...finding(0), startLine: 2, fix: { description: "変数名が役割を表していない。", lines: 2 } }]
+  findings: [{ ...finding(0), startLine: 2, fix: { description: "変数名が役割を表していない。", lines: 2 } }, finding(1)]
 })
 
 const FIX: ReadonlyArray<Key> = [...RESULT, "fixes", 0]
@@ -1013,7 +1238,10 @@ describe("parseSarifの修正案の変更の場所", () => {
   ] as const)("%sは、指摘を残し、修正案の無い指摘として読む", (_name, path, replacement) => {
     const parsed = edited(FIXED, path, replacement)
     assert(parsed.ok)
-    expect(parsed.run.findings.map((item) => [item.guid, item.fix])).toStrictEqual([[findingGuid(0), undefined]])
+    expect(parsed.run.findings.map((item) => [item.guid, item.fix])).toStrictEqual([
+      [findingGuid(0), undefined],
+      [findingGuid(1), undefined]
+    ])
   })
 
   it.each([
@@ -1260,8 +1488,8 @@ const brokenDiff: ReadonlyArray<readonly [string, ReadonlyArray<Key>, unknown]> 
   ["runs[0].versionControlProvenance", AFTER, {}],
   ["runs[0].properties", ["runs", 0, "properties"], "x"],
   ["runs[0].properties.reviewRun", ["runs", 0, "properties", "reviewRun"], "x"],
-  ["runs[0].artifacts[1].properties.reviewRun.previous", PREVIOUS, "x"],
-  ["runs[0].artifacts[1].properties.reviewRun.previous.index", [...PREVIOUS, "index"], "x"]
+  ["runs[0].artifacts[0].properties.reviewRun.previous", PREVIOUS, "x"],
+  ["runs[0].artifacts[0].properties.reviewRun.previous.index", [...PREVIOUS, "index"], "x"]
 ]
 
 const versioned = toRun({
@@ -1524,9 +1752,10 @@ describe("parseSarifの誤りの場所", () => {
 
 describe("parseSarifの対象の包含判定", () => {
   it("フォルダ名と同じ文字列で始まる別のパスは、そのフォルダの中とみなさない", () => {
+    assert(sampleRun.kind === "paths")
+
     const prefixed: ReviewRun = {
       ...sampleRun,
-      kind: "paths",
       targets: [
         { path: "src", directory: true },
         { path: "src-extra/a.c", directory: false }

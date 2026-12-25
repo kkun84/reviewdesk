@@ -16,21 +16,20 @@ import {
   type ResponseError
 } from "./finding-response.ts"
 import { isManagedSuppression, rawReplies, readRun } from "./parse-run.ts"
-import { joinPath, normalizePath } from "./paths.ts"
-import { artifactContents } from "./run-view.ts"
+import { workspaceFileOf } from "./document-ref.ts"
 import { UUID_BYTES, uuidFromBytes } from "./uuid.ts"
 import {
+  documentsOf,
   lineSpan,
   notPlannedReason,
+  replaceReplies,
   requiresAction,
   stateOf,
-  storedReplyJson,
-  suppressionsJson,
-  type Artifact,
   type Finding,
   type Level,
   type ReviewRun
 } from "./review-run.ts"
+import { storedReplyJson, suppressionsJson } from "./write-run.ts"
 
 const RUN = "runs[0]"
 
@@ -119,19 +118,19 @@ const rewrite = (log: JsonObject, base: ReviewRun, updates: Updates): Read<Rewri
     const runs = yield* array(log["runs"], "runs")
     const run = yield* object(runs[0], RUN)
     const results = yield* array(run["results"], `${RUN}.results`)
-    const findings = base.findings.map((finding, at) => ({ ...finding, replies: sortReplies(updates.repliesAt(at)) }))
+    const updated = replaceReplies(base, (at) => sortReplies(updates.repliesAt(at)))
 
     const rewritten = yield* Result.all(
       results.map((value, at) =>
         Result.map(object(value, `${RUN}.results[${at}]`), (result) =>
-          withReplies(result, findings[at]?.replies ?? [], updates.rawAt(at, result))
+          withReplies(result, updated.findings[at]?.replies ?? [], updates.rawAt(at, result))
         )
       )
     )
 
     const output = `${JSON.stringify({ ...log, runs: [{ ...run, results: rewritten }] }, undefined, 2)}\n`
 
-    return { text: output, run: { ...base, findings } }
+    return { text: output, run: updated }
   })
 
 export type ReplyFailure = { readonly kind: "InvalidResult"; readonly reason: string } | ResponseError
@@ -225,7 +224,11 @@ const mergeReplyLists = (left: ReadonlyArray<Reply>, right: ReadonlyArray<Reply>
 }
 
 const fixedData = (run: ReviewRun): string =>
-  JSON.stringify({ ...run, findings: run.findings.map((finding) => Object.assign({}, finding, { replies: [] })) })
+  JSON.stringify({
+    ...run,
+    findings: run.findings.map((finding) => ({ ...finding, document: finding.document.current.path, replies: [] })),
+    documents: [...documentsOf(run).values()]
+  })
 
 const sameRun = (local: ReviewRun, incoming: ReviewRun): Read<void> => {
   if (local.guid !== incoming.guid) {
@@ -306,48 +309,37 @@ export interface FindingView {
   readonly anchor?: Anchor
 }
 
-export const workspaceFileOf = (run: ReviewRun, path: string): string | undefined => {
-  if (run.kind === "paths") return path
-
-  const folder = run.diff.after.folder
-
-  return folder === undefined ? undefined : normalizePath(joinPath(folder, path))
-}
-
-const fileOf = (run: ReviewRun, artifact: Artifact | undefined) => {
-  const path = artifact?.path ?? ""
+const fileOf = (run: ReviewRun, path: string) => {
   const workspaceFile = workspaceFileOf(run, path)
 
   return { file: path, ...(workspaceFile === undefined ? {} : { workspaceFile }) }
 }
 
 const anchorOf = (
-  run: ReviewRun,
-  finding: Finding,
+  { document, region, fix }: Finding,
   workspaceFile: string | undefined,
   currents: CurrentFiles,
-  matchers: Map<number, LineAnchor>
+  matchers: Map<string, LineAnchor>
 ) => {
   if (workspaceFile === undefined || !currents.has(workspaceFile)) return {}
 
-  const existing = matchers.get(finding.artifactIndex)
-  const matcher = existing ?? createAnchor(artifactContents(run, finding.artifactIndex), currents.get(workspaceFile))
+  const { path, contents } = document.current
+  const existing = matchers.get(path)
+  const matcher = existing ?? createAnchor(contents, currents.get(workspaceFile))
 
-  if (existing === undefined) matchers.set(finding.artifactIndex, matcher)
+  if (existing === undefined) matchers.set(path, matcher)
 
-  return {
-    anchor: fixAnchorWith(matcher, lineSpan(finding.region), finding.fix)
-  }
+  return { anchor: fixAnchorWith(matcher, lineSpan(region), fix) }
 }
 
 export type CurrentFiles = ReadonlyMap<string, string | undefined>
 
 export const findingViews = (run: ReviewRun, currents: CurrentFiles = new Map()): ReadonlyArray<FindingView> => {
-  const matchers = new Map<number, LineAnchor>()
+  const matchers = new Map<string, LineAnchor>()
 
   return run.findings.map((finding) => {
     const reason = notPlannedReason(finding)
-    const file = fileOf(run, run.artifacts[finding.artifactIndex])
+    const file = fileOf(run, finding.document.current.path)
 
     return {
       guid: finding.guid,
@@ -361,7 +353,7 @@ export const findingViews = (run: ReviewRun, currents: CurrentFiles = new Map())
       requiresAction: requiresAction(finding),
       ...(finding.fix === undefined ? {} : { fix: finding.fix }),
       replies: finding.replies,
-      ...anchorOf(run, finding, file.workspaceFile, currents, matchers)
+      ...anchorOf(finding, file.workspaceFile, currents, matchers)
     }
   })
 }

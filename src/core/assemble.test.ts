@@ -4,7 +4,16 @@ import * as fc from "fast-check"
 import { assert, describe, expect, it } from "vitest"
 import { observeOutcome, oracleProperty } from "../layers/test/oracles.ts"
 import { checkedRun } from "../layers/test/runs.ts"
-import { assemble, guidBytesFor, planArtifacts, type AssembleCriterion, type Subject } from "./assemble.ts"
+import {
+  assemble,
+  guidBytesFor,
+  neededFiles,
+  withDocuments,
+  type AssembleCriterion,
+  type LoadedFile,
+  type ReviewedSubject,
+  type Subject
+} from "./assemble.ts"
 import type { DiffSpec } from "./diff-spec.ts"
 import type { FindingDraft } from "./findings.ts"
 import type { DiffChange } from "./review-run.ts"
@@ -85,14 +94,14 @@ const keptModel = ({ subject, drafts }: Case): ReadonlyArray<string> => {
 
 oracleProperty(
   {
-    id: "assemble/kept-artifacts",
+    id: "assemble/kept-snapshots",
     law: {
       statement:
         "指摘が付いたファイルのスナップショットを残し、そのファイルが変更の一覧にあれば、変更前と変更後の両側を残す。指摘の無いファイルは残さない",
       authority: "docs/review-run-format.md「結果ファイル」と「各項目」",
       limits: "パスを指定したレビュー(側の無いもの)と、copiedが同じ変更前のファイルを共有する場合は単体テストで確かめる"
     },
-    owns: ["src/core/assemble.ts#planArtifacts"],
+    owns: ["src/core/assemble.ts#neededFiles"],
     histories: {
       arbitrary: rawDiff,
       runs: 150,
@@ -122,22 +131,22 @@ oracleProperty(
       }
 
       observeOutcome(observe, "kept", () =>
-        planArtifacts(plan.subject, plan.drafts).needs.map((need) => `${need.location.side}/${need.location.path}`)
+        neededFiles(plan.subject, plan.drafts).map(({ location }) => `${location.side}/${location.path}`)
       )
     },
     check: (_plan, observations, expected) =>
-      differs("kept", "kept artifacts", observations.find((entry) => entry.checkpoint === "kept")?.value, expected) ?? pass
+      differs("kept", "kept snapshots", observations.find((entry) => entry.checkpoint === "kept")?.value, expected) ?? pass
   },
   [
     {
       name: "指摘のある側だけを残した答え",
-      law: "kept artifacts",
+      law: "kept snapshots",
       history: { constructed: "変更したファイルの変更後だけに指摘" },
       corrupt: (trace) => trace.map((entry) => (entry.checkpoint === "kept" ? { ...entry, value: ["after/f0.c"] } : entry))
     },
     {
       name: "変更していないファイルを残さない答え",
-      law: "kept artifacts",
+      law: "kept snapshots",
       history: { constructed: "変更していないファイルに指摘" },
       corrupt: (trace) => trace.map((entry) => (entry.checkpoint === "kept" ? { ...entry, value: [] } : entry))
     }
@@ -157,6 +166,15 @@ const draft = (location: FindingDraft["location"], source = "findings[0]", ruleI
   source
 })
 
+const documented = (subject: Subject, drafts: ReadonlyArray<FindingDraft>, contents: string): ReviewedSubject =>
+  Result.getOrThrow(
+    withDocuments(
+      subject,
+      drafts,
+      neededFiles(subject, drafts).map((need) => Object.assign({ contents }, need))
+    )
+  )
+
 const folderDiff = (changes: DiffSpec["changes"]): Subject => ({
   kind: "diff",
   folders: { before: "v1", after: "v2" },
@@ -164,25 +182,23 @@ const folderDiff = (changes: DiffSpec["changes"]): Subject => ({
   spec: { before: { folder: "v1" }, after: { folder: "v2" }, changes }
 })
 
-describe("planArtifacts", () => {
-  it("パスを指定したレビューでは、指摘のあるファイルを、ワークスペースから読んでスナップショットにする", () => {
-    const plan = planArtifacts({ kind: "paths", targets: [{ path: "src", directory: true }] }, [
+const documentsIn = ({ findings }: ReviewedSubject) => findings.map((finding) => finding.document)
+
+describe("neededFiles", () => {
+  it("パスを指定したレビューでは、指摘のあるファイルを1つずつ、ワークスペースのパスと、必要とする指摘とともに挙げる", () => {
+    const needs = neededFiles({ kind: "paths", targets: [{ path: "src", directory: true }] }, [
       draft({ side: undefined, path: "src/b.c" }, "a", rule.id),
       draft({ side: undefined, path: "lib/a.c" }, "b", rule.id),
       draft({ side: undefined, path: "src/b.c" }, "c", rule.id)
     ])
 
-    expect(plan).toStrictEqual({
-      needs: [
-        { location: { side: undefined, path: "lib/a.c" }, file: "lib/a.c", sources: ["b"] },
-        { location: { side: undefined, path: "src/b.c" }, file: "src/b.c", sources: ["a", "c"] }
-      ],
-      findingAt: [1, 0, 1],
-      pairs: []
-    })
+    expect(needs).toStrictEqual([
+      { location: { side: undefined, path: "lib/a.c" }, file: "lib/a.c", sources: ["b"] },
+      { location: { side: undefined, path: "src/b.c" }, file: "src/b.c", sources: ["a", "c"] }
+    ])
   })
 
-  it("差分のレビューでは、状態のフォルダから読み、変更の両側を組にする", () => {
+  it("差分のレビューでは、状態のフォルダにある変更の両側を、必要とする指摘と変更とともに挙げる", () => {
     const subject: Subject = {
       kind: "diff",
       folders: { before: "base", after: "" },
@@ -197,61 +213,102 @@ describe("planArtifacts", () => {
       }
     }
 
-    const plan = planArtifacts(subject, [draft({ side: "after", path: "new.c" }, "findings[0]", rule.id)])
-    expect(plan.needs.map((need) => [need.file, need.location.side, need.sources])).toStrictEqual([
+    const needs = neededFiles(subject, [draft({ side: "after", path: "new.c" }, "findings[0]", rule.id)])
+
+    expect(needs.map((need) => [need.file, need.location.side, need.sources])).toStrictEqual([
       ["new.c", "after", ["findings[0]", "changes.json: changes[0]"]],
       ["base/old.c", "before", ["changes.json: changes[0]"]]
     ])
-    expect(plan.pairs).toStrictEqual([{ status: "renamed", before: 1, after: 0 }])
   })
 
-  it("変更の組を、変更後のファイルの添字の順に並べる", () => {
-    const subject = folderDiff([
-      { status: "modified", before: "a.c", after: "a.c" },
-      { status: "modified", before: "b.c", after: "b.c" }
-    ])
+  it("追加したファイルは、変更後だけを、必要とする指摘と変更とともに挙げる", () => {
+    const subject = folderDiff([{ status: "added", before: null, after: "n.c" }])
+    const needs = neededFiles(subject, [draft({ side: "after", path: "n.c" })])
 
-    const plan = planArtifacts(subject, [
-      draft({ side: "after", path: "b.c" }, "findings[0]", rule.id),
-      draft({ side: "after", path: "a.c" }, "findings[1]", rule.id)
-    ])
-
-    expect(plan.pairs).toStrictEqual([
-      { status: "modified", before: 2, after: 0 },
-      { status: "modified", before: 3, after: 1 }
+    expect(needs).toStrictEqual([
+      { location: { side: "after", path: "n.c" }, file: "v2/n.c", sources: ["findings[0]", "changes.json: changes[0]"] }
     ])
   })
 
-  it("copiedの変更後に指摘があれば、コピー元と組にする", () => {
+  it("2つの変更が同じ変更前のファイルを持てば、そのファイルを1度だけ挙げる", () => {
     const subject = folderDiff([
       { status: "modified", before: "a.c", after: "a.c" },
       { status: "copied", before: "a.c", after: "b.c" }
     ])
 
-    const plan = planArtifacts(subject, [draft({ side: "after", path: "b.c" }, "findings[0]", rule.id)])
-    expect(plan.needs.map((need) => need.location)).toStrictEqual([
-      { side: "after", path: "b.c" },
-      { side: "before", path: "a.c" }
+    const needs = neededFiles(subject, [
+      draft({ side: "after", path: "b.c" }, "findings[0]", rule.id),
+      draft({ side: "after", path: "a.c" }, "findings[1]", rule.id)
     ])
-    expect(plan.pairs).toStrictEqual([{ status: "copied", before: 1, after: 0 }])
+
+    expect(needs.map(({ location, sources }) => [location.side, location.path, sources])).toStrictEqual([
+      ["after", "a.c", ["findings[1]", "changes.json: changes[0]"]],
+      ["after", "b.c", ["findings[0]", "changes.json: changes[1]"]],
+      ["before", "a.c", ["changes.json: changes[1]", "changes.json: changes[0]"]]
+    ])
+  })
+})
+
+const snapshot = (side: "before" | "after", path: string, contents: string): LoadedFile => ({
+  location: { side, path },
+  file: path,
+  sources: [],
+  contents
+})
+
+describe("withDocuments", () => {
+  it("変更の種類に合わせて、変更前と変更後の中身を指摘につなぎ、変更の一覧に無いファイルは今の中身だけをつなぐ", () => {
+    const subject = folderDiff([
+      { status: "added", before: null, after: "n.c" },
+      { status: "copied", before: "a.c", after: "b.c" }
+    ])
+
+    const drafts = ["b.c", "n.c", "c.c"].map((path) => draft({ side: "after", path }))
+
+    const loaded = [
+      snapshot("after", "b.c", "int b;\n"),
+      snapshot("after", "c.c", "int c;\n"),
+      snapshot("after", "n.c", "int n;\n"),
+      snapshot("before", "a.c", "int a;\n")
+    ]
+
+    expect(documentsIn(Result.getOrThrow(withDocuments(subject, drafts, loaded)))).toStrictEqual([
+      {
+        kind: "compared",
+        status: "copied",
+        before: { path: "a.c", contents: "int a;\n" },
+        current: { path: "b.c", contents: "int b;\n" }
+      },
+      { kind: "compared", status: "added", before: null, current: { path: "n.c", contents: "int n;\n" } },
+      { kind: "single", current: { path: "c.c", contents: "int c;\n" } }
+    ])
+  })
+
+  it("中身の無いファイルがあれば、そのファイルを必要とする指摘か変更を理由に挙げる", () => {
+    const subject = folderDiff([{ status: "modified", before: "a.c", after: "a.c" }])
+    const drafts = [draft({ side: "after", path: "a.c" })]
+
+    expect([
+      withDocuments(subject, drafts, [snapshot("before", "a.c", "")]),
+      withDocuments(subject, drafts, [snapshot("after", "a.c", "")])
+    ]).toStrictEqual([
+      Result.fail(["findings[0]: a.cのスナップショットがありません"]),
+      Result.fail(["changes.json: changes[0]: a.cのスナップショットがありません"])
+    ])
   })
 })
 
 describe("assemble", () => {
-  it("読んだスナップショットの中身を結果に入れ、指摘をその添字につなぐ", () => {
+  it("読んだスナップショットの中身を、指摘のレビューした文書として結果に入れる", () => {
     const subject: Subject = { kind: "paths", targets: [{ path: "src", directory: true }] }
     const drafts = [draft({ side: undefined, path: "src/b.c" }, "findings[0]", rule.id)]
-    const plan = planArtifacts(subject, drafts)
 
     const run = assemble({
       tool: TOOL,
       startTime: START_TIME,
       endTime: "2026-12-11T08:20:00.000Z",
       criteria: [{ rule, document, completed: false }],
-      subject,
-      plan,
-      loaded: plan.needs.map((need) => Object.assign({ contents: "int main(void);\n" }, need)),
-      findings: drafts,
+      subject: documented(subject, drafts, "int main(void);\n"),
       guidBytes: GUID_BYTES,
       files: ["src/b.c", "src/a.c", "src/b.c"]
     })
@@ -269,27 +326,34 @@ describe("assemble", () => {
           successful: false,
           rules: [rule],
           criteria: { folder: "", documents: [document], unfinished: [rule.id] },
-          artifacts: [{ side: undefined, path: "src/b.c", contents: "int main(void);\n" }],
-          findings: [{ guid: GUID, ruleId: rule.id, level: "error", message: "m", artifactIndex: 0, region: { startLine: 2 }, replies: [] }]
+          findings: [
+            {
+              guid: GUID,
+              ruleId: rule.id,
+              level: "error",
+              message: "m",
+              document: { kind: "single", current: { path: "src/b.c", contents: "int main(void);\n" } },
+              region: { startLine: 2 },
+              replies: []
+            }
+          ]
         })
       )
     )
   })
+})
 
+describe("assembleの観点なしのレビューとguid", () => {
   it("観点を使わないレビューでは、rulesを空にし、指摘にruleIdを付けず、修正案を残す", () => {
     const subject: Subject = { kind: "paths", targets: [{ path: "src", directory: true }] }
     const fix = { description: "消す。", lines: [] }
     const drafts = [{ ...draft({ side: undefined, path: "src/b.c" }), fix }]
-    const plan = planArtifacts(subject, drafts)
 
     const run = assemble({
       tool: TOOL,
       startTime: START_TIME,
       endTime: "2026-12-11T08:20:00.000Z",
-      subject,
-      plan,
-      loaded: plan.needs.map((need) => Object.assign({ contents: "int main(void);\n" }, need)),
-      findings: drafts,
+      subject: documented(subject, drafts, "int main(void);\n"),
       guidBytes: GUID_BYTES,
       files: ["src/b.c"]
     })
@@ -306,8 +370,17 @@ describe("assemble", () => {
           endTime: "2026-12-11T08:20:00.000Z",
           successful: true,
           rules: [],
-          artifacts: [{ side: undefined, path: "src/b.c", contents: "int main(void);\n" }],
-          findings: [{ guid: GUID, level: "error", message: "m", artifactIndex: 0, region: { startLine: 2 }, fix, replies: [] }]
+          findings: [
+            {
+              guid: GUID,
+              level: "error",
+              message: "m",
+              document: { kind: "single", current: { path: "src/b.c", contents: "int main(void);\n" } },
+              region: { startLine: 2 },
+              fix,
+              replies: []
+            }
+          ]
         })
       )
     )
@@ -319,7 +392,7 @@ describe("assemble", () => {
 })
 
 describe("assembleの差分", () => {
-  it("差分のレビューでは、状態と組を結果に書く", () => {
+  it("差分のレビューでは、状態と変更の一覧を結果に書く", () => {
     const subject: Subject = {
       kind: "diff",
       folders: { before: "v1", after: "v2" },
@@ -337,7 +410,6 @@ describe("assembleの差分", () => {
     }
 
     const drafts = [draft({ side: "after", path: "n.c" }, "findings[0]", rule.id)]
-    const plan = planArtifacts(subject, drafts)
 
     const run = Result.getOrThrow(
       assemble({
@@ -345,10 +417,7 @@ describe("assembleの差分", () => {
         startTime: START_TIME,
         endTime: "2026-12-11T08:20:00.000Z",
         criteria,
-        subject,
-        plan,
-        loaded: plan.needs.map((need) => Object.assign({ contents: "" }, need)),
-        findings: drafts,
+        subject: documented(subject, drafts, ""),
         guidBytes: GUID_BYTES,
         files: ["ignored.c"]
       })
@@ -365,12 +434,12 @@ describe("assembleの差分", () => {
           { status: "deleted", before: "gone.c", after: null },
           { status: "renamed", before: "a.c", after: "gone.c" },
           { status: "added", before: null, after: "n.c" }
-        ],
-        pairs: [{ status: "added", before: null, after: 0 }]
-      }
+        ]
+      },
+      findings: [{ document: { kind: "compared", status: "added", before: null, current: { path: "n.c", contents: "" } } }]
     })
     assert(run.kind === "diff")
     expect(Object.keys(run)).not.toContain("files")
-    expect(Object.keys(run.diff)).toStrictEqual(["before", "after", "changes", "pairs"])
+    expect(Object.keys(run.diff)).toStrictEqual(["before", "after", "changes"])
   })
 })

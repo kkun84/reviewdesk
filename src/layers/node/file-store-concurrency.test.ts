@@ -1,9 +1,9 @@
-import { assert, describe, expect, it } from "vitest"
+import { describe, expect, it } from "vitest"
 import { Effect } from "effect"
 import { parseSarif } from "../../core/parse-run.ts"
-import { renderSarif } from "../../core/review-run.ts"
+import { renderSarif } from "../../core/write-run.ts"
 import { FileStore } from "../../services/ports.ts"
-import { sampleRun } from "../test/runs.ts"
+import { mapFindings, sampleRun } from "../test/runs.ts"
 import { inTemporaryStore } from "./testing/temporary-store.ts"
 
 const FOLDER = ".review-history"
@@ -13,13 +13,9 @@ const WRITES = 24
 const READERS = 48
 const PADDING = "あ".repeat(20_000)
 
-const [finding] = sampleRun.findings
-
-assert(finding !== undefined)
-
 const messageOf = (at: number): string => `${at}番目の書き込み${PADDING}`
 
-const variant = (at: number): string => renderSarif({ ...sampleRun, findings: [{ ...finding, message: messageOf(at) }] })
+const variant = (at: number): string => renderSarif(mapFindings(sampleRun, (finding) => ({ ...finding, message: messageOf(at) })))
 
 const encode = (text: string): Uint8Array => new TextEncoder().encode(text)
 

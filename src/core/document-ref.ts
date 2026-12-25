@@ -1,7 +1,15 @@
-import { isAbsolutePath, joinPath } from "./paths.ts"
-import { workspaceFileOf } from "./replies.ts"
-import { criteriaOf, criterionOf, type Artifact, type Criterion, type DiffPair, type DiffSide, type ReviewRun } from "./review-run.ts"
-import { artifactContents, pairView } from "./run-view.ts"
+import { isAbsolutePath, joinPath, normalizePath } from "./paths.ts"
+import {
+  beforeOf,
+  criteriaOf,
+  criterionOf,
+  documentsOf,
+  type ComparedDocument,
+  type Criterion,
+  type DiffSide,
+  type ReviewedDocument,
+  type ReviewRun
+} from "./review-run.ts"
 
 export const DOCUMENT_SCHEME = "reviewdesk"
 
@@ -45,60 +53,81 @@ export const documentRef = (authority: string, path: string): DocumentRef | unde
   return isSegment(first) ? { kind: "file", source, segment: first, path: rest.join("/") } : undefined
 }
 
-const locationOf = ({ side, path }: Artifact): FileLocation => ({ segment: side ?? "files", path })
+export const currentLocation = (run: ReviewRun, { current }: ReviewedDocument): FileLocation => ({
+  segment: run.kind === "diff" ? "after" : "files",
+  path: current.path
+})
 
-export const artifactLocation = (run: ReviewRun, at: number): FileLocation | undefined => {
-  const artifact = run.artifacts[at]
+export const beforeLocation = ({ before, current }: ComparedDocument): FileLocation => ({
+  segment: "before",
+  path: (before ?? current).path
+})
 
-  return artifact === undefined ? undefined : locationOf(artifact)
-}
+export const criterionLocation = (ruleId: string): FileLocation => ({ segment: "criteria", path: ruleId })
 
-interface PairLocations {
-  readonly before: FileLocation
-  readonly after: FileLocation
-}
+type LocatedFile =
+  | { readonly kind: "current"; readonly document: ReviewedDocument }
+  | { readonly kind: "before"; readonly contents: string }
 
-export const pairLocations = (run: ReviewRun, pair: DiffPair): PairLocations => {
-  const { before, after } = pairView(run, pair)
+type Located = LocatedFile | { readonly kind: "criterion"; readonly criterion: Criterion }
 
-  return { before: { segment: "before", path: before.path }, after: { segment: "after", path: after.path } }
-}
+type LocatedEntry = readonly [path: string, file: LocatedFile]
 
-const emptyLocations = (run: ReviewRun): ReadonlyArray<FileLocation> =>
-  run.kind === "diff" ? run.diff.pairs.flatMap((pair) => (pair.before === null ? [pairLocations(run, pair).before] : [])) : []
+const emptyBefores = (documents: ReadonlyArray<ReviewedDocument>): ReadonlyArray<LocatedEntry> =>
+  documents.flatMap((document) =>
+    document.kind === "compared" && document.before === null
+      ? [[documentPath(beforeLocation(document)), { kind: "before", contents: "" }] as const]
+      : []
+  )
 
-const locationIndexCache = new WeakMap<ReviewRun, ReadonlyMap<string, number>>()
+const storedBefores = (documents: ReadonlyArray<ReviewedDocument>): ReadonlyArray<LocatedEntry> =>
+  documents.flatMap((document) => {
+    const before = beforeOf(document)
 
-const locationIndexOf = (run: ReviewRun): ReadonlyMap<string, number> => {
-  const cached = locationIndexCache.get(run)
+    return before === null
+      ? []
+      : [[documentPath({ segment: "before", path: before.path }), { kind: "before", contents: before.contents }] as const]
+  })
+
+const locatedFiles = new WeakMap<ReviewRun, ReadonlyMap<string, LocatedFile>>()
+
+const filesOf = (run: ReviewRun): ReadonlyMap<string, LocatedFile> => {
+  const cached = locatedFiles.get(run)
 
   if (cached !== undefined) return cached
 
-  const index = new Map<string, number>()
+  const documents = [...documentsOf(run).values()]
 
-  for (const [at, artifact] of run.artifacts.entries()) {
-    const key = documentPath(locationOf(artifact))
+  const files = new Map<string, LocatedFile>([
+    ...documents.map((document) => [documentPath(currentLocation(run, document)), { kind: "current", document }] as const),
+    ...emptyBefores(documents),
+    ...storedBefores(documents)
+  ])
 
-    if (!index.has(key)) index.set(key, at)
-  }
+  locatedFiles.set(run, files)
 
-  locationIndexCache.set(run, index)
-
-  return index
+  return files
 }
 
-export const resolveLocation = (run: ReviewRun, location: FileLocation): number | null | undefined => {
-  const wanted = documentPath(location)
-  const at = locationIndexOf(run).get(wanted)
+export const resolveLocation = (run: ReviewRun, location: FileLocation): Located | undefined => {
+  if (location.segment !== "criteria") return filesOf(run).get(documentPath(location))
 
-  if (at !== undefined) return at
+  const criterion = criterionOf(run, location.path)
 
-  return emptyLocations(run).some((side) => documentPath(side) === wanted) ? null : undefined
+  return criterion === undefined ? undefined : { kind: "criterion", criterion }
+}
+
+export const workspaceFileOf = (run: ReviewRun, path: string): string | undefined => {
+  if (run.kind === "paths") return path
+
+  const folder = run.diff.after.folder
+
+  return folder === undefined ? undefined : normalizePath(joinPath(folder, path))
 }
 
 export const workspacePathOf = (run: ReviewRun, location: FileLocation): string | undefined => {
   if (location.segment === "criteria") {
-    return run.criteria === undefined || isAbsolutePath(location.path) || resolveCriterion(run, location) === undefined
+    return run.criteria === undefined || isAbsolutePath(location.path) || resolveLocation(run, location) === undefined
       ? undefined
       : joinPath(run.criteria.folder, location.path)
   }
@@ -106,15 +135,9 @@ export const workspacePathOf = (run: ReviewRun, location: FileLocation): string 
   return location.segment === "files" || location.segment === "after" ? workspaceFileOf(run, location.path) : undefined
 }
 
-export const criterionLocation = (ruleId: string): FileLocation => ({ segment: "criteria", path: ruleId })
-
-const resolveCriterion = (run: ReviewRun, location: FileLocation): Criterion | undefined =>
-  location.segment === "criteria" ? criterionOf(run, location.path) : undefined
-
-const documentLocations = (run: ReviewRun): ReadonlyArray<FileLocation> => [
-  ...criteriaOf(run).map((criterion) => criterionLocation(criterion.rule.id)),
-  ...run.artifacts.map(locationOf),
-  ...emptyLocations(run)
+const documentPaths = (run: ReviewRun): ReadonlyArray<string> => [
+  ...criteriaOf(run).map((criterion) => documentPath(criterionLocation(criterion.rule.id))),
+  ...filesOf(run).keys()
 ]
 
 export type DocumentEntries = ReadonlyMap<string, "file" | "directory">
@@ -123,8 +146,7 @@ export const documentEntries = (run: ReviewRun, folder: DocumentRef): DocumentEn
   const prefix = folder.kind === "root" ? "/" : documentPath(folder).replace(/\/?$/u, "/")
   const entries = new Map<string, "file" | "directory">()
 
-  for (const location of documentLocations(run)) {
-    const path = documentPath(location)
+  for (const path of documentPaths(run)) {
     const [name = "", ...rest] = path.slice(prefix.length).split("/")
 
     if (path.startsWith(prefix)) entries.set(name, rest.length === 0 ? "file" : "directory")
@@ -134,11 +156,9 @@ export const documentEntries = (run: ReviewRun, folder: DocumentRef): DocumentEn
 }
 
 export const documentText = (run: ReviewRun, location: FileLocation): string | undefined => {
-  const criterion = resolveCriterion(run, location)
+  const located = resolveLocation(run, location)
 
-  if (criterion !== undefined) return criterion.document.body
+  if (located?.kind === "criterion") return located.criterion.document.body
 
-  const at = resolveLocation(run, location)
-
-  return at === undefined ? undefined : artifactContents(run, at)
+  return located?.kind === "current" ? located.document.current.contents : located?.contents
 }

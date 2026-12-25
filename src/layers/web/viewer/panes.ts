@@ -1,6 +1,6 @@
 import type { Html } from "effect/ui/html"
 import { stateOf } from "../../../core/review-run.ts"
-import type { FileFindings } from "../../../core/run-view.ts"
+import { originOf, type FileFindings } from "../../../core/run-view.ts"
 import { layoutOf } from "./code-layout.ts"
 import { CodeTable } from "./code-view.ts"
 import { findingId, FindingView, linesLabel } from "./finding-view.ts"
@@ -11,14 +11,16 @@ import { FoldButton, ViewerMessage, type Loaded } from "./viewer-model.ts"
 
 type H = Html.H<typeof ViewerMessage.Type>
 
-const FileHead = (h: H, file: FileFindings, texts: Texts) =>
-  h.div.class("file-head").children(
-    h.h2.class("path").children(file.path, file.from === undefined ? "" : h.span.class("from").children(` ← ${file.from}`)),
+const FileHead = (h: H, { document, findings }: FileFindings, texts: Texts) => {
+  const origin = originOf(document)
+
+  return h.div.class("file-head").children(
+    h.h2.class("path").children(document.current.path, origin === undefined ? "" : h.span.class("from").children(` ← ${origin}`)),
     h.ol
       .class("jump")
       .attr("aria-label", texts.jump)
       .children(
-        file.findings
+        findings
           .toSorted((left, right) => left.region.startLine - right.region.startLine)
           .map((finding) => {
             const state = stateOf(finding)
@@ -32,6 +34,7 @@ const FileHead = (h: H, file: FileFindings, texts: Texts) =>
           })
       )
   )
+}
 
 const FOLD_ICON = "M4.5 1 8 4.5 11.5 1m-7 10L8 7.5l3.5 3.5"
 

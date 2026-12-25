@@ -27,8 +27,7 @@ interface ReviewedFile {
   readonly path: string
   readonly status?: DiffStatus
   readonly from?: string
-  readonly findings: number
-  readonly file?: number
+  readonly file: FileFindings | undefined
 }
 
 export type ScopeOverview =
@@ -51,7 +50,7 @@ export interface RunOverview {
   readonly levels: Readonly<Record<Level, number>>
   readonly files: ReadonlyArray<FileFindings>
   readonly reviewed: ReadonlyArray<ReviewedFile>
-  readonly unreviewed: ReadonlyArray<number>
+  readonly unreviewed: ReadonlyArray<FileFindings>
   readonly rules: ReadonlyArray<RuleOverview>
   readonly hasCriteria: boolean
   readonly scope: ScopeOverview
@@ -93,42 +92,17 @@ const findingStats = (run: ReviewRun) => {
 const scopeOf = (run: ReviewRun): ScopeOverview =>
   run.kind === "paths" ? { kind: "paths", targets: run.targets } : { kind: "diff", before: run.diff.before, after: run.diff.after }
 
-const indexByPath = (files: ReadonlyArray<FileFindings>, matches: (file: FileFindings) => boolean): ReadonlyMap<string, number> => {
-  const index = new Map<string, number>()
-
-  for (const [at, file] of files.entries()) {
-    if (matches(file)) index.set(file.path, at)
-  }
-
-  return index
-}
-
-const lookupFindings = (path: string, files: ReadonlyArray<FileFindings>, index: ReadonlyMap<string, number>) => {
-  const at = index.get(path)
-
-  if (at === undefined) return { findings: 0 }
-
-  const found = files[at]
-
-  return found === undefined ? { findings: 0 } : { findings: found.findings.length, file: at }
-}
-
 const reviewedFiles = (run: ReviewRun, files: ReadonlyArray<FileFindings>): ReadonlyArray<ReviewedFile> => {
-  if (run.kind === "paths") {
-    const index = indexByPath(files, (file) => file.artifact !== undefined)
+  const byPath = new Map(files.map((file) => [file.document.current.path, file]))
 
-    return run.files.map((path) => ({ path, ...lookupFindings(path, files, index) }))
-  }
+  if (run.kind === "paths") return run.files.map((path) => ({ path, file: byPath.get(path) }))
 
-  const index = indexByPath(files, (file) => file.pair !== undefined)
-
-  return run.diff.changes.map((change) => {
-    const path = change.after ?? change.before
-    const from = change.status === "renamed" || change.status === "copied" ? { from: change.before } : {}
-    const found = change.after === null ? { findings: 0 } : lookupFindings(change.after, files, index)
-
-    return { path, status: change.status, ...from, ...found }
-  })
+  return run.diff.changes.map((change) => ({
+    path: change.after ?? change.before,
+    status: change.status,
+    ...(change.status === "renamed" || change.status === "copied" ? { from: change.before } : {}),
+    file: change.after === null ? undefined : byPath.get(change.after)
+  }))
 }
 
 const rulesOf = (run: ReviewRun, byRule: ReadonlyMap<string, number>): ReadonlyArray<RuleOverview> => {
@@ -164,12 +138,12 @@ const summary = (run: ReviewRun) => {
 export const runOverview = (run: ReviewRun): RunOverview => {
   const files = filesWithFindings(run)
   const reviewed = reviewedFiles(run, files)
-  const listed = new Set(reviewed.map((file) => file.file))
+  const listed = new Set(reviewed.map(({ file }) => file?.document.current.path))
 
   return {
     ...summary(run),
     files,
     reviewed,
-    unreviewed: files.flatMap((_, at) => (listed.has(at) ? [] : [at]))
+    unreviewed: files.filter(({ document }) => !listed.has(document.current.path))
   }
 }

@@ -8,7 +8,7 @@ export interface FileEntry {
 }
 
 export const fileTree = (run: ReviewRun): ReadonlyArray<TreeNode<FileEntry>> =>
-  buildTree(filesWithFindings(run).map((file, index) => ({ path: file.path, value: { file, index } })))
+  buildTree(filesWithFindings(run).map((file, index) => ({ path: file.document.current.path, value: { file, index } })))
 
 const firstEntry = (nodes: ReadonlyArray<TreeNode<FileEntry>>): FileEntry | undefined => {
   const [first] = nodes

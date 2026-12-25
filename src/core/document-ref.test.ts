@@ -1,25 +1,37 @@
 import * as fc from "fast-check"
-import { describe, expect, it } from "vitest"
-import { rawRun, sampleRun, toRun, type RawStatus } from "../layers/test/runs.ts"
+import { assert, describe, expect, it } from "vitest"
+import { checkedRun, contentsOf, findingGuid, rawRun, sampleRun, toRun, type RawStatus } from "../layers/test/runs.ts"
 import {
-  artifactLocation,
+  beforeLocation,
   criterionLocation,
+  currentLocation,
   documentAuthority,
   documentEntries,
   documentPath,
   documentRef,
   documentText,
-  pairLocations,
   resolveLocation,
+  workspaceFileOf,
   workspacePathOf,
   type DocumentRef,
   type FileLocation
 } from "./document-ref.ts"
-import type { DiffPair, ReviewRun } from "./review-run.ts"
+import type { ComparedDocument, DiffChange, ReviewedDocument, ReviewRun } from "./review-run.ts"
 
 const SOURCE = "file:///work/日本語/.review-history/a b.reviewdesk.sarif"
 
 const authority = documentAuthority(SOURCE)
+
+const finding = (file: number) => ({
+  criterion: 0,
+  file,
+  level: "warning" as const,
+  message: "m",
+  startLine: 1,
+  lines: 0,
+  startColumn: undefined,
+  width: undefined
+})
 
 const diffRun = (statuses: ReadonlyArray<RawStatus>, folder = ""): ReviewRun =>
   toRun({
@@ -29,25 +41,30 @@ const diffRun = (statuses: ReadonlyArray<RawStatus>, folder = ""): ReviewRun =>
     files: statuses.map((_, at) => `src/f${at}.c`),
     statuses,
     folder,
-    findings: []
+    findings: statuses.map((_, at) => finding(at))
   })
 
 const criteriaRun = (criteria: ReadonlyArray<string>): ReviewRun =>
   toRun({ kind: "paths", successful: true, criteria, files: ["src/a.c"], findings: [] })
 
-const firstPair = (run: ReviewRun): DiffPair => {
-  const pair = run.kind === "diff" ? run.diff.pairs[0] : undefined
+const comparedIn = (run: ReviewRun): ComparedDocument => {
+  const document = run.findings[0]?.document
+  assert(document?.kind === "compared")
 
-  if (pair === undefined) throw new Error("変更前と変更後の組が無い")
-
-  return pair
+  return document
 }
 
-const crossedRun = (pair: DiffPair): ReviewRun => {
-  const run = diffRun(["modified"])
-  const artifacts = run.artifacts.map((artifact, index) => ({ ...artifact, path: `${index}.c` }))
+const runWith = (documents: ReadonlyArray<ReviewedDocument>, changes: ReadonlyArray<DiffChange>): ReviewRun => {
+  const base = diffRun(["added"])
+  assert(base.kind === "diff")
+  const [first] = base.findings
+  assert(first !== undefined)
 
-  return run.kind === "diff" ? { ...run, artifacts, diff: { ...run.diff, pairs: [pair] } } : run
+  return checkedRun({
+    ...base,
+    findings: documents.map((document, index) => ({ ...first, guid: findingGuid(index), document })),
+    diff: { ...base.diff, changes }
+  })
 }
 
 const at = (location: FileLocation): DocumentRef => ({ kind: "file", source: SOURCE, ...location })
@@ -69,8 +86,10 @@ const textAt = (run: ReviewRun, path: string): string | undefined => {
 const documentPathsOf = (run: ReviewRun): ReadonlySet<string> =>
   new Set(
     [
-      ...run.artifacts.flatMap((_, index) => artifactLocation(run, index) ?? []),
-      ...(run.kind === "diff" ? run.diff.pairs : []).flatMap((pair) => Object.values<FileLocation>({ ...pairLocations(run, pair) })),
+      ...run.findings.flatMap(({ document }) => [
+        currentLocation(run, document),
+        ...(document.kind === "compared" ? [beforeLocation(document)] : [])
+      ]),
       ...(run.criteria?.documents ?? []).map(({ ruleId }) => criterionLocation(ruleId))
     ].map((location) => documentPath(location))
   )
@@ -113,35 +132,51 @@ describe("文書の場所と、結果ファイルのURI", () => {
 describe("レビューの中の文書", () => {
   it("対象のファイルはfilesに、差分の片側はbeforeとafterに置く", () => {
     const run = diffRun(["renamed"])
-    const pair = firstPair(run)
+    const document = comparedIn(run)
+    const [sample] = sampleRun.findings
+    assert(sample !== undefined)
 
-    expect(artifactLocation(sampleRun, 0)).toStrictEqual({ segment: "files", path: "src/app/main.c" })
-    expect(artifactLocation(sampleRun, 99)).toBeUndefined()
-    expect(pairLocations(run, pair)).toStrictEqual({
-      before: { segment: "before", path: "old/src/f0.c" },
-      after: { segment: "after", path: "src/f0.c" }
+    expect([currentLocation(sampleRun, sample.document), beforeLocation(document), currentLocation(run, document)]).toStrictEqual([
+      { segment: "files", path: "src/app/main.c" },
+      { segment: "before", path: "old/src/f0.c" },
+      { segment: "after", path: "src/f0.c" }
+    ])
+    expect(resolveLocation(run, { segment: "before", path: "old/src/f0.c" })).toStrictEqual({
+      kind: "before",
+      contents: contentsOf("before/old/src/f0.c")
     })
-    expect(resolveLocation(run, { segment: "before", path: "old/src/f0.c" })).toBe(pair.before)
-    expect(resolveLocation(run, { segment: "after", path: "src/f0.c" })).toBe(pair.after)
+    expect(resolveLocation(run, { segment: "after", path: "src/f0.c" })).toStrictEqual({ kind: "current", document })
   })
 
   it("足したファイルの変更前は、空の文書にする", () => {
     const run = diffRun(["added"])
-    const { before } = pairLocations(run, firstPair(run))
+    const before = beforeLocation(comparedIn(run))
 
     expect(before).toStrictEqual({ segment: "before", path: "src/f0.c" })
-    expect(resolveLocation(run, before)).toBeNull()
     expect(documentText(run, before)).toBe("")
   })
 
-  it.each<DiffPair>([
-    { status: "modified", before: 1, after: 1 },
-    { status: "modified", before: 0, after: 0 }
-  ])("変更前か変更後が反対の側のファイルを指す結果ファイルでは、空の文書に見せない", (pair) => {
-    const run = crossedRun(pair)
-    const { before, after } = pairLocations(run, pair)
+  it("足したファイルと同じパスの変更前のファイルがあれば、空の文書ではなく、そのファイルの中身を開く", () => {
+    const added: ReviewedDocument = { kind: "compared", status: "added", before: null, current: { path: "a.c", contents: "int added;\n" } }
 
-    expect([before, after].map((location) => documentText(run, location))).not.toContain("")
+    const renamed: ReviewedDocument = {
+      kind: "compared",
+      status: "renamed",
+      before: { path: "a.c", contents: "int old;\n" },
+      current: { path: "b.c", contents: "int moved;\n" }
+    }
+
+    const changes: ReadonlyArray<DiffChange> = [
+      { status: "added", before: null, after: "a.c" },
+      { status: "renamed", before: "a.c", after: "b.c" }
+    ]
+
+    const texts = [
+      [added, renamed],
+      [renamed, added]
+    ].map((documents) => documentText(runWith(documents, changes), { segment: "before", path: "a.c" }))
+
+    expect(texts).toStrictEqual(["int old;\n", "int old;\n"])
   })
 
   it.each<FileLocation>([
@@ -155,18 +190,6 @@ describe("レビューの中の文書", () => {
 
     expect(resolveLocation(run, location)).toBeUndefined()
     expect(documentText(run, location)).toBeUndefined()
-  })
-
-  it("同じパスのスナップショットが2つあれば、先のものを開く", () => {
-    const run: ReviewRun = {
-      ...sampleRun,
-      artifacts: [
-        { side: undefined, path: "a.c", contents: "先" },
-        { side: undefined, path: "a.c", contents: "後" }
-      ]
-    }
-
-    expect(documentText(run, { segment: "files", path: "a.c" })).toBe("先")
   })
 
   it("観点は、レビューした時の観点ファイルの中身のまま開ける", () => {
@@ -205,6 +228,19 @@ describe("ワークスペースのファイルとの対応", () => {
   })
 })
 
+describe("workspaceFileOf", () => {
+  const revisions = toRun({ kind: "diff", successful: true, criteria: [], files: ["a.c"], afterRevision: true, findings: [] })
+
+  it.each([
+    ["パスのレビューのファイル", sampleRun, "src/a.c", "src/a.c"],
+    ["比べたフォルダの中のファイル", diffRun(["modified"], "sub"), "src/a.c", "sub/src/a.c"],
+    ["作業ツリーのファイル", diffRun(["modified"]), "src/a.c", "src/a.c"],
+    ["リビジョンのファイル", revisions, "a.c", undefined]
+  ])("%sに対応するワークスペースのパスを返す", (_, run, path, expected) => {
+    expect(workspaceFileOf(run, path)).toBe(expected)
+  })
+})
+
 describe("フォルダとして見た一覧", () => {
   it("ルートからたどると、スナップショット、片側の無い差分の空の文書、観点に、ちょうど1度ずつ着き、どれも開ける", () => {
     fc.assert(
@@ -219,10 +255,13 @@ describe("フォルダとして見た一覧", () => {
   })
 
   it("名前の途中までが同じフォルダの中身を混ぜず、無いフォルダは空にする", () => {
-    const run: ReviewRun = {
-      ...sampleRun,
-      artifacts: ["src/a.c", "src-old/b.c"].map((path) => ({ side: undefined, path, contents: "" }))
-    }
+    const run = toRun({
+      kind: "paths",
+      successful: true,
+      criteria: [],
+      files: ["src/a.c", "src-old/b.c"],
+      findings: [finding(0), finding(1)]
+    })
 
     expect([...documentEntries(run, at({ segment: "files", path: "src" }))]).toStrictEqual([["a.c", "file"]])
     expect([...documentEntries(run, at({ segment: "files", path: "none" }))]).toStrictEqual([])

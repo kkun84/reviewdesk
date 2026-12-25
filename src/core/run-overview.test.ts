@@ -1,6 +1,7 @@
 import { describe, expect, it } from "vitest"
 import { sampleRun, toRun } from "../layers/test/runs.ts"
-import { runOverview } from "./run-overview.ts"
+import { runOverview, type RunOverview } from "./run-overview.ts"
+import { originOf } from "./run-view.ts"
 
 const finding = (criterion: number, file: number, level: "error" | "warning" | "note") => ({
   criterion,
@@ -12,6 +13,11 @@ const finding = (criterion: number, file: number, level: "error" | "warning" | "
   startColumn: undefined,
   width: undefined
 })
+
+const reviewedIn = (overview: RunOverview) =>
+  overview.reviewed.map(({ file, ...reviewed }) => ({ ...reviewed, findings: file?.findings.length }))
+
+const pathsOf = (files: RunOverview["files"]) => files.map(({ document }) => document.current.path)
 
 describe("runOverview", () => {
   it("フォルダのレビューでは、対象、ツール、時刻、件数を挙げる", () => {
@@ -28,7 +34,7 @@ describe("runOverview", () => {
       levels: { error: 0, warning: 1, note: 0 },
       scope: { kind: "paths", targets: [{ path: "src", directory: true }] }
     })
-    expect(overview.files.map((file) => [file.path, file.findings.length])).toStrictEqual([["src/app/main.c", 1]])
+    expect(overview.files.map((file) => [file.document.current.path, file.findings.length])).toStrictEqual([["src/app/main.c", 1]])
   })
 
   it("開始から終了までの時間を、時、分、秒に分ける", () => {
@@ -117,15 +123,17 @@ describe("runOverviewの件数", () => {
       subject: "v1.0 → 作業ツリー",
       scope: { kind: "diff", before: { label: "v1.0" }, after: { folder: "", label: "作業ツリー" } }
     })
-    expect(overview.files.map((file) => [file.path, file.status, file.from, file.findings.length])).toStrictEqual([
-      ["a.c", "renamed", "old/a.c", 1],
-      ["b.c", "added", undefined, 1]
+    expect(
+      overview.files.map(({ document, findings }) => [document.current.path, document, originOf(document), findings.length])
+    ).toStrictEqual([
+      ["a.c", expect.objectContaining({ status: "renamed" }), "old/a.c", 1],
+      ["b.c", expect.objectContaining({ status: "added" }), undefined, 1]
     ])
   })
 })
 
 describe("runOverviewのレビューしたファイル", () => {
-  it("パスのレビューでは、レビューした全てのファイルを指摘の件数とともに挙げ、指摘のあるファイルには開く先を添える", () => {
+  it("パスのレビューでは、レビューした全てのファイルを挙げ、指摘のあるファイルにはその指摘を添える", () => {
     const run = toRun({
       kind: "paths",
       successful: true,
@@ -137,13 +145,13 @@ describe("runOverviewのレビューしたファイル", () => {
 
     const overview = runOverview(run)
 
-    expect(overview.files.map((file) => file.path)).toStrictEqual(["src/a.c", "lib/c.c"])
-    expect(overview.reviewed).toStrictEqual([
-      { path: "src/a.c", findings: 2, file: 0 },
-      { path: "src/b.c", findings: 0 },
-      { path: "src/clean.c", findings: 0 }
+    expect(pathsOf(overview.files)).toStrictEqual(["lib/c.c", "src/a.c"])
+    expect(reviewedIn(overview)).toStrictEqual([
+      { path: "src/a.c", findings: 2 },
+      { path: "src/b.c", findings: undefined },
+      { path: "src/clean.c", findings: undefined }
     ])
-    expect(overview.unreviewed).toStrictEqual([1])
+    expect(pathsOf(overview.unreviewed)).toStrictEqual(["lib/c.c"])
   })
 
   it("差分のレビューでは、全ての変更を変更の種類とともに挙げ、変更していないファイルの指摘はレビューしたファイルの外に分ける", () => {
@@ -162,12 +170,11 @@ describe("runOverviewのレビューしたファイル", () => {
 
     const overview = runOverview(run)
 
-    expect(overview.reviewed).toStrictEqual([
-      { path: "a.c", status: "renamed", from: "old/a.c", findings: 1, file: 0 },
-      { path: "c.c", status: "deleted", findings: 0 },
-      { path: "d.c", status: "copied", from: "old/d.c", findings: 0 }
+    expect(reviewedIn(overview)).toStrictEqual([
+      { path: "a.c", status: "renamed", from: "old/a.c", findings: 1 },
+      { path: "c.c", status: "deleted", findings: undefined },
+      { path: "d.c", status: "copied", from: "old/d.c", findings: undefined }
     ])
-    expect(overview.unreviewed).toStrictEqual([1])
-    expect(overview.files[1]?.path).toBe("b.c")
+    expect(pathsOf(overview.unreviewed)).toStrictEqual(["b.c"])
   })
 })

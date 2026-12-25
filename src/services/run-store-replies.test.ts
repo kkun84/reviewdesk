@@ -1,7 +1,7 @@
 import { describe, expect, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { replyText } from "../core/finding-response.ts"
-import { renderSarif } from "../core/review-run.ts"
+import { renderSarif } from "../core/write-run.ts"
 import { testLayer } from "../layers/test/index.ts"
 import { findingGuid, sampleRun } from "../layers/test/runs.ts"
 import { FileStore } from "./ports.ts"

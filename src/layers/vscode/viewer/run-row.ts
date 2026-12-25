@@ -3,16 +3,11 @@ import { requiresAction, type ReviewRun } from "../../../core/review-run.ts"
 import { fileDescription, filesWithFindings, subjectLabel } from "../../../core/run-view.ts"
 import type { FolderRef, HistoryRun } from "../../../services/run-store.ts"
 import { findingsInFilesLabel, needActionLabel } from "./counts.ts"
+import type { SnapshotTarget } from "./open.ts"
 import { startLabel } from "./run-overview.ts"
 
-interface FileTarget {
-  readonly source: string
-  readonly artifact?: number
-  readonly pair?: number
-}
-
 export interface FileView {
-  readonly target: FileTarget
+  readonly target: SnapshotTarget
   readonly description: string
 }
 
@@ -36,17 +31,11 @@ export interface RunView {
 }
 
 const fileEntries = (source: string, run: ReviewRun): ReadonlyArray<FileEntry> =>
-  filesWithFindings(run).map((reviewed) => ({
-    path: reviewed.path,
-    value: {
-      target: {
-        source,
-        ...(reviewed.artifact === undefined ? {} : { artifact: reviewed.artifact }),
-        ...(reviewed.pair === undefined ? {} : { pair: reviewed.pair })
-      },
-      description: fileDescription(reviewed)
-    }
-  }))
+  filesWithFindings(run).map((reviewed) => {
+    const { path } = reviewed.document.current
+
+    return { path, value: { target: { source, path }, description: fileDescription(reviewed) } }
+  })
 
 const runDescription = (run: ReviewRun, files: number): string =>
   [

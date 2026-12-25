@@ -51,10 +51,10 @@ const Card = (
     )
 }
 
-export const FindingView = (h: H, placed: PlacedFinding, texts: Texts, { shown, author, drafts, histories, copy }: Loaded) => {
+export const FindingView = (h: H, placed: PlacedFinding, texts: Texts, { author, drafts, histories, copy }: Loaded) => {
   const { finding } = placed
   const copied = copy?.result === "copied" && isFixCopy(copy.target, finding.guid)
-  const fix = finding.fix === undefined ? null : h.lazy(FixView, finding.fix, finding, shown.run, texts, copied)
+  const fix = finding.fix === undefined ? null : h.lazy(FixView, finding.fix, finding, texts, copied)
 
   return h.lazy(Card, placed, texts, author, drafts[finding.guid] ?? "", histories, fix)
 }

@@ -1,5 +1,5 @@
 import { Effect, Result } from "effect"
-import type { Subject } from "../core/assemble.ts"
+import type { DiffSubject, PathsSubject, Subject } from "../core/assemble.ts"
 import { parseDiffSpec, resolveDiffFolders, unlistedPaths, type DiffFolders } from "../core/diff-spec.ts"
 import { parsePatch, type PatchedFiles } from "../core/patch.ts"
 import { baseName, isWithin, isWorkspacePath, joinPath, normalizePath } from "../core/paths.ts"
@@ -17,17 +17,14 @@ export type SubjectInput =
       readonly extracted: Partial<DiffFolders>
     }
 
-type DiffSubject = Extract<Subject, { readonly kind: "diff" }>
-
 export interface Patch {
   readonly diffFile: string
   readonly files: PatchedFiles
 }
 
-export interface ResolvedSubject {
-  readonly subject: Subject
-  readonly patch?: Patch
-}
+export type ResolvedSubject =
+  | { readonly kind: "paths"; readonly subject: PathsSubject }
+  | { readonly kind: "diff"; readonly subject: DiffSubject; readonly patch: Patch }
 
 const SIDES = ["before", "after"] as const satisfies ReadonlyArray<DiffSide>
 
@@ -131,11 +128,14 @@ const resolveDiff = Effect.fn("resolveDiff")(function* ({
     ...(yield* missingChanges(subject))
   ]
 
-  return errors.length > 0 ? Result.fail(errors) : Result.succeed<ResolvedSubject>({ subject, patch })
+  return errors.length > 0 ? Result.fail(errors) : Result.succeed<ResolvedSubject>({ kind: "diff", subject, patch })
 })
 
 export const resolveSubject = Effect.fn("resolveSubject")(function* (input: SubjectInput) {
   return input.kind === "diff"
     ? yield* resolveDiff(input)
-    : Result.succeed<ResolvedSubject>({ subject: { kind: "paths", targets: yield* checkedTargets(input.targets) } })
+    : Result.succeed<ResolvedSubject>({
+        kind: "paths",
+        subject: { kind: "paths", targets: yield* checkedTargets(input.targets) }
+      })
 })
