@@ -666,6 +666,11 @@
         .jump a {
           line-height: 2.75rem;
         }
+        .fold::after {
+          content: "";
+          position: absolute;
+          inset: -0.75rem -0.625rem;
+        }
       }
       @media (forced-colors: active) {
         .files button[aria-current],

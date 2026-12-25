@@ -64,6 +64,8 @@ describe("Viewerの描き直し", () => {
 
       yield* play.expect(fold).toHaveAttribute("aria-expanded", "false")
       yield* play.click(fold)
+      yield* play.expect(fold).toHaveAttribute("aria-expanded", "true")
+      yield* play.expect(fold).toBeFocused()
       yield* play.click(button(/^b\.c/u))
       yield* play.expect(fold).toHaveAttribute("aria-expanded", "false")
       yield* play.click(button(/^a\.c/u))
