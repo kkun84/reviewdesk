@@ -43,7 +43,7 @@ describe("Viewerで入力した時に作り直す範囲", () => {
     expect(rebuiltAfter({ drafts: { [SECOND_FINDING]: "直す。" } })).toStrictEqual({
       side: "0/1",
       fileHead: "0/1",
-      codeRows: "0/212",
+      codeRows: "0/6",
       fixes: "0/2",
       findings: "1/2"
     })
@@ -53,7 +53,7 @@ describe("Viewerで入力した時に作り直す範囲", () => {
     expect(rebuiltAfter({ author: "suzuki" })).toStrictEqual({
       side: "0/1",
       fileHead: "0/1",
-      codeRows: "0/212",
+      codeRows: "0/6",
       fixes: "0/2",
       findings: "2/2"
     })

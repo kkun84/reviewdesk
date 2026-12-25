@@ -20,6 +20,7 @@ const MESSAGES: Readonly<Record<keyof typeof ViewerMessage.cases, ReadonlyArray<
   ReadClipboard: [ViewerMessage.ReadClipboard({ text: "" })],
   FailedReadClipboard: [ViewerMessage.FailedReadClipboard()],
   SelectedFile: [ViewerMessage.SelectedFile({ index: 0 })],
+  ToggledFold: [ViewerMessage.ToggledFold({ fold: "" })],
   UpdatedAuthor: [ViewerMessage.UpdatedAuthor({ name: "" })],
   ClickedEnterAuthor: [ViewerMessage.ClickedEnterAuthor()],
   ChangedHistory: [ViewerMessage.ChangedHistory({ id: "r", view: { open: true } })],

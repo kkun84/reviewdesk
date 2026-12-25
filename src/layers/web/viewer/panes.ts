@@ -7,7 +7,7 @@ import { findingId, FindingView, linesLabel } from "./finding-view.ts"
 import { done } from "./parts.ts"
 import { Side } from "./side.ts"
 import type { Texts } from "./texts.ts"
-import type { Loaded, ViewerMessage } from "./viewer-model.ts"
+import { FoldButton, ViewerMessage, type Loaded } from "./viewer-model.ts"
 
 type H = Html.H<typeof ViewerMessage.Type>
 
@@ -33,6 +33,24 @@ const FileHead = (h: H, file: FileFindings, texts: Texts) =>
       )
   )
 
+const FOLD_ICON = "M4.5 1 8 4.5 11.5 1m-7 10L8 7.5l3.5 3.5"
+
+const UNFOLD_ICON = "M4.5 4.5 8 1l3.5 3.5m-7 3L8 11l3.5-3.5"
+
+const FoldToggle = (h: H, fold: string, texts: Texts, lineCount: number, opened: boolean) =>
+  h.button
+    .key(fold)
+    .ref(FoldButton.at(fold))
+    .class(opened ? "fold" : "unfold")
+    .attrs({ type: "button", "aria-expanded": opened ? "true" : "false", title: opened ? texts.fold : undefined })
+    .on("click", ViewerMessage.ToggledFold({ fold }))
+    .children(
+      h.svg
+        .attrs({ viewBox: "0 0 16 12", width: "16", height: "12", "aria-hidden": "true" })
+        .children(h.path.attr("d", opened ? FOLD_ICON : UNFOLD_ICON)),
+      opened ? h.span.class("sr").children(texts.fold) : texts.hiddenLines(lineCount)
+    )
+
 const CodePane = (h: H, texts: Texts, model: Loaded) => {
   const {
     selected,
@@ -43,7 +61,15 @@ const CodePane = (h: H, texts: Texts, model: Loaded) => {
 
   if (layout === undefined) return h.main.class("code-pane").children(h.p.class("empty").children(texts.noFindings))
 
-  const table = CodeTable(h, texts, layout, (placed) => FindingView(h, placed, texts, model))
+  const table = CodeTable(h, texts, layout, {
+    finding: (placed) => FindingView(h, placed, texts, model),
+    fold: (name, lineCount) => {
+      const fold = `${selected}-${name}`
+      const opened = model.unfolded.includes(fold)
+
+      return { opened, toggle: h.lazy(FoldToggle, fold, texts, lineCount, opened) }
+    }
+  })
 
   return h.main
     .key(`file-${run.guid}-${selected}`)
