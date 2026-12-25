@@ -4,6 +4,8 @@ import { Schema } from "effect"
 
 const MENU_CLICK_DELAY_MS = 300
 
+const REOPEN_AFTER_MS = 5_000
+
 const EDITOR_TABS_AND_EXPLORER_ROWS = ".tabs-container [role=tab], .explorer-folders-view [role=treeitem]"
 
 const recordRemovedLabels = (selector: string): string => `(() => {
@@ -194,8 +196,17 @@ export class Workbench {
   }
 
   async contextMenu(item: Locator, label: string): Promise<void> {
-    const menu = await this.openContextMenu(item)
-    await menu.getByRole("menuitem", { name: label }).click({ delay: MENU_CLICK_DELAY_MS })
+    await expect(async () => {
+      const menu = await this.openContextMenu(item)
+      await menu.getByRole("menuitem", { name: label }).click({ delay: MENU_CLICK_DELAY_MS, timeout: REOPEN_AFTER_MS })
+    }).toPass()
+  }
+
+  async rowAction(row: Locator, name: string): Promise<void> {
+    await expect(async () => {
+      await row.hover()
+      await row.getByRole("button", { name }).click({ timeout: REOPEN_AFTER_MS })
+    }).toPass()
   }
 
   get dialog(): Locator {

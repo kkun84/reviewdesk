@@ -8,7 +8,7 @@ const STYLE_SETTING = "comments.thread.experimental.style"
 
 const run = await singleFindingWorkspace(MESSAGE)
 
-test.use({ files: run })
+test.use({ files: run, start: "first launch" })
 
 test("初回起動時にコメントをフローティングにし、利用者が設定を消した後の再読み込みでは書き戻さない", async ({ editor, workbench }) => {
   await workbench.openSingleFinding(/^main\.c/u, MESSAGE)

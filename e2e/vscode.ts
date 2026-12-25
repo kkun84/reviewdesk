@@ -2,6 +2,7 @@ import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { setTimeout as delay } from "node:timers/promises"
 import { dirname, join, resolve } from "node:path"
+import { pathToFileURL } from "node:url"
 import { _electron as electron, type ElectronApplication, type Page } from "@playwright/test"
 
 const CLOSE_TIMEOUT_MS = 10_000
@@ -37,11 +38,14 @@ const recordOutput = (app: ElectronApplication): (() => string) => {
   return () => output
 }
 
-export type SettingValue = string | number | boolean | null | ReadonlyArray<SettingValue> | { readonly [key: string]: SettingValue }
+type SettingValue = string | number | boolean | null | ReadonlyArray<SettingValue> | { readonly [key: string]: SettingValue }
 
-interface LaunchOptions {
+export interface Workspace {
   readonly settings: Readonly<Record<string, SettingValue>>
   readonly files: Readonly<Record<string, string>>
+}
+
+interface LaunchOptions extends Workspace {
   readonly openFolder: boolean
   readonly codeCache: string
 }
@@ -52,6 +56,28 @@ export interface Editor {
   readonly workspace: string
   readonly userSettings: string
   readonly close: () => Promise<void>
+}
+
+export interface SharedEditor {
+  readonly open: (workspace: Workspace) => Promise<Editor>
+  readonly close: () => Promise<void>
+}
+
+interface OpenFolderAction {
+  readonly id: "_files.windowOpen"
+  readonly from: "menu"
+  readonly args: readonly [
+    toOpen: ReadonlyArray<{ readonly folderUri: { readonly $mid: 1; readonly scheme: "file"; readonly path: string } }>,
+    options: { readonly forceReuseWindow: true }
+  ]
+}
+
+interface ElectronWindow {
+  readonly webContents: { readonly send: (channel: "vscode:runAction", action: OpenFolderAction) => void }
+}
+
+interface ElectronWindows {
+  readonly BrowserWindow: { readonly getAllWindows: () => ReadonlyArray<ElectronWindow> }
 }
 
 const repository = resolve(import.meta.dirname, "..")
@@ -75,23 +101,26 @@ export const writeFiles = async (root: string, files: Readonly<Record<string, st
 
 export const removeFolder = (path: string): Promise<void> => rm(path, { recursive: true, maxRetries: 10 })
 
+const settingsText = (settings: Workspace["settings"]): string =>
+  JSON.stringify({
+    "workbench.startupEditor": "none",
+    "workbench.secondarySideBar.defaultVisibility": "hidden",
+    "workbench.tips.enabled": false,
+    "telemetry.telemetryLevel": "off",
+    "update.mode": "none",
+    "extensions.autoUpdate": false,
+    ...settings
+  })
+
+const writeWorkspace = (workspace: string, files: Workspace["files"]): Promise<void> => writeFiles(workspace, { ".keep": "", ...files })
+
 export const launch = async (options: LaunchOptions): Promise<Editor> => {
   const profile = await mkdtemp(join(tmpdir(), "e2e-"))
   const workspace = join(profile, "w")
   const userSettings = join(profile, "u/User/settings.json")
-  await writeFiles(profile, {
-    "u/User/settings.json": JSON.stringify({
-      "workbench.startupEditor": "none",
-      "workbench.secondarySideBar.defaultVisibility": "hidden",
-      "workbench.tips.enabled": false,
-      "telemetry.telemetryLevel": "off",
-      "update.mode": "none",
-      "extensions.autoUpdate": false,
-      ...options.settings
-    })
-  })
+  await writeFiles(profile, { "u/User/settings.json": settingsText(options.settings) })
   await symlink(options.codeCache, join(profile, "u/CachedData"), "junction")
-  await writeFiles(workspace, { ".keep": "", ...options.files })
+  await writeWorkspace(workspace, options.files)
 
   const env: Record<string, string> = {}
 
@@ -135,6 +164,54 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
       }
 
       await removeFolder(profile)
+    }
+  }
+}
+
+const openInSameWindow = async ({ app, window }: Editor, workspace: string): Promise<void> => {
+  const loaded = window.waitForEvent("domcontentloaded")
+  await app.evaluate(
+    ({ BrowserWindow }: ElectronWindows, path: string) => {
+      BrowserWindow.getAllWindows()[0]?.webContents.send("vscode:runAction", {
+        id: "_files.windowOpen",
+        from: "menu",
+        args: [[{ folderUri: { $mid: 1, scheme: "file", path } }], { forceReuseWindow: true }]
+      })
+    },
+    decodeURIComponent(pathToFileURL(workspace).pathname)
+  )
+  await loaded
+}
+
+const SETTINGS_KEPT_BETWEEN_WORKSPACES = {
+  "comments.thread.experimental.style": "floating",
+  "files.hotExit": "onExitAndWindowClose"
+}
+
+export const shareEditor = (codeCache: string): SharedEditor => {
+  let shared: Editor | undefined
+  let opened = 0
+
+  return {
+    open: async ({ files, settings }) => {
+      const kept = { ...SETTINGS_KEPT_BETWEEN_WORKSPACES, ...settings }
+      opened += 1
+
+      if (shared === undefined) {
+        shared = await launch({ files, settings: kept, openFolder: true, codeCache })
+
+        return shared
+      }
+
+      const workspace = join(dirname(shared.workspace), String(opened), "w")
+      await writeWorkspace(workspace, files)
+      await writeFile(shared.userSettings, settingsText(kept))
+      await openInSameWindow(shared, workspace)
+
+      return { ...shared, workspace }
+    },
+    close: async () => {
+      await shared?.close()
     }
   }
 }

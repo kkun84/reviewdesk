@@ -20,8 +20,6 @@ const result = Object.entries(files).find(([path]) => path.endsWith(".reviewdesk
 
 const MINIMUM_CONTRAST = 4.5
 
-test.use({ openFolder: false })
-
 test("HTMLのビューアのファイルの一覧は、明暗のどちらの配色でも、選んだ行とマウスを重ねた行の文字と✓を、背景と4.5以上のコントラスト比で出す", async ({
   viewer
 }) => {
