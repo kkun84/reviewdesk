@@ -12,7 +12,7 @@
 # - PR: Linuxの検査とE2E。E2Eは、製品とE2Eのどちらにも届かない変更(文書、単体テストなど)では動かさない。
 # - mainへのpush: Linuxの検査、WindowsのテストとE2E。全部通った時だけプレリリースを出す
 # - nixのジョブは、どちらでも、確かめる対象(Nixの開発環境、ワークフロー、シェルスクリプト)が変わる時だけ動かす
-# どちらでも、時間のかかるジョブはcheck (Linux)が通った後に始め、そこで落ちるコミットに料金をかけない。
+# ジョブは互いを待たずに同時に始め、待ち時間を最も長いジョブ1つ分にする。
 # 単価がLinuxより高いWindowsは、マージの後に1回だけ動かす。Windowsで落ちた変更は、mainには入るがプレリリースにはならない。
 # マージの前にWindowsで確かめたい時は、ブランチを選んで手動で動かす(gh workflow run ci.yml --ref <ブランチ>)。
 # PRで動かさないジョブは、ジョブのifで飛ばす。飛ばしたジョブは、マージの条件のチェックでは成功と同じに扱われる。
@@ -75,14 +75,48 @@ jobs:
           fi
           exit 1
 
+  # 変更に合わせて動かすジョブを決める。このジョブが失敗して決められない時は、どのジョブも動かす。
+  changes:
+    name: changes
+    runs-on: ubuntu-slim
+    timeout-minutes: 5
+    outputs:
+      e2e: ${{ steps.changes.outputs.e2e }}
+      nix: ${{ steps.changes.outputs.nix }}
+    steps:
+      - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
+        with:
+          persist-credentials: false
+          fetch-depth: 2
+          # 使うのはファイル名の一覧だけなので、中身はほとんど取らない。
+          sparse-checkout: .github
+      # PRの変更が、製品とE2Eに届かないファイルだけなら、E2Eを動かさない。
+      # 下の一覧に無いファイルが1つでもあれば動かすので、新しい種類のファイルは動かす側になる。
+      # nixのジョブは、確かめる対象が変わる時に動かす。Dependabotのflake.lockの更新も、マージの前に確かめる。
+      # HEADは、PRではmainとのマージコミット、mainではスカッシュしたコミットで、どちらも1つ目の親が変更の前のmainである。
+      # 移動は、元と先の両方を変更として数える。
+      # gitは日本語や引用符のあるパスを引用符で囲んで書き出し、一覧の^と$が合わなくなるので、-zで囲ませず、NUL区切りで読む。
+      - name: Decide which jobs the changes need
+        id: changes
+        run: |
+          git diff -z --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
+          if grep -zqvE '^(docs|examples|scripts/lint|scripts/mutation-summary|\.github/settings)/|^[^/]+\.md$|^(src|scripts)/.*\.test\.ts$|^mutator\.[a-z]+\.json$|^\.github/(dependabot|workflows/(mutation|security))\.yml$' "$RUNNER_TEMP/changed.txt"; then
+            echo "e2e=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "e2e=false" >> "$GITHUB_OUTPUT"
+          fi
+          if grep -zqE '^flake\.(nix|lock)$|^\.node-version$|^package\.json$|^scripts/check-env\.ts$|^\.github/workflows/|\.sh$' "$RUNNER_TEMP/changed.txt"; then
+            echo "nix=true" >> "$GITHUB_OUTPUT"
+          else
+            echo "nix=false" >> "$GITHUB_OUTPUT"
+          fi
+
   check:
     name: check (Linux)
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     outputs:
       vsix: ${{ steps.package.outputs.vsix }}
-      e2e: ${{ steps.changes.outputs.e2e }}
-      nix: ${{ steps.changes.outputs.nix }}
     defaults:
       run:
         shell: bash
@@ -117,26 +151,6 @@ jobs:
         run: |
           pnpm package
           echo "vsix=$(ls -- *.vsix)" >> "$GITHUB_OUTPUT"
-      # PRの変更が、製品とE2Eに届かないファイルだけなら、E2Eを動かさない。
-      # 下の一覧に無いファイルが1つでもあれば動かすので、新しい種類のファイルは動かす側になる。
-      # nixのジョブは、確かめる対象が変わる時に動かす。Dependabotのflake.lockの更新も、マージの前に確かめる。
-      # HEADは、PRではmainとのマージコミット、mainではスカッシュしたコミットで、どちらも1つ目の親が変更の前のmainである。
-      # 移動は、元と先の両方を変更として数える。
-      # gitは日本語や引用符のあるパスを引用符で囲んで書き出し、一覧の^と$が合わなくなるので、-zで囲ませず、NUL区切りで読む。
-      - name: Decide which jobs the changes need
-        id: changes
-        run: |
-          git diff -z --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
-          if grep -zqvE '^(docs|examples|scripts/lint|scripts/mutation-summary|\.github/settings)/|^[^/]+\.md$|^(src|scripts)/.*\.test\.ts$|^mutator\.[a-z]+\.json$|^\.github/(dependabot|workflows/(mutation|security))\.yml$' "$RUNNER_TEMP/changed.txt"; then
-            echo "e2e=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "e2e=false" >> "$GITHUB_OUTPUT"
-          fi
-          if grep -zqE '^flake\.(nix|lock)$|^\.node-version$|^package\.json$|^scripts/check-env\.ts$|^\.github/workflows/|\.sh$' "$RUNNER_TEMP/changed.txt"; then
-            echo "nix=true" >> "$GITHUB_OUTPUT"
-          else
-            echo "nix=false" >> "$GITHUB_OUTPUT"
-          fi
       # zipに包まずそのまま残し、実行の画面からそのままダウンロードできるようにする。
       # archive: falseでは1ステップ1ファイルで、成果物の名前はファイル名になる。
       # 既定の90日残すと、GitHub Proの成果物の保存容量(1GB)を超えるので、14日で消す。mainのものはReleasesに残る。
@@ -155,8 +169,8 @@ jobs:
 
   e2e:
     name: e2e (Linux)
-    needs: [check]
-    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.check.outputs.e2e == 'true')
+    needs: [changes]
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.changes.outputs.e2e != 'false')) }}
     runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
@@ -183,7 +197,6 @@ jobs:
 
   windows:
     name: check (Windows)
-    needs: [check]
     if: github.event_name != 'pull_request'
     runs-on: windows-2025
     timeout-minutes: 25
@@ -242,8 +255,8 @@ jobs:
   # 手元のNixの開発環境と、そこに入っているツールで確かめるもの。
   nix:
     name: nix
-    needs: [check]
-    if: github.event_name == 'workflow_dispatch' || needs.check.outputs.nix == 'true'
+    needs: [changes]
+    if: ${{ !cancelled() && (github.event_name == 'workflow_dispatch' || needs.changes.outputs.nix != 'false') }}
     runs-on: ubuntu-24.04
     timeout-minutes: 15
     defaults:
@@ -342,9 +355,9 @@ jobs:
     name: prerelease
     # 飛ばしたジョブがneedsにあると、既定ではこのジョブも飛ぶ。nixは対象が変わらなければ飛ばすので、結果を自分で確かめる。
     if: >-
-      !cancelled() && needs.tag.outputs.tag != '' && needs.windows.result == 'success' && needs.release-notes.result == 'success' &&
-      (needs.nix.result == 'success' || needs.nix.result == 'skipped')
-    needs: [tag, check, windows, nix, release-notes]
+      !cancelled() && needs.tag.outputs.tag != '' && needs.check.result == 'success' && needs.windows.result == 'success' && needs.release-notes.result == 'success' &&
+      (needs.nix.result == 'success' || (needs.nix.result == 'skipped' && needs.changes.outputs.nix == 'false'))
+    needs: [tag, changes, check, windows, nix, release-notes]
     runs-on: ubuntu-slim
     timeout-minutes: 10
     permissions:
