@@ -172,6 +172,14 @@ describe("saveReplyEdit", () => {
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
   )
 
+  it.effect("最後の文と同じ時刻に編集すると、時計の遅れとして理由を返す", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(saveReplyEdit({ ...(yield* commented), text: "仕様どおり。" }))
+
+      expect(error).toBeInstanceOf(ClockBehind)
+    }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
+  )
+
   it.effect("理由を空にする編集と、ほかの人の返信の編集は、結果ファイルを変えずに断る", () =>
     Effect.gen(function* () {
       const request = yield* commented

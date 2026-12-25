@@ -63,7 +63,7 @@ entrypoints ──▶ layers ──▶ services ──▶ core
 `ManagedRuntime`が持つのは、ロガーと、その出力チャネルを開く`LogView`だけである。`FileStore`と`Settings`はワークスペースフォルダごとに違うので、処理を動かす時に`layers/vscode/workspace.ts`の`inFolder`でそのフォルダの層を渡す。
 
 - コマンドは、ID、引数のSchema、処理のEffectを1組にした定義で登録する。`vscode.commands.registerCommand`に渡す関数は、引数をSchemaでdecodeしてから処理のEffectを実行する
-- 処理が型付きのエラーで失敗したら、エラーの種類に応じた翻訳済みの文言を通知する。想定外の欠陥で失敗したら、詳細をログに残し、一般的な文言を通知する。詳細がログにしか無い通知(想定外の失敗、ファイルにアクセスできなかった時、コマンドの引数が誤っていた時)には、出力チャネルを開く「ログを表示」のボタンを付ける
+- 処理が型付きのエラーで失敗したら、エラーの種類に応じた翻訳済みの文言を通知する。想定外の欠陥で失敗したら、詳細をログに残し、一般的な文言を通知する。利用者が直せない細かい理由と、結果ファイルの中の値は、通知に出さずにログへ書き、出力チャネルを開く「ログを表示」のボタンを通知に付ける
 - ログはEffectの`Logger`を、VS Codeの`LogOutputChannel`へ流す
 - 時刻はEffectの`Clock`から取る。結合テストでは`TestClock`で固定できる
 - `entrypoints/extension`のコマンドの定義は、ID、引数のSchema、`layers/vscode/viewer`の処理を結ぶだけにする。何を開くか、どの指摘に返信するかを決めるのは`layers/vscode/viewer`である
