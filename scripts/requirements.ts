@@ -112,9 +112,10 @@ export const REQUIREMENTS = [
     useCases: ["review.post-pull-request"],
     verifications: [
       { kind: "test", file: "scripts/use-cases.test.ts" },
+      { kind: "test", file: "scripts/action.test.ts" },
       {
         kind: "unverified",
-        reason: "action.ymlをActionsで動かして投稿まで確かめるテストは無い。ステップ名とユースケースの対応だけを確かめている"
+        reason: "本物のCopilot CLIとreviewdogを動かして、投稿まで確かめるテストは無い"
       }
     ]
   },
