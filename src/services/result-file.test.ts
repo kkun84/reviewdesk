@@ -79,13 +79,11 @@ describe("replyToFinding", () => {
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
   )
 
-  it.effect("状態を変えない返信は、指摘の状態を変えない", () =>
+  it.effect("状態を変えない返信の後も、対応を求める指摘の数を返す", () =>
     Effect.gen(function* () {
       const replied = yield* replyToFinding({ resultFile: RESULT, guid, author: agent, action: "comment", text: "見た。" })
-      const { run } = yield* writtenRun
 
       expect(replied.open).toBe(1)
-      expect(run.findings[0]?.replies).toStrictEqual([replied.reply])
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
   )
 

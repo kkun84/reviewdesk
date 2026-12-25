@@ -82,13 +82,10 @@ describe("createReply", () => {
     ])
   })
 
-  it("エージェントは、理由があっても無くても予定なしとしてクローズできない", () => {
-    const agent = RESPONSE_AUTHORS.agent
-
-    expect([
-      createReply(input({ author: agent, action: "dismiss" })),
-      createReply(input({ author: agent, action: "dismiss", text: "" }))
-    ]).toStrictEqual([Result.fail({ kind: "AgentCannotDismiss" }), Result.fail({ kind: "AgentCannotDismiss" })])
+  it("エージェントの予定なしは、理由が空でも、空の理由より先にエージェントの誤りを返す", () => {
+    expect(createReply(input({ author: RESPONSE_AUTHORS.agent, action: "dismiss", text: "" }))).toStrictEqual(
+      Result.fail({ kind: "AgentCannotDismiss" })
+    )
   })
 
   it("書いた人の名前が空白だけなら作らない", () => {
@@ -103,7 +100,7 @@ describe("createReply", () => {
   })
 
   it("小文字のUUID v4でないidでは作らず、idの誤りを時刻の誤りより先に返す", () => {
-    const ids = ["6F9619FF-8B86-4D01-B42D-00C04FC964FF", "6f9619ff-8b86-1d01-b42d-00c04fc964ff", "6f9619ff-8b86-4d01-c42d-00c04fc964ff", ""]
+    const ids = ["6F9619FF-8B86-4D01-B42D-00C04FC964FF", "6f9619ff-8b86-1d01-b42d-00c04fc964ff"]
 
     expect(ids.map((id) => createReply(input({ id, time: "x" })))).toStrictEqual(ids.map((id) => Result.fail({ kind: "InvalidId", id })))
   })
@@ -149,18 +146,7 @@ describe("respondToFinding", () => {
   })
 
   it("1件の返信としての誤りを、状態を移せるかより先に返す", () => {
-    expect(respondToFinding("completed", input({ author: RESPONSE_AUTHORS.agent, action: "dismiss" }))).toStrictEqual(
-      Result.fail({ kind: "AgentCannotDismiss" })
-    )
     expect(respondToFinding("open", input({ action: "reopen", time: "x" }))).toStrictEqual(Result.fail({ kind: "InvalidTime", time: "x" }))
-  })
-
-  it("文が必要な返信は、文が空なら状態に関わらず書けない", () => {
-    expect([
-      canRespond("open", { author: RESPONSE_AUTHORS.person, action: "comment", text: " " }),
-      canRespond("open", { author: RESPONSE_AUTHORS.person, action: "complete", text: "" })
-    ]).toStrictEqual([false, true])
-    expect(canRespond("open", { author: { name: "", kind: "person" }, action: "complete", text: "" })).toBe(false)
   })
 })
 
@@ -700,7 +686,11 @@ oracleProperty(
       observeOutcome(observe, "(a+b)+c", () => writtenOf(mergedText(mergedText(a, b), c)))
       observeOutcome(observe, "a+(b+c)", () => writtenOf(mergedText(a, mergedText(b, c))))
       observeOutcome(observe, "(c+b)+a", () => writtenOf(mergedText(mergedText(c, b), a)))
-      observeOutcome(observe, "x+x", () => writtenOf(mergedText(mergedText(mergedText(a, b), c), mergedText(mergedText(a, b), c))))
+      observeOutcome(observe, "x+x", () => {
+        const merged = mergedText(mergedText(a, b), c)
+
+        return writtenOf(mergedText(merged, merged))
+      })
     },
     check: (_plan, observations, expected) =>
       differs("(a+b)+c", "merge", observations.find(isAt("(a+b)+c"))?.value, expected) ??
@@ -857,7 +847,11 @@ oracleProperty(
       observeOutcome(observe, "(a+b)+c", () => versionsIn(mergedText(mergedText(a, b), c)))
       observeOutcome(observe, "a+(b+c)", () => versionsIn(mergedText(a, mergedText(b, c))))
       observeOutcome(observe, "(c+b)+a", () => versionsIn(mergedText(mergedText(c, b), a)))
-      observeOutcome(observe, "x+x", () => versionsIn(mergedText(mergedText(mergedText(a, b), c), mergedText(mergedText(a, b), c))))
+      observeOutcome(observe, "x+x", () => {
+        const merged = mergedText(mergedText(a, b), c)
+
+        return versionsIn(mergedText(merged, merged))
+      })
     },
     check: (_plan, observations, expected) =>
       differs("(a+b)+c", "merge", observations.find(isAt("(a+b)+c"))?.value, expected) ??

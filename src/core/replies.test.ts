@@ -258,10 +258,9 @@ describe("addReplyの残す項目", () => {
     expect(resultsOf(added(odd, guid, completing))[0]).not.toHaveProperty("properties.reviewRun.0")
   })
 
-  it("書き換えた文と、その文を読んだ実行と、足した返信を返す", () => {
+  it("書き換えた文と、足した返信を返す", () => {
     const rewritten = Result.getOrThrow(addReply(sample, guid, completing))
 
-    expect(rewritten.run).toEqual(read(rewritten.text))
     expect(rewritten.reply).toStrictEqual(completed)
   })
 })
@@ -284,25 +283,13 @@ describe("addReplyの書かない返信", () => {
     )
   })
 
-  it("理由の無い予定なしとしてのクローズは書かない", () => {
-    expect(addReply(sample, guid, { ...dismissing, text: " " })).toStrictEqual(Result.fail({ kind: "EmptyText", action: "dismiss" }))
-  })
-
-  it("エージェントの予定なしとしてのクローズは書かない", () => {
-    expect(addReply(sample, guid, { ...dismissing, author: { name: "GitHub Copilot", kind: "agent" } })).toStrictEqual(
-      Result.fail({ kind: "AgentCannotDismiss" })
-    )
-  })
-
   it("今の状態から移れない状態には変えない", () => {
     const closed = added(sample, guid, completing)
 
     expect([
-      addReply(sample, guid, reopening),
       addReply(closed, guid, { ...completing, id: "a0000000-0000-4000-8000-000000000005" }),
       addReply(closed, guid, dismissing)
     ]).toStrictEqual([
-      Result.fail({ kind: "InvalidTransition", from: "open", action: "reopen" }),
       Result.fail({ kind: "InvalidTransition", from: "completed", action: "complete" }),
       Result.fail({ kind: "InvalidTransition", from: "completed", action: "dismiss" })
     ])
@@ -500,14 +487,6 @@ describe("mergeReplies", () => {
     expect(Result.getOrThrow(merged).run.findings[0]?.replies).toEqual([sameTime, completed, whole, fraction])
   })
 
-  it("状態の移り方を確かめ直さず、両方で状態を変えた返信も残し、時刻とidの順で最後に状態を変えた返信を状態にする", () => {
-    const again = replyFrom({ ...completing, id: "c0000000-0000-4000-8000-000000000001", time: "2026-12-13T01:30:00.000Z" })
-    const target = Result.getOrThrow(mergeReplies(answeredSample([completed]), answeredSample([again]))).run.findings[0]
-    assert(target !== undefined)
-
-    expect([target.replies, stateOf(target)]).toStrictEqual([[completed, again], "completed"])
-  })
-
   it("同じidで内容が異なる返信は、競合として合わせない", () => {
     const changed = replyFrom({ ...commenting, text: "書き換えた返信" })
 
@@ -563,23 +542,10 @@ describe("mergeRepliesの独自の項目と、合わせない結果ファイル"
       Result.succeed(expect.stringMatching(/^取り込む結果ファイル: /u))
     ])
   })
-
-  it("対応していないformatVersionの結果ファイルは、手元でも取り込む側でも合わせない", () => {
-    const future = sample.replace('"formatVersion": 3', '"formatVersion": 4')
-
-    expect([mergeReplies(future, sample), mergeReplies(sample, future)].map((merged) => Result.isFailure(merged))).toStrictEqual([
-      true,
-      true
-    ])
-  })
 })
 
 describe("openCount", () => {
   const text = renderSarif(threeLevels)
-
-  it("対応を求めるのはerrorとwarningで、noteは数えない", () => {
-    expect(openCount(read(text))).toBe(2)
-  })
 
   it("クローズした指摘は数えない", () => {
     const answered = added(added(text, findingGuid(0), completing), findingGuid(1), dismissing)

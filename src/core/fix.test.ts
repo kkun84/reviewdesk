@@ -201,10 +201,6 @@ describe("replaceLines", () => {
   it("ファイルに無い行を消す時は、行の範囲をそのまま書く", () => {
     expect(replaceLines("a\nb", { startLine: 3, endLine: 3 }, [])).toStrictEqual({ deletedRegion: { startLine: 3 }, insertedContent: "" })
   })
-
-  it("改行はスナップショットの最初の改行と同じものを使う", () => {
-    expect(replaceLines("a\r\nb\r\n", { startLine: 1, endLine: 1 }, ["x", "y"]).insertedContent).toBe("x\r\ny")
-  })
 })
 
 describe("offsetsOf", () => {

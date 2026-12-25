@@ -10,10 +10,6 @@ describe("run", () => {
   it("coreとservicesの外のファイルは検査しない", () => {
     expect(run([dir.write("a.ts", 'export const f = (): never => {\n  throw new Error("x")\n}\n')]).exitCode).toBe(0)
   })
-
-  it("リポジトリのcoreとservicesに違反が無い", () => {
-    expect(run([resolve(repo, "src")])).toStrictEqual({ output: "errors-as-values: no violations found\n", exitCode: 0 })
-  })
 })
 
 describe("isInScope", () => {

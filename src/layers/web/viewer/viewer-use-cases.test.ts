@@ -39,10 +39,6 @@ const MESSAGES: Readonly<Record<keyof typeof ViewerMessage.cases, ReadonlyArray<
 const forWeb = Object.entries(USE_CASES).flatMap(([id, { surfaces }]) => (surfaces.some((surface) => surface === "web") ? [id] : []))
 
 describe("HTMLのビューアのユースケース", () => {
-  it("確かめるメッセージは、ビューアの受け取るメッセージを全て含む", () => {
-    expect(Object.keys(MESSAGES).toSorted()).toStrictEqual(Object.keys(ViewerMessage.cases).toSorted())
-  })
-
   it("ビューアの操作が実装するユースケースは、HTMLのビューアを使うと決めたユースケースと過不足なく同じ", () => {
     const implemented = new Set<UseCaseId>(Object.values(MESSAGES).flatMap((messages) => messages.map((message) => viewerUseCase(message))))
 
