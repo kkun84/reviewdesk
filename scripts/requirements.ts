@@ -79,7 +79,7 @@ export const REQUIREMENTS = [
     id: "NEED-NO-LANGUAGE-MODEL-API",
     category: "need",
     statement: "拡張機能はLanguage Model APIを使わず、特定のモデルやエージェント製品に依存したくない",
-    verifications: [purpose]
+    verifications: [{ kind: "lint", source: "architecture", rule: "ARCH-LM-001" }]
   },
   {
     id: "NEED-MECHANICAL-RULES",
