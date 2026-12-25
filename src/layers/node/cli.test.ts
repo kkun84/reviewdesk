@@ -4,7 +4,7 @@ import { dirname, join } from "node:path"
 import { afterEach, assert, beforeEach, describe, expect, it } from "vitest"
 import { ACTION_STATES, responseErrorMessage } from "../../core/finding-response.ts"
 import { parseSarif } from "../../core/parse-run.ts"
-import { renderSarif } from "../../core/review-run.ts"
+import { renderSarif } from "../../core/write-run.ts"
 import {
   ALLOWED_CASES,
   labeled,
@@ -187,9 +187,13 @@ describe("mainの差分", () => {
       assert("resultFile" in saved.output)
       const parsed = parseSarif(await readFile(join(root, saved.output.resultFile), "utf8"))
       assert(parsed.ok)
-      expect(parsed.run.artifacts.map((artifact) => [artifact.side, artifact.path, artifact.contents])).toStrictEqual([
-        ["after", "a.c", "int a;\n"],
-        ["before", "a.c", "int b;\n"]
+      expect(parsed.run.findings.map(({ document }) => document)).toStrictEqual([
+        {
+          kind: "compared",
+          status: "modified",
+          before: { path: "a.c", contents: "int b;\n" },
+          current: { path: "a.c", contents: "int a;\n" }
+        }
       ])
     } finally {
       await rm(tempWork, { recursive: true, force: true })

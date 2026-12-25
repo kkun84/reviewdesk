@@ -1,6 +1,6 @@
 import { Result } from "effect"
 import { addReply, editParsedReply, parseRunLog } from "../../core/replies.ts"
-import { renderSarif } from "../../core/review-run.ts"
+import { renderSarif } from "../../core/write-run.ts"
 import { findingGuid, RUN_GUID, sampleSarif, toRun } from "./runs.ts"
 
 export const CHOSEN_NAME = "20261211-081300.reviewdesk.sarif"

@@ -11,8 +11,7 @@ import { defineCommand } from "./commands.ts"
 
 const SnapshotArgs = Schema.Struct({
   source: Schema.String,
-  artifact: Schema.optional(Schema.Finite),
-  pair: Schema.optional(Schema.Finite),
+  path: Schema.String,
   line: Schema.optional(Schema.Finite)
 })
 

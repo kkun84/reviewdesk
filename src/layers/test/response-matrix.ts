@@ -11,8 +11,8 @@ import {
   type ResponseActionKind,
   type ResponseError
 } from "../../core/finding-response.ts"
-import { renderSarif } from "../../core/review-run.ts"
-import { replyFrom, replyIdOf, sampleRun } from "./runs.ts"
+import { renderSarif } from "../../core/write-run.ts"
+import { replyFrom, replyIdOf, sampleRun, withReplies } from "./runs.ts"
 
 export interface ResponseCase {
   readonly state: FindingState
@@ -73,10 +73,7 @@ const HISTORY: Readonly<Record<FindingState, ReadonlyArray<Reply>>> = {
   ]
 }
 
-const [SAMPLE_FINDING] = sampleRun.findings
-
-export const sarifInState = (state: FindingState): string =>
-  renderSarif({ ...sampleRun, findings: SAMPLE_FINDING === undefined ? [] : [{ ...SAMPLE_FINDING, replies: HISTORY[state] }] })
+export const sarifInState = (state: FindingState): string => renderSarif(withReplies(sampleRun, HISTORY[state]))
 
 export const stateAfter = ({ state, action }: ResponseCase): FindingState => ACTION_STATES[action] ?? state
 

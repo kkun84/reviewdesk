@@ -54,7 +54,9 @@ const replaced = (json: Removable, path: Path, replacement: Removable): Removabl
   if (key === undefined) return replacement
 
   if (isList(json)) {
-    return json.map((item, at) => (at === key ? replaced(item, rest, replacement) : item)).filter((item) => item !== undefined)
+    const items = key === json.length ? [...json, undefined] : json
+
+    return items.map((item, at) => (at === key ? replaced(item, rest, replacement) : item)).filter((item) => item !== undefined)
   }
 
   const fields = fieldsOf(json)
@@ -188,6 +190,16 @@ const FIRST_VERSION = version("2026-12-12T01:00:00.000Z", "前の理由")
 
 const LAST_TEXT = "仕様どおり。"
 
+const APPENDED = 7
+
+const listed = (uri: string, uriBaseId: string, roles: ReadonlyArray<string>, text?: string) => ({
+  location: { uri, uriBaseId },
+  roles,
+  ...(text === undefined ? {} : { contents: { text } })
+})
+
+const PREVIOUS = "properties/reviewRun/previous"
+
 const NOTICES = "invocations/0/toolExecutionNotifications"
 
 const EDITED: Readonly<Record<keyof Reference["fullResults"], ReadonlyArray<readonly [exitCode: 0 | 1, edits: Edits]>>> = {
@@ -198,13 +210,33 @@ const EDITED: Readonly<Record<keyof Reference["fullResults"], ReadonlyArray<read
     [1, { "artifacts/5/roles": ["analysisTarget"] }],
     [1, { "artifacts/6/roles": ["analysisTarget"] }],
     [1, { "artifacts/6/roles": ["analysisTarget", "renamed"], "artifacts/6/properties": undefined }],
-    [1, { "artifacts/3/properties": undefined }],
-    [1, { "artifacts/3/properties/reviewRun/previous/uri": "../old.ts" }],
-    [1, { "artifacts/3/properties/reviewRun/previous/index": 5 }],
+    [1, { "artifacts/2/properties": undefined }],
+    [1, { [`artifacts/2/${PREVIOUS}/uri`]: "../old.ts" }],
+    [1, { [`artifacts/2/${PREVIOUS}/index`]: 5 }],
+    [1, { [`artifacts/2/${PREVIOUS}/index`]: undefined }],
+    [1, { "artifacts/3/contents": undefined }],
     [1, { "versionControlProvenance/0/repositoryUri": "相対" }],
     [1, { "originalUriBaseIds/BEFORE/description": { text: "stash@{0}" } }],
     [0, { "originalUriBaseIds/BEFORE/description": { text: "{0}の{{変更}}と{x}", arguments: ["main"] } }],
-    [0, { "artifacts/6/roles": ["added", "analysisTarget"], "artifacts/6/properties": undefined }]
+    [0, { "artifacts/6/roles": ["added", "analysisTarget"], "artifacts/6/properties": undefined }],
+    [1, { [`${PHYSICAL}/artifactLocation`]: { uri: "src/app/main.c", uriBaseId: "BEFORE", index: 4 } }],
+    [1, { [`${PHYSICAL}/artifactLocation`]: { uri: "src/clean.c", uriBaseId: "BEFORE", index: 5 } }],
+    [1, { [`artifacts/1/${PREVIOUS}/index`]: 1 }],
+    [1, { [`artifacts/1/${PREVIOUS}/uri`]: "src/other.c" }],
+    [1, { [`artifacts/6/${PREVIOUS}/index`]: 3 }],
+    [0, { [`artifacts/6/${PREVIOUS}`]: { uri: "old/src/lib/a%20b.ts", uriBaseId: "BEFORE", index: 3 } }],
+    [1, { [`artifacts/${APPENDED}`]: listed("src/app/main.c", "AFTER", ["analysisTarget", "added"]) }],
+    [1, { [`artifacts/${APPENDED}`]: listed("src/app/main.c", "BEFORE", [], "x") }],
+    [1, { [`artifacts/${APPENDED}`]: listed("src/clean.c", "BEFORE", ["analysisTarget", "deleted"]) }],
+    [0, { [`artifacts/${APPENDED}`]: listed("old/src/lib/a%20b.ts", "BEFORE", ["analysisTarget", "deleted"]) }],
+    [0, { [`artifacts/${APPENDED}`]: listed("src/new.c", "AFTER", ["analysisTarget", "added"], "x") }],
+    [1, { "artifacts/1/roles": ["analysisTarget", "added", "modified"] }],
+    [0, { [`artifacts/${APPENDED}`]: listed("deleted%20src/clean.c", "AFTER", ["analysisTarget", "added"]) }],
+    [0, { [`artifacts/${APPENDED}`]: listed("contents%20old/src/lib/a%20b.ts", "AFTER", ["analysisTarget", "added"]) }],
+    [1, { "artifacts/1/roles": ["modified"] }],
+    [1, { "artifacts/6/roles": ["added"] }],
+    [1, { "artifacts/6/roles": ["added"], "artifacts/1/properties": undefined }],
+    [1, { "artifacts/1/roles": ["modified"], "automationDetails/guid": "x", "results/0/guid": "x" }]
   ],
   folders: [
     [1, { versionControlProvenance: [{ repositoryUri: "https://example.com/a", revisionId: "1" }] }],
@@ -212,9 +244,9 @@ const EDITED: Readonly<Record<keyof Reference["fullResults"], ReadonlyArray<read
     [0, { "originalUriBaseIds/AFTER/uri": "./" }]
   ],
   paths: [
-    [1, { "artifacts/0/location/uri": "../main.c" }],
+    [1, { "artifacts/1/location/uri": "../main.c" }],
     [1, { "artifacts/3/location/uri": "/src" }],
-    [1, { "artifacts/1/location/uri": "src/%FF.c" }],
+    [1, { "artifacts/2/location/uri": "src/%FF.c" }],
     [1, { [`${PHYSICAL}/artifactLocation/index`]: 3, [`${PHYSICAL}/artifactLocation/uri`]: "src" }],
     [1, { [`${PHYSICAL}/region`]: { startLine: 2, endLine: 9 } }],
     [1, { [`${PHYSICAL}/region`]: { startLine: 1, endColumn: 999 } }],
@@ -232,7 +264,14 @@ const EDITED: Readonly<Record<keyof Reference["fullResults"], ReadonlyArray<read
     [1, { "tool/driver/rules/0/help/markdown": "本文だけ" }],
     [
       1,
-      { "tool/driver/rules": [], [NOTICES]: [], "results/0/ruleId": undefined, "results/0/ruleIndex": undefined, "results/1": undefined }
+      {
+        "tool/driver/rules": [],
+        [NOTICES]: [],
+        "results/0/ruleId": undefined,
+        "results/0/ruleIndex": undefined,
+        "results/2": undefined,
+        "results/1": undefined
+      }
     ],
     [1, { "tool/driver/rules": [], [NOTICES]: [], "results/0/ruleId": undefined }],
     [1, { [`${NOTICES}/0/associatedRule`]: { id: "none" } }],
@@ -258,7 +297,11 @@ const EDITED: Readonly<Record<keyof Reference["fullResults"], ReadonlyArray<read
     [1, { [VERSIONS]: [FIRST_VERSION, version("2026-12-12T02:00:00.000Z", "違う理由")] }],
     [1, { "results/0/suppressions": [] }],
     [1, { "results/1/suppressions": [{ kind: "external", status: "accepted", justification: "x" }] }],
-    [0, { "results/1/suppressions": [{ kind: "inSource" }] }]
+    [0, { "results/1/suppressions": [{ kind: "inSource" }] }],
+    [1, { "artifacts/6": listed("src/app/main.c", "%SRCROOT%", []) }],
+    [1, { "artifacts/1/properties": { reviewRun: { previous: { uri: "src/app/main.c", uriBaseId: "BEFORE", index: 1 } } } }],
+    [1, { "artifacts/1/properties": { reviewRun: { previous: { uri: "src/app/main.c", uriBaseId: "BEFORE", index: 9 } } } }],
+    [0, { "artifacts/1/properties": { reviewRun: { previous: { uri: "src/app/main.c", uriBaseId: "BEFORE" } } } }]
   ]
 }
 

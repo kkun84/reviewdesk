@@ -3,19 +3,23 @@ import * as fc from "fast-check"
 import { actionOfState, createReply, type FindingState, type Reply, type ReplyInput } from "../../core/finding-response.ts"
 import type { Fix } from "../../core/fix.ts"
 import { isWithin } from "../../core/paths.ts"
-import { renderSarif, reviewRun, sortChanges, type RunInput } from "../../core/review-run.ts"
+import { beforeOf, replaceReplies, reviewRun, sortChanges, type RunInput } from "../../core/review-run.ts"
 import { uuidFromBytes } from "../../core/uuid.ts"
+import { renderSarif } from "../../core/write-run.ts"
 import type {
-  Artifact,
   Criteria,
   DiffChange,
   DiffInfo,
-  DiffPair,
+  DiffSide,
   DiffStatus,
+  Finding,
   Region,
+  ReviewedDocument,
   ReviewKind,
   ReviewRun,
-  Rule
+  Rule,
+  SingleDocument,
+  Snapshot
 } from "../../core/review-run.ts"
 
 export type RawStatus = DiffStatus | "unchanged"
@@ -180,12 +184,6 @@ export const contentsOf = (path: string): string =>
     .map((line) => (line === "" ? line : line.padEnd(LINE_WIDTH, " ")))
     .join("\n")
 
-interface Layout {
-  readonly artifacts: ReadonlyArray<Artifact>
-  readonly pairs: ReadonlyArray<DiffPair>
-  readonly changes: ReadonlyArray<DiffChange>
-}
-
 const changeOf = (status: DiffStatus, path: string): DiffChange => {
   if (status === "added") return { status, before: null, after: path }
 
@@ -194,50 +192,32 @@ const changeOf = (status: DiffStatus, path: string): DiffChange => {
   return { status, before: status === "modified" ? path : `old/${path}`, after: path }
 }
 
-const layout = (raw: RawRun): Layout => {
-  if (raw.kind !== "diff") {
-    return { artifacts: raw.files.map((path) => ({ side: undefined, path, contents: contentsOf(path) })), pairs: [], changes: [] }
-  }
+const statusOf = (raw: RawRun, at: number): RawStatus => raw.statuses?.[at] ?? "added"
 
-  const artifacts: Array<Artifact> = []
+const singleOf = (current: Snapshot): SingleDocument => ({ kind: "single", current })
 
-  const push = (name: "before" | "after", path: string): number => {
-    artifacts.push({ side: name, path, contents: contentsOf(`${name}/${path}`) })
+const snapshotIn = (side: "before" | "after", path: string): Snapshot => ({ path, contents: contentsOf(`${side}/${path}`) })
 
-    return artifacts.length - 1
-  }
+const documentOf = (path: string, status: RawStatus): ReadonlyArray<ReviewedDocument> => {
+  if (status === "deleted") return []
 
-  const pairs = raw.files.flatMap((path, at): ReadonlyArray<DiffPair> => {
-    const status = raw.statuses?.[at] ?? "added"
+  const current = snapshotIn("after", path)
 
-    if (status === "unchanged") {
-      push("after", path)
+  if (status === "unchanged") return [singleOf(current)]
 
-      return []
-    }
+  if (status === "added") return [{ kind: "compared", status, before: null, current }]
 
-    if (status === "added") return [{ status, before: null, after: push("after", path) }]
+  return [{ kind: "compared", status, before: snapshotIn("before", status === "modified" ? path : `old/${path}`), current }]
+}
 
-    if (status === "deleted") {
-      push("before", path)
-
-      return []
-    }
-
-    const before = push("before", status === "modified" ? path : `old/${path}`)
-
-    return [{ status, before, after: push("after", path) }]
-  })
-
+const changesOf = (raw: RawRun): ReadonlyArray<DiffChange> => {
   const reviewed = raw.files.flatMap((path, at): ReadonlyArray<DiffChange> => {
-    const status = raw.statuses?.[at] ?? "added"
+    const status = statusOf(raw, at)
 
     return status === "unchanged" ? [] : [changeOf(status, path)]
   })
 
-  const listed = (raw.listed ?? []).map((item) => changeOf(item.status, item.path))
-
-  return { artifacts, pairs, changes: sortChanges([...reviewed, ...listed]) }
+  return sortChanges([...reviewed, ...(raw.listed ?? []).map((item) => changeOf(item.status, item.path))])
 }
 
 const REPOSITORY = "https://github.com/example/app.git"
@@ -247,7 +227,7 @@ const BEFORE = {
   revision: { repositoryUri: REPOSITORY, revisionId: "1111111111111111111111111111111111111111" }
 }
 
-const states = (beforeFolder: boolean, afterRevision: boolean, folder: string): Omit<DiffInfo, "pairs" | "changes"> => {
+const states = (beforeFolder: boolean, afterRevision: boolean, folder: string): Omit<DiffInfo, "changes"> => {
   const before = beforeFolder ? { folder: "before", label: "変更前" } : BEFORE
 
   return afterRevision
@@ -303,48 +283,76 @@ const pathsRun = <R extends object>(record: R, raw: RawRun) => {
   return { ...record, kind: "paths" as const, targets, files: files.toSorted() }
 }
 
-export const toRun = (raw: RawRun): ReviewRun => {
-  const { artifacts, pairs, changes } = layout(raw)
-  const findable = artifacts.flatMap((artifact, at) => (artifact.side === "before" ? [] : [at]))
-  const hasRules = raw.criteria.length > 0
+const findingsOf = <D extends ReviewedDocument>(raw: RawRun, documents: ReadonlyArray<D>): ReadonlyArray<Finding<D>> =>
+  raw.findings.flatMap((finding, at) => {
+    const document = documents[finding.file % documents.length]
+    const ruleId = raw.criteria[finding.criterion % raw.criteria.length]
 
+    return document === undefined
+      ? []
+      : [
+          {
+            guid: findingGuid(at),
+            ...(ruleId === undefined ? {} : { ruleId }),
+            level: finding.level,
+            message: finding.message,
+            document,
+            region: region(finding),
+            ...(finding.fix === undefined ? {} : { fix: fixOf(finding.fix) }),
+            replies: (finding.replies ?? []).map((reply, index) => replyOf(reply, at, index))
+          }
+        ]
+  })
+
+export const toRun = (raw: RawRun): ReviewRun => {
   const record = {
     guid: RUN_GUID,
     tool: { name: "reviewdesk", version: "0.1.0" },
     startTime: "2026-12-11T08:13:00.000Z",
     endTime: "2026-12-11T08:21:40.000Z",
-    successful: hasRules ? raw.successful : true,
+    successful: raw.criteria.length > 0 ? raw.successful : true,
     rules: raw.criteria.map((id) => ruleOf(id, raw.withCriteria !== false)),
-    ...criteriaOf(raw),
-    artifacts,
-    findings: (findable.length === 0 ? [] : raw.findings).map((finding, at) => {
-      const ruleId = hasRules ? (raw.criteria[finding.criterion % raw.criteria.length] ?? "") : undefined
-
-      return Object.assign(
-        {
-          guid: findingGuid(at),
-          ...(ruleId === undefined ? {} : { ruleId }),
-          level: finding.level,
-          message: finding.message,
-          artifactIndex: findable[finding.file % findable.length] ?? 0,
-          region: region(finding),
-          replies: (finding.replies ?? []).map((reply, index) => replyOf(reply, at, index))
-        },
-        finding.fix === undefined ? {} : { fix: fixOf(finding.fix) }
-      )
-    })
+    ...criteriaOf(raw)
   }
 
-  return checkedRun(
-    raw.kind === "diff"
-      ? {
-          ...record,
-          kind: raw.kind,
-          diff: { ...states(raw.beforeFolder === true, raw.afterRevision === true, raw.folder ?? ""), changes, pairs }
-        }
-      : pathsRun(record, raw)
-  )
+  if (raw.kind === "paths") {
+    const documents = raw.files.map((path) => singleOf({ path, contents: contentsOf(path) }))
+
+    return checkedRun(pathsRun({ ...record, findings: findingsOf(raw, documents) }, raw))
+  }
+
+  const documents = raw.files.flatMap((path, at) => documentOf(path, statusOf(raw, at)))
+
+  return checkedRun({
+    ...record,
+    kind: "diff",
+    findings: findingsOf(raw, documents),
+    diff: { ...states(raw.beforeFolder === true, raw.afterRevision === true, raw.folder ?? ""), changes: changesOf(raw) }
+  })
 }
+
+export const withReplies = (run: ReviewRun, replies: ReadonlyArray<Reply>): ReviewRun => replaceReplies(run, () => replies)
+
+export const mapFindings = (run: ReviewRun, change: <F extends Finding>(finding: F) => F): ReviewRun =>
+  checkedRun(
+    run.kind === "paths"
+      ? { ...run, findings: run.findings.map((finding) => change(finding)) }
+      : { ...run, findings: run.findings.map((finding) => change(finding)) }
+  )
+
+type ContentsFor = (snapshot: Snapshot, side: DiffSide) => string
+
+const withDocumentContents = <D extends ReviewedDocument>(document: D, contentsFor: ContentsFor): D => {
+  const current = { ...document.current, contents: contentsFor(document.current, "after") }
+  const before = beforeOf(document)
+
+  return before === null
+    ? { ...document, current }
+    : { ...document, current, before: { ...before, contents: contentsFor(before, "before") } }
+}
+
+export const withContents = (run: ReviewRun, contentsFor: ContentsFor): ReviewRun =>
+  mapFindings(run, (finding) => ({ ...finding, document: withDocumentContents(finding.document, contentsFor) }))
 
 export const sampleRun: ReviewRun = toRun({
   kind: "paths",

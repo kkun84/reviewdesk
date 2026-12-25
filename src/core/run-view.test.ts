@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest"
-import { findingGuid, sampleRun, toRun } from "../layers/test/runs.ts"
-import { resultId } from "./review-run.ts"
-import { fileDescription, filesWithFindings, numberFindings, pairView, placeFindings, ruleLabelOf, subjectLabel } from "./run-view.ts"
+import { checkedRun, contentsOf, findingGuid, sampleRun, toRun, withContents } from "../layers/test/runs.ts"
+import { resultId, type ReviewedDocument } from "./review-run.ts"
+import { fileDescription, filesWithFindings, numberFindings, originOf, placeFindings, ruleLabelOf, subjectLabel } from "./run-view.ts"
 
 const finding = (file: number, startLine: number) => ({
   criterion: 0,
@@ -15,11 +15,13 @@ const finding = (file: number, startLine: number) => ({
 })
 
 describe("filesWithFindings", () => {
-  it("指摘のあるファイルだけを、artifactsの添字と指摘とともに挙げる", () => {
-    expect(filesWithFindings(sampleRun)).toStrictEqual([{ path: "src/app/main.c", artifact: 0, findings: sampleRun.findings }])
+  it("指摘のあるファイルだけを、レビューした文書と指摘とともに挙げる", () => {
+    const current = { path: "src/app/main.c", contents: contentsOf("src/app/main.c") }
+
+    expect(filesWithFindings(sampleRun)).toStrictEqual([{ document: { kind: "single", current }, findings: sampleRun.findings }])
   })
 
-  it("差分では、指摘を変更の組ごとにまとめ、変更の種類を添える", () => {
+  it("差分では、指摘を変更したファイルごとにまとめ、変更前と変更後の文書を添える", () => {
     const run = toRun({
       kind: "diff",
       successful: true,
@@ -29,41 +31,40 @@ describe("filesWithFindings", () => {
       findings: [finding(0, 1), finding(1, 2), finding(2, 3)]
     })
 
-    expect(
-      filesWithFindings(run).map((file) => [file.path, file.pair, file.status, file.findings.map((item) => item.region.startLine)])
-    ).toStrictEqual([
-      ["a.c", 0, "modified", [1, 3]],
-      ["b.c", 1, "added", [2]]
+    expect(filesWithFindings(run).map(({ document, findings }) => [document, findings.map((item) => item.region.startLine)])).toStrictEqual(
+      [
+        [
+          {
+            kind: "compared",
+            status: "modified",
+            before: { path: "a.c", contents: contentsOf("before/a.c") },
+            current: { path: "a.c", contents: contentsOf("after/a.c") }
+          },
+          [1, 3]
+        ],
+        [{ kind: "compared", status: "added", before: null, current: { path: "b.c", contents: contentsOf("after/b.c") } }, [2]]
+      ]
+    )
+  })
+
+  it("指摘の順によらず、変更したファイルをパスの順に挙げ、変更の一覧に無いファイルをその後に続ける", () => {
+    const run = toRun({
+      kind: "diff",
+      successful: true,
+      criteria: ["naming"],
+      files: ["a.c", "b.c", "c.c"],
+      statuses: ["unchanged", "modified", "added"],
+      findings: [finding(0, 4), finding(2, 1), finding(1, 2)]
+    })
+
+    expect(filesWithFindings(run).map(({ document }) => [document.kind, document.current.path])).toStrictEqual([
+      ["compared", "b.c"],
+      ["compared", "c.c"],
+      ["single", "a.c"]
     ])
   })
 
-  it("差分では、名前を変えたファイルを変更後のパスで挙げ、元のパスを添える", () => {
-    const run = toRun({
-      kind: "diff",
-      successful: true,
-      criteria: ["naming"],
-      files: ["a.c"],
-      statuses: ["renamed"],
-      findings: [finding(0, 1)]
-    })
-
-    expect(filesWithFindings(run)).toStrictEqual([{ path: "a.c", pair: 0, status: "renamed", from: "old/a.c", findings: run.findings }])
-  })
-
-  it("差分では、どの組にも無いファイルを1つの文書として挙げる", () => {
-    const run = toRun({
-      kind: "diff",
-      successful: true,
-      criteria: ["naming"],
-      files: ["a.c", "b.c"],
-      statuses: ["added", "unchanged"],
-      findings: [finding(1, 4)]
-    })
-
-    expect(filesWithFindings(run)).toStrictEqual([{ path: "b.c", artifact: 1, findings: run.findings }])
-  })
-
-  it("差分で、同じ変更前のファイルから作った2つの組に指摘があれば、変更後のファイルごとに分ける", () => {
+  it("差分で、同じ変更前のファイルを持つ2つの変更に指摘があれば、変更後のファイルごとに分ける", () => {
     const run = toRun({
       kind: "diff",
       successful: true,
@@ -74,31 +75,54 @@ describe("filesWithFindings", () => {
     })
 
     assert(run.kind === "diff")
-    const copy = run.findings[0]
-    assert(copy !== undefined)
+    const [original] = run.findings
+    assert(original !== undefined)
 
-    const shared = {
+    const copy = {
+      kind: "compared",
+      status: "copied",
+      before: { path: "a.c", contents: contentsOf("before/a.c") },
+      current: { path: "b.c", contents: "x\n" }
+    } as const
+
+    const shared = checkedRun({
       ...run,
-      artifacts: [...run.artifacts, { side: "after" as const, path: "b.c", contents: "" }],
-      findings: [...run.findings, { ...copy, artifactIndex: 2 }],
-      diff: {
-        ...run.diff,
-        pairs: [{ status: "copied" as const, before: 0, after: 2 }, ...run.diff.pairs]
-      }
-    }
+      findings: [{ ...original, guid: findingGuid(1), document: copy }, original],
+      diff: { ...run.diff, changes: [...run.diff.changes, { status: "copied", before: "a.c", after: "b.c" }] }
+    })
 
-    expect(filesWithFindings(shared).map((file) => [file.path, file.pair, file.from])).toStrictEqual([
-      ["b.c", 0, "a.c"],
-      ["a.c", 1, undefined]
+    expect(
+      filesWithFindings(shared).map(({ document, findings }) => [document.current.path, findings.map(({ guid }) => guid)])
+    ).toStrictEqual([
+      ["a.c", [findingGuid(0)]],
+      ["b.c", [findingGuid(1)]]
     ])
+  })
+})
+
+const before = { path: "old/a.c", contents: "" }
+
+const current = { path: "a.c", contents: "" }
+
+const RENAMED: ReviewedDocument = { kind: "compared", status: "renamed", before, current }
+
+describe("originOf", () => {
+  it("名前を変えたか写したファイルにだけ、元のパスを返す", () => {
+    expect([
+      originOf(RENAMED),
+      originOf({ kind: "compared", status: "copied", before, current }),
+      originOf({ kind: "compared", status: "modified", before: current, current }),
+      originOf({ kind: "compared", status: "added", before: null, current }),
+      originOf({ kind: "single", current })
+    ]).toStrictEqual(["old/a.c", "old/a.c", undefined, undefined, undefined])
   })
 })
 
 describe("fileDescription", () => {
   it("指摘の数を書き、名前を変えたファイルには元のパスを添える", () => {
     expect([
-      fileDescription({ path: "a.c", artifact: 0, findings: sampleRun.findings }),
-      fileDescription({ path: "a.c", pair: 0, from: "old/a.c", findings: [...sampleRun.findings, ...sampleRun.findings] })
+      fileDescription({ document: { kind: "single", current }, findings: sampleRun.findings }),
+      fileDescription({ document: RENAMED, findings: [...sampleRun.findings, ...sampleRun.findings] })
     ]).toStrictEqual(["1", "2 · ← old/a.c"])
   })
 })
@@ -126,30 +150,6 @@ describe("subjectLabel", () => {
   })
 })
 
-describe("pairView", () => {
-  it("片側の無い組では、無い側もある側のパスで表す", () => {
-    const run = toRun({ kind: "diff", successful: true, criteria: ["naming"], files: ["a.c"], statuses: ["added"], findings: [] })
-    assert(run.kind === "diff")
-    const pair = run.diff.pairs[0]
-    assert(pair !== undefined)
-
-    expect(pairView(run, pair)).toStrictEqual({ path: "a.c", before: { artifact: null, path: "a.c" }, after: { artifact: 0, path: "a.c" } })
-  })
-
-  it("名前を変えた組では、それぞれの側のパスを持つ", () => {
-    const run = toRun({ kind: "diff", successful: true, criteria: ["naming"], files: ["a.c"], statuses: ["renamed"], findings: [] })
-    assert(run.kind === "diff")
-    const pair = run.diff.pairs[0]
-    assert(pair !== undefined)
-
-    expect(pairView(run, pair)).toStrictEqual({
-      path: "a.c",
-      before: { artifact: 0, path: "old/a.c" },
-      after: { artifact: 1, path: "a.c" }
-    })
-  })
-})
-
 describe("ruleLabelOf", () => {
   it("観点の短い説明を使い、短い説明の無い観点と知らない観点はidのまま書く", () => {
     const run = toRun({ kind: "paths", successful: true, withCriteria: false, criteria: ["naming", "perf"], files: ["a.c"], findings: [] })
@@ -162,41 +162,22 @@ describe("ruleLabelOf", () => {
   })
 })
 
-const withContents = (contents: string) => ({
-  ...sampleRun,
-  artifacts: sampleRun.artifacts.map((artifact, at) => (at === 0 ? { ...artifact, contents } : artifact))
-})
-
 describe("placeFindings", () => {
   it("指摘の範囲を0始まりの行と文字に直し、終わりの列が無ければ行末までにする", () => {
-    const run = withContents("int a;\r\n  tmp2 = 1;\n")
+    const short = withContents(sampleRun, () => "int a;\r\n  tmp2 = 1;\n")
+    assert(short.kind === "paths")
+    const [first] = short.findings
+    assert(first !== undefined)
 
-    const placed = placeFindings(
-      {
-        ...run,
-        findings: [
-          {
-            guid: findingGuid(0),
-            ruleId: "naming",
-            level: "warning",
-            message: "m",
-            artifactIndex: 0,
-            region: { startLine: 2, startColumn: 3, endColumn: 7 },
-            replies: []
-          },
-          {
-            guid: findingGuid(1),
-            ruleId: "naming",
-            level: "note",
-            message: "n",
-            artifactIndex: 0,
-            region: { startLine: 2 },
-            replies: []
-          }
-        ]
-      },
-      0
-    )
+    const run = checkedRun({
+      ...short,
+      findings: [
+        { ...first, region: { startLine: 2, startColumn: 3, endColumn: 7 } },
+        { ...first, guid: findingGuid(1), region: { startLine: 2 } }
+      ]
+    })
+
+    const placed = placeFindings(run, first.document)
 
     expect(placed.map(({ rule, range }) => ({ rule, range }))).toStrictEqual([
       { rule: "観点 naming", range: { startLine: 1, startCharacter: 2, endLine: 1, endCharacter: 6 } },
@@ -205,13 +186,15 @@ describe("placeFindings", () => {
   })
 
   it("他のファイルの指摘は含めない", () => {
-    expect(placeFindings(sampleRun, 1)).toStrictEqual([])
+    expect(placeFindings(sampleRun, { kind: "single", current: { path: "src/app/clean.c", contents: "" } })).toStrictEqual([])
   })
 })
 
 describe("numberFindings", () => {
   it("範囲の始まりの行、文字の順に並べ、同じ位置から始まる指摘は元の順のまま、何件中の何件目かを付ける", () => {
-    const [sample] = placeFindings(sampleRun, 0)
+    const [reviewed] = filesWithFindings(sampleRun)
+    assert(reviewed !== undefined)
+    const [sample] = placeFindings(sampleRun, reviewed.document)
     assert(sample !== undefined)
 
     const placedAt = (startLine: number, startCharacter: number, endLine: number) => ({

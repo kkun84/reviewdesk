@@ -9,7 +9,7 @@ import type { LogView } from "../logger.ts"
 import { OVERVIEW_VIEW_TYPE } from "./open.ts"
 import { linkCommand, overviewHtml } from "./run-overview.ts"
 
-const isOverviewMessage = Schema.is(Schema.Union([Schema.Struct({ file: Schema.Finite }), Schema.Struct({ criterion: Schema.Finite })]))
+const isOverviewMessage = Schema.is(Schema.Union([Schema.Struct({ file: Schema.String }), Schema.Struct({ criterion: Schema.Finite })]))
 
 const displayFile = (uri: vscode.Uri): string => {
   if (vscode.workspace.getWorkspaceFolder(uri) !== undefined) return vscode.workspace.asRelativePath(uri, false)

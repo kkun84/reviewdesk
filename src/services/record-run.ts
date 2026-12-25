@@ -40,7 +40,7 @@ const checkedFindings = Effect.fn("checkedFindings")(function* (options: Validat
     return []
   }
 
-  return (yield* prepareRun(options.subject, options.findings)).findings
+  return (yield* prepareRun(options.subject, options.findings)).subject.findings
 })
 
 export const validateRun = Effect.fn("validateRun")(function* (options: ValidateOptions) {
@@ -62,7 +62,7 @@ export const saveRun = Effect.fn("saveRun")(function* (options: SaveOptions) {
         tool: options.tool,
         startTime,
         endTime,
-        guidBytes: yield* (yield* Entropy).bytes(guidBytesFor(prepared.findings.length)),
+        guidBytes: yield* (yield* Entropy).bytes(guidBytesFor(prepared.subject.findings.length)),
         files: prepared.subject.kind === "paths" ? yield* reviewedFiles(prepared.subject.targets, historyFolder) : []
       }),
       (problems) => problems.map((problem) => runProblemMessage(problem))

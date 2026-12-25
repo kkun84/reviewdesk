@@ -1,9 +1,10 @@
 import * as fc from "fast-check"
 import { FINDING_STATES } from "../src/core/finding-response.ts"
-import { renderSarif, type ReviewRun } from "../src/core/review-run.ts"
+import type { ReviewRun } from "../src/core/review-run.ts"
+import { renderSarif } from "../src/core/write-run.ts"
 import { sarifInState } from "../src/layers/test/response-matrix.ts"
 import { version } from "../package.json" with { type: "json" }
-import { contentsOf, rawRun, toRun, type RawRun } from "../src/layers/test/runs.ts"
+import { contentsOf, rawRun, toRun, withContents, type RawRun } from "../src/layers/test/runs.ts"
 
 export { parseSarif } from "../src/core/parse-run.ts"
 
@@ -38,14 +39,12 @@ const raw = {
         { agent: false, text: "仕様どおり。", state: "not_planned" }
       ]
     },
-    { ...FINDING, file: 1, level: "note" }
+    { ...FINDING, file: 1, level: "note" },
+    { ...FINDING, file: 2, level: "error" }
   ]
 } as const satisfies Omit<RawRun, "kind">
 
-const shortened = (run: ReviewRun): ReviewRun => ({
-  ...run,
-  artifacts: run.artifacts.map((artifact) => ({ ...artifact, contents: artifact.contents.split("\n").slice(0, 4).join("\n") }))
-})
+const shortened = (run: ReviewRun): ReviewRun => withContents(run, ({ contents }) => contents.split("\n").slice(0, 4).join("\n"))
 
 export const fullResults = {
   revisions: renderSarif(shortened(toRun({ ...raw, kind: "diff", afterRevision: true }))),

@@ -1,8 +1,9 @@
 import { DateTime, Effect, Option } from "effect"
 import { isUtcDateTime, UTC_DATE_TIME_EXPECTED } from "../core/json-reader.ts"
 import { isSafeRelativePath, normalizePath } from "../core/paths.ts"
-import { renderSarif, resultFile, type ReviewRun } from "../core/review-run.ts"
+import { resultFile, type ReviewRun } from "../core/review-run.ts"
 import { runId } from "../core/run-id.ts"
+import { renderSarif } from "../core/write-run.ts"
 import { FileAccessFailed, InvalidTarget } from "./errors.ts"
 import { Entropy, FileStore } from "./ports.ts"
 

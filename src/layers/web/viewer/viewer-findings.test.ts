@@ -3,8 +3,8 @@ import { Effect } from "effect"
 import { HtmlCommand } from "effect/ui/html"
 import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
-import { renderSarif } from "../../../core/review-run.ts"
-import { findingGuid, toRun } from "../../test/runs.ts"
+import { renderSarif } from "../../../core/write-run.ts"
+import { findingGuid, toRun, withContents } from "../../test/runs.ts"
 import { button, focused, nth } from "./testing/locators.ts"
 import { pastedScene } from "./testing/scenes.ts"
 
@@ -116,12 +116,7 @@ describe("Viewerで差分のレビューを見る", () => {
 
       const contents = { before: after.toReversed().join("\n"), after: after.join("\n") }
 
-      const rewritten = {
-        ...run,
-        artifacts: run.artifacts.map(({ side, path }) => ({ side, path, contents: contents[side ?? "after"] }))
-      }
-
-      const s = yield* pastedScene(renderSarif(rewritten))
+      const s = yield* pastedScene(renderSarif(withContents(run, (_, side) => contents[side])))
 
       s.expect(Locator.className("skipped"))
         .toHaveText("変更が大きいため、変更前との行ごとの比較を省き、変更後のコードだけを表示しています。")

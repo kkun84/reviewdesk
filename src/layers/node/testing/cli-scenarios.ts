@@ -3,7 +3,9 @@ import { tmpdir } from "node:os"
 import { dirname, join } from "node:path"
 import { Result } from "effect"
 import { createReply } from "../../../core/finding-response.ts"
-import { renderSarif, reviewRun, type Finding, type ReviewRun } from "../../../core/review-run.ts"
+import { reviewRun, type Finding, type ReviewRun } from "../../../core/review-run.ts"
+import { mapFindings } from "../../test/runs.ts"
+import { renderSarif } from "../../../core/write-run.ts"
 import { main, type CliCommand } from "../cli.ts"
 
 type CliRun = Awaited<ReturnType<typeof main>>
@@ -46,7 +48,7 @@ const WARNING: Finding = {
   ruleId: "rc/naming.md",
   level: "warning",
   message: "名前から用途が分からない。",
-  artifactIndex: 0,
+  document: { kind: "compared", status: "added", before: null, current: { path: "src/a.c", contents: "int a;\n" } },
   region: { startLine: 1 },
   replies: []
 }
@@ -60,14 +62,12 @@ const diffRun: ReviewRun = Result.getOrThrow(
     successful: true,
     rules: [{ id: "rc/naming.md", shortDescription: "命名", fullDescription: "名前を見る。" }],
     criteria: { folder: "", documents: [{ ruleId: "rc/naming.md", body: CRITERION }], unfinished: [] },
-    artifacts: [{ side: "after", path: "src/a.c", contents: "int a;\n" }],
     findings: [WARNING],
     kind: "diff",
     diff: {
       before: { revision: { repositoryUri: "svn://example/repo", revisionId: "10" } },
       after: { folder: "" },
-      changes: [{ status: "added", before: null, after: "src/a.c" }],
-      pairs: [{ status: "added", before: null, after: 0 }]
+      changes: [{ status: "added", before: null, after: "src/a.c" }]
     }
   })
 )
@@ -84,10 +84,9 @@ const dismissed = Result.getOrThrow(
   })
 )
 
-const richResult = renderSarif({
-  ...diffRun,
-  findings: [{ ...WARNING, fix: { description: "名前を変える", lines: ["int count;"] }, replies: [dismissed] }]
-})
+const richResult = renderSarif(
+  mapFindings(diffRun, (finding) => ({ ...finding, fix: { description: "名前を変える", lines: ["int count;"] }, replies: [dismissed] }))
+)
 
 export interface Scenario {
   readonly command: CliCommand

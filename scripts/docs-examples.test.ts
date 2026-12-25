@@ -92,12 +92,18 @@ describe("文書の差分とスキルの例", () => {
             { status: "deleted", before: "src/gone.c", after: null },
             { status: "renamed", before: "src/old.c", after: "src/new name.c" },
             { status: "modified", before: "src/util.c", after: "src/util.c" }
-          ],
-          pairs: [
-            { status: "renamed", before: 2, after: 0 },
-            { status: "modified", before: 3, after: 1 }
           ]
-        }
+        },
+        findings: [
+          {
+            document: {
+              kind: "compared",
+              status: "modified",
+              before: { path: "src/util.c", contents: "int a;\n" },
+              current: { path: "src/util.c", contents: "int b;\n" }
+            }
+          }
+        ]
       }
     })
   })

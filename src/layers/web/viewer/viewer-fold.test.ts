@@ -2,8 +2,9 @@ import { describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { HtmlCommand } from "effect/ui/html"
 import { Locator } from "effect/ui/testing"
-import { renderSarif, type ReviewRun } from "../../../core/review-run.ts"
-import { toRun } from "../../test/runs.ts"
+import type { ReviewRun } from "../../../core/review-run.ts"
+import { renderSarif } from "../../../core/write-run.ts"
+import { toRun, withContents } from "../../test/runs.ts"
 import { button, focused, nth } from "./testing/locators.ts"
 import { pastedScene } from "./testing/scenes.ts"
 
@@ -85,15 +86,11 @@ describe("Viewerで指摘の無い部分を畳む", () => {
 
   it.effect("差分のレビューでは、指摘の無い変更の行も残し、変更の無い行だけを畳む", () =>
     Effect.gen(function* () {
-      const run = reviewed("diff", 1)
+      const run = withContents(reviewed("diff", 1), ({ contents }, side) =>
+        side === "after" ? contents.replace("line 40 ", "changed ") : contents
+      )
 
-      const artifacts = run.artifacts.map(({ side, path, contents }) => ({
-        side,
-        path,
-        contents: side === "after" ? contents.replace("line 40 ", "changed ") : contents
-      }))
-
-      const s = yield* pastedScene(renderSarif({ ...run, artifacts }))
+      const s = yield* pastedScene(renderSarif(run))
 
       s.expect(added)
         .toHaveCount(2)

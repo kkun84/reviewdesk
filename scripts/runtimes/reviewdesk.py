@@ -65,11 +65,6 @@ def collect(results):
     return Err(errors) if errors else Ok(values)
 
 
-def first_failure(results):
-    values, errors = separate(results)
-    return Err(errors[0]) if errors else Ok(values)
-
-
 def flat(lists):
     return [item for items in lists for item in items]
 
@@ -1801,6 +1796,27 @@ def read_entry(value, path, is_diff):
     return Entry(file, side, roles, contents, (yield optional(previous, read_previous, previous_path)))
 
 
+def file_keys(entry):
+    """artifactsに1つずつしか置けない要素のキーを返す。変更前のファイルは、中身のある要素と、削除したファイルの要素を別に数える。"""
+    if entry.side != "before":
+        return ["current " + entry.path]
+    kinds = {"contents": entry.contents is not None, "deleted": "deleted" in entry.roles}
+    return ["{} {}".format(kind, entry.path) for kind, is_kind in kinds.items() if is_kind]
+
+
+@steps
+def read_entries(value, is_diff):
+    entries = yield array_of(value, RUN + ".artifacts", read_entry, is_diff)
+    seen = set()
+    for at, entry in enumerate(entries):
+        keys = file_keys(entry)
+        if not seen.isdisjoint(keys):
+            reason = "前の要素と同じファイルです({} {})".format(base_id_of(entry.side), entry.path)
+            yield fail("{}.artifacts[{}].location".format(RUN, at), reason)
+        seen.update(keys)
+    return make_entries(entries)
+
+
 def make_entries(entries):
     artifacts = []
     snapshots = []
@@ -1823,23 +1839,30 @@ def snapshot_at(entries, value, path):
 
 
 @steps
-def read_reference(value, path, entries, indexed):
-    json_value = yield as_object(value, path)
-    base = yield as_string(field(json_value, "uriBaseId"), path + ".uriBaseId")
-    file = yield uri_to_path((yield non_empty_string(field(json_value, "uri"), path + ".uri")), path + ".uri")
-    matching = [at for at, entry in enumerate(entries.entries) if entry.path == file and base_id_of(entry.side) == base]
-    if not indexed and "index" not in json_value:
-        if not matching:
-            yield fail(path, "uriとuriBaseIdの指すファイルがartifactsにありません({} {})".format(base, file))
-        return matching[0]
-    at = yield as_index(field(json_value, "index"), path + ".index")
+def entry_at(entries, at, path, file, base):
+    """添字の指す要素が、fileとbaseのファイルなら、その添字を返す。"""
     if at >= len(entries.entries):
         yield fail(path + ".index", "artifactsの範囲外です")
-    if at not in matching:
+    entry = entries.entries[int(at)]
+    if entry.path != file or base_id_of(entry.side) != base:
         yield fail(
             path, "uriとuriBaseIdが、indexの指すartifacts[{}]と違います({} {})".format(number_text(at), base, file)
         )
     return int(at)
+
+
+@steps
+def read_reference(value, path, entries, indexed):
+    json_value = yield as_object(value, path)
+    base = yield as_string(field(json_value, "uriBaseId"), path + ".uriBaseId")
+    file = yield uri_to_path((yield non_empty_string(field(json_value, "uri"), path + ".uri")), path + ".uri")
+    if not indexed and "index" not in json_value:
+        for at, entry in enumerate(entries.entries):
+            if entry.path == file and base_id_of(entry.side) == base:
+                return at
+        yield fail(path, "uriとuriBaseIdの指すファイルがartifactsにありません({} {})".format(base, file))
+    at = yield as_index(field(json_value, "index"), path + ".index")
+    return (yield entry_at(entries, at, path, file, base))
 
 
 @steps
@@ -1970,6 +1993,8 @@ def read_finding(value, path, entries, rules):
     physical = yield as_object(field(location, "physicalLocation"), physical_path)
     reference_path = physical_path + ".artifactLocation"
     entry = yield read_reference(field(physical, "artifactLocation"), reference_path, entries, True)
+    if entries.entries[entry].side == "before":
+        yield fail(reference_path + ".uriBaseId", "AFTERではありません(BEFORE)")
     snapshot = yield snapshot_at(entries, entry, reference_path + ".index")
     contents = entries.artifacts[snapshot].contents
     region = yield read_region_in(field(physical, "region"), physical_path + ".region", contents)
@@ -2038,54 +2063,71 @@ def read_after(bases, run):
     return read_result_state(bases, "after", path if "versionControlProvenance" in run else None, revision)
 
 
-def change_role(entry):
-    return next((role for role in REVIEW_ROLES if role in entry.roles), None)
-
-
-def status_of(role, previous):
-    return "copied" if role == "added" and previous is not None else role
+@steps
+def read_change_role(entry, path):
+    roles = [role for role in REVIEW_ROLES if role in entry.roles]
+    if len(roles) > 1:
+        yield fail(path, "変更の種類が2つ以上あります")
+    if "analysisTarget" in entry.roles and not roles:
+        yield fail(path, "変更の種類がありません")
+    if roles and "analysisTarget" not in entry.roles:
+        yield fail(path, "変更の種類がありますが、analysisTargetがありません")
+    return roles[0] if roles else None
 
 
 @steps
-def read_pair(entry, at, entries):
-    role = change_role(entry)
-    after = entries.snapshots[at]
-    if after is None or role is None:
-        return []
-    path = "{}.artifacts[{}].properties.reviewRun.previous".format(RUN, at)
-    before = None
-    if entry.previous is not None:
-        index = MISSING if entry.previous.index is None else entry.previous.index
-        before = yield snapshot_at(entries, index, path + ".index")
-    pair = make_pair(status_of(role, entry.previous), before, after)
-    return [pair] if pair else (yield fail(path, role + "ですが、変更前のファイルの情報がありません"))
-
-
-def read_entry_change(entry, at):
-    path = "{}.artifacts[{}]".format(RUN, at)
+def read_before_change(entry, path):
     if "analysisTarget" not in entry.roles:
-        return Ok([])
-    if entry.side == "before":
-        if "deleted" in entry.roles:
-            return Ok([Pair("deleted", entry.path, None)])
-        return fail(path + ".roles", "変更前のファイルですが、deletedがありません")
-    role = change_role(entry)
-    if role is None:
-        return fail(path + ".roles", "変更の種類がありません")
-    before = None if entry.previous is None else entry.previous.path
-    change = make_pair(status_of(role, entry.previous), before, entry.path)
-    if change is None:
-        return fail(path + ".properties.reviewRun.previous", role + "ですが、変更前のファイルの情報がありません")
-    return Ok([change])
+        return None, None
+    if "deleted" not in entry.roles:
+        yield fail(path + ".roles", "変更前のファイルですが、deletedがありません")
+    return Pair("deleted", entry.path, None), None
 
 
 @steps
-def read_diff_subject(run, bases, entries):
-    pairs = yield first_failure([read_pair(entry, at, entries) for at, entry in enumerate(entries.entries)])
-    changes = yield first_failure([read_entry_change(entry, at) for at, entry in enumerate(entries.entries)])
+def read_after_change(entry, at, entries):
+    path = "{}.artifacts[{}]".format(RUN, at)
+    role = yield read_change_role(entry, path + ".roles")
+    if role is None:
+        return None, None
+    previous = entry.previous
+    previous_path = path + ".properties.reviewRun.previous"
+    status = "copied" if role == "added" and previous is not None else role
+    change = make_pair(status, None if previous is None else previous.path, entry.path)
+    if change is None:
+        yield fail(previous_path, role + "ですが、変更前のファイルの情報がありません")
+    if entry.contents is None:
+        return change, None
+    before = None
+    if previous is not None:
+        index = MISSING if previous.index is None else previous.index
+        before = yield snapshot_at(entries, index, previous_path + ".index")
+    return change, make_pair(status, before, entries.snapshots[at])
+
+
+@steps
+def read_changes(entries, is_diff):
+    """変更の一覧と、スナップショットのある変更の組を返す。パスのレビューでは、どちらも空になる。"""
+    found = []
+    for at, entry in enumerate(entries.entries):
+        path = "{}.artifacts[{}]".format(RUN, at)
+        previous = entry.previous
+        if previous is not None and previous.index is not None:
+            previous_path = path + ".properties.reviewRun.previous"
+            yield entry_at(entries, previous.index, previous_path, previous.path, STATE_BASES["before"])
+        if is_diff and entry.side == "before":
+            found.append((yield read_before_change(entry, path)))
+        elif is_diff:
+            found.append((yield read_after_change(entry, at, entries)))
+    changes = [change for change, _ in found if change is not None]
+    return sort_changes(changes), [pair for _, pair in found if pair is not None]
+
+
+@steps
+def read_diff_subject(run, bases, changes, pairs):
     before = yield read_before(bases, run)
     after = yield read_after(bases, run)
-    return DiffSubject(before, after, sort_changes(flat(changes)), flat(pairs))
+    return DiffSubject(before, after, changes, pairs)
 
 
 def ancestors(path):
@@ -2218,14 +2260,15 @@ def read_run(log):
     read_rules = yield array_of(field(driver, "rules"), DRIVER + ".rules", read_rule, has_criteria)
     rules = [rule for rule, _ in read_rules]
     is_diff = STATE_BASES["before"] in bases
-    entries = make_entries((yield array_of(field(run, "artifacts"), RUN + ".artifacts", read_entry, is_diff)))
+    entries = yield read_entries(field(run, "artifacts"), is_diff)
+    changes, pairs = yield read_changes(entries, is_diff)
     unfinished = yield read_unfinished(invocation, rules, has_criteria)
     guid = yield read_run_guid(run)
     tool = yield read_tool(driver)
     start, end, successful = yield read_times(invocation)
     criteria = yield read_criteria(bases, read_rules, unfinished)
     findings = yield array_of(field(run, "results"), RUN + ".results", read_finding, entries, rules)
-    subject = (yield read_diff_subject(run, bases, entries)) if is_diff else read_paths_subject(entries)
+    subject = (yield read_diff_subject(run, bases, changes, pairs)) if is_diff else read_paths_subject(entries)
     found = Run(guid, tool, start, end, successful, rules, criteria, entries.artifacts, findings, subject)
     problems = run_problems(found)
     return (yield Err("\n".join(problems))) if problems else found

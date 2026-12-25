@@ -84,7 +84,7 @@ export const findingComments = (store: RunStore, { run, start }: Runner, report:
 
         if (reviewed.run === threads.shown() && !moved) return
 
-        const anchors = moved || !threads.hasAll(reviewed) ? yield* anchorsOf(reviewed.folder, reviewed.run, reviewed.artifact) : new Map()
+        const anchors = moved || !threads.hasAll(reviewed) ? yield* anchorsOf(reviewed.folder, reviewed.run, reviewed.document) : new Map()
         const { expanded } = threads.show(reviewed, anchors)
 
         if (expanded) yield* Effect.sleep(THREAD_CHANGES_SENT_WITHIN)

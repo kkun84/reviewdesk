@@ -1,16 +1,11 @@
-import { Effect, Result } from "effect"
-import { planArtifacts, type ArtifactNeed, type ArtifactPlan, type LoadedArtifact, type Subject } from "../core/assemble.ts"
+import { Array as Arr, Effect, Result } from "effect"
+import { neededFiles, withDocuments, type FileNeed, type LoadedFile, type Subject } from "../core/assemble.ts"
 import { outsideChangedLines, outsideSnapshot, type FindingDraft } from "../core/findings.ts"
 import { differingLine } from "../core/patch.ts"
 import { filesOfSide, STATE_NAMES, type Patch, type ResolvedSubject } from "./run-subject.ts"
 import { readFileText, type FileText } from "./run-text.ts"
 
-interface Snapshots {
-  readonly plan: ArtifactPlan
-  readonly loaded: ReadonlyArray<LoadedArtifact>
-}
-
-const snapshotProblem = (file: Exclude<FileText, { readonly kind: "text" }>, { location, file: path }: ArtifactNeed): string => {
+const snapshotProblem = (file: Exclude<FileText, { readonly kind: "text" }>, { location, file: path }: FileNeed): string => {
   const where = `${location.side === undefined ? "ワークスペース" : STATE_NAMES[location.side]}の${location.path}`
 
   if (file.kind === "missing") return `${where}がありません(${path})`
@@ -20,15 +15,15 @@ const snapshotProblem = (file: Exclude<FileText, { readonly kind: "text" }>, { l
   return file.kind === "undecodable" ? `${where}に${file.detail}` : `${where}をファイルとして読み込めません(${path}): ${file.detail}`
 }
 
-const loadArtifact = Effect.fn("loadArtifact")(function* (subject: Subject, need: ArtifactNeed) {
+const loadFile = Effect.fn("loadFile")(function* (subject: Subject, need: FileNeed) {
   const file = yield* readFileText(yield* filesOfSide(subject, need.location.side), need.file)
 
   return file.kind === "text"
-    ? Result.succeed<LoadedArtifact>({ ...need, contents: file.text })
+    ? Result.succeed<LoadedFile>({ ...need, contents: file.text })
     : Result.fail(need.sources.map((source) => `${source}: ${snapshotProblem(file, need)}`))
 })
 
-const staleLines = ({ diffFile, files }: Patch, loaded: ReadonlyArray<LoadedArtifact>): ReadonlyArray<string> =>
+const staleLines = ({ diffFile, files }: Patch, loaded: ReadonlyArray<LoadedFile>): ReadonlyArray<string> =>
   loaded.flatMap(({ location, file, contents }) => {
     const patched = location.side === "after" ? files.get(location.path) : undefined
     const line = patched === undefined ? undefined : differingLine(patched.lines, contents)
@@ -40,26 +35,23 @@ const staleLines = ({ diffFile, files }: Patch, loaded: ReadonlyArray<LoadedArti
         ]
   })
 
-export const takeSnapshots = Effect.fn("takeSnapshots")(function* (
-  { subject, patch }: ResolvedSubject,
-  findings: ReadonlyArray<FindingDraft>
-) {
-  const unchanged = patch === undefined ? [] : findings.flatMap((finding) => outsideChangedLines(patch.files, finding))
+export const takeSnapshots = Effect.fn("takeSnapshots")(function* (resolved: ResolvedSubject, findings: ReadonlyArray<FindingDraft>) {
+  const { subject } = resolved
+  const unchanged = resolved.kind === "paths" ? [] : findings.flatMap((finding) => outsideChangedLines(resolved.patch.files, finding))
 
   if (unchanged.length > 0) return Result.fail(unchanged)
 
-  const plan = planArtifacts(subject, findings)
-  const reads = yield* Effect.forEach(plan.needs, (need) => loadArtifact(subject, need))
-  const unreadable = reads.flatMap((read) => (Result.isFailure(read) ? read.failure : []))
+  const [loaded, unreadable] = Arr.separate(yield* Effect.forEach(neededFiles(subject, findings), (need) => loadFile(subject, need)))
 
-  if (unreadable.length > 0) return Result.fail(unreadable)
+  if (unreadable.length > 0) return Result.fail(unreadable.flat())
 
-  const loaded = reads.flatMap((read) => (Result.isSuccess(read) ? [read.success] : []))
-  const stale = patch === undefined ? [] : staleLines(patch, loaded)
+  const stale = resolved.kind === "paths" ? [] : staleLines(resolved.patch, loaded)
 
   if (stale.length > 0) return Result.fail(stale)
 
-  const outside = findings.flatMap((finding, at) => outsideSnapshot(finding, loaded[plan.findingAt[at] ?? 0]?.contents ?? ""))
+  return Result.flatMap(withDocuments(subject, findings, loaded), (documented) => {
+    const outside = documented.findings.flatMap((finding) => outsideSnapshot(finding, finding.document.current.contents))
 
-  return outside.length > 0 ? Result.fail(outside) : Result.succeed<Snapshots>({ plan, loaded })
+    return outside.length > 0 ? Result.fail(outside) : Result.succeed(documented)
+  })
 })

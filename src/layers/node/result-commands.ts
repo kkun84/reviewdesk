@@ -1,7 +1,7 @@
 import { Effect, Result } from "effect"
 import { actionOfState, FINDING_STATES, type FindingState } from "../../core/finding-response.ts"
 import type { FindingView } from "../../core/replies.ts"
-import { replyJson } from "../../core/review-run.ts"
+import { replyJson } from "../../core/write-run.ts"
 import { listFindings, replyToFinding, type ReplyRequest } from "../../services/result-file.ts"
 import { valueOf, type CliOptions } from "./cli-args.ts"
 import { defineCommand, orInvalidArguments } from "./cli-command.ts"

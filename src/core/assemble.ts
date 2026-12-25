@@ -3,119 +3,160 @@ import type { DiffFolders, DiffSpec } from "./diff-spec.ts"
 import type { FindingDraft } from "./findings.ts"
 import { joinPath } from "./paths.ts"
 import {
-  diffPair,
-  pairWithAfter,
   reviewRun,
   sortChanges,
   type CriterionDocument,
-  type DiffInfo,
-  type DiffPair,
+  type DiffChange,
   type DiffSide,
   type Finding,
+  type ReviewedDocument,
   type ReviewRun,
   type Rule,
   type RunProblems,
+  type SingleDocument,
+  type Snapshot,
   type Target,
   type Tool
 } from "./review-run.ts"
 import { UUID_BYTES, uuidsFromBytes } from "./uuid.ts"
 
-interface ArtifactLocation {
+interface FileLocation {
   readonly side: DiffSide | undefined
   readonly path: string
 }
 
-export interface ArtifactNeed {
-  readonly location: ArtifactLocation
+export interface FileNeed {
+  readonly location: FileLocation
   readonly file: string
   readonly sources: ReadonlyArray<string>
 }
 
-export interface LoadedArtifact extends ArtifactNeed {
+export interface LoadedFile extends FileNeed {
   readonly contents: string
 }
 
-export interface ArtifactPlan {
-  readonly needs: ReadonlyArray<ArtifactNeed>
-  readonly findingAt: ReadonlyArray<number>
-  readonly pairs: ReadonlyArray<DiffPair>
+export interface PathsSubject {
+  readonly kind: "paths"
+  readonly targets: ReadonlyArray<Target>
 }
 
-export type Subject =
-  | { readonly kind: "paths"; readonly targets: ReadonlyArray<Target> }
-  | { readonly kind: "diff"; readonly spec: DiffSpec; readonly folders: DiffFolders; readonly changesFile: string }
+export interface DiffSubject {
+  readonly kind: "diff"
+  readonly spec: DiffSpec
+  readonly folders: DiffFolders
+  readonly changesFile: string
+}
+
+export type Subject = PathsSubject | DiffSubject
+
+type DocumentedDraft<D extends ReviewedDocument = ReviewedDocument> = FindingDraft & { readonly document: D }
+
+export type ReviewedSubject =
+  | (PathsSubject & { readonly findings: ReadonlyArray<DocumentedDraft<SingleDocument>> })
+  | (DiffSubject & { readonly findings: ReadonlyArray<DocumentedDraft> })
 
 const rootOf = (subject: Subject, side: DiffSide | undefined): string =>
   subject.kind === "diff" && side !== undefined ? subject.folders[side] : ""
 
-const keyOf = (location: ArtifactLocation): string => `${location.side ?? ""}/${location.path}`
+const keyOf = ({ side, path }: FileLocation): string => `${side ?? ""}/${path}`
 
-export const planArtifacts = (subject: Subject, drafts: ReadonlyArray<FindingDraft>): ArtifactPlan => {
-  const [changeList, changesFile] = subject.kind === "diff" ? [subject.spec.changes, subject.changesFile] : [[], ""]
-  const needs = new Map<string, { readonly location: ArtifactLocation; readonly sources: Array<string> }>()
+type ReviewedChange = Exclude<DiffChange, { readonly status: "deleted" }>
 
-  const need = (location: ArtifactLocation, source: string): string => {
-    const key = keyOf(location)
-    const found = needs.get(key) ?? { location, sources: [] }
-    found.sources.push(source)
-    needs.set(key, found)
+interface SourcedChange {
+  readonly change: ReviewedChange
+  readonly source: string
+}
 
-    return key
+const changesByAfter = ({ spec, changesFile }: DiffSubject): ReadonlyMap<string, SourcedChange> => {
+  const found = new Map<string, SourcedChange>()
+
+  for (const [at, change] of spec.changes.entries()) {
+    if (change.status !== "deleted") found.set(change.after, { change, source: `${changesFile}: changes[${at}]` })
   }
 
-  const changes = new Set<number>()
+  return found
+}
 
-  const findingKeys = drafts.map((draft) => {
-    const key = need(draft.location, draft.source)
-    const at = pairWithAfter(changeList, draft.location.path)
+type SourcedFile = Pick<FindingDraft, "source"> & { readonly location: FileLocation }
 
-    if (at !== undefined) changes.add(at)
+const changedSides = (found: SourcedChange | undefined): ReadonlyArray<SourcedFile> => {
+  if (found === undefined) return []
 
-    return key
-  })
+  const { change, source } = found
+  const after: SourcedFile = { location: { side: "after", path: change.after }, source }
 
-  const changeKeys = [...changes].flatMap((at) => {
-    const change = changeList[at]
-    const source = `${changesFile}: changes[${at}]`
+  return change.before === null ? [after] : [{ location: { side: "before", path: change.before }, source }, after]
+}
 
-    return change === undefined
-      ? []
-      : [
-          {
-            status: change.status,
-            before: change.before === null ? null : need({ side: "before", path: change.before }, source),
-            after: change.after === null ? null : need({ side: "after", path: change.after }, source)
-          }
-        ]
-  })
+const changedFiles = (subject: Subject, drafts: ReadonlyArray<FindingDraft>): ReadonlyArray<SourcedFile> => {
+  if (subject.kind === "paths") return []
 
-  const ordered = [...needs.keys()].toSorted()
-  const indexOf = new Map(ordered.map((key, at) => [key, at]))
-  const position = (key: string | null): number | null => (key === null ? null : (indexOf.get(key) ?? null))
+  const changes = changesByAfter(subject)
 
-  return {
-    needs: ordered.flatMap((key) => {
-      const found = needs.get(key)
+  return [...new Set(drafts.map(({ location }) => location.path))].flatMap((path) => changedSides(changes.get(path)))
+}
 
-      return found === undefined
-        ? []
-        : [
-            {
-              location: found.location,
-              file: joinPath(rootOf(subject, found.location.side), found.location.path),
-              sources: found.sources
-            }
-          ]
-    }),
-    findingAt: findingKeys.map((key) => indexOf.get(key) ?? 0),
-    pairs: changeKeys
-      .flatMap((change) => {
-        const pair = diffPair(change.status, position(change.before), position(change.after))
+export const neededFiles = (subject: Subject, drafts: ReadonlyArray<FindingDraft>): ReadonlyArray<FileNeed> => {
+  const needs = new Map<string, { readonly location: FileLocation; readonly sources: Array<string> }>()
 
-        return pair === undefined ? [] : [pair]
-      })
-      .toSorted((a, b) => (a.after ?? 0) - (b.after ?? 0))
+  for (const { location, source } of [...drafts, ...changedFiles(subject, drafts)]) {
+    const need = needs.get(keyOf(location)) ?? { location, sources: [] }
+    needs.set(keyOf(location), need)
+    need.sources.push(source)
   }
+
+  return [...needs]
+    .toSorted(([left], [right]) => (left < right ? -1 : 1))
+    .map(([, { location, sources }]) => ({ location, file: joinPath(rootOf(subject, location.side), location.path), sources }))
+}
+
+type ReadSnapshot = (location: FileLocation, source: string) => Result.Result<Snapshot, ReadonlyArray<string>>
+
+const snapshotReader = (loaded: ReadonlyArray<LoadedFile>): ReadSnapshot => {
+  const snapshots = new Map(loaded.map(({ location, contents }) => [keyOf(location), { path: location.path, contents }]))
+
+  return (location, source) =>
+    Result.fromNullishOr(snapshots.get(keyOf(location)), () => [`${source}: ${location.path}のスナップショットがありません`])
+}
+
+const singleDraft = (draft: FindingDraft, read: ReadSnapshot): Result.Result<DocumentedDraft<SingleDocument>, ReadonlyArray<string>> =>
+  Result.map(read(draft.location, draft.source), (current) => ({ ...draft, document: { kind: "single", current } }))
+
+const comparedDraft = (
+  draft: FindingDraft,
+  { change, source }: SourcedChange,
+  read: ReadSnapshot
+): Result.Result<DocumentedDraft, ReadonlyArray<string>> =>
+  Result.gen(function* () {
+    const current = yield* read(draft.location, draft.source)
+
+    if (change.status === "added") return { ...draft, document: { kind: "compared", status: change.status, before: null, current } }
+
+    const before = yield* read({ side: "before", path: change.before }, source)
+
+    return { ...draft, document: { kind: "compared", status: change.status, before, current } }
+  })
+
+export const withDocuments = (
+  subject: Subject,
+  drafts: ReadonlyArray<FindingDraft>,
+  loaded: ReadonlyArray<LoadedFile>
+): Result.Result<ReviewedSubject, ReadonlyArray<string>> => {
+  const read = snapshotReader(loaded)
+
+  if (subject.kind === "paths") {
+    return Result.map(Result.all(drafts.map((draft) => singleDraft(draft, read))), (findings) => ({ ...subject, findings }))
+  }
+
+  const changes = changesByAfter(subject)
+
+  const documented = drafts.map((draft): Result.Result<DocumentedDraft, ReadonlyArray<string>> => {
+    const found = changes.get(draft.location.path)
+
+    return found === undefined ? singleDraft(draft, read) : comparedDraft(draft, found, read)
+  })
+
+  return Result.map(Result.all(documented), (findings) => ({ ...subject, findings }))
 }
 
 export interface AssembleCriterion {
@@ -131,20 +172,10 @@ interface AssembleInput {
   readonly startTime: string
   readonly endTime: string
   readonly criteria?: ReadonlyArray<AssembleCriterion>
-  readonly subject: Subject
-  readonly plan: ArtifactPlan
-  readonly loaded: ReadonlyArray<LoadedArtifact>
-  readonly findings: ReadonlyArray<FindingDraft>
+  readonly subject: ReviewedSubject
   readonly guidBytes: ReadonlyArray<number>
   readonly files: ReadonlyArray<string>
 }
-
-const diffInfo = ({ before, after, changes }: DiffSpec, pairs: ReadonlyArray<DiffPair>): DiffInfo => ({
-  before,
-  after,
-  changes: sortChanges(changes),
-  pairs
-})
 
 const criteriaFields = (criteria: ReadonlyArray<AssembleCriterion> | undefined) => {
   if (criteria === undefined) {
@@ -164,44 +195,45 @@ const criteriaFields = (criteria: ReadonlyArray<AssembleCriterion> | undefined) 
   }
 }
 
+const toFinding = <D extends ReviewedDocument>(draft: DocumentedDraft<D>, guid = ""): Finding<D> => ({
+  guid,
+  ...(draft.ruleId === undefined ? {} : { ruleId: draft.ruleId }),
+  level: draft.level,
+  message: draft.message,
+  document: draft.document,
+  region: draft.region,
+  ...(draft.fix === undefined ? {} : { fix: draft.fix }),
+  replies: []
+})
+
 export const assemble = ({
   tool,
   startTime,
   endTime,
   criteria,
   subject,
-  plan,
-  loaded,
-  findings,
   guidBytes,
   files
 }: AssembleInput): Result.Result<ReviewRun, RunProblems> => {
-  const [runGuid = "", ...guids] = uuidsFromBytes(guidBytes, findings.length + 1)
+  const [runGuid = "", ...guids] = uuidsFromBytes(guidBytes, subject.findings.length + 1)
+  const record = { guid: runGuid, tool, startTime, endTime, ...criteriaFields(criteria) }
 
-  const assembled: ReadonlyArray<Finding> = findings.map((finding, at) => ({
-    guid: guids[at] ?? "",
-    ...(finding.ruleId === undefined ? {} : { ruleId: finding.ruleId }),
-    level: finding.level,
-    message: finding.message,
-    artifactIndex: plan.findingAt[at] ?? 0,
-    region: finding.region,
-    ...(finding.fix === undefined ? {} : { fix: finding.fix }),
-    replies: []
-  }))
-
-  const record = {
-    guid: runGuid,
-    tool,
-    startTime,
-    endTime,
-    ...criteriaFields(criteria),
-    artifacts: loaded.map(({ location, contents }) => ({ side: location.side, path: location.path, contents })),
-    findings: assembled
+  if (subject.kind === "paths") {
+    return reviewRun({
+      ...record,
+      kind: "paths",
+      findings: subject.findings.map((draft, at) => toFinding(draft, guids[at])),
+      targets: subject.targets,
+      files: [...new Set(files)].toSorted()
+    })
   }
 
-  return reviewRun(
-    subject.kind === "diff"
-      ? { ...record, kind: "diff", diff: diffInfo(subject.spec, plan.pairs) }
-      : { ...record, kind: "paths", targets: subject.targets, files: [...new Set(files)].toSorted() }
-  )
+  const { before, after, changes } = subject.spec
+
+  return reviewRun({
+    ...record,
+    kind: "diff",
+    findings: subject.findings.map((draft, at) => toFinding(draft, guids[at])),
+    diff: { before, after, changes: sortChanges(changes) }
+  })
 }
