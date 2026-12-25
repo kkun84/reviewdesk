@@ -8,6 +8,10 @@ const REOPEN_AFTER_MS = 5_000
 
 const EDITOR_TABS_AND_EXPLORER_ROWS = ".tabs-container [role=tab], .explorer-folders-view [role=treeitem]"
 
+const HAS_UNFOLDED_BACKGROUND = `[...document.querySelectorAll(".editor-group-container.active .monaco-editor .view-overlays .cdr")]
+  .map((element) => getComputedStyle(element))
+  .some((style) => style.backgroundColor === style.getPropertyValue("--vscode-diffEditor-unchangedCodeBackground"))`
+
 const recordRemovedLabels = (selector: string): string => `(() => {
   const removed = []
   const labels = () => new Set([...document.querySelectorAll(${JSON.stringify(selector)})].map((element) => element.getAttribute("aria-label")))
@@ -114,6 +118,49 @@ export class Workbench {
 
   get activeEditorText(): Locator {
     return this.window.locator(".editor-group-container.active .monaco-editor .view-lines").first()
+  }
+
+  private async scroll(pixels: number): Promise<void> {
+    await this.window
+      .locator(".editor-group-container.active .monaco-editor")
+      .first()
+      .hover({ position: { x: 100, y: 30 } })
+    await this.window.mouse.wheel(0, pixels)
+  }
+
+  scrollUp(): Promise<void> {
+    return this.scroll(-40)
+  }
+
+  scrollDown(): Promise<void> {
+    return this.scroll(40)
+  }
+
+  get stickyLine(): Locator {
+    return this.window.locator(".editor-group-container.active .sticky-widget .sticky-line-content")
+  }
+
+  get collapsedFolds(): Locator {
+    return this.window.locator(".editor-group-container.active .monaco-editor .codicon-folding-manual-collapsed")
+  }
+
+  async expectUnfoldedBackground(shown: boolean): Promise<void> {
+    await expect.poll(() => this.window.evaluate<boolean>(HAS_UNFOLDED_BACKGROUND)).toBe(shown)
+  }
+
+  get selectedText(): Locator {
+    return this.window.locator(".editor-group-container.active .monaco-editor .selected-text")
+  }
+
+  foldBand(firstLine: string): Locator {
+    return this.activeEditorText.locator(".view-line").filter({ hasText: firstLine })
+  }
+
+  async expectFoldBand(firstLine: string, label: string): Promise<void> {
+    const band = this.foldBand(firstLine)
+    await expect(band.locator("[class*=ced-]").first()).toHaveCSS("content", new RegExp(label, "u"), { pseudo: "before" })
+    await expect(band.locator(".inline-folded")).toHaveCount(1)
+    await expect(band.locator(".inline-folded")).not.toBeInViewport()
   }
 
   get commentThreads(): Locator {

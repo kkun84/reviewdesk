@@ -1,8 +1,6 @@
 import * as vscode from "vscode"
 import { Effect } from "effect"
-import { artifactLocation, criterionLocation, pairLocations } from "../../../core/document-ref.ts"
-import { localTimeLabel } from "../../../core/local-time.ts"
-import { baseName } from "../../../core/paths.ts"
+import { criterionLocation } from "../../../core/document-ref.ts"
 import { criterionOf, type ReviewRun } from "../../../core/review-run.ts"
 import { FileAccessFailed, NotARun } from "../../../services/errors.ts"
 import type { RunStore } from "../../../services/run-store.ts"
@@ -32,49 +30,12 @@ export const attemptOpen = <A>(path: string, open: () => PromiseLike<A>): Effect
 
 export const lineStart = (line: number): vscode.Range => new vscode.Range(line, 0, line, 0)
 
-const showOptions = (line: number | undefined): vscode.TextDocumentShowOptions =>
-  line === undefined ? { preview: true } : { preview: true, selection: lineStart(Math.max(0, line - 1)) }
-
-const reviewLabel = (run: ReviewRun, path: string): string =>
-  vscode.l10n.t("{0} (review {1})", baseName(path), localTimeLabel(new Date(run.startTime)))
-
-type Opening = () => Thenable<unknown>
-
-const artifactOpening = (run: ReviewRun, { source, line }: SnapshotTarget, at: number): Opening | undefined => {
-  const location = artifactLocation(run, at)
-
-  return location === undefined
-    ? undefined
-    : () => vscode.commands.executeCommand("vscode.open", fileUri(source, location), showOptions(line), reviewLabel(run, location.path))
-}
-
-const pairOpening = (run: ReviewRun, { source, line }: SnapshotTarget, at: number): Opening | undefined => {
-  const pair = run.kind === "diff" ? run.diff.pairs[at] : undefined
-
-  if (pair === undefined) return undefined
-
-  const { before, after } = pairLocations(run, pair)
-
-  return () =>
-    vscode.commands.executeCommand(
-      "vscode.diff",
-      fileUri(source, before),
-      fileUri(source, after),
-      reviewLabel(run, after.path),
-      showOptions(line)
-    )
-}
+export type Opening = () => Thenable<unknown>
 
 export const criterionOpening = (run: ReviewRun, source: string, criterion: string, viewColumn: vscode.ViewColumn): Opening | undefined =>
   criterionOf(run, criterion) === undefined
     ? undefined
     : () => vscode.window.showTextDocument(fileUri(source, criterionLocation(criterion)), { preview: true, viewColumn })
-
-const openingOf = (run: ReviewRun, target: SnapshotTarget): Opening | undefined => {
-  if (target.pair !== undefined) return pairOpening(run, target, target.pair)
-
-  return target.artifact === undefined ? undefined : artifactOpening(run, target, target.artifact)
-}
 
 export const openWith = (
   source: string,
@@ -89,9 +50,6 @@ export const shownRun = (store: RunStore, source: string): Effect.Effect<ReviewR
 
   return run === undefined ? Effect.fail(new NotARun({ file: source })) : Effect.succeed(run)
 }
-
-export const openSnapshot = (store: RunStore, target: SnapshotTarget) =>
-  Effect.flatMap(shownRun(store, target.source), (run) => openWith(target.source, openingOf(run, target)))
 
 export const openOverviewCriterion = (store: RunStore, { source, criterion }: CriterionTarget) =>
   Effect.flatMap(shownRun(store, source), (run) => openWith(source, criterionOpening(run, source, criterion, vscode.ViewColumn.Active)))

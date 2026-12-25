@@ -91,6 +91,8 @@
 - **Breaking:** 結果ファイルの形式のバージョンを3にし、観点のIDを観点ファイルのパスにする。前のバージョンの結果ファイルは開けない([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - **Breaking:** 書き出しスクリプトの`begin`、`check`、`finish`を、`validate`と`save`に置き換える。引数を全て名前付きにし、指摘ファイルの形をJSONにする。結果ファイルは`--result`で渡す([#132](https://github.com/kkun84/reviewdesk/pull/132))
 - 「レビュー履歴」の一覧、レビューの概要、レビュー時点のコードのタブの名前、HTMLのビューアの日時と「表をコピー」の「日時」の列を、編集履歴と同じ「2026/12/11 17:13:00」の形にし、秒まで出す([#205](https://github.com/kkun84/reviewdesk/pull/205))
+- レビュー時点のコードを一覧から初めて開いた時は、指摘の行とその前後3行を残して、ほかの行を「非表示106行」のような1行に畳む。差分ビューでは畳まない([#156](https://github.com/kkun84/reviewdesk/pull/156))
+- HTMLのビューアで、指摘の行、変更された行と、それぞれの前後3行を残して、ほかの行を畳む([#157](https://github.com/kkun84/reviewdesk/pull/157))
 
 ### Removed
 

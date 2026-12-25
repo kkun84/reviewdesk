@@ -30,6 +30,7 @@ export const viewerUseCase = (message: ViewerMessage): UseCaseId =>
     ClickedDiscard: OPEN_RUN,
     ClickedKeep: OPEN_RUN,
     SelectedFile: useCase("snapshot.open"),
+    ToggledFold: useCase("snapshot.open"),
     UpdatedAuthor: RESPOND,
     ClickedEnterAuthor: RESPOND,
     ChangedHistory: useCase("finding.view-history"),

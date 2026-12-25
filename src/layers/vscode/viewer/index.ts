@@ -3,6 +3,7 @@ import { runStore, type RunStore } from "../../../services/run-store.ts"
 import { runnerOf, type AppRuntime, type Report } from "../index.ts"
 import { reviewDocuments } from "./documents.ts"
 import { findingComments, type FindingComments } from "./finding-comments.ts"
+import { foldBands } from "./fold-bands.ts"
 import { historyView } from "./history-tree.ts"
 import { overviewEditor } from "./overview-editor.ts"
 import { loadHistory, resultFiles } from "./result-files.ts"
@@ -28,6 +29,7 @@ export const reviewViewer = (runtime: AppRuntime, reportFailures: (id: string) =
       overviewEditor(store, runner, (uri) => watchResultFile(uri, reportHistory(store.load(uri.toString(), true)))),
       comments.disposable,
       historyView(store),
+      foldBands(store, runner, reportFailures("reviewdesk.folds")),
       runner.start(watchWorkspaceFiles(comments.reanchor)),
       runner.start(watchHistory((changes) => reportHistory(loadHistory(store, changes))))
     )
