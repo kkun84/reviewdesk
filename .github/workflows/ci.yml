@@ -3,6 +3,7 @@
 # 全部の検査を通った後で、同じ2つを添付したプレリリースをGitHubのReleasesに出す。
 #
 # LinuxでもWindowsでも、pnpm/setupで、packageManagerのバージョンのpnpmと、.node-versionのバージョンのNode.jsを入れる。
+# Linuxの検査とE2Eは、x64のランナーより単価が低く、2つのコアを他と分け合わないarm64のランナーで動かす。
 # 手元のNixの開発環境は、中身が変わる時にnixのジョブで確かめる。Nixのバージョンとこの2つが一致することも、そこで確かめる。
 # Linuxでは、pnpmのストアをActionsのキャッシュに置かない。256MBを戻すより、パッケージを取り直す方が速い。
 # Gitのフック(lefthook)は手元でだけ入れる。CIでは設定が正しいかだけを確かめる。
@@ -76,7 +77,7 @@ jobs:
 
   check:
     name: check (Linux)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     outputs:
       vsix: ${{ steps.package.outputs.vsix }}
@@ -156,7 +157,7 @@ jobs:
     name: e2e (Linux)
     needs: [check]
     if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.check.outputs.e2e == 'true')
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
