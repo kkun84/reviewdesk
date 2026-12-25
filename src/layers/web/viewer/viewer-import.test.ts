@@ -57,7 +57,7 @@ describe("Viewerで別の結果ファイルから返信を取り込む", () => {
         .toHaveText(`${OTHER_NAME}から返信を1件取り込みました。`)
         .expect(text("名前をcountに直しました。"))
         .toExist()
-        .expect(text("sato · 2026-12-13 10:00 · 編集履歴 ▾"))
+        .expect(text("sato · 2026/12/13 10:00:00 · 編集履歴 ▾"))
         .toExist()
       expect(s.subscriptions).toStrictEqual([LEAVE_GUARD])
     })

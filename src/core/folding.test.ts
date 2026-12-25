@@ -1,5 +1,5 @@
 import { describe, expect, it } from "vitest"
-import { collapsedFolds, foldedLines } from "./folding.ts"
+import { collapsedFolds, foldedLines, unfoldedLines } from "./folding.ts"
 
 const at = (startLine: number, endLine = startLine) => ({ startLine, endLine })
 
@@ -51,5 +51,17 @@ describe("collapsedFolds", () => {
 
   it("先頭の行が見えない部分は返さない", () => {
     expect(collapsedFolds(100, folds, [at(18, 24)])).toStrictEqual([])
+  })
+})
+
+describe("unfoldedLines", () => {
+  const folds = [at(1, 16), at(26, 56)]
+
+  it("先頭の行と次の行が続けて見えている部分は、全部の行を返す", () => {
+    expect(unfoldedLines(folds, [at(1, 26)])).toStrictEqual([at(1, 16), at(27, 56)])
+  })
+
+  it("畳まれた部分と、画面の外の部分は、先頭の行を除いて返す", () => {
+    expect(unfoldedLines(folds, [at(1), at(17, 20)])).toStrictEqual([at(2, 16), at(27, 56)])
   })
 })

@@ -19,6 +19,12 @@ export const foldedLines = (lineCount: number, shown: ReadonlyArray<LineSpan>): 
       )
 }
 
+export const unfoldedLines = (folds: ReadonlyArray<LineSpan>, visible: ReadonlyArray<LineSpan>): ReadonlyArray<LineSpan> =>
+  folds.map(({ startLine, endLine }) => ({
+    startLine: visible.some((range) => range.startLine <= startLine && startLine < range.endLine) ? startLine : startLine + 1,
+    endLine
+  }))
+
 export const collapsedFolds = (
   lineCount: number,
   folds: ReadonlyArray<LineSpan>,

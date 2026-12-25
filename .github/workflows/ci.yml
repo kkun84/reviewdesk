@@ -2,18 +2,16 @@
 # Linuxの検査のジョブが.vsixとreviewdesk-viewer.htmlを作り、成果物に残す。mainへのpushでは、
 # 全部の検査を通った後で、同じ2つを添付したプレリリースをGitHubのReleasesに出す。
 #
-# Linuxでは、手元と同じNixの開発環境で動かす。WindowsではNixが動かないので、
-# pnpm/setupで、packageManagerのバージョンのpnpmと、.node-versionのバージョンのNode.jsを入れる。
-# Linuxのcheck-envが、Nixのバージョンとこの2つが一致することを確かめている。
+# LinuxでもWindowsでも、pnpm/setupで、packageManagerのバージョンのpnpmと、.node-versionのバージョンのNode.jsを入れる。
+# Linuxの検査とE2Eは、x64のランナーより単価が低く、2つのコアを他と分け合わないarm64のランナーで動かす。
+# 手元のNixの開発環境は、中身が変わる時にnixのジョブで確かめる。Nixのバージョンとこの2つが一致することも、そこで確かめる。
+# Linuxでは、pnpmのストアをActionsのキャッシュに置かない。256MBを戻すより、パッケージを取り直す方が速い。
 # Gitのフック(lefthook)は手元でだけ入れる。CIでは設定が正しいかだけを確かめる。
-#
-# Nixのパッケージはcache.nixos.orgから取る。VS Codeだけはそこに無く、ランナーで作ると約40秒かかるので、
-# 出来上がったものをActionsのキャッシュに置く(.github/actions/setup-nix-e2e)。
 #
 # 非公開のリポジトリではActionsの時間に料金がかかるので、PRとmainで同じ検査を2回動かさない。
 # - PR: Linuxの検査とE2E。E2Eは、製品とE2Eのどちらにも届かない変更(文書、単体テストなど)では動かさない。
-#   nix flake checkは、Nixの開発環境かActionsを組み合わせた手順(.github/actions)が変わる時だけ動かす
-# - mainへのpush: Linuxの検査、WindowsのテストとE2E、nix flake check。全部通った時だけプレリリースを出す
+# - mainへのpush: Linuxの検査、WindowsのテストとE2E。全部通った時だけプレリリースを出す
+# - nixのジョブは、どちらでも、確かめる対象(Nixの開発環境、ワークフロー、シェルスクリプト)が変わる時だけ動かす
 # どちらでも、時間のかかるジョブはcheck (Linux)が通った後に始め、そこで落ちるコミットに料金をかけない。
 # 単価がLinuxより高いWindowsは、マージの後に1回だけ動かす。Windowsで落ちた変更は、mainには入るがプレリリースにはならない。
 # マージの前にWindowsで確かめたい時は、ブランチを選んで手動で動かす(gh workflow run ci.yml --ref <ブランチ>)。
@@ -79,7 +77,7 @@ jobs:
 
   check:
     name: check (Linux)
-    runs-on: ubuntu-24.04
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
     outputs:
       vsix: ${{ steps.package.outputs.vsix }}
@@ -87,17 +85,18 @@ jobs:
       nix: ${{ steps.changes.outputs.nix }}
     defaults:
       run:
-        shell: nix develop --command bash -euo pipefail {0}
+        shell: bash
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
           # .vsixのバージョンのパッチは、mainのコミットの数にする。数えるのに全ての履歴が必要。
           fetch-depth: 0
-      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
       - name: Install
         run: |
-          pnpm check-env
           pnpm install --frozen-lockfile
           pnpm exec lefthook validate
       # 手元のpnpm checkと同じ検査を、どこで落ちたかが分かるように1つずつ動かす。
@@ -117,17 +116,21 @@ jobs:
         id: package
         run: |
           pnpm package
-          echo "vsix=$(ls -- *.vsix)" >> "$GITHUB_OUTPUT"
-      - name: shellcheck and actionlint
-        run: shellcheck scripts/*.sh scripts/runtimes/*.sh && actionlint
+          vsix="$(ls -- *.vsix)"
+          expected="reviewdesk-$(node scripts/release-version.ts).vsix"
+          if [ "$vsix" != "$expected" ]; then
+            echo "::error::.vsixのファイル名($vsix)が、リリースのバージョンから決まる名前($expected)と合いません"
+            exit 1
+          fi
+          echo "vsix=$vsix" >> "$GITHUB_OUTPUT"
       # PRの変更が、製品とE2Eに届かないファイルだけなら、E2Eを動かさない。
       # 下の一覧に無いファイルが1つでもあれば動かすので、新しい種類のファイルは動かす側になる。
-      # nix flake checkは、Nixの開発環境か.github/actionsが変わる時に動かす。Dependabotのflake.lockの更新も、マージの前に確かめる。
-      # HEADはPRのマージコミットで、1つ目の親がmainである。移動は、元と先の両方を変更として数える。
+      # nixのジョブは、確かめる対象が変わる時に動かす。Dependabotのflake.lockの更新も、マージの前に確かめる。
+      # HEADは、PRではmainとのマージコミット、mainではスカッシュしたコミットで、どちらも1つ目の親が変更の前のmainである。
+      # 移動は、元と先の両方を変更として数える。
       # gitは日本語や引用符のあるパスを引用符で囲んで書き出し、一覧の^と$が合わなくなるので、-zで囲ませず、NUL区切りで読む。
       - name: Decide which jobs the changes need
         id: changes
-        if: github.event_name == 'pull_request'
         run: |
           git diff -z --no-renames --name-only HEAD^1 HEAD > "$RUNNER_TEMP/changed.txt"
           if grep -zqvE '^(docs|examples|scripts/lint|scripts/mutation-summary|\.github/settings)/|^[^/]+\.md$|^(src|scripts)/.*\.test\.ts$|^mutator\.[a-z]+\.json$|^\.github/(dependabot|workflows/(mutation|security))\.yml$' "$RUNNER_TEMP/changed.txt"; then
@@ -135,7 +138,7 @@ jobs:
           else
             echo "e2e=false" >> "$GITHUB_OUTPUT"
           fi
-          if grep -zqE '^flake\.(nix|lock)$|^\.github/actions/' "$RUNNER_TEMP/changed.txt"; then
+          if grep -zqE '^flake\.(nix|lock)$|^\.node-version$|^package\.json$|^scripts/check-env\.ts$|^\.github/workflows/|\.sh$' "$RUNNER_TEMP/changed.txt"; then
             echo "nix=true" >> "$GITHUB_OUTPUT"
           else
             echo "nix=false" >> "$GITHUB_OUTPUT"
@@ -159,21 +162,23 @@ jobs:
   e2e:
     name: e2e (Linux)
     needs: [check]
-    if: github.event_name == 'workflow_dispatch' || needs.check.outputs.e2e == 'true'
-    runs-on: ubuntu-24.04
+    if: github.event_name == 'workflow_dispatch' || (github.event_name == 'pull_request' && needs.check.outputs.e2e == 'true')
+    runs-on: ubuntu-24.04-arm
     timeout-minutes: 15
-    defaults:
-      run:
-        shell: nix develop .#e2e --command bash -euo pipefail {0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-nix-e2e
+      - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
+        with:
+          install: false
       - name: Install
         run: pnpm install --frozen-lockfile
+      # 画面を手元のNixのxvfb-runと同じ狭さにし、アイコンや返信欄が畳まれた時の操作も確かめる。Windowsは広い画面で確かめる。
       - name: E2E with the minimum supported VS Code
-        run: xvfb-run -a pnpm test:e2e
+        env:
+          VSCODE_VERSION: minimum
+        run: xvfb-run -a -s "-screen 0 640x480x24" pnpm test:e2e
       - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
         if: failure()
         with:
@@ -240,36 +245,30 @@ jobs:
           if-no-files-found: ignore
           retention-days: 14
 
+  # 手元のNixの開発環境と、そこに入っているツールで確かめるもの。
   nix:
     name: nix
     needs: [check]
-    if: github.event_name != 'pull_request' || needs.check.outputs.nix == 'true'
+    if: github.event_name == 'workflow_dispatch' || needs.check.outputs.nix == 'true'
     runs-on: ubuntu-24.04
     timeout-minutes: 15
+    defaults:
+      run:
+        shell: nix develop --command bash -euo pipefail {0}
     steps:
       - uses: actions/checkout@3d3c42e5aac5ba805825da76410c181273ba90b1 # v7.0.1
         with:
           persist-credentials: false
-      - uses: ./.github/actions/setup-nix-e2e
-        id: setup
-      - name: nix flake check
-        run: nix flake check --print-build-logs
-      # VS Codeを、動くのに必要なパッケージと一緒に書き出す。NixはVS Codeだけの書き出しを、参照先が無いとして拒む。
-      # PRのキャッシュは他のPRから読めないので、PRでは保存しない。
-      - name: Export VS Code from the Nix store
-        if: github.event_name != 'pull_request' && steps.setup.outputs.restored != 'true'
-        env:
-          CLOSURE: ${{ runner.temp }}/nix-vscode
+      - uses: cachix/install-nix-action@f0447bf06aa65bf41cbcb8dc59be1676534b620c # v32.1.1
+      - name: shellcheck and actionlint
+        run: shellcheck scripts/*.sh scripts/runtimes/*.sh && actionlint
+      - name: Check that Nix has the pinned Node.js and pnpm
         run: |
-          executable="$(nix develop .#e2e --command printenv VSCODE_EXECUTABLE)"
-          store_path="${executable%/lib/vscode/code}"
-          nix copy --to "file://$CLOSURE?compression=zstd" "$store_path"
-          echo "$store_path" > "$CLOSURE/store-path"
-      - uses: actions/cache/save@55cc8345863c7cc4c66a329aec7e433d2d1c52a9 # v6.1.0
-        if: github.event_name != 'pull_request' && steps.setup.outputs.restored != 'true'
-        with:
-          path: ${{ runner.temp }}/nix-vscode
-          key: ${{ steps.setup.outputs.cache-key }}
+          pnpm install --frozen-lockfile
+          pnpm check-env
+      - name: nix flake check
+        shell: bash
+        run: nix flake check --print-build-logs
 
   # mainに入ったコミットのプレリリース。検査を全部通った後で、check (Linux)が作った.vsixと
   # reviewdesk-viewer.htmlをそのまま添付する。
@@ -281,11 +280,9 @@ jobs:
   # 同じタグのReleaseが既にあれば、再実行とみなして何もしない。
   # リリースノートを作るジョブ。プルリクエストでも動かし、依存関係の入れ忘れやスクリプトの誤りを
   # マージの前に見つける。プルリクエストでは、マージした時に出るリリースノートをジョブの概要に書く。
-  # 1分で終わる軽いジョブなので、単価が3分の1のubuntu-slimで動かす。ubuntu-slimは特権の無いコンテナでNixを入れられないので、
-  # Windowsと同じpnpm/setupを使う。
+  # 1分で終わる軽いジョブなので、単価が3分の1のubuntu-slimで動かす。
   release-notes:
     name: release notes
-    needs: [check]
     runs-on: ubuntu-slim
     timeout-minutes: 10
     defaults:
@@ -303,22 +300,16 @@ jobs:
       - uses: pnpm/setup@731dfb6463bbd11c11fd0ee11fe00ed0e36d48a1 # v3.2.0
         with:
           install: false
-          cache: true
-          save-cache: ${{ github.event_name != 'pull_request' }}
+      # リリースノートのスクリプトが使うのは、製品の依存(effect)だけである。
       - name: Install
-        run: pnpm install --frozen-lockfile
+        run: pnpm install --prod --frozen-lockfile
       # プルリクエストでは、HEADはmainにマージしたコミットなので、マージした時と同じバージョンになる。
       - name: Release notes
         id: notes
         env:
           GH_TOKEN: ${{ github.token }}
-          VSIX: ${{ needs.check.outputs.vsix }}
         run: |
           tag="v$(node scripts/release-version.ts)"
-          if [ "$VSIX" != "reviewdesk-${tag#v}.vsix" ]; then
-            echo "::error::.vsixのファイル名($VSIX)がタグ($tag)と合いません"
-            exit 1
-          fi
           gh release list --exclude-drafts --limit 100 --json tagName --jq '.[].tagName' > "$RUNNER_TEMP/released.txt"
           git tag --list 'v*' --merged HEAD^ --sort=-version:refname > "$RUNNER_TEMP/tags.txt"
           previous="$(grep -m 1 -Fxf "$RUNNER_TEMP/released.txt" "$RUNNER_TEMP/tags.txt" || true)"
@@ -348,7 +339,10 @@ jobs:
   # 検査を通った.vsixとreviewdesk-viewer.htmlと、release-notesのジョブが作ったリリースノートだけを使う。
   prerelease:
     name: prerelease
-    if: needs.tag.outputs.tag != ''
+    # 飛ばしたジョブがneedsにあると、既定ではこのジョブも飛ぶ。nixは対象が変わらなければ飛ばすので、結果を自分で確かめる。
+    if: >-
+      !cancelled() && needs.tag.outputs.tag != '' && needs.windows.result == 'success' && needs.release-notes.result == 'success' &&
+      (needs.nix.result == 'success' || needs.nix.result == 'skipped')
     needs: [tag, check, windows, nix, release-notes]
     runs-on: ubuntu-slim
     timeout-minutes: 10
