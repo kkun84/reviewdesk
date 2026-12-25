@@ -85,7 +85,7 @@ describe("Viewerで指摘の状態を変える", () => {
         .toExist()
         .expect(text("仕様どおり。"))
         .toExist()
-        .expect(text("suzuki · 2026-12-13 10:00 · 予定なしとしてクローズ"))
+        .expect(text("suzuki · 2026/12/13 10:00:00 · 予定なしとしてクローズ"))
         .toExist()
         .expect(nth(HtmlLocator.role("time"), 1))
         .toHaveAttribute("datetime", time)

@@ -19,12 +19,6 @@ export const localFields = (time: Date): LocalFields => ({
 })
 
 export const localTimeLabel = (time: Date): string => {
-  const { year, month, day, hours, minutes } = localFields(time)
-
-  return `${year}-${month}-${day} ${hours}:${minutes}`
-}
-
-export const localTimeLabelToSecond = (time: Date): string => {
   const { year, month, day, hours, minutes, seconds } = localFields(time)
 
   return `${year}/${month}/${day} ${hours}:${minutes}:${seconds}`
