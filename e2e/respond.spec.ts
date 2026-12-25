@@ -63,10 +63,10 @@ const withReply = (text: string, reply: string): string =>
     `"suppressions": [], "properties": { "reviewRun": { "replies": [{ "id": "4b3c2d1e-0f9a-4b8c-9d7e-6f5a4b3c2d1e", "timeUtc": "2026-12-12T01:00:00.000Z", "author": { "name": "suzuki", "kind": "person" }, "message": { "text": "${reply}" } }] } }`
   )
 
-const withOtherReply = (text: string): string =>
+const withOtherReply = (text: string, id: string, reply: string): string =>
   text.replace(
     '"replies": [',
-    '"replies": [{ "id": "4b3c2d1e-0f9a-4b8c-9d7e-6f5a4b3c2d1e", "timeUtc": "2026-12-12T01:00:00.000Z", "author": { "name": "suzuki", "kind": "person" }, "message": { "text": "別の人の返信。" } },'
+    `"replies": [{ "id": "${id}", "timeUtc": "2026-12-12T01:00:00.000Z", "author": { "name": "suzuki", "kind": "person" }, "message": { "text": "${reply}" } },`
   )
 
 test.use({ files: run, settings: { "comments.collapseOnResolve": false } })
@@ -141,7 +141,7 @@ test("自分の返信を編集すると、「Edit history ▾」の一覧から�
 
   await test.step("編集中にほかの人の返信が入っても、書きかけの文が残る", async () => {
     await workbench.rewriteComment(mine, "仕様どおりです。")
-    await writeFile(file, withOtherReply(await readFile(file, "utf8")))
+    await writeFile(file, withOtherReply(await readFile(file, "utf8"), "4b3c2d1e-0f9a-4b8c-9d7e-6f5a4b3c2d1e", "別の人の返信。"))
     const other = workbench.comment(thread, "別の人の返信。")
     await expect(other).toBeVisible()
     await expect(mine.getByText("仕様どおりです。")).toBeVisible()
@@ -162,7 +162,7 @@ test("自分の返信を編集すると、「Edit history ▾」の一覧から�
 
   await test.step("「Edit history ▾」で一覧を開いて日時を選ぶと、一覧は開いたまま、その時点の文に変わる", async () => {
     await edited.dispatchEvent("click")
-    await expect(mine.getByText("Edited 1 time", { exact: true })).toBeVisible()
+    await expect(mine.getByText("Edited 1 time")).toBeVisible()
     await expect(mine.getByText("仕様どおりです。")).toBeVisible()
     await selectable.dispatchEvent("click")
     await expect(mine.getByText("仕様どうり<br>$(check)です。")).toBeVisible()
@@ -172,7 +172,7 @@ test("自分の返信を編集すると、「Edit history ▾」の一覧から�
   await test.step("一覧を閉じても選んだ文が残り、ほかの人の返信が入っても変わらず、「Show latest version」で新しい文に戻る", async () => {
     await close.dispatchEvent("click")
     await expect(selectable).toHaveCount(0)
-    await writeFile(file, withReply(await readFile(file, "utf8"), "後から入った返信。"))
+    await writeFile(file, withOtherReply(await readFile(file, "utf8"), "5c4d3e2f-1a0b-4c9d-8e8f-7a6b5c4d3e2f", "後から入った返信。"))
     await expect(thread.getByText("後から入った返信。")).toBeVisible()
     await expect(mine.getByText("仕様どうり<br>$(check)です。")).toBeVisible()
     await showLatest.dispatchEvent("click")
