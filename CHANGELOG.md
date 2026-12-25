@@ -136,5 +136,6 @@
 ### Security
 
 - 差分のレビューの結果ファイルに、リポジトリのURLに入れた認証情報(ユーザー名、パスワード、トークン)と、手元のリポジトリのフォルダの場所が残るのを直す。SSHのURLのユーザー名は残す。これより前に保存した結果ファイルは変わらないので、人に渡す前に`repositoryUri`を確かめる([#145](https://github.com/kkun84/reviewdesk/pull/145))
+- 結果ファイルを読み込めない時、返信を書き込めない時、返信を取り込めない時の通知を、短い文とファイル名だけにし、詳しい理由は「ログを表示」で開くログに書く。受け取った結果ファイルに細工があると、通知の中に、押すとVS Codeのコマンドが動くリンクが出るのも直る([#202](https://github.com/kkun84/reviewdesk/pull/202))
 
 [Unreleased]: https://github.com/kkun84/reviewdesk/commits/main/

@@ -5,7 +5,7 @@ import { parseSarif } from "../core/parse-run.ts"
 import { renderSarif } from "../core/review-run.ts"
 import { TestFiles, testLayer } from "../layers/test/index.ts"
 import { findingGuid, replyFrom, sampleRun } from "../layers/test/runs.ts"
-import { ImportRejected, InvalidResultFile, MissingReplyText, ReplyRejected } from "./errors.ts"
+import { ClockBehind, ImportRejected, InvalidResultFile, MissingReplyText, ReplyRejected } from "./errors.ts"
 import { importReplies, listFindings, readResultText, replyToFinding, saveReplyEdit } from "./result-file.ts"
 
 const RESULT = ".review-history/20261213-073503-e688.reviewdesk.sarif"
@@ -121,6 +121,27 @@ describe("replyToFinding", () => {
   )
 })
 
+describe("時計の遅れ", () => {
+  it.effect("最後の返信より前の時刻に返信すると、時計の遅れとして理由を返し、結果ファイルを変えない", () =>
+    Effect.gen(function* () {
+      const request = { resultFile: RESULT, guid, author: agent, action: "comment", text: "x" } as const
+
+      yield* TestClock.setTime(Date.parse("2027-01-02T00:00:00.000Z"))
+      const { run } = yield* replyToFinding(request)
+      yield* TestClock.setTime(Date.parse("2027-01-01T00:00:00.000Z"))
+
+      expect(yield* Effect.flip(replyToFinding(request))).toStrictEqual(
+        new ClockBehind({
+          file: RESULT,
+          detail:
+            "返信の時刻(2027-01-01T00:00:00.000Z)が、この指摘の最後の返信の時刻(2027-01-02T00:00:00.000Z)より前です。時計が合っているかを確かめてください"
+        })
+      )
+      expect((yield* writtenRun).run).toStrictEqual(run)
+    }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
+  )
+})
+
 describe("saveReplyEdit", () => {
   const person = { name: "suzuki", kind: "person" as const }
 
@@ -148,6 +169,14 @@ describe("saveReplyEdit", () => {
         ]
       })
       expect(names).toStrictEqual([RESULT])
+    }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
+  )
+
+  it.effect("最後の文と同じ時刻に編集すると、時計の遅れとして理由を返す", () =>
+    Effect.gen(function* () {
+      const error = yield* Effect.flip(saveReplyEdit({ ...(yield* commented), text: "仕様どおり。" }))
+
+      expect(error).toBeInstanceOf(ClockBehind)
     }).pipe(Effect.provide(layer(renderSarif(sampleRun))))
   )
 

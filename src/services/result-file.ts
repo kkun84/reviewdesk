@@ -21,6 +21,7 @@ import {
 import type { ReviewRun } from "../core/review-run.ts"
 import { decodeText } from "../core/text.ts"
 import {
+  ClockBehind,
   ImportRejected,
   InvalidResultFile,
   MissingReplyText,
@@ -125,10 +126,15 @@ const commit = Effect.fn("commit")(function* <E>(file: string, rewritten: Rewrit
   return merged.success.run
 })
 
-const rejected = (file: string, failure: ReplyFailure): MissingReplyText | ReplyRejected =>
-  failure.kind === "EmptyText"
-    ? new MissingReplyText({ notPlanned: failure.action === "dismiss" })
-    : new ReplyRejected({ file, detail: replyFailureMessage(failure) })
+const rejected = (file: string, failure: ReplyFailure): MissingReplyText | ClockBehind | ReplyRejected => {
+  if (failure.kind === "EmptyText") return new MissingReplyText({ notPlanned: failure.action === "dismiss" })
+
+  const detail = replyFailureMessage(failure)
+
+  return failure.kind === "BeforeLastReply" || failure.kind === "BeforeLastEdit"
+    ? new ClockBehind({ file, detail })
+    : new ReplyRejected({ file, detail })
+}
 
 const saveAnswer = Effect.fn("saveAnswer")(function* (file: string, guid: string, answer: Result.Result<Answered, ReplyFailure>) {
   if (Result.isFailure(answer)) {
