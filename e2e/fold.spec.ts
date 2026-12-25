@@ -11,6 +11,7 @@ const files = await reviewedWorkspace({
     "review-criteria/naming.md": "---\nshortDescription: 命名規則\nfullDescription: 変数名が役割を表すかを見る。\n---\n# 命名規則\n",
     "src/long.c": sixtyLines,
     "src/pair.c": sixtyLines,
+    "src/scope.c": `void outer() {\n${sixtyLines.replaceAll("int", "  int")}}\n`,
     "src/short.c": "int tmp2;\n"
   },
   targets: ["src"],
@@ -19,12 +20,13 @@ const files = await reviewedWorkspace({
       { file: "src/long.c", startLine: 60, message: "value_60は役割が読み取れない。" },
       { file: "src/pair.c", startLine: 10, message: LINE_10 },
       { file: "src/pair.c", startLine: 50, message: LINE_50 },
+      { file: "src/scope.c", startLine: 40, message: "value_39は役割が読み取れない。" },
       { file: "src/short.c", startLine: 1, message: "tmp2は役割が読み取れない。" }
     ]
   }
 })
 
-const RUN = /4 findings in 3 files/u
+const RUN = /5 findings in 4 files/u
 
 test.use({ files })
 
@@ -76,6 +78,16 @@ test("指摘の無い部分は、最初に開いた時だけ畳まれ、開い�
     await workbench.treeItem(view, /^pair\.c/u).dblclick()
     await workbench.expectFoldBand("int value_1;", "6 hidden lines")
     await expect(workbench.selectedText).toHaveCount(0)
+  })
+
+  await test.step("関数の中の指摘は見えたままで、先頭の行を畳んでも、上に固定される行には関数の名前が出る", async () => {
+    await workbench.treeItem(view, /^scope\.c/u).click()
+    await workbench.expectFoldBand("void outer() {", "36 hidden lines")
+    await expect(code).toContainText("int value_39;")
+    await workbench.scrollDown()
+    await expect(workbench.stickyLine.getByText("void")).toBeInViewport()
+    await expect(workbench.stickyLine.getByText("void")).toHaveCSS("opacity", "1")
+    await workbench.treeItem(view, /^pair\.c/u).click()
   })
 
   await test.step("前後の指摘に移動しても、指摘の無い部分は畳まれたまま", async () => {

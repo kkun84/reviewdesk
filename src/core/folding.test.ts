@@ -41,6 +41,7 @@ describe("collapsedFolds", () => {
 
   it("途中までしか隠れていない部分は返さない", () => {
     expect(collapsedFolds(100, folds, [at(17, 26), at(40, 60)])).toStrictEqual([])
+    expect(collapsedFolds(100, folds, [at(17, 26), at(56, 60)])).toStrictEqual([])
   })
 
   it("画面の下端で切れて、続きが見えない部分は、ファイルの末尾まで畳む部分だけを返す", () => {
