@@ -2,17 +2,6 @@ import { parse } from "yaml"
 
 const ALLOWED_BUILDS: ReadonlySet<string> = new Set<string>()
 
-const ALLOWED_RELEASE_AGE_EXCLUDES: ReadonlySet<string> = new Set<string>([
-  "@mizchi/mutator@0.5.8",
-  "@mizchi/mutator-bun@0.5.8",
-  "@mizchi/mutator-core@0.5.8",
-  "@mizchi/mutator-jest@0.5.8",
-  "@mizchi/mutator-playwright@0.5.8",
-  "@mizchi/mutator-typecheck@0.5.8",
-  "@mizchi/mutator-vitest@0.5.8",
-  "@mizchi/test-impact@0.5.8"
-])
-
 const MINIMUM_RELEASE_AGE = 10_080
 
 const REQUIRED: ReadonlyArray<readonly [key: string, ok: (value: unknown) => boolean, expected: string]> = [
@@ -23,13 +12,14 @@ const REQUIRED: ReadonlyArray<readonly [key: string, ok: (value: unknown) => boo
 ]
 
 const FORBIDDEN_KEYS: ReadonlyArray<string> = [
+  "minimumReleaseAgeExclude",
   "trustPolicyExclude",
   "trustPolicyIgnoreAfter",
   "dangerouslyAllowAllBuilds",
   "onlyBuiltDependencies"
 ]
 
-const POLICY_KEYS: ReadonlyArray<string> = [...REQUIRED.map(([key]) => key), ...FORBIDDEN_KEYS, "minimumReleaseAgeExclude", "allowBuilds"]
+const POLICY_KEYS: ReadonlyArray<string> = [...REQUIRED.map(([key]) => key), ...FORBIDDEN_KEYS, "allowBuilds"]
 
 const kebab = (key: string): string => key.replaceAll(/[A-Z]/gu, (letter) => `-${letter.toLowerCase()}`)
 
@@ -64,22 +54,7 @@ export const checkWorkspace = (source: string): ReadonlyArray<string> => {
     .filter(([name, allowed]) => allowed !== false && !ALLOWED_BUILDS.has(name))
     .map(([name]) => `pnpm-workspace.yaml: allowBuilds must not enable ${name}`)
 
-  const excludes: ReadonlyArray<unknown> =
-    config["minimumReleaseAgeExclude"] === undefined ? [] : [config["minimumReleaseAgeExclude"]].flat()
-
-  const unexpectedExcludes = excludes.flatMap((entry) =>
-    typeof entry === "string" && ALLOWED_RELEASE_AGE_EXCLUDES.has(entry)
-      ? []
-      : [`pnpm-workspace.yaml: minimumReleaseAgeExclude must not exclude ${JSON.stringify(entry)}`]
-  )
-
-  return [
-    ...required,
-    ...forbidden,
-    ...unexpectedBuilds,
-    ...unexpectedExcludes,
-    ...unpinned("pnpm-workspace.yaml", "overrides", config["overrides"])
-  ]
+  return [...required, ...forbidden, ...unexpectedBuilds, ...unpinned("pnpm-workspace.yaml", "overrides", config["overrides"])]
 }
 
 export const checkPackageJson = (source: string): ReadonlyArray<string> => {
