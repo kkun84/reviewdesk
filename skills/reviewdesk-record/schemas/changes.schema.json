@@ -35,7 +35,7 @@
             "repositoryUri": {
               "description": "リポジトリの絶対URI(https://、ssh://、svn://、file:///など)。",
               "type": "string",
-              "minLength": 1
+              "pattern": "^[A-Za-z][A-Za-z0-9+.-]*:[!-~\\u{A1}-\\u{10FFFF}]+$"
             },
             "revisionId": {
               "description": "コミットIDまたはリビジョン番号。",
