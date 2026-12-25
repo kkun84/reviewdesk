@@ -4,7 +4,7 @@ import { collapsedFolds } from "../../../core/folding.ts"
 import type { LineSpan } from "../../../core/review-run.ts"
 import type { RunStore } from "../../../services/run-store.ts"
 import type { Report, Runner } from "../index.ts"
-import { foldsIn, lastFilledLine } from "./folds.ts"
+import { foldsIn, lastFilledLine, openTabUris } from "./folds.ts"
 import { isReviewed } from "./reviewed-file.ts"
 
 const BAND_WIDTH = "300vw"
@@ -55,17 +55,38 @@ const bandDecoration = (): vscode.TextEditorDecorationType =>
     dark: { before: { borderColor: "#00000033" } }
   })
 
+const unfoldedDecoration = (): vscode.TextEditorDecorationType =>
+  vscode.window.createTextEditorDecorationType({
+    isWholeLine: true,
+    backgroundColor: new vscode.ThemeColor("diffEditor.unchangedCodeBackground")
+  })
+
 const isPressed = ({ kind, selections }: vscode.TextEditorSelectionChangeEvent): boolean =>
   selections.length === 1 &&
   selections.every(({ isSingleLine, isEmpty }) => isSingleLine && (!isEmpty || kind === vscode.TextEditorSelectionChangeKind.Mouse))
 
 export const foldBands = (store: RunStore, { start }: Runner, report: Report): vscode.Disposable => {
   const band = bandDecoration()
+  const unfolded = unfoldedDecoration()
+  const folded = new Set(openTabUris())
 
   const show = (editor: vscode.TextEditor): void => {
+    const collapsed = collapsedIn(store, editor)
+    const key = editor.document.uri.toString()
+
+    if (collapsed.length > 0) folded.add(key)
+
+    editor.setDecorations(
+      unfolded,
+      isReviewedText(editor) && folded.has(key)
+        ? foldsIn(store, editor.document)
+            .filter(({ startLine }) => !collapsed.some((fold) => fold.startLine === startLine))
+            .map(({ startLine, endLine }) => new vscode.Range(startLine - 1, 0, endLine - 1, 0))
+        : []
+    )
     editor.setDecorations(
       band,
-      collapsedIn(store, editor).map((fold) => ({
+      collapsed.map((fold) => ({
         range: new vscode.Range(fold.startLine - 1, 0, fold.startLine - 1, 0),
         renderOptions: bandOptions(fold)
       }))
@@ -95,6 +116,7 @@ export const foldBands = (store: RunStore, { start }: Runner, report: Report): v
 
   return vscode.Disposable.from(
     band,
+    unfolded,
     store.onDidChange(showAll),
     vscode.window.onDidChangeVisibleTextEditors(showAll),
     vscode.window.tabGroups.onDidChangeTabs(showAll),

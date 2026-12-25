@@ -3,12 +3,7 @@ import { Effect } from "effect"
 import type { LineSpan } from "../../../core/review-run.ts"
 import type { RunStore } from "../../../services/run-store.ts"
 import type { FindingComments } from "./finding-comments.ts"
-import { foldsIn } from "./folds.ts"
-
-const openTabUris = (): ReadonlyArray<string> =>
-  vscode.window.tabGroups.all.flatMap(({ tabs }) =>
-    tabs.flatMap(({ input }) => (input instanceof vscode.TabInputText ? [input.uri.toString()] : []))
-  )
+import { foldsIn, openTabUris } from "./folds.ts"
 
 const waitForFolds = (): Thenable<unknown> => vscode.commands.executeCommand("editor.fold", { selectionLines: [], levels: 1 })
 
