@@ -2,12 +2,12 @@ import * as vscode from "vscode"
 import { Effect } from "effect"
 import type { Anchor } from "../../../core/anchor.ts"
 import { fixDiff } from "../../../core/fix.ts"
-import { isWrittenBy, replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
+import { replyState, replyText, type FindingState, type Reply } from "../../../core/finding-response.ts"
 import { localTimeLabelToSecond } from "../../../core/local-time.ts"
 import { CLOSED_HISTORY, historyOf, type History, type HistoryView } from "../../../core/reply-history.ts"
 import { criterionOf, lineSpan, stateOf, type Finding, type Level, type ReviewRun } from "../../../core/review-run.ts"
 import { artifactContents, type NumberedFinding, type PlacedFinding, type TextRange } from "../../../core/run-view.ts"
-import { personAuthor } from "../author.ts"
+import { isMine } from "../author.ts"
 
 export interface FindingTarget {
   readonly source: string
@@ -144,12 +144,12 @@ const historyViews = new WeakMap<vscode.Comment, HistoryView>()
 const historyViewOf = (comment?: vscode.Comment): HistoryView =>
   (comment === undefined ? undefined : historyViews.get(comment)) ?? CLOSED_HISTORY
 
-const replyComment = (reply: Reply, view: HistoryView): vscode.Comment => {
+const replyComment = (reply: Reply, view: HistoryView, editable: boolean): vscode.Comment => {
   const comment: vscode.Comment = {
     author: { name: reply.author.name },
     body: replyBody(reply, view),
     mode: vscode.CommentMode.Preview,
-    ...(isWrittenBy(reply, personAuthor()) ? { contextValue: EDITABLE } : {}),
+    ...(editable ? { contextValue: EDITABLE } : {}),
     label: replyLabels(reply).join(" · "),
     timestamp: new Date(reply.time)
   }
@@ -191,13 +191,14 @@ const commentsKey = (run: ReviewRun, placed: PlacedFinding): string =>
 
 const commentsOf = (run: ReviewRun, placed: PlacedFinding, shown: ReadonlyArray<vscode.Comment>): Array<vscode.Comment> => {
   const comments = new Map(shown.map((comment) => [replyOf(comment)?.id, comment]))
+  const editing = shown.some((comment) => isEditing(comment))
 
   return [
     findingComment(run, placed),
     ...placed.finding.replies.map((reply) => {
       const comment = comments.get(reply.id)
 
-      return comment !== undefined && isEditing(comment) ? comment : replyComment(reply, historyViewOf(comment))
+      return comment !== undefined && isEditing(comment) ? comment : replyComment(reply, historyViewOf(comment), !editing && isMine(reply))
     })
   ]
 }
@@ -224,8 +225,13 @@ const describeThread = (thread: vscode.CommentThread, run: ReviewRun, numbered: 
   if (thread.state !== resolved) thread.state = resolved
 }
 
+const sendComments = (thread: vscode.CommentThread, comments: ReadonlyArray<vscode.Comment>): void => {
+  thread.comments = comments
+  thread.canReply = !comments.some((comment) => isEditing(comment))
+}
+
 const replaceComments = (thread: vscode.CommentThread, run: ReviewRun, placed: PlacedFinding): void => {
-  thread.comments = commentsOf(run, placed, thread.comments)
+  sendComments(thread, commentsOf(run, placed, thread.comments))
   sentComments.set(thread, commentsKey(run, placed))
 }
 
@@ -243,9 +249,21 @@ export const showHistory = (thread: vscode.CommentThread, id: string, view: Hist
 export const startEditing = (thread: vscode.CommentThread, comment: vscode.Comment, reply: Reply): void => {
   comment.body = replyText(reply)
   comment.mode = vscode.CommentMode.Editing
-  delete comment.contextValue
   historyViews.set(comment, { open: historyViewOf(comment).open })
-  thread.comments = [...thread.comments]
+
+  for (const shown of thread.comments) delete shown.contextValue
+
+  sendComments(thread, [...thread.comments])
+}
+
+export const reopenEditor = (thread: vscode.CommentThread, comment: vscode.Comment, reply: Reply): void => {
+  const reopened = { ...comment }
+  commentedReplies.set(reopened, reply)
+  historyViews.set(reopened, historyViewOf(comment))
+  sendComments(
+    thread,
+    thread.comments.map((shown) => (shown === comment ? reopened : shown))
+  )
 }
 
 export const stopEditing = (thread: vscode.CommentThread, comment: vscode.Comment, run: ReviewRun, placed: PlacedFinding): void => {

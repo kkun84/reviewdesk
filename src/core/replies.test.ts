@@ -433,6 +433,41 @@ describe("編集した返信のmergeReplies", () => {
   })
 })
 
+const version = (time: string, text: string, extra: JsonObject = {}) => ({ timeUtc: time, message: { text }, ...extra })
+
+describe("ほかのツールが書いたversionsのmergeReplies", () => {
+  const mine = { ...commenting, author: dismissing.author }
+  const commented = added(renderSarif(sampleRun), findingGuid(0), mine)
+  const [sixth, seventh] = ["2026-12-13T06:00:00.000Z", "2026-12-13T07:00:00.000Z"]
+  const first = version(mine.time, mine.text)
+  const edited = Result.getOrThrow(editedText(commented, mine.id, { time: seventh, text: "直した。" })).text
+
+  const withVersions = (versions: ReadonlyArray<ReturnType<typeof version>>) =>
+    withExtra(commented, { message: versions.at(-1)?.message, versions })
+
+  it("同じ時刻の文が順不同に並ぶ返信を、時刻と文の順に並べ直し、最後の文を返信の文にする", () => {
+    const [a, b] = [version(sixth, "a"), version(sixth, "b")]
+    const merged = Result.getOrThrow(mergeReplies(commented, withVersions([first, b, a])))
+
+    expect(repliesIn(merged.text)).toMatchObject([{ message: { text: "b" }, versions: [first, a, b] }])
+    expect(merged.run).toEqual(read(merged.text))
+  })
+
+  it("同じ文が重なって並ぶ返信にも、取り込んだ編集を書く", () => {
+    const merged = Result.getOrThrow(mergeReplies(withVersions([first, first]), edited))
+
+    expect(repliesIn(merged.text)).toMatchObject([{ message: { text: "直した。" }, versions: [first, version(seventh, "直した。")] }])
+    expect(merged.run).toEqual(read(merged.text))
+  })
+
+  it("前からある文に付いた独自の項目を残す", () => {
+    const known = [version(mine.time, mine.text, { x: "残す" }), version(sixth, "手元で直した。", { x: "残す" })]
+    const merged = Result.getOrThrow(mergeReplies(withVersions(known), edited)).text
+
+    expect(repliesIn(merged)).toMatchObject([{ versions: [...known, version(seventh, "直した。")] }])
+  })
+})
+
 describe("mergeReplies", () => {
   const sample = renderSarif(sampleRun)
   const guid = findingGuid(0)

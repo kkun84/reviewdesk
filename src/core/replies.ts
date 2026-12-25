@@ -9,7 +9,6 @@ import {
   respondToFinding,
   responseErrorMessage,
   sortReplies,
-  versionsOf,
   type FindingState,
   type Reply,
   type ReplyEditInput,
@@ -23,9 +22,7 @@ import { UUID_BYTES, uuidFromBytes } from "./uuid.ts"
 import {
   lineSpan,
   notPlannedReason,
-  versionsJson,
   requiresAction,
-  replyJson,
   stateOf,
   storedReplyJson,
   suppressionsJson,
@@ -74,12 +71,24 @@ const suppressionsOf = (result: JsonObject, replies: ReadonlyArray<Reply>): { re
   return result["suppressions"] === undefined && suppressions.length === 0 ? {} : { suppressions }
 }
 
+const versionKey = (item: JsonObject): string =>
+  JSON.stringify([item["timeUtc"], Result.map(object(item["message"], "message"), (message) => message["text"])])
+
 const writtenReply = (reply: Reply, raw: JsonObject | undefined): JsonObject => {
-  if (raw === undefined) return storedReplyJson(reply)
+  const stored = storedReplyJson(reply)
 
-  const written = Array.isArray(raw["versions"]) ? raw["versions"].length : 1
+  if (raw === undefined) return stored
 
-  return written === versionsOf(reply).length ? raw : { ...raw, message: replyJson(reply).message, ...versionsJson(reply) }
+  if (stored.versions === undefined) return raw
+
+  const known = Result.getOrElse(array(raw["versions"], "versions"), () => [])
+  const knownByKey = new Map(known.flatMap((item) => (isObject(item) ? [[versionKey(item), item] as const] : [])))
+
+  return {
+    ...raw,
+    message: versionKey(raw) === versionKey(stored) ? raw["message"] : stored.message,
+    versions: stored.versions.map((version) => knownByKey.get(versionKey(version)) ?? version)
+  }
 }
 
 const withReplies = (result: JsonObject, replies: ReadonlyArray<Reply>, raw: RawReplies): JsonObject => {

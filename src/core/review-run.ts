@@ -489,7 +489,7 @@ export const replyJson = (reply: Reply) => {
   }
 }
 
-export const versionsJson = ({ versions }: Reply) =>
+const versionsJson = ({ versions }: Reply) =>
   versions === undefined ? {} : { versions: versions.map(({ time, text }) => ({ timeUtc: time, message: { text } })) }
 
 export const storedReplyJson = (reply: Reply) => ({ ...replyJson(reply), ...versionsJson(reply) })

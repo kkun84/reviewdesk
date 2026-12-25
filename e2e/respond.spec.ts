@@ -88,7 +88,7 @@ test("「Close as Not Planned」は、返信欄に理由を書くまで結果フ
 
     await workbench.type(" ")
     await close.click()
-    await expect(workbench.notification(/Write the reason for closing as not planned in the reply box/u)).toBeVisible()
+    await expect(workbench.notification(/Write the reason for closing as not planned\./u)).toBeVisible()
     expect(await readFile(await resultFile(workspace), "utf8")).toBe(before)
   })
 
@@ -139,8 +139,18 @@ test("自分の返信を編集すると、「Edit history ▾」の一覧から�
     await expect(mine.getByText("捨てる文")).toHaveCount(0)
   })
 
-  await test.step("編集中にほかの人の返信が入っても、書きかけの文が残る", async () => {
+  await test.step("文を空にして「Update Comment」を押すと、保存せずに編集を続けられる", async () => {
+    await workbench.rewriteComment(mine, "")
+    await mine.getByRole("button", { name: /^Update Comment/u }).dispatchEvent("click")
+    await expect(workbench.notification(/Write the reason for closing as not planned\./u)).toBeVisible()
+    await expect(mine.locator(".edit-textarea")).toBeVisible()
+    await mine.getByRole("button", { name: "Cancel" }).dispatchEvent("click")
+    await expect(mine.getByText("仕様どうり<br>$(check)です。")).toBeVisible()
+  })
+
+  await test.step("編集中は返信欄を隠し、ほかの人の返信が入っても、書きかけの文が残る", async () => {
     await workbench.rewriteComment(mine, "仕様どおりです。")
+    await expect(thread.locator(".comment-form-container")).toBeHidden()
     await writeFile(file, withOtherReply(await readFile(file, "utf8"), "4b3c2d1e-0f9a-4b8c-9d7e-6f5a4b3c2d1e", "別の人の返信。"))
     const other = workbench.comment(thread, "別の人の返信。")
     await expect(other).toBeVisible()

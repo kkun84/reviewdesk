@@ -6,7 +6,7 @@ import type { RunStore } from "../../../services/run-store.ts"
 import { personAuthor } from "../author.ts"
 import { atUri } from "../workspace.ts"
 import type { ShownReply } from "./document-threads.ts"
-import { startEditing, type FindingTarget } from "./finding-thread.ts"
+import { reopenEditor, startEditing, type FindingTarget } from "./finding-thread.ts"
 
 export const respondTo = (store: RunStore, { source, guid }: FindingTarget, action: ResponseActionKind, text: string) => {
   const { file, provide } = atUri(vscode.Uri.parse(source))
@@ -21,10 +21,16 @@ export const editInPlace = ({ thread, comment, reply }: ShownReply): Effect.Effe
 
 const bodyText = ({ body }: vscode.Comment): string => (Predicate.isString(body) ? body : body.value)
 
-export const saveEdit = (store: RunStore, { comment, reply, target }: ShownReply) => {
+export const saveEdit = (store: RunStore, { thread, comment, reply, target }: ShownReply) => {
   const { file, provide } = atUri(vscode.Uri.parse(target.source))
 
   const request = { resultFile: file, guid: target.guid, replyId: reply.id, editor: personAuthor(), text: bodyText(comment).trim() }
 
-  return store.write(target.source, provide(saveReplyEdit(request)))
+  return store.write(target.source, provide(saveReplyEdit(request))).pipe(
+    Effect.tapError(() =>
+      Effect.sync(() => {
+        reopenEditor(thread, comment, reply)
+      })
+    )
+  )
 }

@@ -305,7 +305,11 @@ export const mergeVersions = (left: Reply, right: Reply): Reply | undefined => {
 
   if (versions.length === 1) return left
 
-  return { ...(versions.at(-1)?.text === replyText(left) ? left : right), versions }
+  return Result.getOrUndefined(
+    Result.map(contentOf(left.author, left.action, versions.at(-1)?.text ?? replyText(left)), (stamp) =>
+      stamp({ id: left.id, time: left.time, versions })
+    )
+  )
 }
 
 const reachable = (state: FindingState): string =>

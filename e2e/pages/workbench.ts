@@ -174,6 +174,7 @@ export class Workbench {
     await this.editButton(comment).dispatchEvent("click")
     await expect(comment.locator(".edit-textarea .monaco-editor.focused")).toBeVisible()
     await this.window.keyboard.press("ControlOrMeta+A")
+    await this.window.keyboard.press("Delete")
     await this.window.keyboard.type(text)
   }
 
