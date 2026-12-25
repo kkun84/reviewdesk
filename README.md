@@ -184,7 +184,7 @@ pnpm oracle:gaps     # TanStack Oraclesの法則が見分けられない変異�
 pnpm package         # プレリリースの.vsixを作る。バージョンはmainのコミットの数から決まる
 ```
 
-開発はLinuxかWSLの上で、Nixの開発環境で行います。Windowsでは、WSLの中でリポジトリをWSLのファイルシステム(`~/`の下)に置き、VS CodeのWSL拡張機能で開きます。`/mnt/c`の下に置くと、ファイルの読み書きが遅くなります。Windowsの上で動くことは、mainに入った後のCIの`check (Windows)`で確かめます。マージの前に確かめたい時は、`gh workflow run ci.yml --ref <ブランチ>`で動かします。
+開発はLinuxかWSLの上で、Nixの開発環境で行います。Windowsでは、WSLの中でリポジトリをWSLのファイルシステム(`~/`の下)に置き、VS CodeのWSL拡張機能で開きます。`/mnt/c`の下に置くと、ファイルの読み書きが遅くなります。Windowsの上で動くことは、mainに入った後のCIの`check (Windows)`と`e2e (Windows)`で確かめます。マージの前に確かめたい時は、`gh workflow run ci.yml --ref <ブランチ>`で動かします。
 
 `pnpm build`が、スキルの書き出しスクリプトを`skills/reviewdesk-record/scripts`と`skills/reviewdesk-respond/scripts`に作ります。生成物なのでGitには入れません。PythonとPowerShellの元は`scripts/runtimes`にあります。テストがこれらを動かすので、LinuxとmacOSには`python3`が、Windowsには`python`が必要です。
 
