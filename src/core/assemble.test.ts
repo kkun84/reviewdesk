@@ -1,13 +1,19 @@
 import { differs, pass } from "@tanstack/oracles"
+import { Result } from "effect"
 import * as fc from "fast-check"
 import { assert, describe, expect, it } from "vitest"
 import { observeOutcome, oracleProperty } from "../layers/test/oracles.ts"
-import { assemble, guidFromBytes, planArtifacts, type Subject } from "./assemble.ts"
-import type { DiffChange } from "./review-run.ts"
+import { checkedRun } from "../layers/test/runs.ts"
+import { assemble, guidBytesFor, planArtifacts, type AssembleCriterion, type Subject } from "./assemble.ts"
+import type { DiffSpec } from "./diff-spec.ts"
 import type { FindingDraft } from "./findings.ts"
-import type { Manifest } from "./manifest.ts"
+import type { DiffChange } from "./review-run.ts"
 
-const GUID = "2a2a2a2a-2a2a-4a2a-aa2a-2a2a2a2a2a2a"
+const RUN_GUID = "2a2a2a2a-2a2a-4a2a-aa2a-2a2a2a2a2a2a"
+const GUID = "2b2b2b2b-2b2b-4b2b-ab2b-2b2b2b2b2b2b"
+const GUID_BYTES = [...Array.from({ length: 16 }, () => 0x2a), ...Array.from({ length: 16 }, () => 0x2b)]
+const TOOL = { name: "reviewdesk", version: "0.1.0" }
+const START_TIME = "2026-12-11T08:13:00.000Z"
 
 const STATUSES = ["added", "deleted", "modified", "renamed"] as const
 
@@ -40,15 +46,16 @@ const toCase = (raw: RawDiff): Case => {
   return {
     subject: {
       kind: "diff",
+      folders: { before: "v1", after: "v2" },
+      changesFile: "changes.json",
       spec: {
         before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
-        after: { workingTree: "v2" },
-        folders: { before: "v1", after: "v2" },
+        after: { folder: "v2" },
         changes
       }
     },
     drafts: raw.findings.map((finding, at) => ({
-      criterionId: "naming",
+      ruleId: "review-criteria/naming.md",
       level: "warning",
       message: "m",
       location: { side: "after", path: `f${finding.file}.c` },
@@ -82,7 +89,7 @@ oracleProperty(
     law: {
       statement:
         "指摘が付いたファイルのスナップショットを残し、そのファイルが変更の一覧にあれば、変更前と変更後の両側を残す。指摘の無いファイルは残さない",
-      authority: "docs/review-run-format.md「スナップショット」",
+      authority: "docs/review-run-format.md「結果ファイル」と「各項目」",
       limits: "パスを指定したレビュー(側の無いもの)と、copiedが同じ変更前のファイルを共有する場合は単体テストで確かめる"
     },
     owns: ["src/core/assemble.ts#planArtifacts"],
@@ -137,23 +144,12 @@ oracleProperty(
   ]
 )
 
-const manifest: Manifest = {
-  runId: "20261211-081300-0001",
-  kind: "paths",
-  startTime: "2026-12-11T08:13:00.000Z",
-  historyFolder: ".review-history",
-  criteriaFolder: "review-criteria",
-  targets: [{ path: "src", directory: true }],
-  tool: { name: "swarm-review", version: "0.1.0" },
-  criteria: [{ id: "naming", shortDescription: "命名", snapshot: "criteria/naming.md", findings: "findings/naming.jsonl" }]
-}
+const rule = { id: "review-criteria/naming.md", shortDescription: "命名", fullDescription: "名前が役割を表すかを見る。" }
+const document = { ruleId: "review-criteria/naming.md", body: "# 命名\n" }
+const criteria: ReadonlyArray<AssembleCriterion> = [{ rule, document, completed: true }]
 
-const document = { fullDescription: "名前が役割を表すかを見る。", body: "# 命名\n" }
-
-const criteria = [{ id: "naming", shortDescription: "命名", document }]
-
-const draft = (location: FindingDraft["location"], source = "findings[0]"): FindingDraft => ({
-  criterionId: "naming",
+const draft = (location: FindingDraft["location"], source = "findings[0]", ruleId?: string): FindingDraft => ({
+  ...(ruleId === undefined ? {} : { ruleId }),
   level: "error",
   message: "m",
   location,
@@ -161,12 +157,19 @@ const draft = (location: FindingDraft["location"], source = "findings[0]"): Find
   source
 })
 
+const folderDiff = (changes: DiffSpec["changes"]): Subject => ({
+  kind: "diff",
+  folders: { before: "v1", after: "v2" },
+  changesFile: "changes.json",
+  spec: { before: { folder: "v1" }, after: { folder: "v2" }, changes }
+})
+
 describe("planArtifacts", () => {
   it("パスを指定したレビューでは、指摘のあるファイルを、ワークスペースから読んでスナップショットにする", () => {
     const plan = planArtifacts({ kind: "paths", targets: [{ path: "src", directory: true }] }, [
-      draft({ side: undefined, path: "src/b.c" }, "a"),
-      draft({ side: undefined, path: "lib/a.c" }, "b"),
-      draft({ side: undefined, path: "src/b.c" }, "c")
+      draft({ side: undefined, path: "src/b.c" }, "a", rule.id),
+      draft({ side: undefined, path: "lib/a.c" }, "b", rule.id),
+      draft({ side: undefined, path: "src/b.c" }, "c", rule.id)
     ])
 
     expect(plan).toStrictEqual({
@@ -182,10 +185,11 @@ describe("planArtifacts", () => {
   it("差分のレビューでは、状態のフォルダから読み、変更の両側を組にする", () => {
     const subject: Subject = {
       kind: "diff",
+      folders: { before: "base", after: "" },
+      changesFile: "changes.json",
       spec: {
         before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
-        after: { workingTree: "" },
-        folders: { before: "base", after: "" },
+        after: { folder: "" },
         changes: [
           { status: "renamed", before: "old.c", after: "new.c" },
           { status: "copied", before: "old.c", after: "copy.c" }
@@ -193,7 +197,7 @@ describe("planArtifacts", () => {
       }
     }
 
-    const plan = planArtifacts(subject, [draft({ side: "after", path: "new.c" })])
+    const plan = planArtifacts(subject, [draft({ side: "after", path: "new.c" }, "findings[0]", rule.id)])
     expect(plan.needs.map((need) => [need.file, need.location.side, need.sources])).toStrictEqual([
       ["new.c", "after", ["findings[0]", "changes.json: changes[0]"]],
       ["base/old.c", "before", ["changes.json: changes[0]"]]
@@ -202,20 +206,16 @@ describe("planArtifacts", () => {
   })
 
   it("変更の組を、変更後のファイルの添字の順に並べる", () => {
-    const subject: Subject = {
-      kind: "diff",
-      spec: {
-        before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
-        after: { workingTree: "v2" },
-        folders: { before: "v1", after: "v2" },
-        changes: [
-          { status: "modified", before: "a.c", after: "a.c" },
-          { status: "modified", before: "b.c", after: "b.c" }
-        ]
-      }
-    }
+    const subject = folderDiff([
+      { status: "modified", before: "a.c", after: "a.c" },
+      { status: "modified", before: "b.c", after: "b.c" }
+    ])
 
-    const plan = planArtifacts(subject, [draft({ side: "after", path: "b.c" }), draft({ side: "after", path: "a.c" })])
+    const plan = planArtifacts(subject, [
+      draft({ side: "after", path: "b.c" }, "findings[0]", rule.id),
+      draft({ side: "after", path: "a.c" }, "findings[1]", rule.id)
+    ])
+
     expect(plan.pairs).toStrictEqual([
       { status: "modified", before: 2, after: 0 },
       { status: "modified", before: 3, after: 1 }
@@ -223,20 +223,12 @@ describe("planArtifacts", () => {
   })
 
   it("copiedの変更後に指摘があれば、コピー元と組にする", () => {
-    const subject: Subject = {
-      kind: "diff",
-      spec: {
-        before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
-        after: { workingTree: "v2" },
-        folders: { before: "v1", after: "v2" },
-        changes: [
-          { status: "modified", before: "a.c", after: "a.c" },
-          { status: "copied", before: "a.c", after: "b.c" }
-        ]
-      }
-    }
+    const subject = folderDiff([
+      { status: "modified", before: "a.c", after: "a.c" },
+      { status: "copied", before: "a.c", after: "b.c" }
+    ])
 
-    const plan = planArtifacts(subject, [draft({ side: "after", path: "b.c" })])
+    const plan = planArtifacts(subject, [draft({ side: "after", path: "b.c" }, "findings[0]", rule.id)])
     expect(plan.needs.map((need) => need.location)).toStrictEqual([
       { side: "after", path: "b.c" },
       { side: "before", path: "a.c" }
@@ -248,49 +240,93 @@ describe("planArtifacts", () => {
 describe("assemble", () => {
   it("読んだスナップショットの中身を結果に入れ、指摘をその添字につなぐ", () => {
     const subject: Subject = { kind: "paths", targets: [{ path: "src", directory: true }] }
-    const drafts = [draft({ side: undefined, path: "src/b.c" })]
-
+    const drafts = [draft({ side: undefined, path: "src/b.c" }, "findings[0]", rule.id)]
     const plan = planArtifacts(subject, drafts)
 
     const run = assemble({
-      manifest,
-      criteria,
+      tool: TOOL,
+      startTime: START_TIME,
+      endTime: "2026-12-11T08:20:00.000Z",
+      criteria: [{ rule, document, completed: false }],
       subject,
       plan,
       loaded: plan.needs.map((need) => Object.assign({ contents: "int main(void);\n" }, need)),
       findings: drafts,
-      guidBytes: Array.from({ length: 16 }, () => 0x2a),
-      endTime: "2026-12-11T08:20:00.000Z",
-      missing: ["naming"],
+      guidBytes: GUID_BYTES,
       files: ["src/b.c", "src/a.c", "src/b.c"]
     })
 
-    expect(run).toStrictEqual({
-      kind: "paths",
-      targets: [{ path: "src", directory: true }],
-      files: ["src/a.c", "src/b.c"],
-      tool: manifest.tool,
-      criteriaFolder: "review-criteria",
-      startTime: manifest.startTime,
+    expect(run).toStrictEqual(
+      Result.succeed(
+        checkedRun({
+          kind: "paths",
+          targets: [{ path: "src", directory: true }],
+          files: ["src/a.c", "src/b.c"],
+          guid: RUN_GUID,
+          tool: TOOL,
+          startTime: START_TIME,
+          endTime: "2026-12-11T08:20:00.000Z",
+          successful: false,
+          rules: [rule],
+          criteria: { folder: "", documents: [document], unfinished: [rule.id] },
+          artifacts: [{ side: undefined, path: "src/b.c", contents: "int main(void);\n" }],
+          findings: [{ guid: GUID, ruleId: rule.id, level: "error", message: "m", artifactIndex: 0, region: { startLine: 2 }, replies: [] }]
+        })
+      )
+    )
+  })
+
+  it("観点を使わないレビューでは、rulesを空にし、指摘にruleIdを付けず、修正案を残す", () => {
+    const subject: Subject = { kind: "paths", targets: [{ path: "src", directory: true }] }
+    const fix = { description: "消す。", lines: [] }
+    const drafts = [{ ...draft({ side: undefined, path: "src/b.c" }), fix }]
+    const plan = planArtifacts(subject, drafts)
+
+    const run = assemble({
+      tool: TOOL,
+      startTime: START_TIME,
       endTime: "2026-12-11T08:20:00.000Z",
-      successful: false,
-      criteria: [{ id: "naming", shortDescription: "命名", completed: false, document }],
-      artifacts: [{ side: undefined, path: "src/b.c", contents: "int main(void);\n" }],
-      findings: [
-        { guid: GUID, criterionId: "naming", level: "error", message: "m", artifactIndex: 0, region: { startLine: 2 }, replies: [] }
-      ]
+      subject,
+      plan,
+      loaded: plan.needs.map((need) => Object.assign({ contents: "int main(void);\n" }, need)),
+      findings: drafts,
+      guidBytes: GUID_BYTES,
+      files: ["src/b.c"]
     })
+
+    expect(run).toStrictEqual(
+      Result.succeed(
+        checkedRun({
+          kind: "paths",
+          targets: [{ path: "src", directory: true }],
+          files: ["src/b.c"],
+          guid: RUN_GUID,
+          tool: TOOL,
+          startTime: START_TIME,
+          endTime: "2026-12-11T08:20:00.000Z",
+          successful: true,
+          rules: [],
+          artifacts: [{ side: undefined, path: "src/b.c", contents: "int main(void);\n" }],
+          findings: [{ guid: GUID, level: "error", message: "m", artifactIndex: 0, region: { startLine: 2 }, fix, replies: [] }]
+        })
+      )
+    )
+  })
+
+  it("結果のguidと指摘のguidに、乱数のバイトを16バイトずつ順に使う", () => {
+    expect([guidBytesFor(0), guidBytesFor(2)]).toStrictEqual([16, 48])
   })
 })
 
-describe("assemble の差分", () => {
+describe("assembleの差分", () => {
   it("差分のレビューでは、状態と組を結果に書く", () => {
     const subject: Subject = {
       kind: "diff",
+      folders: { before: "v1", after: "v2" },
+      changesFile: "changes.json",
       spec: {
-        before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
-        after: { workingTree: "v2" },
-        folders: { before: "v1", after: "v2" },
+        before: { folder: "v1", label: "変更前" },
+        after: { folder: "v2" },
         changes: [
           { status: "added", before: null, after: "n.c" },
           { status: "renamed", before: "a.c", after: "gone.c" },
@@ -300,29 +336,30 @@ describe("assemble の差分", () => {
       }
     }
 
-    const drafts = [draft({ side: "after", path: "n.c" })]
-
+    const drafts = [draft({ side: "after", path: "n.c" }, "findings[0]", rule.id)]
     const plan = planArtifacts(subject, drafts)
 
-    const run = assemble({
-      manifest: { ...manifest, kind: "diff" },
-      criteria,
-      subject,
-      plan,
-      loaded: plan.needs.map((need) => Object.assign({ contents: "" }, need)),
-      findings: drafts,
-      guidBytes: Array.from({ length: 16 }, () => 0x2a),
-      endTime: "2026-12-11T08:20:00.000Z",
-      missing: [],
-      files: ["ignored.c"]
-    })
+    const run = Result.getOrThrow(
+      assemble({
+        tool: TOOL,
+        startTime: START_TIME,
+        endTime: "2026-12-11T08:20:00.000Z",
+        criteria,
+        subject,
+        plan,
+        loaded: plan.needs.map((need) => Object.assign({ contents: "" }, need)),
+        findings: drafts,
+        guidBytes: GUID_BYTES,
+        files: ["ignored.c"]
+      })
+    )
 
     expect(run).toMatchObject({
       kind: "diff",
       successful: true,
       diff: {
-        before: { label: "main", revision: { repositoryUri: "https://github.com/example/app.git", revisionId: "a1b2c3d" } },
-        after: { workingTree: "v2" },
+        before: { folder: "v1", label: "変更前" },
+        after: { folder: "v2" },
         changes: [
           { status: "renamed", before: "c.c", after: "b.c" },
           { status: "deleted", before: "gone.c", after: null },
@@ -335,12 +372,5 @@ describe("assemble の差分", () => {
     assert(run.kind === "diff")
     expect(Object.keys(run)).not.toContain("files")
     expect(Object.keys(run.diff)).toStrictEqual(["before", "after", "changes", "pairs"])
-  })
-})
-
-describe("guidFromBytes", () => {
-  it("乱数のバイトを16進数の2桁ずつに並べ、UUIDのバージョンと変種(variant)の位を立てる", () => {
-    expect(guidFromBytes(Array.from({ length: 16 }, (_, at) => at))).toBe("00010203-0405-4607-8809-0a0b0c0d0e0f")
-    expect(guidFromBytes(Array.from({ length: 16 }, () => 0xff))).toBe("ffffffff-ffff-4fff-bfff-ffffffffffff")
   })
 })

@@ -1,17 +1,28 @@
+import { Result } from "effect"
 import { replaceLines, type Fix } from "./fix.ts"
+import { replyId, replyState, replyText, sortReplies, type FindingState, type Reply } from "./finding-response.ts"
 import { fencedBlock } from "./markdown.ts"
-import { baseName, folderUri, pathToUri } from "./paths.ts"
+import { baseName, folderUri, isAbsolutePath, isSafeRelativePath, pathToUri } from "./paths.ts"
+import { isHttpUri } from "./uri.ts"
 
-export const RESULT_EXTENSION = ".swarm-review.sarif"
+export const RESULT_EXTENSION = ".reviewdesk.sarif"
+
+export const RESULT_EXTENSIONS: ReadonlyArray<string> = [RESULT_EXTENSION, ".reviewdesk.json"]
+
+export const FORMAT_VERSION = 3
 
 export const resultFile = (historyFolder: string, runId: string): string => `${historyFolder}/${runId}${RESULT_EXTENSION}`
 
-export const isResultFile = (name: string): boolean => name.length > RESULT_EXTENSION.length && name.endsWith(RESULT_EXTENSION)
+const resultExtension = (name: string): string | undefined =>
+  RESULT_EXTENSIONS.find((extension) => name.length > extension.length && name.endsWith(extension))
+
+export const isResultFile = (name: string): boolean => resultExtension(name) !== undefined
 
 export const resultId = (path: string): string => {
   const name = baseName(path)
+  const extension = resultExtension(name)
 
-  return isResultFile(name) ? name.slice(0, -RESULT_EXTENSION.length) : name
+  return extension === undefined ? name : name.slice(0, -extension.length)
 }
 
 export type ReviewKind = "paths" | "diff"
@@ -43,17 +54,30 @@ export interface Target {
   readonly directory: boolean
 }
 
-export interface CriterionDocument {
-  readonly fullDescription: string
+export interface Tool {
+  readonly name: string
+  readonly version?: string
+  readonly informationUri?: string
+}
+
+export interface Rule {
+  readonly id: string
+  readonly shortDescription?: string
+  readonly fullDescription?: string
   readonly helpUri?: string
+}
+
+export const ruleLabel = (rule: Rule): string => rule.shortDescription ?? rule.id
+
+export interface CriterionDocument {
+  readonly ruleId: string
   readonly body: string
 }
 
-export interface Criterion {
-  readonly id: string
-  readonly shortDescription: string
-  readonly completed: boolean
-  readonly document: CriterionDocument
+export interface Criteria {
+  readonly folder: string
+  readonly documents: ReadonlyArray<CriterionDocument>
+  readonly unfinished: ReadonlyArray<string>
 }
 
 export interface Artifact {
@@ -62,29 +86,9 @@ export interface Artifact {
   readonly contents: string
 }
 
-export type FindingState = "open" | "completed" | "not_planned"
-
-export const FINDING_STATES: ReadonlyArray<FindingState> = ["open", "completed", "not_planned"]
-
-type AuthorKind = "person" | "agent"
-
-export const AUTHOR_KINDS: ReadonlyArray<AuthorKind> = ["person", "agent"]
-
-export interface Author {
-  readonly name: string
-  readonly kind: AuthorKind
-}
-
-export interface Reply {
-  readonly time: string
-  readonly author: Author
-  readonly text: string
-  readonly state?: FindingState
-}
-
 export interface Finding {
   readonly guid: string
-  readonly criterionId: string
+  readonly ruleId?: string
   readonly level: Level
   readonly message: string
   readonly artifactIndex: number
@@ -95,14 +99,16 @@ export interface Finding {
 
 type Answered = Pick<Finding, "replies">
 
-const lastStateChange = (finding: Answered): Reply | undefined => finding.replies.findLast((reply) => reply.state !== undefined)
+const stateChanges = (finding: Answered): ReadonlyArray<Reply> =>
+  sortReplies(finding.replies).filter((reply) => replyState(reply) !== undefined)
 
-export const stateOf = (finding: Answered): FindingState => lastStateChange(finding)?.state ?? "open"
+export const stateOf = (finding: Answered): FindingState =>
+  stateChanges(finding).reduce<FindingState>((state, reply) => replyState(reply) ?? state, "open")
 
 export const notPlannedReason = (finding: Answered): string | undefined => {
-  const last = lastStateChange(finding)
+  const last = stateChanges(finding).at(-1)
 
-  return last?.state === "not_planned" ? last.text : undefined
+  return last?.action === "dismiss" ? last.reason : undefined
 }
 
 export const requiresAction = (finding: Finding): boolean => finding.level !== "note" && stateOf(finding) === "open"
@@ -145,17 +151,12 @@ export interface Revision {
   readonly branch?: string
 }
 
-export interface DiffBaseline {
-  readonly label?: string
-  readonly revision: Revision
-}
-
 export type DiffState =
-  | (DiffBaseline & { readonly workingTree?: never })
-  | { readonly label?: string; readonly workingTree: string; readonly revision?: never }
+  | { readonly label?: string; readonly revision: Revision; readonly folder?: never }
+  | { readonly label?: string; readonly folder: string; readonly revision?: never }
 
 export interface DiffInfo {
-  readonly before: DiffBaseline
+  readonly before: DiffState
   readonly after: DiffState
   readonly changes: ReadonlyArray<DiffChange>
   readonly pairs: ReadonlyArray<DiffPair>
@@ -167,53 +168,213 @@ export const STATE_BASES = { before: "BEFORE", after: "AFTER" } as const
 
 export const CRITERIA_BASE = "CRITERIA"
 
-const baseIdOf = (side: DiffSide | undefined): string => (side === undefined ? SOURCE_ROOT : STATE_BASES[side])
+export const baseIdOf = (side: DiffSide | undefined): string => (side === undefined ? SOURCE_ROOT : STATE_BASES[side])
 
 const UNFINISHED_MESSAGE = "この観点のレビューを終えていません"
 
 interface RunRecord {
-  readonly tool: { readonly name: string; readonly version: string }
-  readonly criteriaFolder: string
+  readonly guid: string
+  readonly tool: Tool
   readonly startTime: string
   readonly endTime: string
   readonly successful: boolean
-  readonly criteria: ReadonlyArray<Criterion>
+  readonly rules: ReadonlyArray<Rule>
+  readonly criteria?: Criteria
   readonly artifacts: ReadonlyArray<Artifact>
   readonly findings: ReadonlyArray<Finding>
 }
 
-export type ReviewRun =
+export type RunInput =
   | (RunRecord & { readonly kind: "paths"; readonly targets: ReadonlyArray<Target>; readonly files: ReadonlyArray<string> })
   | (RunRecord & { readonly kind: "diff"; readonly diff: DiffInfo })
 
+declare const CHECKED: unique symbol
+
+export type ReviewRun = RunInput & { readonly [CHECKED]: true }
+
+export type RunProblem =
+  | { readonly kind: "EmptyRuleId"; readonly rule: number }
+  | { readonly kind: "DuplicateRuleId"; readonly rule: number; readonly id: string }
+  | { readonly kind: "CriterionRuleId"; readonly rule: number; readonly id: string }
+  | { readonly kind: "EmptyCriteria" }
+  | { readonly kind: "NotHttpUri"; readonly rule: number | undefined; readonly uri: string }
+  | { readonly kind: "MissingRule"; readonly finding: number }
+  | { readonly kind: "UnknownRule"; readonly finding: number; readonly id: string }
+  | { readonly kind: "DuplicateGuid"; readonly finding: number }
+  | { readonly kind: "UnknownCriterion"; readonly where: "documents" | "unfinished"; readonly at: number; readonly id: string }
+
+const isCriterionFile = (path: string): boolean => isSafeRelativePath(path) || isAbsolutePath(path)
+
+const repeatedAt = (values: ReadonlyArray<string>): ReadonlyArray<number> => {
+  const seen = new Set<string>()
+
+  return values.flatMap((value, at) => {
+    const known = seen.has(value)
+    seen.add(value)
+
+    return known ? [at] : []
+  })
+}
+
+const ruleProblems = (run: RunInput): ReadonlyArray<RunProblem> => {
+  const ids = run.rules.map((rule) => rule.id)
+  const duplicated = new Set(repeatedAt(ids))
+
+  return run.rules.flatMap((rule, at): ReadonlyArray<RunProblem> => {
+    if (rule.id === "") return [{ kind: "EmptyRuleId", rule: at }]
+
+    if (duplicated.has(at)) return [{ kind: "DuplicateRuleId", rule: at, id: rule.id }]
+
+    if (run.criteria !== undefined && !isCriterionFile(rule.id)) return [{ kind: "CriterionRuleId", rule: at, id: rule.id }]
+
+    return rule.helpUri === undefined || isHttpUri(rule.helpUri) ? [] : [{ kind: "NotHttpUri", rule: at, uri: rule.helpUri }]
+  })
+}
+
+const toolProblems = (run: RunInput): ReadonlyArray<RunProblem> => {
+  const uri = run.tool.informationUri
+
+  return uri === undefined || isHttpUri(uri) ? [] : [{ kind: "NotHttpUri", rule: undefined, uri }]
+}
+
+const unknownRules = (
+  run: RunInput,
+  ids: ReadonlyArray<string>,
+  problem: (id: string, at: number) => RunProblem
+): ReadonlyArray<RunProblem> => {
+  const known = new Set(run.rules.map((rule) => rule.id))
+
+  return ids.flatMap((id, at) => (known.has(id) ? [] : [problem(id, at)]))
+}
+
+const findingRuleProblems = (run: RunInput): ReadonlyArray<RunProblem> => {
+  const known = new Set(run.rules.map((rule) => rule.id))
+
+  return run.findings.flatMap((finding, at): ReadonlyArray<RunProblem> => {
+    if (finding.ruleId === undefined) {
+      return run.rules.length > 0 ? [{ kind: "MissingRule", finding: at }] : []
+    }
+
+    return known.has(finding.ruleId) ? [] : [{ kind: "UnknownRule", finding: at, id: finding.ruleId }]
+  })
+}
+
+const findingProblems = (run: RunInput): ReadonlyArray<RunProblem> => {
+  const repeated = repeatedAt(run.findings.map((finding) => finding.guid)).map((at): RunProblem => ({ kind: "DuplicateGuid", finding: at }))
+
+  return [...findingRuleProblems(run), ...repeated]
+}
+
+const criteriaProblems = (run: RunInput): ReadonlyArray<RunProblem> => {
+  if (run.criteria === undefined) return []
+
+  const empty: ReadonlyArray<RunProblem> = run.rules.length === 0 ? [{ kind: "EmptyCriteria" }] : []
+  const documents = run.criteria.documents.map((document) => document.ruleId)
+
+  return [
+    ...empty,
+    ...unknownRules(run, documents, (id, at) => ({ kind: "UnknownCriterion", where: "documents", at, id })),
+    ...unknownRules(run, run.criteria.unfinished, (id, at) => ({ kind: "UnknownCriterion", where: "unfinished", at, id }))
+  ]
+}
+
+export type RunProblems = ReadonlyArray<RunProblem>
+
+const problemsOf = (run: RunInput): RunProblems => [
+  ...toolProblems(run),
+  ...ruleProblems(run),
+  ...criteriaProblems(run),
+  ...findingProblems(run)
+]
+
+const isReviewRun = (run: RunInput): run is ReviewRun => problemsOf(run).length === 0
+
+export const reviewRun = (run: RunInput): Result.Result<ReviewRun, RunProblems> =>
+  isReviewRun(run) ? Result.succeed(run) : Result.fail(problemsOf(run))
+
+export const runProblemMessage = (problem: RunProblem): string => {
+  if (problem.kind === "EmptyRuleId") return "観点のidが空です"
+
+  if (problem.kind === "DuplicateRuleId") return `前の観点と同じidです(${problem.id})`
+
+  if (problem.kind === "CriterionRuleId") return `観点ファイルを指す相対パスか絶対パスではありません(${problem.id})`
+
+  if (problem.kind === "EmptyCriteria") return "観点の無い実行に、観点フォルダの情報があります"
+
+  if (problem.kind === "NotHttpUri") return `httpかhttpsのURIではありません(${problem.uri})`
+
+  if (problem.kind === "MissingRule") return "観点のある実行ですが、指摘にruleIdがありません"
+
+  if (problem.kind === "DuplicateGuid") return "前の指摘と同じです"
+
+  return `tool.driver.rulesにありません(${problem.id})`
+}
+
+export const ruleOf = (run: ReviewRun, ruleId: string | undefined): Rule | undefined => run.rules.find((rule) => rule.id === ruleId)
+
+const criterionDocument = (run: RunInput, ruleId: string): CriterionDocument | undefined =>
+  run.criteria?.documents.find((document) => document.ruleId === ruleId)
+
+export interface Criterion {
+  readonly rule: Rule
+  readonly document: CriterionDocument
+}
+
+export const criteriaOf = (run: ReviewRun): ReadonlyArray<Criterion> =>
+  run.rules.flatMap((rule) => {
+    const document = criterionDocument(run, rule.id)
+
+    return document === undefined ? [] : [{ rule, document }]
+  })
+
+export const criterionOf = (run: ReviewRun, ruleId: string | undefined): Criterion | undefined =>
+  criteriaOf(run).find((criterion) => criterion.rule.id === ruleId)
+
 const SCHEMA_URI = "https://json.schemastore.org/sarif-2.1.0.json"
-const INFORMATION_URI = "https://github.com/kkun84/swarm-review"
 
 const escapeBraces = (text: string): string => text.replaceAll("{", "{{").replaceAll("}", "}}")
 
-const ruleJson = ({ id, shortDescription, document }: Criterion) => ({
-  id,
-  shortDescription: { text: escapeBraces(shortDescription) },
-  fullDescription: { text: escapeBraces(document.fullDescription) },
-  ...(document.helpUri === undefined ? {} : { helpUri: document.helpUri }),
-  help: { text: escapeBraces(document.fullDescription), markdown: escapeBraces(fencedBlock(document.body, "markdown")) }
-})
+const messageOf = (text: string | undefined) => (text === undefined ? undefined : { text: escapeBraces(text) })
+
+const ruleJson = (rule: Rule, document: CriterionDocument | undefined) => {
+  const shortDescription = messageOf(rule.shortDescription)
+  const fullDescription = messageOf(rule.fullDescription)
+
+  return {
+    id: rule.id,
+    ...(shortDescription === undefined ? {} : { shortDescription }),
+    ...(fullDescription === undefined ? {} : { fullDescription }),
+    ...(rule.helpUri === undefined ? {} : { helpUri: rule.helpUri }),
+    ...(document === undefined
+      ? {}
+      : {
+          help: {
+            text: escapeBraces(rule.fullDescription ?? ruleLabel(rule)),
+            markdown: escapeBraces(fencedBlock(document.body, "markdown"))
+          }
+        })
+  }
+}
 
 const locationOf = (side: DiffSide | undefined, path: string) => ({ uri: pathToUri(path), uriBaseId: baseIdOf(side) })
 
 const stateJson = (state: DiffState) => ({
-  ...(state.workingTree === undefined ? {} : { uri: folderUri(state.workingTree), uriBaseId: SOURCE_ROOT }),
-  ...(state.label === undefined ? {} : { description: { text: state.label } })
+  ...(state.folder === undefined ? {} : { uri: folderUri(state.folder), uriBaseId: SOURCE_ROOT }),
+  ...(state.label === undefined ? {} : { description: { text: escapeBraces(state.label) } })
 })
 
 interface ProvenanceJson extends Revision {
   readonly mappedTo: { readonly uriBaseId: string }
 }
 
-const basesJson = (run: ReviewRun) => ({
-  [CRITERIA_BASE]: { uri: folderUri(run.criteriaFolder), uriBaseId: SOURCE_ROOT },
-  ...(run.kind === "diff" ? { [STATE_BASES.before]: stateJson(run.diff.before), [STATE_BASES.after]: stateJson(run.diff.after) } : {})
-})
+const basesJson = (run: ReviewRun) => {
+  const bases = {
+    ...(run.criteria === undefined ? {} : { [CRITERIA_BASE]: { uri: folderUri(run.criteria.folder), uriBaseId: SOURCE_ROOT } }),
+    ...(run.kind === "diff" ? { [STATE_BASES.before]: stateJson(run.diff.before), [STATE_BASES.after]: stateJson(run.diff.after) } : {})
+  }
+
+  return Object.keys(bases).length === 0 ? {} : { originalUriBaseIds: bases }
+}
 
 const provenanceJson = (run: ReviewRun): { readonly versionControlProvenance?: Array<ProvenanceJson> } =>
   run.kind === "diff" && run.diff.after.revision !== undefined
@@ -307,29 +468,40 @@ const listedArtifacts = (run: ReviewRun) =>
     ? pathEntries(run)
     : run.diff.changes.filter((change) => !isSnapshotted(run, change)).map((change) => changeEntry(change))
 
-const unfinished = (run: ReviewRun) =>
-  run.criteria.flatMap((criterion, at) =>
-    criterion.completed
-      ? []
-      : [{ level: "error" as const, message: { text: UNFINISHED_MESSAGE }, associatedRule: { id: criterion.id, index: at } }]
-  )
+const ruleIndexOf = (run: ReviewRun, ruleId: string): number => run.rules.findIndex((rule) => rule.id === ruleId)
 
-export const replyJson = (reply: Reply) => ({
-  timeUtc: reply.time,
-  author: { name: reply.author.name, kind: reply.author.kind },
-  message: { text: reply.text },
-  ...(reply.state === undefined ? {} : { state: reply.state })
-})
+const unfinished = (run: ReviewRun) =>
+  (run.criteria?.unfinished ?? []).map((id) => ({
+    level: "error" as const,
+    message: { text: UNFINISHED_MESSAGE },
+    associatedRule: { id, index: ruleIndexOf(run, id) }
+  }))
+
+export const replyJson = (reply: Reply) => {
+  const state = replyState(reply)
+
+  return {
+    id: replyId(reply),
+    timeUtc: reply.time,
+    author: { name: reply.author.name, kind: reply.author.kind },
+    message: { text: replyText(reply) },
+    ...(state === undefined ? {} : { state })
+  }
+}
+
+export const MANAGED_SUPPRESSION = { kind: "external", status: "accepted" } as const
 
 export const suppressionsJson = (finding: Answered) => {
   const reason = notPlannedReason(finding)
 
-  return reason === undefined ? [] : [{ kind: "external" as const, status: "accepted" as const, justification: reason }]
+  return reason === undefined ? [] : [{ ...MANAGED_SUPPRESSION, justification: reason }]
 }
 
 const repliesJson = (finding: Finding) => ({
   suppressions: suppressionsJson(finding),
-  ...(finding.replies.length === 0 ? {} : { properties: { reviewRun: { replies: finding.replies.map((reply) => replyJson(reply)) } } })
+  ...(finding.replies.length === 0
+    ? {}
+    : { properties: { reviewRun: { replies: sortReplies(finding.replies).map((reply) => replyJson(reply)) } } })
 })
 
 const fixesJson = (finding: Finding, artifact: Artifact | undefined) => {
@@ -359,52 +531,57 @@ const invocationJson = (run: ReviewRun) => ({
   toolExecutionNotifications: unfinished(run)
 })
 
+const driverJson = (run: ReviewRun) => {
+  const { name, version, informationUri } = run.tool
+
+  return {
+    name,
+    ...(version === undefined ? {} : { version, fullName: `${name} ${version}` }),
+    ...(informationUri === undefined ? {} : { informationUri }),
+    rules: run.rules.map((rule) => ruleJson(rule, criterionDocument(run, rule.id)))
+  }
+}
+
+const resultJson = (run: ReviewRun, finding: Finding) => {
+  const artifact = run.artifacts[finding.artifactIndex]
+
+  return {
+    guid: finding.guid,
+    ...(finding.ruleId === undefined ? {} : { ruleId: finding.ruleId, ruleIndex: ruleIndexOf(run, finding.ruleId) }),
+    level: finding.level,
+    message: { text: escapeBraces(finding.message) },
+    locations: [
+      {
+        physicalLocation: {
+          artifactLocation: { ...(artifact === undefined ? {} : locationOf(artifact.side, artifact.path)), index: finding.artifactIndex },
+          region: finding.region
+        }
+      }
+    ],
+    ...fixesJson(finding, artifact),
+    ...repliesJson(finding)
+  }
+}
+
 export const toSarif = (run: ReviewRun) => ({
   $schema: SCHEMA_URI,
   version: "2.1.0" as const,
   runs: [
     {
-      tool: {
-        driver: {
-          name: run.tool.name,
-          version: run.tool.version,
-          fullName: `${run.tool.name} ${run.tool.version}`,
-          informationUri: INFORMATION_URI,
-          rules: run.criteria.map((criterion) => ruleJson(criterion))
-        }
-      },
+      tool: { driver: driverJson(run) },
+      automationDetails: { guid: run.guid },
       invocations: [invocationJson(run)],
-      originalUriBaseIds: basesJson(run),
+      ...basesJson(run),
       ...provenanceJson(run),
       columnKind: "utf16CodeUnits" as const,
       artifacts: [...run.artifacts.map((artifact, at) => artifactJson(run, artifact, at)), ...listedArtifacts(run)],
-      results: run.findings.map((finding) => {
-        const artifact = run.artifacts[finding.artifactIndex]
-
-        return {
-          guid: finding.guid,
-          ruleId: finding.criterionId,
-          ruleIndex: run.criteria.findIndex((criterion) => criterion.id === finding.criterionId),
-          level: finding.level,
-          message: { text: escapeBraces(finding.message) },
-          locations: [
-            {
-              physicalLocation: {
-                artifactLocation: {
-                  ...(artifact === undefined ? {} : locationOf(artifact.side, artifact.path)),
-                  index: finding.artifactIndex
-                },
-                region: finding.region
-              }
-            }
-          ],
-          ...fixesJson(finding, artifact),
-          ...repliesJson(finding)
-        }
-      }),
-      ...(run.kind === "diff" ? { properties: { reviewRun: { baseRevision: run.diff.before.revision } } } : {})
+      results: run.findings.map((finding) => resultJson(run, finding)),
+      ...(run.kind === "diff" && run.diff.before.revision !== undefined
+        ? { properties: { reviewRun: { baseRevision: run.diff.before.revision } } }
+        : {})
     }
-  ]
+  ],
+  properties: { reviewRun: { formatVersion: FORMAT_VERSION } }
 })
 
 export const renderSarif = (run: ReviewRun): string => `${JSON.stringify(toSarif(run), undefined, 2)}\n`

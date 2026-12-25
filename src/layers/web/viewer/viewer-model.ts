@@ -1,19 +1,22 @@
-import { Context, DateTime, Effect, Result, Schema } from "effect"
-import { Command, Subscription, UiSchema } from "effect/ui"
-import { Html, HtmlSubscription } from "effect/ui/html"
-import { findingTable, toTsv } from "../../../core/finding-table.ts"
-import { addReply, findingViews } from "../../../core/replies.ts"
-import { subjectLabel } from "../../../core/run-view.ts"
-import { canRespond, replyOf, ResponseAction, type Draft } from "./discussion.ts"
+import { Predicate, Result, Schema } from "effect"
+import { UiSchema } from "effect/ui"
+import { Html } from "effect/ui/html"
+import { parseSarif } from "../../../core/parse-run.ts"
+import { addReply, mergeReplies, replyFailureMessage } from "../../../core/replies.ts"
+import type { ReviewRun } from "../../../core/review-run.ts"
+import { defaultFileName, FileProblem, FilePurpose, Notice, resultFileName } from "./viewer-files.ts"
 import { firstFile } from "./file-list.ts"
-import { parseOnce } from "./parse-once.ts"
-import type { Texts } from "./texts.ts"
+import { canRespondIn, ResponseAction, responseOf, type Draft } from "./response-draft.ts"
 
 export const CopyTarget = UiSchema.TaggedEnum({ Result: {}, Table: {}, Fix: { guid: Schema.String } })
 
-type CopyTarget = typeof CopyTarget.Type
+const Files = Schema.Array(Schema.instanceOf(File))
 
 export const ViewerMessage = UiSchema.TaggedEnum({
+  ChoseFiles: { files: Files, purpose: FilePurpose },
+  ReadFile: { name: Schema.String, text: Schema.String, purpose: FilePurpose },
+  FailedReadFile: { problem: FileProblem, purpose: FilePurpose },
+  ClickedDownload: {},
   UpdatedPaste: { text: Schema.String },
   SubmittedPaste: {},
   ClickedReadClipboard: {},
@@ -24,26 +27,43 @@ export const ViewerMessage = UiSchema.TaggedEnum({
   ClickedEnterAuthor: {},
   UpdatedReply: { guid: Schema.String, text: Schema.String },
   ClickedRespond: { guid: Schema.String, action: ResponseAction },
-  Stamped: { guid: Schema.String, action: ResponseAction, time: Schema.String },
+  Stamped: { guid: Schema.String, action: ResponseAction, id: Schema.String, time: Schema.String },
   ClickedCopy: { target: CopyTarget },
-  Copied: { target: CopyTarget },
+  Copied: { target: CopyTarget, revision: Schema.Int },
   FailedCopy: { target: CopyTarget },
   ExpiredCopyNotice: {},
-  ClickedOpenAnother: {},
   ClickedDiscard: {},
   ClickedKeep: {}
 })
 
+export interface Shown {
+  readonly text: string
+  readonly run: ReviewRun
+}
+
+const Shown = Schema.declare(
+  (value): value is Shown => Predicate.isObject(value) && Predicate.isString(value["text"]) && Predicate.isObject(value["run"])
+)
+
 export const ViewerModel = UiSchema.TaggedEnum({
-  Empty: { pasted: Schema.String, invalid: Schema.NullOr(Schema.String), clipboardFailed: Schema.Boolean },
+  Empty: {
+    pasted: Schema.String,
+    invalid: Schema.NullOr(Schema.String),
+    clipboardFailed: Schema.Boolean,
+    fileProblem: Schema.NullOr(FileProblem)
+  },
   Loaded: {
-    text: Schema.String,
+    shown: Shown,
+    revision: Schema.Int,
+    fileName: Schema.NullOr(Schema.String),
     selected: Schema.NullOr(Schema.Int),
     author: Schema.String,
     drafts: Schema.Record(Schema.String, Schema.String),
     unsaved: Schema.Boolean,
-    discarding: Schema.Boolean,
+    discarding: Schema.NullOr(Schema.Struct({ name: Schema.String, shown: Shown })),
     failure: Schema.NullOr(Schema.String),
+    fileProblem: Schema.NullOr(FileProblem),
+    notice: Schema.NullOr(Notice),
     copy: Schema.NullOr(Schema.Struct({ target: CopyTarget, result: Schema.Literals(["copied", "failed"]) }))
   }
 })
@@ -56,110 +76,123 @@ export const isEmpty = ViewerModel.is("Empty")
 
 export const isLoaded = ViewerModel.is("Loaded")
 
-export const EMPTY: Model = ViewerModel.Empty({ pasted: "", invalid: null, clipboardFailed: false })
+export const EMPTY: Model = ViewerModel.Empty({ pasted: "", invalid: null, clipboardFailed: false, fileProblem: null })
 
-export const Title = Html.ref("swarm-review/Title", "h1")
+export const Title = Html.ref("reviewdesk/Title", "h1")
 
-export const PasteBox = Html.ref("swarm-review/PasteBox", "textarea")
+export const PasteBox = Html.ref("reviewdesk/PasteBox", "textarea")
 
-export const AuthorBox = Html.ref("swarm-review/AuthorBox", "input")
+export const AuthorBox = Html.ref("reviewdesk/AuthorBox", "input")
 
-export const OpenAnotherButton = Html.ref("swarm-review/OpenAnotherButton", "button")
+export const OpenAnotherFile = Html.ref("reviewdesk/OpenAnotherFile", "input")
 
-export const KeepButton = Html.ref("swarm-review/KeepButton", "button")
+export const KeepButton = Html.ref("reviewdesk/KeepButton", "button")
 
-export const CopyText = Command.make("swarm-review/CopyText", { args: { text: Schema.String, target: CopyTarget } }, ({ text, target }) =>
-  Effect.tryPromise({ try: () => navigator.clipboard.writeText(text), catch: () => "not copied" }).pipe(
-    Effect.match({ onSuccess: () => ViewerMessage.Copied({ target }), onFailure: () => ViewerMessage.FailedCopy({ target }) })
-  )
-)
-
-export const ReadClipboard = Command.make("swarm-review/ReadClipboard", {}, () =>
-  Effect.tryPromise({ try: () => navigator.clipboard.readText(), catch: () => "not read" }).pipe(
-    Effect.match({ onSuccess: (text) => ViewerMessage.ReadClipboard({ text }), onFailure: () => ViewerMessage.FailedReadClipboard() })
-  )
-)
-
-const COPY_NOTICE_SHOWN = "4 seconds"
-
-export const ExpireCopyNotice = Command.make("swarm-review/ExpireCopyNotice", { mode: "switch" }, () =>
-  Effect.as(Effect.sleep(COPY_NOTICE_SHOWN), ViewerMessage.ExpiredCopyNotice())
-)
-
-export const StampReply = Command.make(
-  "swarm-review/StampReply",
-  { args: { guid: Schema.String, action: ResponseAction } },
-  ({ guid, action }) => Effect.map(DateTime.now, (now) => ViewerMessage.Stamped({ guid, action, time: DateTime.formatIso(now) }))
-)
-
-export const LEAVE_GUARD = "swarm-review/LeaveGuard"
-
-export const LeaveGuard: Subscription.Subscription<never> = Subscription.direct(LEAVE_GUARD, undefined, null, (context) =>
-  Context.get(context, HtmlSubscription.GlobalEvents).listen("window", "beforeunload", { capture: false }, (_event, preventDefault) => {
-    preventDefault()
-  })
-)
-
-export const load = (text: string): Model => {
-  const parsed = parseOnce(text)
-
-  if (!parsed.ok) return ViewerModel.Empty({ pasted: text, invalid: parsed.reason, clipboardFailed: false })
-
-  return ViewerModel.Loaded({
-    text,
-    selected: firstFile(parsed.run),
+export const openShown = (model: Model, shown: Shown, fileName: string | null): Loaded =>
+  ViewerModel.Loaded({
+    shown,
+    revision: isLoaded(model) ? model.revision + 1 : 0,
+    fileName,
+    selected: firstFile(shown.run),
     author: "",
     drafts: {},
     unsaved: false,
-    discarding: false,
+    discarding: null,
     failure: null,
+    fileProblem: null,
+    notice: null,
     copy: null
   })
+
+export const load = (text: string): Model => {
+  const parsed = parseSarif(text)
+
+  return parsed.ok
+    ? openShown(EMPTY, { text, run: parsed.run }, null)
+    : ViewerModel.Empty({ pasted: text, invalid: parsed.reason, clipboardFailed: false, fileProblem: null })
 }
 
-export const pageTitle = (texts: Texts, model: Model): string => {
-  const parsed = isLoaded(model) ? parseOnce(model.text) : undefined
+export const withFileProblem = (model: Model, problem: FileProblem | null): Model =>
+  isLoaded(model) ? { ...model, discarding: null, fileProblem: problem, notice: null } : { ...model, fileProblem: problem }
 
-  return parsed?.ok === true ? texts.pageTitle(subjectLabel(parsed.run)) : texts.title
+export const openFile = (model: Model, name: string, text: string): Model => {
+  const parsed = parseSarif(text)
+
+  if (!parsed.ok) return withFileProblem(model, FileProblem.Invalid({ name, reason: parsed.reason }))
+
+  const shown = { text, run: parsed.run }
+
+  if (isLoaded(model) && hasUnsaved(model)) return { ...model, discarding: { name, shown }, fileProblem: null, notice: null }
+
+  return openShown(model, shown, name)
+}
+
+export const importReplies = (loaded: Loaded, name: string, incoming: string): Loaded => {
+  const merged = mergeReplies(loaded.shown.text, incoming)
+
+  if (Result.isFailure(merged))
+    return { ...loaded, discarding: null, fileProblem: FileProblem.NotImported({ name, reason: merged.failure }), notice: null }
+
+  const { text, run, added } = merged.success
+
+  return {
+    ...loaded,
+    shown: { text, run },
+    revision: added > 0 ? loaded.revision + 1 : loaded.revision,
+    unsaved: loaded.unsaved || added > 0,
+    fileProblem: null,
+    notice: Notice.Imported({ name, added }),
+    copy: null
+  }
+}
+
+export const downloadName = ({ fileName, shown }: Loaded): string => {
+  const fallback = defaultFileName(shown.run)
+
+  return fileName === null ? fallback : resultFileName(fileName, fallback)
 }
 
 export const hasUnsaved = (loaded: Loaded): boolean => loaded.unsaved || Object.values(loaded.drafts).some((draft) => draft.trim() !== "")
 
 const draftOf = (loaded: Loaded, guid: string): Draft => ({ author: loaded.author, text: loaded.drafts[guid] ?? "" })
 
-const tableOf = (text: string): string => {
-  const parsed = parseOnce(text)
+export const canRespondTo = (loaded: Loaded, guid: string, action: ResponseAction): boolean =>
+  loaded.shown.run.findings.some((finding) => finding.guid === guid && canRespondIn(finding, draftOf(loaded, guid), action))
 
-  return parsed.ok ? toTsv(findingTable(findingViews(parsed.run))) : ""
+export const withCopied = (loaded: Loaded, target: typeof CopyTarget.Type, revision: number): Loaded => ({
+  ...loaded,
+  copy: { target, result: "copied" },
+  notice: null,
+  unsaved: loaded.unsaved && !(CopyTarget.is("Result")(target) && revision === loaded.revision)
+})
+
+export const isFixCopy = (target: typeof CopyTarget.Type, guid: string): boolean => CopyTarget.is("Fix")(target) && target.guid === guid
+
+interface Stamp {
+  readonly id: string
+  readonly time: string
 }
 
-export const canRespondTo = (model: Model, guid: string, action: ResponseAction): boolean =>
-  isLoaded(model) && canRespond(draftOf(model, guid), action)
+export const respond = (loaded: Loaded, guid: string, action: ResponseAction, stamp: Stamp): Loaded => {
+  if (!canRespondTo(loaded, guid, action)) return loaded
 
-const fixLinesOf = (text: string, guid: string): string => {
-  const parsed = parseOnce(text)
-  const fix = parsed.ok ? parsed.run.findings.find((finding) => finding.guid === guid)?.fix : undefined
+  const written = addReply(loaded.shown.text, guid, { ...responseOf(draftOf(loaded, guid), action), ...stamp })
 
-  return fix === undefined ? "" : fix.lines.join("\n")
-}
+  if (Result.isFailure(written)) return { ...loaded, failure: replyFailureMessage(written.failure) }
 
-export const copied = (text: string, target: CopyTarget): string =>
-  CopyTarget.match(target, { Result: () => text, Table: () => tableOf(text), Fix: ({ guid }) => fixLinesOf(text, guid) })
-
-export const isFixCopy = (target: CopyTarget, guid: string): boolean => CopyTarget.is("Fix")(target) && target.guid === guid
-
-export const respond = (loaded: Loaded, guid: string, action: ResponseAction, time: string): Loaded => {
-  const draft = draftOf(loaded, guid)
-
-  if (!canRespond(draft, action)) return loaded
-
-  const written = addReply(loaded.text, guid, replyOf(draft, action, time))
-
-  if (Result.isFailure(written)) return { ...loaded, failure: written.failure }
-
+  const { text, run } = written.success
   const drafts = Object.fromEntries(Object.entries(loaded.drafts).filter(([key]) => key !== guid))
 
-  return { ...loaded, text: written.success.text, drafts, unsaved: true, failure: null, copy: null }
+  return {
+    ...loaded,
+    shown: { text, run },
+    revision: loaded.revision + 1,
+    drafts,
+    unsaved: true,
+    failure: null,
+    notice: null,
+    copy: null
+  }
 }
 
 export const onLoaded = (model: Model, change: (loaded: Loaded) => Model): Model => (isLoaded(model) ? change(model) : model)

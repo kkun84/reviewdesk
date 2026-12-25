@@ -1,4 +1,4 @@
-import { mkdir, mkdtemp, rm, writeFile } from "node:fs/promises"
+import { mkdir, mkdtemp, rm, symlink, writeFile } from "node:fs/promises"
 import { tmpdir } from "node:os"
 import { setTimeout as delay } from "node:timers/promises"
 import { dirname, join, resolve } from "node:path"
@@ -43,12 +43,14 @@ interface LaunchOptions {
   readonly settings: Readonly<Record<string, SettingValue>>
   readonly files: Readonly<Record<string, string>>
   readonly openFolder: boolean
+  readonly codeCache: string
 }
 
 export interface Editor {
   readonly app: ElectronApplication
   readonly window: Page
   readonly workspace: string
+  readonly userSettings: string
   readonly close: () => Promise<void>
 }
 
@@ -71,12 +73,16 @@ export const writeFiles = async (root: string, files: Readonly<Record<string, st
   }
 }
 
+export const removeFolder = (path: string): Promise<void> => rm(path, { recursive: true, maxRetries: 10 })
+
 export const launch = async (options: LaunchOptions): Promise<Editor> => {
   const profile = await mkdtemp(join(tmpdir(), "e2e-"))
   const workspace = join(profile, "w")
+  const userSettings = join(profile, "u/User/settings.json")
   await writeFiles(profile, {
     "u/User/settings.json": JSON.stringify({
       "workbench.startupEditor": "none",
+      "workbench.secondarySideBar.defaultVisibility": "hidden",
       "workbench.tips.enabled": false,
       "telemetry.telemetryLevel": "off",
       "update.mode": "none",
@@ -84,6 +90,7 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
       ...options.settings
     })
   })
+  await symlink(options.codeCache, join(profile, "u/CachedData"), "junction")
   await writeFiles(workspace, { ".keep": "", ...options.files })
 
   const env: Record<string, string> = {}
@@ -119,6 +126,7 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
     app,
     window: await app.firstWindow(),
     workspace,
+    userSettings,
     close: async () => {
       if (!(await closeWithin(app, CLOSE_TIMEOUT_MS))) {
         process.stderr.write(
@@ -126,7 +134,7 @@ export const launch = async (options: LaunchOptions): Promise<Editor> => {
         )
       }
 
-      await rm(profile, { recursive: true, force: true, maxRetries: 3 })
+      await removeFolder(profile)
     }
   }
 }

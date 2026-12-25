@@ -30,7 +30,7 @@ c-sensor/
 | --------------- | -------------- | ------ | ------------------------------------------------------------------------------------- |
 | `memory-safety` | `src/sensor.c` | 8      | `strcpy`で、16バイトの`name`に長さを確かめずに書いている                              |
 | `memory-safety` | `src/sensor.c` | 14     | `count`が32以上になると`history`の外に書く                                            |
-| `memory-safety` | `src/sensor.c` | 21     | `sprintf`で、大きさのわからない`buf`に書いている                                      |
+| `memory-safety` | `src/sensor.c` | 21     | `sprintf`で、大きさの分からない`buf`に書いている                                      |
 | `memory-safety` | `src/sensor.c` | 27     | `count`が0の時、添字が-1になる                                                        |
 | `comment`       | `src/sensor.c` | 5〜8   | 長い名前を切り詰めると書いてあるが、切り詰めていない                                  |
 | `comment`       | `src/sensor.c` | 11〜15 | 古いものから上書きすると書いてあるが、上書きしていない                                |

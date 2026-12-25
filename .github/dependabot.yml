@@ -14,14 +14,16 @@ updates:
       npm:
         patterns: ["*"]
     ignore:
-      # Node.jsの型はNode.js 24に合わせる。Node.jsを上げるときに一緒に上げる。
+      # Node.jsの型はNode.js 24に合わせる。Node.jsを上げる時に一緒に上げる。
       - dependency-name: "@types/node"
         update-types: ["version-update:semver-major"]
-      # VS Codeの型は、最低の対応バージョン(engines.vscode)を上げるときに一緒に上げる。
+      # VS Codeの型は、最低の対応バージョン(engines.vscode)を上げる時に一緒に上げる。
       - dependency-name: "@types/vscode"
 
+  # "/"が見るのは、.github/workflowsとリポジトリの直下のaction.ymlだけである。
+  # 組み合わせた手順(.github/actions/setup-nix-e2e)は含まれないので、フォルダを並べて書く。
   - package-ecosystem: github-actions
-    directory: "/"
+    directories: ["/", "/.github/actions/setup-nix-e2e"]
     schedule:
       interval: weekly
     cooldown:

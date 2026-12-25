@@ -1,20 +1,21 @@
+import { Result } from "effect"
 import * as fc from "fast-check"
-import { guidFromBytes } from "../../core/assemble.ts"
+import { actionOfState, createReply, type FindingState, type Reply, type ReplyInput } from "../../core/finding-response.ts"
 import type { Fix } from "../../core/fix.ts"
 import { isWithin } from "../../core/paths.ts"
-import { renderSarif, sortChanges } from "../../core/review-run.ts"
+import { renderSarif, reviewRun, sortChanges, type RunInput } from "../../core/review-run.ts"
+import { uuidFromBytes } from "../../core/uuid.ts"
 import type {
   Artifact,
-  CriterionDocument,
+  Criteria,
   DiffChange,
   DiffInfo,
   DiffPair,
   DiffStatus,
-  FindingState,
   Region,
-  Reply,
   ReviewKind,
-  ReviewRun
+  ReviewRun,
+  Rule
 } from "../../core/review-run.ts"
 
 export type RawStatus = DiffStatus | "unchanged"
@@ -22,12 +23,14 @@ export type RawStatus = DiffStatus | "unchanged"
 export interface RawRun {
   readonly kind: ReviewKind
   readonly successful: boolean
+  readonly withCriteria?: boolean
   readonly criteria: ReadonlyArray<string>
   readonly files: ReadonlyArray<string>
   readonly statuses?: ReadonlyArray<RawStatus>
   readonly listed?: ReadonlyArray<RawListed>
+  readonly beforeFolder?: boolean
   readonly afterRevision?: boolean
-  readonly workingTree?: string
+  readonly folder?: string
   readonly findings: ReadonlyArray<{
     readonly criterion: number
     readonly file: number
@@ -53,25 +56,47 @@ interface RawReply {
   readonly state: FindingState | undefined
 }
 
-const REPLY_TEXTS = ["", "直した。", "仕様どおりなので直さない。{0}も文字のまま", "改行を\n含む"]
+const REPLY_TEXTS = ["", " ", "直した。", "仕様どおりなので直さない。{0}も文字のまま", "改行を\n含む"]
 
-const rawReply: fc.Arbitrary<RawReply> = fc.record({
-  agent: fc.boolean(),
-  text: fc.constantFrom(...REPLY_TEXTS),
-  state: fc.constantFrom<FindingState | undefined>(undefined, "open", "completed", "not_planned")
-})
+const rawReply: fc.Arbitrary<RawReply> = fc
+  .record({
+    agent: fc.boolean(),
+    text: fc.constantFrom(...REPLY_TEXTS),
+    state: fc.constantFrom<FindingState | undefined>(undefined, "open", "completed", "not_planned")
+  })
+  .filter((raw) => !(raw.agent && raw.state === "not_planned"))
 
 const replyText = (raw: RawReply): string =>
-  raw.text === "" && (raw.state === undefined || raw.state === "not_planned") ? "理由" : raw.text
+  raw.text.trim() === "" && (raw.state === undefined || raw.state === "not_planned") ? "理由" : raw.text
 
-export const findingGuid = (at: number): string => guidFromBytes(Array.from({ length: 16 }, (_, byte) => (at * 16 + byte) % 256))
+const numberedUuid = (tag: number, first: number, second: number): string =>
+  uuidFromBytes([
+    tag,
+    (first >> 8) & 0xff,
+    first & 0xff,
+    (second >> 8) & 0xff,
+    second & 0xff,
+    ...Array.from({ length: 11 }, (_, byte) => byte + 5)
+  ])
 
-const replyOf = (raw: RawReply, at: number): Reply => ({
-  time: `2026-12-12T0${at % 10}:00:00.000Z`,
-  author: raw.agent ? { name: "GitHub Copilot", kind: "agent" } : { name: "suzuki", kind: "person" },
-  text: replyText(raw),
-  ...(raw.state === undefined ? {} : { state: raw.state })
-})
+export const findingGuid = (at: number): string => numberedUuid(0xf0, at, 0)
+
+export const replyIdOf = (finding: number, reply: number): string => numberedUuid(0xee, finding, reply)
+
+export const RUN_GUID = "5f0c6f1e-8d2b-4c3a-9e7d-1a2b3c4d5e6f"
+
+export const checkedRun = (input: RunInput): ReviewRun => Result.getOrThrow(reviewRun(input))
+
+export const replyFrom = (input: ReplyInput): Reply => Result.getOrThrow(createReply(input))
+
+const replyOf = (raw: RawReply, finding: number, at: number): Reply =>
+  replyFrom({
+    id: replyIdOf(finding, at),
+    time: `2026-12-12T0${at % 10}:00:00.000Z`,
+    author: raw.agent ? { name: "GitHub Copilot", kind: "agent" } : { name: "suzuki", kind: "person" },
+    action: actionOfState(raw.state),
+    text: replyText(raw)
+  })
 
 const PATHS = ["src/app/main.c", "src/app/util.c", "src/lib/a b.ts", "README.md", "日本語/ファイル.txt", "deep/x/y/z.py"]
 const MESSAGES = ["変数名が役割を表していない。", "if (a) { b }や{0}、{{を含む", "emoji 🙂 と結合文字 é", "改行を\n含む"]
@@ -99,7 +124,8 @@ const fixOf = (raw: RawFix): Fix => ({ description: raw.description, lines: FIX_
 export const rawRun: fc.Arbitrary<RawRun> = fc.record({
   kind: fc.constantFrom<ReviewKind>("paths", "diff"),
   successful: fc.boolean(),
-  criteria: fc.uniqueArray(fc.constantFrom("naming", "security/input", "perf", "a-b_c"), { minLength: 1, maxLength: 3 }),
+  withCriteria: fc.boolean(),
+  criteria: fc.uniqueArray(fc.constantFrom("naming.md", "security/input.md", "perf.md", "a-b_c.md"), { minLength: 0, maxLength: 3 }),
   files: fc.uniqueArray(fc.constantFrom(...PATHS), { minLength: 1, maxLength: 4 }),
   statuses: fc.array(fc.constantFrom<RawStatus>("added", "deleted", "modified", "renamed", "copied", "unchanged"), {
     minLength: 4,
@@ -112,6 +138,7 @@ export const rawRun: fc.Arbitrary<RawRun> = fc.record({
     }),
     { maxLength: 3, selector: (listed) => listed.path }
   ),
+  beforeFolder: fc.boolean(),
   afterRevision: fc.boolean(),
   findings: fc.array(
     fc.record(
@@ -146,8 +173,12 @@ const region = (finding: RawRun["findings"][number]): Region => {
 
 const SNAPSHOT_LINES = 210
 
+const LINE_WIDTH = 100
+
 export const contentsOf = (path: string): string =>
-  [`// ${path}`, ...Array.from({ length: SNAPSHOT_LINES - 1 }, (_, at) => `line ${at + 2}`), ""].join("\n")
+  [`// ${path}`, ...Array.from({ length: SNAPSHOT_LINES - 1 }, (_, at) => `line ${at + 2}`), ""]
+    .map((line) => (line === "" ? line : line.padEnd(LINE_WIDTH, " ")))
+    .join("\n")
 
 interface Layout {
   readonly artifacts: ReadonlyArray<Artifact>
@@ -216,24 +247,45 @@ const BEFORE = {
   revision: { repositoryUri: REPOSITORY, revisionId: "1111111111111111111111111111111111111111" }
 }
 
-const states = (afterRevision: boolean, workingTree: string): Omit<DiffInfo, "pairs" | "changes"> =>
-  afterRevision
+const states = (beforeFolder: boolean, afterRevision: boolean, folder: string): Omit<DiffInfo, "pairs" | "changes"> => {
+  const before = beforeFolder ? { folder: "before", label: "変更前" } : BEFORE
+
+  return afterRevision
     ? {
-        before: BEFORE,
+        before,
         after: {
           label: "main",
           revision: { repositoryUri: REPOSITORY, revisionId: "2222222222222222222222222222222222222222", branch: "main" }
         }
       }
-    : { before: BEFORE, after: { workingTree, label: "作業ツリー" } }
+    : { before, after: { folder, label: "作業ツリー" } }
+}
 
 const FENCE = "`".repeat(4)
 
-const documentOf = (id: string): CriterionDocument => ({
-  fullDescription: `${id}の観点で問題を探す。{0}のような波括弧も文字のまま書く。`,
-  ...(id === "naming" ? { helpUri: "https://example.com/rules/naming" } : {}),
-  body: id === "naming" ? `# 観点 naming\n\n${FENCE}c\nif (a) { b }\n${FENCE}\n` : `# 観点 ${id}\n\n本文\n`
-})
+const ruleOf = (id: string, withCriteria: boolean): Rule =>
+  withCriteria || id === "naming" || id === "naming.md"
+    ? {
+        id,
+        shortDescription: `観点 ${id}`,
+        fullDescription: `${id}の観点で問題を探す。{0}のような波括弧も文字のまま書く。`,
+        ...(id === "naming" || id === "naming.md" ? { helpUri: "https://example.com/rules/naming" } : {})
+      }
+    : { id }
+
+const bodyOf = (id: string): string =>
+  id === "naming" || id === "naming.md" ? `# 観点 naming\n\n${FENCE}c\nif (a) { b }\n${FENCE}\n` : `# 観点 ${id}\n\n本文\n`
+
+const criteriaOf = (raw: RawRun): { readonly criteria?: Criteria } =>
+  raw.withCriteria === false || raw.criteria.length === 0
+    ? {}
+    : {
+        criteria: {
+          folder: "review-criteria",
+          documents: raw.criteria.map((id) => ({ ruleId: id, body: bodyOf(id) })),
+          unfinished: raw.successful ? [] : raw.criteria.slice(0, 1)
+        }
+      }
 
 const pathsRun = <R extends object>(record: R, raw: RawRun) => {
   const targets = [
@@ -254,39 +306,44 @@ const pathsRun = <R extends object>(record: R, raw: RawRun) => {
 export const toRun = (raw: RawRun): ReviewRun => {
   const { artifacts, pairs, changes } = layout(raw)
   const findable = artifacts.flatMap((artifact, at) => (artifact.side === "before" ? [] : [at]))
+  const hasRules = raw.criteria.length > 0
 
   const record = {
-    tool: { name: "swarm-review", version: "0.1.0" },
-    criteriaFolder: "review-criteria",
+    guid: RUN_GUID,
+    tool: { name: "reviewdesk", version: "0.1.0" },
     startTime: "2026-12-11T08:13:00.000Z",
     endTime: "2026-12-11T08:21:40.000Z",
-    successful: raw.successful,
-    criteria: raw.criteria.map((id, at) => ({
-      id,
-      shortDescription: `観点 ${id}`,
-      completed: raw.successful || at > 0,
-      document: documentOf(id)
-    })),
+    successful: hasRules ? raw.successful : true,
+    rules: raw.criteria.map((id) => ruleOf(id, raw.withCriteria !== false)),
+    ...criteriaOf(raw),
     artifacts,
-    findings: (findable.length === 0 ? [] : raw.findings).map((finding, at) =>
-      Object.assign(
+    findings: (findable.length === 0 ? [] : raw.findings).map((finding, at) => {
+      const ruleId = hasRules ? (raw.criteria[finding.criterion % raw.criteria.length] ?? "") : undefined
+
+      return Object.assign(
         {
           guid: findingGuid(at),
-          criterionId: raw.criteria[finding.criterion % raw.criteria.length] ?? "",
+          ...(ruleId === undefined ? {} : { ruleId }),
           level: finding.level,
           message: finding.message,
           artifactIndex: findable[finding.file % findable.length] ?? 0,
           region: region(finding),
-          replies: (finding.replies ?? []).map((reply, index) => replyOf(reply, index))
+          replies: (finding.replies ?? []).map((reply, index) => replyOf(reply, at, index))
         },
         finding.fix === undefined ? {} : { fix: fixOf(finding.fix) }
       )
-    )
+    })
   }
 
-  return raw.kind === "diff"
-    ? { ...record, kind: raw.kind, diff: { ...states(raw.afterRevision === true, raw.workingTree ?? ""), changes, pairs } }
-    : pathsRun(record, raw)
+  return checkedRun(
+    raw.kind === "diff"
+      ? {
+          ...record,
+          kind: raw.kind,
+          diff: { ...states(raw.beforeFolder === true, raw.afterRevision === true, raw.folder ?? ""), changes, pairs }
+        }
+      : pathsRun(record, raw)
+  )
 }
 
 export const sampleRun: ReviewRun = toRun({
@@ -300,7 +357,7 @@ export const sampleRun: ReviewRun = toRun({
       file: 0,
       level: "warning",
       message: "変数名tmp2は役割が読み取れない。",
-      startLine: 420,
+      startLine: 42,
       lines: 0,
       startColumn: 5,
       width: 4

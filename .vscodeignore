@@ -1,11 +1,20 @@
-# いったん全部を除外し、配布に要るものだけを戻す。
-# 戻したもの以外が入らないことは scripts/check-vsix.ts が検査する。
+# いったん全部を除外し、配布に必要なものだけを戻す。
+# 戻したもの以外が入らないことはscripts/check-vsix.tsが検査する。
 **
 !dist/extension.js
+!skills/reviewdesk-record/SKILL.md
+!skills/reviewdesk-record/schemas/findings.schema.json
+!skills/reviewdesk-record/schemas/changes.schema.json
+!skills/reviewdesk-record/scripts/reviewdesk.mjs
+!skills/reviewdesk-record/scripts/reviewdesk.py
+!skills/reviewdesk-record/scripts/reviewdesk.ps1
+!skills/reviewdesk-record/scripts/reviewdesk.sh
 !skills/swarm-review/SKILL.md
-!skills/swarm-review/scripts/swarm-review.mjs
-!skills/swarm-review-respond/SKILL.md
-!skills/swarm-review-respond/scripts/swarm-review.mjs
+!skills/reviewdesk-respond/SKILL.md
+!skills/reviewdesk-respond/scripts/reviewdesk.mjs
+!skills/reviewdesk-respond/scripts/reviewdesk.py
+!skills/reviewdesk-respond/scripts/reviewdesk.ps1
+!skills/reviewdesk-respond/scripts/reviewdesk.sh
 !l10n/*.json
 !package.json
 !package.nls.json

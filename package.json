@@ -1,5 +1,5 @@
 {
-  "name": "swarm-review",
+  "name": "reviewdesk",
   "displayName": "%displayName%",
   "version": "0.1.0",
   "private": true,
@@ -17,21 +17,21 @@
   "license": "MIT",
   "repository": {
     "type": "git",
-    "url": "https://github.com/kkun84/swarm-review"
+    "url": "https://github.com/kkun84/reviewdesk"
   },
   "publisher": "kkun84",
   "type": "module",
   "main": "./dist/extension.js",
   "scripts": {
     "typecheck": "node scripts/typecheck.ts",
-    "lint": "oxlint --type-aware --deny-warnings && oxfmt --check && fallow --fail-on-issues && rumdl check . && node scripts/lint/ja-space/cli.ts && node scripts/lint/no-suppress/cli.ts && node scripts/lint/no-comments/cli.ts && node scripts/lint/pnpm-policy/cli.ts && node scripts/lint/errors-as-values/cli.ts && node scripts/lint/require-catch-binding/cli.ts",
+    "lint": "oxlint --type-aware --deny-warnings && oxfmt --check && fallow --fail-on-issues && rumdl check . && node scripts/lint/ja-space/cli.ts && node scripts/lint/no-suppress/cli.ts && node scripts/lint/no-comments/cli.ts && node scripts/lint/pnpm-policy/cli.ts && node scripts/lint/errors-as-values/cli.ts && node scripts/lint/require-catch-binding/cli.ts && node scripts/lint/doc-size/cli.ts",
     "format": "oxfmt",
     "test": "vitest run",
     "test:watch": "vitest",
     "test:coverage": "vitest run --coverage",
     "mutation": "mutator",
     "mutation:diff": "mutator --since origin/main --include-test-changes",
-    "oracle:gaps": "oracle-gaps --package . --source src/core/position.ts,src/core/review-run.ts,src/core/parse-run.ts,src/core/assemble.ts,src/core/file-tree.ts --out .oracle-gaps",
+    "oracle:gaps": "oracle-gaps --package . --source src/core/position.ts,src/core/review-run.ts,src/core/parse-run.ts,src/core/assemble.ts,src/core/file-tree.ts,src/core/finding-response.ts,src/core/replies.ts --out .oracle-gaps",
     "build": "node scripts/build.ts",
     "budget": "node scripts/budget.ts",
     "package": "node scripts/package.ts && node scripts/check-vsix.ts",
@@ -42,7 +42,6 @@
     "prepare": "node scripts/install-hooks.ts"
   },
   "dependencies": {
-    "diff": "9.0.0",
     "effect": "4.2.0",
     "yaml": "2.9.1"
   },
@@ -76,104 +75,119 @@
   "contributes": {
     "commands": [
       {
-        "command": "swarmReview.openSettings",
+        "command": "reviewdesk.openSettings",
         "title": "%command.openSettings.title%",
         "category": "%command.category%",
         "icon": "$(gear)"
       },
       {
-        "command": "swarmReview.open",
+        "command": "reviewdesk.open",
         "title": "%command.open.title%",
         "category": "%command.category%"
       },
       {
-        "command": "swarmReview.openRun",
-        "title": "%command.openRun.title%",
+        "command": "reviewdesk.openOverviewCriterion",
+        "title": "%command.openOverviewCriterion.title%",
         "category": "%command.category%"
       },
       {
-        "command": "swarmReview.openFileOverview",
+        "command": "reviewdesk.openFileOverview",
         "title": "%command.openFileOverview.title%",
         "category": "%command.category%",
         "icon": "$(preview)"
       },
       {
-        "command": "swarmReview.openWorkspaceFile",
+        "command": "reviewdesk.openWorkspaceFile",
         "title": "%command.openWorkspaceFile.title%",
         "category": "%command.category%",
         "icon": "$(go-to-file)"
       },
       {
-        "command": "swarmReview.deleteRun",
+        "command": "reviewdesk.deleteRun",
         "title": "%command.deleteRun.title%",
         "category": "%command.category%",
         "icon": "$(trash)"
       },
       {
-        "command": "swarmReview.revealRun",
+        "command": "reviewdesk.revealRun",
         "title": "%command.revealRun.title%",
         "category": "%command.category%",
         "icon": "$(folder-opened)"
       },
       {
-        "command": "swarmReview.reply",
+        "command": "reviewdesk.reply",
         "title": "%command.reply.title%",
         "category": "%command.category%",
         "enablement": "!commentIsEmpty"
       },
       {
-        "command": "swarmReview.closeAsCompleted",
+        "command": "reviewdesk.closeAsCompleted",
         "title": "%command.closeAsCompleted.title%",
         "category": "%command.category%"
       },
       {
-        "command": "swarmReview.closeAsNotPlanned",
+        "command": "reviewdesk.closeAsNotPlanned",
         "title": "%command.closeAsNotPlanned.title%",
         "category": "%command.category%",
         "enablement": "!commentIsEmpty"
       },
       {
-        "command": "swarmReview.reopen",
+        "command": "reviewdesk.reopen",
         "title": "%command.reopen.title%",
         "category": "%command.category%",
         "icon": "$(debug-restart)"
       },
       {
-        "command": "swarmReview.openCurrent",
+        "command": "reviewdesk.openCurrent",
         "title": "%command.openCurrent.title%",
         "category": "%command.category%",
         "icon": "$(go-to-file)"
       },
       {
-        "command": "swarmReview.applyFix",
+        "command": "reviewdesk.applyFix",
         "title": "%command.applyFix.title%",
         "category": "%command.category%",
         "icon": "$(lightbulb-autofix)"
       },
       {
-        "command": "swarmReview.openCriterion",
+        "command": "reviewdesk.openCriterion",
         "title": "%command.openCriterion.title%",
         "category": "%command.category%",
         "icon": "$(book)"
       },
       {
-        "command": "swarmReview.copyRun",
+        "command": "reviewdesk.previousFinding",
+        "title": "%command.previousFinding.title%",
+        "category": "%command.category%",
+        "icon": "$(arrow-up)"
+      },
+      {
+        "command": "reviewdesk.nextFinding",
+        "title": "%command.nextFinding.title%",
+        "category": "%command.category%",
+        "icon": "$(arrow-down)"
+      },
+      {
+        "command": "reviewdesk.copyRun",
         "title": "%command.copyRun.title%",
         "category": "%command.category%"
       },
       {
-        "command": "swarmReview.importRun",
+        "command": "reviewdesk.importRun",
         "title": "%command.importRun.title%",
         "category": "%command.category%"
       }
     ],
     "customEditors": [
       {
-        "viewType": "swarmReview.overview",
+        "viewType": "reviewdesk.overview",
         "displayName": "%customEditor.overview.displayName%",
         "selector": [
           {
-            "filenamePattern": "*.swarm-review.sarif"
+            "filenamePattern": "*.reviewdesk.sarif"
+          },
+          {
+            "filenamePattern": "*.reviewdesk.json"
           }
         ],
         "priority": "default"
@@ -182,16 +196,16 @@
     "viewsContainers": {
       "activitybar": [
         {
-          "id": "swarmReview",
+          "id": "reviewdesk",
           "title": "%viewContainer.title%",
           "icon": "$(checklist)"
         }
       ]
     },
     "views": {
-      "swarmReview": [
+      "reviewdesk": [
         {
-          "id": "swarmReview.history",
+          "id": "reviewdesk.history",
           "name": "%view.history.name%",
           "icon": "$(history)"
         }
@@ -199,12 +213,12 @@
     },
     "viewsWelcome": [
       {
-        "view": "swarmReview.history",
+        "view": "reviewdesk.history",
         "contents": "%view.history.welcome.noFolder%",
         "when": "workbenchState == empty"
       },
       {
-        "view": "swarmReview.history",
+        "view": "reviewdesk.history",
         "contents": "%view.history.welcome%",
         "when": "workbenchState != empty"
       }
@@ -212,165 +226,183 @@
     "menus": {
       "commandPalette": [
         {
-          "command": "swarmReview.openSettings",
+          "command": "reviewdesk.openSettings",
           "when": "false"
         },
         {
-          "command": "swarmReview.open",
+          "command": "reviewdesk.open",
           "when": "false"
         },
         {
-          "command": "swarmReview.openRun",
+          "command": "reviewdesk.openOverviewCriterion",
           "when": "false"
         },
         {
-          "command": "swarmReview.openFileOverview",
+          "command": "reviewdesk.openFileOverview",
           "when": "false"
         },
         {
-          "command": "swarmReview.openWorkspaceFile",
+          "command": "reviewdesk.openWorkspaceFile",
           "when": "false"
         },
         {
-          "command": "swarmReview.deleteRun",
+          "command": "reviewdesk.deleteRun",
           "when": "false"
         },
         {
-          "command": "swarmReview.revealRun",
+          "command": "reviewdesk.revealRun",
           "when": "false"
         },
         {
-          "command": "swarmReview.reply",
+          "command": "reviewdesk.reply",
           "when": "false"
         },
         {
-          "command": "swarmReview.closeAsCompleted",
+          "command": "reviewdesk.closeAsCompleted",
           "when": "false"
         },
         {
-          "command": "swarmReview.closeAsNotPlanned",
+          "command": "reviewdesk.closeAsNotPlanned",
           "when": "false"
         },
         {
-          "command": "swarmReview.reopen",
+          "command": "reviewdesk.reopen",
           "when": "false"
         },
         {
-          "command": "swarmReview.openCurrent",
+          "command": "reviewdesk.openCurrent",
           "when": "false"
         },
         {
-          "command": "swarmReview.applyFix",
+          "command": "reviewdesk.applyFix",
           "when": "false"
         },
         {
-          "command": "swarmReview.openCriterion",
+          "command": "reviewdesk.openCriterion",
           "when": "false"
         },
         {
-          "command": "swarmReview.copyRun",
+          "command": "reviewdesk.previousFinding",
           "when": "false"
         },
         {
-          "command": "swarmReview.importRun",
+          "command": "reviewdesk.nextFinding",
+          "when": "false"
+        },
+        {
+          "command": "reviewdesk.copyRun",
+          "when": "false"
+        },
+        {
+          "command": "reviewdesk.importRun",
           "when": "false"
         }
       ],
       "editor/title": [
         {
-          "command": "swarmReview.openWorkspaceFile",
-          "when": "resourceScheme == swarm-review && resourcePath =~ /^\\/(files|after|criteria)\\//",
+          "command": "reviewdesk.openWorkspaceFile",
+          "when": "resourceScheme == reviewdesk && resourcePath =~ /^\\/(files|after|criteria)\\//",
           "group": "navigation@1"
         },
         {
-          "command": "swarmReview.openFileOverview",
-          "when": "resourceScheme == swarm-review",
+          "command": "reviewdesk.openFileOverview",
+          "when": "resourceScheme == reviewdesk",
           "group": "navigation@2"
         }
       ],
       "view/title": [
         {
-          "command": "swarmReview.openSettings",
-          "when": "view == swarmReview.history",
+          "command": "reviewdesk.openSettings",
+          "when": "view == reviewdesk.history",
           "group": "navigation@1"
         }
       ],
       "view/item/context": [
         {
-          "command": "swarmReview.revealRun",
-          "when": "view == swarmReview.history && viewItem == run",
+          "command": "reviewdesk.revealRun",
+          "when": "view == reviewdesk.history && viewItem == run",
           "group": "inline@1"
         },
         {
-          "command": "swarmReview.deleteRun",
-          "when": "view == swarmReview.history && viewItem == run",
+          "command": "reviewdesk.deleteRun",
+          "when": "view == reviewdesk.history && viewItem == run",
           "group": "inline@2"
         },
         {
-          "command": "swarmReview.revealRun",
-          "when": "view == swarmReview.history && viewItem == run",
+          "command": "reviewdesk.revealRun",
+          "when": "view == reviewdesk.history && viewItem == run",
           "group": "navigation@1"
         },
         {
-          "command": "swarmReview.copyRun",
-          "when": "view == swarmReview.history && viewItem == run",
+          "command": "reviewdesk.copyRun",
+          "when": "view == reviewdesk.history && viewItem == run",
           "group": "1_clipboard@1"
         },
         {
-          "command": "swarmReview.importRun",
-          "when": "view == swarmReview.history && viewItem == run",
+          "command": "reviewdesk.importRun",
+          "when": "view == reviewdesk.history && viewItem == run",
           "group": "1_clipboard@2"
         },
         {
-          "command": "swarmReview.deleteRun",
-          "when": "view == swarmReview.history && viewItem == run",
+          "command": "reviewdesk.deleteRun",
+          "when": "view == reviewdesk.history && viewItem == run",
           "group": "7_modification@1"
         }
       ],
       "comments/commentThread/context": [
         {
-          "command": "swarmReview.reply",
-          "when": "commentController == swarmReview",
+          "command": "reviewdesk.reply",
+          "when": "commentController == reviewdesk",
           "group": "inline@1"
         },
         {
-          "command": "swarmReview.closeAsCompleted",
-          "when": "commentController == swarmReview && commentThread =~ /^open\\b/",
+          "command": "reviewdesk.closeAsCompleted",
+          "when": "commentController == reviewdesk && commentThread =~ /^open\\b/",
           "group": "inline@2"
         },
         {
-          "command": "swarmReview.closeAsNotPlanned",
-          "when": "commentController == swarmReview && commentThread =~ /^open\\b/",
+          "command": "reviewdesk.closeAsNotPlanned",
+          "when": "commentController == reviewdesk && commentThread =~ /^open\\b/",
           "group": "inline@3"
         }
       ],
       "comments/commentThread/title": [
         {
-          "command": "swarmReview.reopen",
-          "when": "commentController == swarmReview && commentThread =~ /^(completed|not_planned)\\b/",
+          "command": "reviewdesk.reopen",
+          "when": "commentController == reviewdesk && commentThread =~ /^(completed|not_planned)\\b/",
           "group": "inline@1"
         },
         {
-          "command": "swarmReview.openCurrent",
-          "when": "commentController == swarmReview && commentThread =~ /\\binWorkspace\\b/",
+          "command": "reviewdesk.openCurrent",
+          "when": "commentController == reviewdesk && commentThread =~ /\\binWorkspace\\b/",
           "group": "inline@2"
         },
         {
-          "command": "swarmReview.applyFix",
-          "when": "commentController == swarmReview && commentThread =~ /\\bfixable\\b/",
+          "command": "reviewdesk.applyFix",
+          "when": "commentController == reviewdesk && commentThread =~ /\\bfixable\\b/",
           "group": "inline@3"
         },
         {
-          "command": "swarmReview.openCriterion",
-          "when": "commentController == swarmReview",
+          "command": "reviewdesk.openCriterion",
+          "when": "commentController == reviewdesk && commentThread =~ /\\bcriterion\\b/",
           "group": "inline@4"
+        },
+        {
+          "command": "reviewdesk.previousFinding",
+          "when": "commentController == reviewdesk && commentThread =~ /\\bseveral\\b/",
+          "group": "inline@5"
+        },
+        {
+          "command": "reviewdesk.nextFinding",
+          "when": "commentController == reviewdesk && commentThread =~ /\\bseveral\\b/",
+          "group": "inline@6"
         }
       ]
     },
     "configuration": {
       "title": "%config.title%",
       "properties": {
-        "swarmReview.historyFolder": {
+        "reviewdesk.historyFolder": {
           "type": "string",
           "default": ".review-history",
           "scope": "resource",
@@ -380,14 +412,18 @@
     },
     "chatSkills": [
       {
+        "path": "./skills/reviewdesk-record/SKILL.md"
+      },
+      {
         "path": "./skills/swarm-review/SKILL.md"
       },
       {
-        "path": "./skills/swarm-review-respond/SKILL.md"
+        "path": "./skills/reviewdesk-respond/SKILL.md"
       }
     ]
   },
   "activationEvents": [
+    "onFileSystem:reviewdesk",
     "onStartupFinished"
   ],
   "engines": {

@@ -37,7 +37,7 @@ const Tree = (
     )
   )
 
-export const Side = (h: H, texts: Texts, run: ReviewRun, selected: number | null) => {
+export const Side = (h: H, run: ReviewRun, texts: Texts, selected: number | null) => {
   const tree = fileTree(run)
 
   return h.aside.class("side").children(

@@ -1,30 +1,25 @@
 import { describe, it } from "@effect/vitest"
 import { Effect } from "effect"
-import { HtmlCommand } from "effect/ui/html"
-import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
+import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import { renderSarif } from "../../../core/review-run.ts"
 import { sampleSarif, toRun } from "../../test/runs.ts"
-import { focused, pasteBox, show } from "./locators.ts"
-import { Viewer } from "./viewer.ts"
-import { CopyTarget, CopyText, ExpireCopyNotice, ViewerMessage } from "./viewer-model.ts"
+import { headerStatus } from "./testing/locators.ts"
+import { CopyText, ExpireCopyNotice } from "./viewer-commands.ts"
+import { CopyTarget, ViewerMessage } from "./viewer-model.ts"
+import { pastedScene } from "./testing/scenes.ts"
 
-const headerStatus = Locator.inside(HtmlLocator.role("banner"), HtmlLocator.role("status"))
-
-describe("Viewerから結果を持ち出す", () => {
+describe("Viewerから結果を保存する", () => {
   it.effect("コピーできた時は知らせて少し後に消し、できなかった時はレビュー結果を選んでコピーできる欄を出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* pastedScene(sampleSarif)
       const copy = HtmlLocator.role("button", { name: "レビュー結果をコピー" })
 
-      s.type(pasteBox, sampleSarif)
-        .click(show)
-        .resolve(HtmlCommand.Focus, focused)
-        .expect(headerStatus)
+      s.expect(headerStatus)
         .toHaveText("")
         .click(copy)
-        .expectExact(CopyText.make({ text: sampleSarif, target: CopyTarget.Result() }))
-        .resolve(CopyText, ViewerMessage.Copied({ target: CopyTarget.Result() }))
+        .expectExact(CopyText.make({ text: sampleSarif, target: CopyTarget.Result(), revision: 0 }))
+        .resolve(CopyText, ViewerMessage.Copied({ target: CopyTarget.Result(), revision: 0 }))
         .expect(headerStatus)
         .toHaveText("コピーしました。")
         .expectExact(ExpireCopyNotice.make())
@@ -33,25 +28,22 @@ describe("Viewerから結果を持ち出す", () => {
         .toHaveText("")
         .click(copy)
         .resolve(CopyText, ViewerMessage.FailedCopy({ target: CopyTarget.Result() }))
-        .expect(HtmlLocator.role("textbox", { name: "レビュー結果の中身" }))
+        .expect(HtmlLocator.role("textbox", { name: "レビュー結果の内容" }))
         .toHaveValue(sampleSarif)
     })
   )
 
   it.effect("コピーできなかった後に前の知らせの期限が来ても、選んでコピーできる欄を消さない", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* pastedScene(sampleSarif)
       const copy = HtmlLocator.role("button", { name: "レビュー結果をコピー" })
 
-      s.type(pasteBox, sampleSarif)
-        .click(show)
-        .resolve(HtmlCommand.Focus, focused)
-        .click(copy)
-        .resolve(CopyText, ViewerMessage.Copied({ target: CopyTarget.Result() }))
+      s.click(copy)
+        .resolve(CopyText, ViewerMessage.Copied({ target: CopyTarget.Result(), revision: 0 }))
         .click(copy)
         .resolve(CopyText, ViewerMessage.FailedCopy({ target: CopyTarget.Result() }))
         .resolve(ExpireCopyNotice, ViewerMessage.ExpiredCopyNotice())
-        .expect(HtmlLocator.role("textbox", { name: "レビュー結果の中身" }))
+        .expect(HtmlLocator.role("textbox", { name: "レビュー結果の内容" }))
         .toExist()
     })
   )
@@ -84,12 +76,9 @@ describe("Viewerで修正案を見る", () => {
 
   it.effect("指摘の下に修正案の説明と、レビュー時点の行を置き換える差分を出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* pastedScene(fixSarif)
 
-      s.type(pasteBox, fixSarif)
-        .click(show)
-        .resolve(HtmlCommand.Focus, focused)
-        .expect(Locator.text("修正案: 名前をcountにする"))
+      s.expect(Locator.text("修正案: 名前をcountにする"))
         .toExist()
         .expect(Locator.text("-line 2"))
         .toExist()
@@ -100,15 +89,12 @@ describe("Viewerで修正案を見る", () => {
 
   it.effect("修正案の行をコピーでき、できなかった時は修正案の行を選んでコピーできる欄を出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* pastedScene(fixSarif)
       const fixStatus = Locator.inside(HtmlLocator.role("region", { name: "修正案" }), HtmlLocator.role("status"))
 
-      s.type(pasteBox, fixSarif)
-        .click(show)
-        .resolve(HtmlCommand.Focus, focused)
-        .click(copyFix)
-        .expectExact(CopyText.make({ text: "  return count {0};", target }))
-        .resolve(CopyText, ViewerMessage.Copied({ target }))
+      s.click(copyFix)
+        .expectExact(CopyText.make({ text: "  return count {0};", target, revision: 0 }))
+        .resolve(CopyText, ViewerMessage.Copied({ target, revision: 0 }))
         .expect(fixStatus)
         .toHaveText("コピーしました。")
         .expect(headerStatus)

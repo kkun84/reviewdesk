@@ -17,7 +17,7 @@ describe("lineSegments", () => {
     ])
   })
 
-  it("複数の行にまたがる範囲は、始まりの行を桁から末尾まで、途中の行を全部、終わりの行を先頭から桁まで印を付ける", () => {
+  it("複数の行にまたがる範囲は、開始行の開始列から末尾まで、途中の行全体、終了行の先頭から終了列までに印を付ける", () => {
     const ranges = [range(1, 2, 3, 1)]
 
     expect([lineSegments("abcd", 1, ranges), lineSegments("ef", 2, ranges), lineSegments("gh", 3, ranges)]).toStrictEqual([

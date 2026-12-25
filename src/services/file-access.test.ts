@@ -7,7 +7,7 @@ const failureOf = <A, E>(exit: Exit.Exit<A, E>): E | undefined =>
   Exit.isFailure(exit) ? Option.getOrUndefined(Cause.findErrorOption(exit.cause)) : undefined
 
 describe("accessFile", () => {
-  it.effect("ワークスペースの中なら実行し、結果を返す", () =>
+  it.effect("ワークスペース内なら実行し、結果を返す", () =>
     Effect.gen(function* () {
       expect(yield* accessFile("a/b.c", () => Promise.resolve(1))).toBe(1)
       expect(yield* accessFile("", () => Promise.resolve(2))).toBe(2)
@@ -29,7 +29,7 @@ describe("accessFile", () => {
       )
 
       expect(exits.map((exit) => failureOf(exit))).toMatchObject([
-        new FileAccessFailed({ path: "../x", detail: "ワークスペースの中を指す相対パスではありません" }),
+        new FileAccessFailed({ path: "../x", detail: "ワークスペース内を指す相対パスではありません" }),
         { path: "/abs" },
         { path: "a/./b" }
       ])

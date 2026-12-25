@@ -1,7 +1,7 @@
 import { assert, describe, expect, it } from "vitest"
 import { findingGuid, sampleRun, toRun } from "../layers/test/runs.ts"
 import { resultId } from "./review-run.ts"
-import { criterionLabel, fileDescription, filesWithFindings, pairView, placeFindings, subjectLabel } from "./run-view.ts"
+import { fileDescription, filesWithFindings, numberFindings, pairView, placeFindings, ruleLabelOf, subjectLabel } from "./run-view.ts"
 
 const finding = (file: number, startLine: number) => ({
   criterion: 0,
@@ -150,9 +150,15 @@ describe("pairView", () => {
   })
 })
 
-describe("criterionLabel", () => {
-  it("観点の短い説明を使い、知らない観点はidのまま書く", () => {
-    expect([criterionLabel(sampleRun, "naming"), criterionLabel(sampleRun, "unknown")]).toStrictEqual(["観点 naming", "unknown"])
+describe("ruleLabelOf", () => {
+  it("観点の短い説明を使い、短い説明の無い観点と知らない観点はidのまま書く", () => {
+    const run = toRun({ kind: "paths", successful: true, withCriteria: false, criteria: ["naming", "perf"], files: ["a.c"], findings: [] })
+
+    expect([ruleLabelOf(run, "naming"), ruleLabelOf(run, "perf"), ruleLabelOf(run, "unknown")]).toStrictEqual([
+      "観点 naming",
+      "perf",
+      "unknown"
+    ])
   })
 })
 
@@ -171,7 +177,7 @@ describe("placeFindings", () => {
         findings: [
           {
             guid: findingGuid(0),
-            criterionId: "naming",
+            ruleId: "naming",
             level: "warning",
             message: "m",
             artifactIndex: 0,
@@ -180,7 +186,7 @@ describe("placeFindings", () => {
           },
           {
             guid: findingGuid(1),
-            criterionId: "naming",
+            ruleId: "naming",
             level: "note",
             message: "n",
             artifactIndex: 0,
@@ -192,29 +198,50 @@ describe("placeFindings", () => {
       0
     )
 
-    expect(placed.map(({ criterion, range, outOfRange }) => ({ criterion, range, outOfRange }))).toStrictEqual([
-      { criterion: "観点 naming", range: { startLine: 1, startCharacter: 2, endLine: 1, endCharacter: 6 }, outOfRange: false },
-      { criterion: "観点 naming", range: { startLine: 1, startCharacter: 0, endLine: 1, endCharacter: 11 }, outOfRange: false }
+    expect(placed.map(({ rule, range }) => ({ rule, range }))).toStrictEqual([
+      { rule: "観点 naming", range: { startLine: 1, startCharacter: 2, endLine: 1, endCharacter: 6 } },
+      { rule: "観点 naming", range: { startLine: 1, startCharacter: 0, endLine: 1, endCharacter: 11 } }
     ])
   })
 
-  it("ファイルの外を指す指摘は、先頭に置いて範囲外と示す", () => {
-    expect(placeFindings(withContents("a\n"), 0).map(({ range, outOfRange }) => ({ range, outOfRange }))).toStrictEqual([
-      { range: { startLine: 0, startCharacter: 0, endLine: 0, endCharacter: 1 }, outOfRange: true }
-    ])
-  })
-
-  it("ほかのファイルの指摘は含めない", () => {
+  it("他のファイルの指摘は含めない", () => {
     expect(placeFindings(sampleRun, 1)).toStrictEqual([])
+  })
+})
+
+describe("numberFindings", () => {
+  it("範囲の始まりの行、文字の順に並べ、同じ位置から始まる指摘は元の順のまま、何件中の何件目かを付ける", () => {
+    const [sample] = placeFindings(sampleRun, 0)
+    assert(sample !== undefined)
+
+    const placedAt = (startLine: number, startCharacter: number, endLine: number) => ({
+      ...sample,
+      range: { startLine, startCharacter, endLine, endCharacter: 9 }
+    })
+
+    const wide = placedAt(0, 0, 90)
+    const earlier = placedAt(8, 2, 8)
+    const later = placedAt(8, 4, 9)
+    const sameStart = placedAt(8, 4, 8)
+
+    expect(numberFindings([later, sameStart, wide, earlier])).toStrictEqual([
+      { placed: wide, number: 1, total: 4 },
+      { placed: earlier, number: 2, total: 4 },
+      { placed: later, number: 3, total: 4 },
+      { placed: sameStart, number: 4, total: 4 }
+    ])
   })
 })
 
 describe("resultId", () => {
   it.each([
-    [".review-history/20261211-171300-0001.swarm-review.sarif", "20261211-171300-0001"],
-    ["pr-42.swarm-review.sarif", "pr-42"],
+    [".review-history/20261211-171300-0001.reviewdesk.sarif", "20261211-171300-0001"],
+    ["pr-42.reviewdesk.sarif", "pr-42"],
+    [".review-history/20261211-171300-0001.reviewdesk.json", "20261211-171300-0001"],
     ["other/tool.sarif", "tool.sarif"],
-    [".review-history/.swarm-review.sarif", ".swarm-review.sarif"]
+    ["other/tool.json", "tool.json"],
+    [".review-history/.reviewdesk.sarif", ".reviewdesk.sarif"],
+    [".review-history/.reviewdesk.json", ".reviewdesk.json"]
   ])("%sから実行の識別子%sを取り出す", (path, expected) => {
     expect(resultId(path)).toBe(expected)
   })

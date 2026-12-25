@@ -1,20 +1,20 @@
-# プルリクエストの変更をswarm-reviewのスキルでレビューし、指摘をプルリクエストの変更行へのレビューコメントとして投稿する。
+# プルリクエストの変更をswarm-reviewとreviewdesk-recordのスキルでレビューし、指摘をプルリクエストの変更された行へのレビューコメントとして投稿する。
 #
 # Copilot CLIを非対話で動かしてスキルを呼び、結果ファイルをreviewdogで投稿する。結果ファイルとCopilot CLIのセッションの記録を成果物に残す。
-# 使い方と要る権限はREADME.mdの「GitHubのプルリクエストでレビューする」にある。
-name: Swarm Review
-description: レビュー観点のMarkdownファイルでプルリクエストの変更を並列にレビューし、変更行にレビューコメントを付ける
+# 使い方と必要な権限はREADME.mdの「GitHubのプルリクエストでレビューする」にある。
+name: Reviewdesk
+description: 用意したレビュー観点でプルリクエストの変更を並列にレビューし、変更された行にレビューコメントを付ける
 author: kkun84
 
 inputs:
   criteria:
-    description: 観点フォルダ。ワークスペースからの相対パス
+    description: 観点のファイルかフォルダ。ワークスペースからの相対パスで、複数なら空白で区切る
     default: review-criteria
   base:
     description: マージ先のコミット。このコミットとHEADの分岐点からHEADまでの変更をレビューする
     default: ${{ github.event.pull_request.base.sha }}
   copilot-token:
-    description: Copilot CLIが使うトークン。Copilotの利用分はこのトークンの持ち主か、リポジトリの持ち主に請求される
+    description: Copilot CLIが使うトークン。Copilotの利用分はこのトークンの所有者か、リポジトリの所有者に請求される
     default: ${{ github.token }}
   github-token:
     description: reviewdogがレビューコメントを投稿するトークン
@@ -79,24 +79,25 @@ runs:
           exit 1
         fi
         if ! merge_base=$(git merge-base "$BASE" HEAD); then
-          echo "::error::$BASE とHEADの分岐点が見つかりません。actions/checkoutにfetch-depth: 0を付けてください"
+          echo "::error::$BASEとHEADの分岐点が見つかりません。actions/checkoutにfetch-depth: 0を付けてください"
           exit 1
         fi
         head=$(git rev-parse HEAD)
-        artifact="$RUNNER_TEMP/swarm-review"
+        artifact="$RUNNER_TEMP/reviewdesk"
         mkdir -p "$artifact"
         history=.review-history
         mkdir -p "$history"
-        before=$(find "$history" -maxdepth 1 -name '*.swarm-review.sarif' | sort)
+        before=$(find -H "$history" -maxdepth 1 -name '*.reviewdesk.sarif' | sort)
 
-        skill="$GITHUB_ACTION_PATH/skills/swarm-review"
-        prompt="${skill}/SKILL.md を読み、その手順で差分をレビューしてください。スキルのフォルダは${skill}です。変更前はコミット${merge_base}、変更後はコミット${head}で、作業ツリーではありません。変更の一覧は git diff ${merge_base} ${head} の判定に従います。観点フォルダは${CRITERIA}です。この環境ではtaskツールでサブエージェントを起動できます。利用者には質問できないので、決まらないことや失敗があれば、推測で進めず、結果ファイルを手で作らずに、理由を書いて止まってください。"
-        args=(-p "$prompt" --no-ask-user --allow-all-tools --add-dir "$skill" --deny-tool 'shell(git push)' --share "$artifact/session.md")
+        swarm_skill="$GITHUB_ACTION_PATH/skills/swarm-review"
+        record_skill="$GITHUB_ACTION_PATH/skills/reviewdesk-record"
+        prompt="${swarm_skill}/SKILL.mdと${record_skill}/SKILL.mdを読み、その手順で差分をレビューし、\`--history ${history}\`を付けて保存してください。保存先はこの指定に従い、設定\`reviewdesk.historyFolder\`の値は使いません。swarm-reviewスキルのフォルダは${swarm_skill}、reviewdesk-recordスキルのフォルダは${record_skill}です。変更前はコミット${merge_base}、変更後はコミット${head}で、作業ツリーではありません。変更の一覧はgit diff ${merge_base} ${head}の判定に従います。観点は${CRITERIA}です。この環境ではtaskツールでサブエージェントを起動できます。利用者には質問できないので、決まらないことや失敗があれば、推測で進めず、結果ファイルを手で作らずに、理由を書いて止まってください。"
+        args=(-p "$prompt" --no-ask-user --allow-all-tools --add-dir "$swarm_skill" --add-dir "$record_skill" --deny-tool 'shell(git push)' --share "$artifact/session.md")
         if [ -n "$MODEL" ]; then args+=(--model "$MODEL"); fi
         if [ -n "$MAX_AI_CREDITS" ]; then args+=(--max-ai-credits "$MAX_AI_CREDITS"); fi
         copilot "${args[@]}"
 
-        created=$(comm -13 <(printf '%s\n' "$before") <(find "$history" -maxdepth 1 -name '*.swarm-review.sarif' | sort) | sed '/^$/d')
+        created=$(comm -13 <(printf '%s\n' "$before") <(find -H "$history" -maxdepth 1 -name '*.reviewdesk.sarif' | sort) | sed '/^$/d')
         if [ "$(printf '%s\n' "$created" | sed '/^$/d' | wc -l)" -ne 1 ]; then
           echo "::error::結果ファイルが1つできていません: ${created:-なし}"
           exit 1
@@ -106,11 +107,11 @@ runs:
     - uses: actions/upload-artifact@cf430e030ddbb5b0abf93d22962f4752f3646cd9 # v7.0.2
       if: ${{ !cancelled() }}
       with:
-        name: swarm-review-${{ github.run_id }}-${{ github.run_attempt }}
-        path: ${{ runner.temp }}/swarm-review
+        name: reviewdesk-${{ github.run_id }}-${{ github.run_attempt }}
+        path: ${{ runner.temp }}/reviewdesk
     - name: Post review comments
       shell: bash
       env:
         RESULT: ${{ steps.review.outputs.result-file }}
         REVIEWDOG_GITHUB_API_TOKEN: ${{ inputs.github-token }}
-      run: reviewdog -f=sarif -name=swarm-review -reporter=github-pr-review -filter-mode=added < "$RESULT"
+      run: reviewdog -f=sarif -name=reviewdesk -reporter=github-pr-review -filter-mode=added < "$RESULT"

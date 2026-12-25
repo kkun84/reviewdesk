@@ -1,3 +1,4 @@
+import { basename } from "node:path"
 import { expect, type FrameLocator, type Locator, type Page } from "@playwright/test"
 import { Schema } from "effect"
 
@@ -14,7 +15,7 @@ const recordRemovedLabels = (selector: string): string => `(() => {
     for (const label of last) if (!now.has(label)) removed.push(label)
     last = now
   }).observe(document.body, { subtree: true, childList: true, attributes: true })
-  globalThis.swarmReviewRemovedLabels = removed
+  globalThis.reviewdeskRemovedLabels = removed
 })()`
 
 const isLabels = Schema.is(Schema.Array(Schema.String))
@@ -24,6 +25,13 @@ export class Workbench {
 
   constructor(window: Page) {
     this.window = window
+  }
+
+  private async fillQuickInput(key: string, text: string): Promise<void> {
+    await this.window.keyboard.press(key)
+    const input = this.window.locator(".quick-input-widget input.input")
+    await expect(input).toBeVisible()
+    await input.fill(text)
   }
 
   async type(text: string): Promise<void> {
@@ -40,7 +48,7 @@ export class Workbench {
 
   async openHistory(): Promise<Locator> {
     const activityBar = this.window.locator(".part.activitybar")
-    const icon = activityBar.getByRole("tab", { name: /^Swarm Review/u })
+    const icon = activityBar.getByRole("tab", { name: /^Reviewdesk/u })
     const overflow = activityBar.getByRole("tab", { name: "Additional Views" })
     await expect(icon.or(overflow).first()).toBeVisible()
 
@@ -48,7 +56,7 @@ export class Workbench {
       await icon.click()
     } else {
       await overflow.click()
-      await this.window.getByRole("menuitemcheckbox", { name: "Swarm Review" }).click({ delay: MENU_CLICK_DELAY_MS })
+      await this.window.getByRole("menuitemcheckbox", { name: "Reviewdesk" }).click({ delay: MENU_CLICK_DELAY_MS })
     }
 
     const view = this.window.locator(".part.sidebar")
@@ -86,24 +94,15 @@ export class Workbench {
 
   async openRunOverview(view: Locator, run: RegExp): Promise<FrameLocator> {
     await this.treeItem(view, run).click()
-    await expect(this.editorTab(/\.swarm-review\.sarif/u)).toBeVisible()
+    await expect(this.editorTab(/\.reviewdesk\.sarif/u)).toBeVisible()
 
     return this.overviewFrame
   }
 
-  async openOverviewLink(run: RegExp, link: string): Promise<void> {
-    const view = await this.openHistory()
-    const preview = await this.openRunOverview(view, run)
-    await preview.getByRole("link", { name: link }).click()
-  }
-
   async openWorkspaceFile(path: string): Promise<void> {
     const modifier = process.platform === "darwin" ? "Meta" : "Control"
-    await this.window.keyboard.press(`${modifier}+P`)
-    const input = this.window.locator(".quick-input-widget input.input")
-    await expect(input).toBeVisible()
-    await input.fill(path)
-    await expect(this.window.locator(".quick-input-list .monaco-list-row").first()).toBeVisible()
+    await this.fillQuickInput(`${modifier}+P`, path)
+    await expect(this.window.locator(".quick-input-list .monaco-list-row").first()).toContainText(basename(path))
     await this.window.keyboard.press("Enter")
   }
 
@@ -123,6 +122,18 @@ export class Workbench {
     return this.window.locator(".review-widget").filter({ hasText: text })
   }
 
+  get floatingCommentThreads(): Locator {
+    return this.window.locator(".comment-thread-floating-widget")
+  }
+
+  async reloadWindow(): Promise<void> {
+    await this.fillQuickInput("F1", ">Developer: Reload Window")
+    const reloaded = this.window.waitForEvent("domcontentloaded")
+    await this.window.locator(".quick-input-list").getByText("Developer: Reload Window", { exact: true }).click()
+    await reloaded
+    await this.window.locator(".monaco-workbench").waitFor()
+  }
+
   async reply(thread: Locator, text: string): Promise<void> {
     const button = thread.locator(".review-thread-reply-button")
 
@@ -135,11 +146,17 @@ export class Workbench {
     await this.window.keyboard.type(text)
   }
 
+  async rewriteReply(thread: Locator, text: string): Promise<void> {
+    await thread.locator(".review-thread-reply-button").dispatchEvent("click")
+    await this.window.keyboard.press("ControlOrMeta+A")
+    await this.window.keyboard.type(text)
+  }
+
   async recordRemovedTabsAndExplorerRows(): Promise<() => Promise<ReadonlyArray<string>>> {
     await this.window.evaluate(recordRemovedLabels(EDITOR_TABS_AND_EXPLORER_ROWS))
 
     return async () => {
-      const removed: unknown = await this.window.evaluate("globalThis.swarmReviewRemovedLabels")
+      const removed: unknown = await this.window.evaluate("globalThis.reviewdeskRemovedLabels")
 
       return isLabels(removed) ? removed : [`unexpected: ${JSON.stringify(removed)}`]
     }
@@ -155,16 +172,40 @@ export class Workbench {
     return this.window.getByRole("menu")
   }
 
+  async closeContextMenu(): Promise<void> {
+    await this.window.keyboard.press("Escape")
+    await expect(this.window.getByRole("menu")).toHaveCount(0)
+  }
+
   async contextMenu(item: Locator, label: string): Promise<void> {
     const menu = await this.openContextMenu(item)
     await menu.getByRole("menuitem", { name: label }).click({ delay: MENU_CLICK_DELAY_MS })
   }
 
+  get dialog(): Locator {
+    return this.window.locator(".monaco-dialog-box")
+  }
+
+  async answerDialog(button: string): Promise<void> {
+    await this.dialog.getByRole("button", { name: button }).click()
+    await expect(this.dialog).toHaveCount(0)
+  }
+
+  async deleteReview(run: Locator): Promise<void> {
+    await this.contextMenu(run, "Delete Review")
+    await expect(this.dialog).toContainText("Delete the review")
+    await this.answerDialog("Move to Trash")
+
+    const permanent = this.dialog.getByRole("button", { name: "Delete Permanently" })
+    await expect.poll(async () => (await permanent.isVisible()) || (await run.count()) === 0).toBe(true)
+
+    if (await permanent.isVisible()) {
+      await this.answerDialog("Delete Permanently")
+    }
+  }
+
   async reopenActiveEditorWith(editor: string): Promise<void> {
-    await this.window.keyboard.press("F1")
-    const input = this.window.locator(".quick-input-widget input.input")
-    await expect(input).toBeVisible()
-    await input.fill(">View: Reopen Editor With...")
+    await this.fillQuickInput("F1", ">View: Reopen Editor With...")
     const list = this.window.locator(".quick-input-list")
     await list.getByText("View: Reopen Editor With...", { exact: true }).click()
     await list.getByText(editor, { exact: true }).click()

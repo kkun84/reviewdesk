@@ -1,37 +1,42 @@
-import { Array as Arr, Effect, Order } from "effect"
+import { Array as Arr, Effect, Order, Result } from "effect"
 import { parseSarif } from "../core/parse-run.ts"
 import { baseName, isDirectChild, joinPath } from "../core/paths.ts"
-import { isResultFile, resultId, type ReviewRun } from "../core/review-run.ts"
+import { isResultFile, type ReviewRun } from "../core/review-run.ts"
 import { runIdTime } from "../core/run-id.ts"
 import { decodeText } from "../core/text.ts"
-import { NotARun } from "./errors.ts"
+import { NotARun, type FileAccessFailed } from "./errors.ts"
 import { FileStore, Settings } from "./ports.ts"
 
-export type RunEntry =
-  | { readonly status: "complete"; readonly id: string; readonly file: string; readonly run: ReviewRun }
-  | { readonly status: "invalid"; readonly id: string; readonly file: string; readonly reason: string }
+export type RunContent = { readonly status: "complete"; readonly run: ReviewRun } | { readonly status: "invalid"; readonly reason: string }
+
+export type RunEntry = RunContent & { readonly id: string; readonly file: string }
 
 const startedAt = (entry: RunEntry): number =>
   entry.status === "complete" ? Date.parse(entry.run.startTime) : (runIdTime(entry.id)?.getTime() ?? Number.NEGATIVE_INFINITY)
 
 const newestFirst: Order.Order<RunEntry> = Order.flip(
-  Order.combine(
+  Order.combineAll([
     Order.mapInput(Order.Number, startedAt),
-    Order.mapInput(Order.String, (entry: RunEntry) => entry.id)
-  )
+    Order.mapInput(Order.String, (entry: RunEntry) => entry.id),
+    Order.mapInput(Order.String, (entry: RunEntry) => entry.file)
+  ])
 )
 
-export const sortRunEntries = (runs: ReadonlyArray<RunEntry>): ReadonlyArray<RunEntry> => Arr.sort(runs, newestFirst)
+export const sortRuns = <Entry extends RunEntry>(runs: ReadonlyArray<Entry>): ReadonlyArray<Entry> => Arr.sort(runs, newestFirst)
 
-export const loadRunEntry = Effect.fn("loadEntry")(function* (file: string) {
-  const store = yield* FileStore
-  const id = resultId(file)
-  const parsed = parseSarif(decodeText(yield* store.read(file)))
+export const invalid = (reason: string): RunContent => ({ status: "invalid", reason })
 
-  return parsed.ok
-    ? ({ status: "complete", id, file, run: parsed.run } satisfies RunEntry)
-    : ({ status: "invalid", id, file, reason: parsed.reason } satisfies RunEntry)
-})
+const parseRun = (text: string): RunContent => {
+  const parsed = parseSarif(text)
+
+  return parsed.ok ? { status: "complete", run: parsed.run } : invalid(parsed.reason)
+}
+
+export const readRunFile = (file: string): Effect.Effect<RunContent, FileAccessFailed, FileStore> =>
+  FileStore.pipe(
+    Effect.flatMap((store) => store.read(file)),
+    Effect.map((bytes) => Result.match(decodeText(bytes), { onSuccess: parseRun, onFailure: invalid }))
+  )
 
 const historyRoot = Effect.gen(function* () {
   return (yield* (yield* Settings).read).historyFolder
@@ -43,23 +48,6 @@ export const listRunFiles = Effect.fn("listRunFiles")(function* () {
   const entries = yield* store.list(root)
 
   return entries.flatMap((entry) => (entry.type === "file" && isResultFile(entry.name) ? [joinPath(root, entry.name)] : []))
-})
-
-export const listRuns = Effect.fn("listRuns")(function* () {
-  const files = yield* listRunFiles()
-
-  const runs = yield* Effect.forEach(
-    files,
-    (file) =>
-      loadRunEntry(file).pipe(
-        Effect.catchTag("FileAccessFailed", (error) =>
-          Effect.succeed<RunEntry>({ status: "invalid", id: resultId(file), file, reason: error.detail })
-        )
-      ),
-    { concurrency: 16 }
-  )
-
-  return sortRunEntries(runs)
 })
 
 const runFile = Effect.fn("runFile")(function* (file: string) {

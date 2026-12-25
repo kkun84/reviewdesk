@@ -1,19 +1,20 @@
 import { describe, it } from "@effect/vitest"
 import { Effect } from "effect"
 import { HtmlCommand } from "effect/ui/html"
-import { HtmlLocator, HtmlScene } from "effect/ui/html/testing"
+import { HtmlLocator } from "effect/ui/html/testing"
 import { Locator } from "effect/ui/testing"
 import { sampleSarif } from "../../test/runs.ts"
-import { focused, pasteBox, show } from "./locators.ts"
-import { Viewer } from "./viewer.ts"
-import { ReadClipboard, ViewerMessage } from "./viewer-model.ts"
+import { focused, pasteBox, show } from "./testing/locators.ts"
+import { startScene } from "./testing/scenes.ts"
+import { ReadClipboard } from "./viewer-commands.ts"
+import { ViewerMessage } from "./viewer-model.ts"
 
-const readClipboard = HtmlLocator.role("button", { name: "クリップボードから読んで表示する" })
+const readClipboard = HtmlLocator.role("button", { name: "クリップボードから読み込んで表示" })
 
 describe("Viewerで結果を読み込む", () => {
-  it.effect("貼り付けたレビュー結果の題と最初のファイルの指摘を見せ、別のレビュー結果を貼り付ける画面に戻れる", () =>
+  it.effect("貼り付けたレビュー結果の題と最初のファイルの指摘を見せる", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* startScene
 
       s.type(pasteBox, sampleSarif)
         .click(show)
@@ -24,18 +25,14 @@ describe("Viewerで結果を読み込む", () => {
         .toExist()
         .expect(Locator.text("変数名tmp2は役割が読み取れない。"))
         .toExist()
-        .expect(Locator.text("(記録された位置がこのファイルの外です: 420行目)"))
+        .expect(HtmlLocator.role("link", { name: "42行目 警告" }))
         .toExist()
-        .click(HtmlLocator.role("button", { name: "別のレビュー結果を貼り付ける" }))
-        .resolve(HtmlCommand.Focus, focused)
-        .expect(pasteBox)
-        .toHaveValue("")
     })
   )
 
-  it.effect("swarm-reviewの結果でない貼り付けは、貼り付けた欄に理由を結び付けて出し、貼り付けた中身を残す", () =>
+  it.effect("Reviewdeskの結果でない貼り付けは、貼り付けた欄に理由を結び付けて出し、貼り付けた中身を残す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* startScene
 
       s.expect(pasteBox)
         .toHaveAttribute("aria-invalid", false)
@@ -43,7 +40,7 @@ describe("Viewerで結果を読み込む", () => {
         .click(show)
         .resolve(HtmlCommand.Focus, focused)
         .expect(HtmlLocator.role("alert"))
-        .toHaveText(/^swarm-reviewの結果として読めません: /u)
+        .toHaveText(/^Reviewdeskの結果として読み込めません: /u)
         .expect(HtmlLocator.role("alert"))
         .toHaveAttribute("id", "paste-invalid")
         .expect(pasteBox)
@@ -57,13 +54,13 @@ describe("Viewerで結果を読み込む", () => {
 describe("Viewerでクリップボードから読み込む", () => {
   it.effect("クリップボードから読んで表示でき、読めなかった時は欄に貼り付けるよう案内する", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* startScene
 
       s.click(readClipboard)
         .expectExact(ReadClipboard.make())
         .resolve(ReadClipboard, ViewerMessage.FailedReadClipboard())
         .expect(HtmlLocator.role("alert"))
-        .toHaveText("クリップボードを読めませんでした。下の欄に貼り付けてください。")
+        .toHaveText("クリップボードを読み込めませんでした。下の欄に貼り付けてください。")
         .type(pasteBox, "{")
         .expect(HtmlLocator.role("alert"))
         .toBeAbsent()
@@ -75,9 +72,9 @@ describe("Viewerでクリップボードから読み込む", () => {
     })
   )
 
-  it.effect("クリップボードの中身がswarm-reviewの結果でなければ、読んだ中身を欄に残して理由を出す", () =>
+  it.effect("クリップボードの中身がReviewdeskの結果でなければ、読んだ中身を欄に残して理由を出す", () =>
     Effect.gen(function* () {
-      const s = yield* HtmlScene.make(Viewer, { language: "ja" })
+      const s = yield* startScene
 
       s.click(readClipboard)
         .resolve(ReadClipboard, ViewerMessage.ReadClipboard({ text: "メモ" }))

@@ -1,47 +1,38 @@
-import { parse, type Parsed } from "./cli-args.ts"
-import { usage, type CliResult } from "./cli-result.ts"
+import { Effect } from "effect"
+import type { UseCaseId } from "../../core/use-cases.ts"
+import type { CliOption } from "./cli-args.ts"
+import { InvalidArguments, type Workspace } from "./cli-command.ts"
+import { runCommand, type CliResult } from "./cli-result.ts"
 import { nodeFileStoreLayer } from "./file-store.ts"
-import { findings, reply, table, type ResultOutput } from "./result-commands.ts"
-import { reviewBoard, type ReviewBoardOutput } from "./review-board.ts"
-import { begin, check, finish, type RunOutput } from "./run-commands.ts"
+import { findings, reply } from "./result-commands.ts"
+import { save, validate } from "./run-commands.ts"
 
-type CliOutput = RunOutput | ReviewBoardOutput | ResultOutput
+export const CLI_USE_CASES = {
+  validate: "review.run",
+  save: "review.run",
+  findings: "findings.list",
+  reply: "finding.respond"
+} as const satisfies Readonly<Record<string, UseCaseId>>
 
-export const main = (argv: ReadonlyArray<string>, cwd: string, version: string): Promise<CliResult<CliOutput>> => {
-  const [command, ...rest] = argv
-  let parsed: Parsed
+export type CliCommand = keyof typeof CLI_USE_CASES
 
-  try {
-    parsed = parse(rest)
-  } catch (error) {
-    return usage(error instanceof Error ? error.message : String(error))
-  }
+export const COMMANDS = { validate, save, findings, reply } satisfies Readonly<
+  Record<CliCommand, { readonly options: ReadonlyArray<CliOption> }>
+>
 
-  const layer = nodeFileStoreLayer(cwd)
+type CommandEffect = ReturnType<(typeof COMMANDS)[CliCommand]["run"]>
 
-  if (command === "begin") {
-    return begin(parsed, layer, version, cwd)
-  }
+type CliOutput = Effect.Success<CommandEffect>
 
-  if (command === "check") {
-    return check(parsed, layer, cwd)
-  }
+const isCliCommand = (name: string): name is CliCommand => Object.hasOwn(COMMANDS, name)
 
-  if (command === "findings") {
-    return findings(parsed.positionals, layer, cwd)
-  }
+const commandOf = (
+  [name = "", ...args]: ReadonlyArray<string>,
+  workspace: Workspace
+): Effect.Effect<CliOutput, Effect.Error<CommandEffect>, Effect.Services<CommandEffect>> =>
+  isCliCommand(name)
+    ? COMMANDS[name].run(args, workspace)
+    : Effect.fail(new InvalidArguments({ detail: name === "" ? "サブコマンドを指定してください" : `不明なサブコマンドです(${name})` }))
 
-  if (command === "table") {
-    return table(parsed, layer, cwd)
-  }
-
-  if (command === "reply") {
-    return reply(parsed, layer, cwd)
-  }
-
-  if (command === "review-board") {
-    return reviewBoard(parsed.values.server, parsed.values["review-request"], parsed.positionals, layer, cwd)
-  }
-
-  return command === "finish" ? finish(parsed, layer, cwd) : usage(`知らないコマンドです: ${command ?? "(なし)"}`)
-}
+export const main = (argv: ReadonlyArray<string>, cwd: string, version: string): Promise<CliResult<CliOutput>> =>
+  runCommand(commandOf(argv, { cwd, version }), nodeFileStoreLayer(cwd))

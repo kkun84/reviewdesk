@@ -1,39 +1,32 @@
 import { Effect, Schema } from "effect"
-import type { FindingState } from "../../core/review-run.ts"
+import type { ResponseActionKind } from "../../core/finding-response.ts"
+import { applyFix } from "../../layers/vscode/viewer/apply-fix.ts"
 import type { FindingComments } from "../../layers/vscode/viewer/finding-comments.ts"
-import { replyAtSource } from "../../layers/vscode/viewer/result-uri.ts"
-import type { RunCache } from "../../layers/vscode/viewer/run-cache.ts"
-import { InvalidCommandArguments, MissingReplyText } from "../../services/errors.ts"
-import { defineCommand, type Command } from "./commands.ts"
-import { threadCommands } from "./thread-commands.ts"
+import { openCriterion, openCurrent } from "../../layers/vscode/viewer/open-from-finding.ts"
+import { respondTo } from "../../layers/vscode/viewer/reply.ts"
+import type { RunStore } from "../../services/run-store.ts"
+import { RESPONSE_COMMANDS } from "./command-use-cases.ts"
+import { defineCommand } from "./commands.ts"
 
 const CommentReplyArgs = Schema.Struct({ thread: Schema.Unknown, text: Schema.String })
 
-type CommentReply = typeof CommentReplyArgs.Type
+export const findingCommands = (store: RunStore, { targetOf, move }: FindingComments) => {
+  const respond = (action: ResponseActionKind) => (reply: typeof CommentReplyArgs.Type) =>
+    Effect.flatMap(targetOf(reply), (target) => respondTo(store, target, action, reply.text))
 
-const respond = (cache: RunCache, comments: FindingComments, id: string, { thread, text }: CommentReply, state?: FindingState) =>
-  Effect.gen(function* () {
-    const target = yield* Effect.fromNullishOr([...comments.targets].find(([known]) => known === thread)?.[1]).pipe(
-      Effect.mapError(() => new InvalidCommandArguments({ command: id, detail: "not a finding thread" }))
-    )
-
-    if (text.trim() === "" && (state === undefined || state === "not_planned")) {
-      return yield* new MissingReplyText({ notPlanned: state === "not_planned" })
-    }
-
-    return yield* replyAtSource(cache, target.source, target.guid, text.trim(), state)
-  })
-
-const answer = (cache: RunCache, comments: FindingComments, id: string, state?: FindingState): Command =>
-  defineCommand(id, CommentReplyArgs, (reply) => respond(cache, comments, id, reply, state))
-
-const resolve = (cache: RunCache, comments: FindingComments, id: string, state: FindingState): Command =>
-  defineCommand(id, Schema.Unknown, (thread) => respond(cache, comments, id, { thread, text: "" }, state))
-
-export const findingCommands = (cache: RunCache, comments: FindingComments): ReadonlyArray<Command> => [
-  answer(cache, comments, "swarmReview.reply"),
-  answer(cache, comments, "swarmReview.closeAsCompleted", "completed"),
-  answer(cache, comments, "swarmReview.closeAsNotPlanned", "not_planned"),
-  resolve(cache, comments, "swarmReview.reopen", "open"),
-  ...threadCommands(comments)
-]
+  return [
+    defineCommand(RESPONSE_COMMANDS.comment, "finding.respond", CommentReplyArgs, respond("comment")),
+    defineCommand(RESPONSE_COMMANDS.complete, "finding.respond", CommentReplyArgs, respond("complete")),
+    defineCommand(RESPONSE_COMMANDS.dismiss, "finding.respond", CommentReplyArgs, respond("dismiss")),
+    defineCommand(RESPONSE_COMMANDS.reopen, "finding.respond", Schema.Unknown, (thread) => respond("reopen")({ thread, text: "" })),
+    defineCommand("reviewdesk.openCurrent", "workspace-file.open", Schema.Unknown, (thread) =>
+      Effect.flatMap(targetOf({ thread }), openCurrent)
+    ),
+    defineCommand("reviewdesk.applyFix", "fix.apply", Schema.Unknown, (thread) => Effect.flatMap(targetOf({ thread }), applyFix)),
+    defineCommand("reviewdesk.openCriterion", "criterion.open", Schema.Unknown, (thread) =>
+      Effect.flatMap(targetOf({ thread }), openCriterion)
+    ),
+    defineCommand("reviewdesk.previousFinding", "finding.navigate", Schema.Unknown, (thread) => move({ thread }, "previous")),
+    defineCommand("reviewdesk.nextFinding", "finding.navigate", Schema.Unknown, (thread) => move({ thread }, "next"))
+  ]
+}

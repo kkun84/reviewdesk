@@ -1,5 +1,6 @@
 import { describe, expect, it } from "vitest"
-import { findingTable, toCsv, toTsv } from "./finding-table.ts"
+import { replyFrom } from "../layers/test/runs.ts"
+import { findingTable, toTsv } from "./finding-table.ts"
 import type { FindingView } from "./replies.ts"
 
 const view = (overrides: Partial<FindingView>): FindingView => ({
@@ -16,26 +17,42 @@ const view = (overrides: Partial<FindingView>): FindingView => ({
   ...overrides
 })
 
-const comment = { time: "2026-12-13T01:00:00.000Z", author: { name: "suzuki", kind: "person" as const }, text: "見た。" }
+const commented = {
+  id: "00000300-0000-4000-8000-000000000000",
+  time: "2026-12-13T01:00:00.000Z",
+  author: { name: "suzuki", kind: "person" as const },
+  action: "comment" as const,
+  text: "見た。"
+}
+
+const comment = replyFrom(commented)
 
 describe("findingTable", () => {
-  it("見出しの行のあとに、指摘1件を1行にして並べる", () => {
+  it("見出しの行の後に、指摘1件を1行にして並べる", () => {
     expect(findingTable([view({})])).toStrictEqual([
-      ["ファイル", "行", "観点", "重さ", "指摘の文", "状態", "理由", "対応した人", "日時"],
+      ["ファイル", "行", "観点", "重大度", "指摘の文", "状態", "理由", "対応した人", "日時"],
       ["src/app/main.c", "12", "criteria/naming.md", "warning", "名前が分かりにくい。", "オープン", "", "", ""]
     ])
   })
 
   it("対応した人と日時には、状態を最後に変えた返信を使う", () => {
-    const completed = {
+    const completed = replyFrom({
+      id: "00000101-0000-4000-8000-000000000000",
       time: "2026-12-13T02:00:00.000Z",
-      author: { name: "GitHub Copilot", kind: "agent" as const },
-      text: "直した。",
-      state: "completed" as const
-    }
+      author: { name: "GitHub Copilot", kind: "agent" },
+      action: "complete",
+      text: "直した。"
+    })
 
     const [, row] = findingTable([
-      view({ state: "completed", replies: [comment, completed, { ...comment, time: "2026-12-13T03:00:00.000Z" }] })
+      view({
+        state: "completed",
+        replies: [
+          comment,
+          completed,
+          replyFrom({ ...commented, id: "00000201-0000-4000-8000-000000000000", time: "2026-12-13T03:00:00.000Z" })
+        ]
+      })
     ])
 
     expect(row).toStrictEqual([
@@ -52,7 +69,7 @@ describe("findingTable", () => {
   })
 
   it("予定なしとしてクローズした指摘には理由を出す", () => {
-    const notPlanned = { ...comment, text: "仕様どおり。", state: "not_planned" as const }
+    const notPlanned = replyFrom({ ...commented, id: "00000202-0000-4000-8000-000000000000", text: "仕様どおり。", action: "dismiss" })
     const [, row] = findingTable([view({ level: "error", state: "not_planned", reason: "仕様どおり。", replies: [notPlanned] })])
 
     expect(row).toStrictEqual([
@@ -69,29 +86,19 @@ describe("findingTable", () => {
   })
 
   it("再オープンした指摘には、対応した人と日時を出さない", () => {
-    const reopened = { ...comment, state: "open" as const }
-    const [, row] = findingTable([view({ replies: [{ ...comment, state: "completed" }, reopened] })])
+    const reopened = replyFrom({ ...commented, id: "00000203-0000-4000-8000-000000000000", action: "reopen" })
+
+    const [, row] = findingTable([
+      view({ replies: [replyFrom({ ...commented, id: "00000204-0000-4000-8000-000000000000", action: "complete" }), reopened] })
+    ])
 
     expect(row?.slice(5)).toStrictEqual(["オープン", "", "", ""])
   })
-})
+  it("観点の無い指摘は、観点の列を空にする", () => {
+    const { criterion: _, ...unruled } = view({})
+    const [, row] = findingTable([unruled])
 
-describe("toCsv", () => {
-  it("ExcelがUTF-8と分かるようにBOMを付け、全てのセルを二重引用符で囲んでCRLFで区切る", () => {
-    expect(
-      toCsv([
-        ["a", "b"],
-        ["c", "d"]
-      ])
-    ).toBe('﻿"a","b"\r\n"c","d"\r\n')
-  })
-
-  it("二重引用符を重ね、改行とカンマはセルの中に残す", () => {
-    expect(toCsv([['"x", y\nz']])).toBe('﻿"""x"", y\nz"\r\n')
-  })
-
-  it("Excelが式として読む文字で始まるセルは、先頭に'を付けて文字にする", () => {
-    expect(toCsv([["=1+1", "+a", "-b", "@c", "\td", "\re", "f=g"]])).toBe(`﻿"'=1+1","'+a","'-b","'@c","'\td","'\re","f=g"\r\n`)
+    expect(row?.[2]).toBe("")
   })
 })
 

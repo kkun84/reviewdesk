@@ -1,8 +1,7 @@
 import { rm, writeFile } from "node:fs/promises"
 import { join } from "node:path"
-import type { Locator, Page } from "@playwright/test"
+import type { Page } from "@playwright/test"
 import { expect, test } from "./fixtures.ts"
-import type { Workbench } from "./pages/workbench.ts"
 import { reviewedWorkspace } from "./review-runs.ts"
 
 const MESSAGE = "tmp2は役割が読み取れない。"
@@ -13,29 +12,31 @@ const run = await reviewedWorkspace({
     "review-criteria/naming.md": "---\nshortDescription: 命名規則\nfullDescription: 変数名が役割を表すかを見る。\n---\n# 命名規則\n",
     "src/main.c": SOURCE
   },
-  begin: ["--criteria", "review-criteria", "src"],
-  findings: { naming: [{ file: "src/main.c", startLine: 2, startColumn: 7, endColumn: 11, message: MESSAGE }] }
+  targets: ["src"],
+  findings: { "review-criteria/naming.md": [{ file: "src/main.c", startLine: 2, startColumn: 7, endColumn: 11, message: MESSAGE }] }
 })
 
 test.use({ files: run })
 
-test("指摘の行を書き換えると、スレッドの見出しに「Outdated」が出る", async ({ workbench, workspace }) => {
+test("指摘の行を書き換えると「Outdated」が出て、元に戻すと消え、ファイルを消すと「Outdated (file deleted)」が出て、「Open Current File」が無くなる", async ({
+  workbench,
+  workspace
+}) => {
   const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
+  const openCurrent = thread.getByRole("button", { name: "Open Current File" })
   await expect(thread.getByText("命名規則", { exact: true })).toBeVisible()
 
   await writeFile(join(workspace, "src/main.c"), SOURCE.replace("tmp2 = 0", "count = 0"))
-
   await expect(thread.getByText("命名規則 · Outdated", { exact: true })).toBeVisible()
-})
+  await expect(openCurrent).toBeVisible()
 
-test("ファイルを消すと「Outdated (file deleted)」が出て、「Open Current File」が無くなる", async ({ workbench, workspace }) => {
-  const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
-  await expect(thread.getByRole("button", { name: "Open Current File" })).toBeVisible()
+  await writeFile(join(workspace, "src/main.c"), SOURCE)
+  await expect(thread.getByText("命名規則", { exact: true })).toBeVisible()
+  await expect(openCurrent).toBeVisible()
 
   await rm(join(workspace, "src/main.c"))
-
   await expect(thread.getByText("命名規則 · Outdated (file deleted)", { exact: true })).toBeVisible()
-  await expect(thread.getByRole("button", { name: "Open Current File" })).toHaveCount(0)
+  await expect(openCurrent).toHaveCount(0)
 })
 
 const expectShiftedLine = async (window: Page, line: number): Promise<void> => {
@@ -43,31 +44,28 @@ const expectShiftedLine = async (window: Page, line: number): Promise<void> => {
   await expect(window.locator(".statusbar").getByText(`Ln ${line}, Col 1`, { exact: true })).toBeVisible()
 }
 
-const openWithInsertedHeader = async (workbench: Workbench, workspace: string): Promise<Locator> => {
-  const { thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
-  await writeFile(join(workspace, "src/main.c"), `#include <stdio.h>\n${SOURCE}`)
-
-  return thread
-}
-
-test("上に行を足しただけなら古い指摘にならず、「Open Current File」でずれた先の行を開く", async ({ editor, workbench, workspace }) => {
-  const thread = await openWithInsertedHeader(workbench, workspace)
-  await thread.getByRole("button", { name: "Open Current File" }).click()
-
-  await expectShiftedLine(editor.window, 3)
-})
-
-test("エディタの右上の「Open Current File」で、ワークスペースの今のファイルを、カーソルの行のずれた先で開く", async ({
+test("上に行を足しただけなら古い指摘にならず、スレッドとエディタの右上の「Open Current File」で、ずれた先の行を開く", async ({
   editor,
   workbench,
   workspace
 }) => {
-  const thread = await openWithInsertedHeader(workbench, workspace)
-  await thread.getByRole("button", { name: "Collapse" }).click()
-  await workbench.activeEditorText.getByText("return tmp2;").click()
-  await workbench.editorAction("Open Current File").click()
+  const { view, thread } = await workbench.openSingleFinding(/^main\.c/u, MESSAGE)
+  await writeFile(join(workspace, "src/main.c"), `#include <stdio.h>\n${SOURCE}`)
 
-  await expectShiftedLine(editor.window, 4)
-  await workbench.type("EDITED")
-  await expect(workbench.activeEditorText).toContainText("EDITED")
+  await test.step("スレッドのボタンは、指摘の行のずれた先を開く", async () => {
+    await thread.getByRole("button", { name: "Open Current File" }).click()
+    await expectShiftedLine(editor.window, 3)
+  })
+
+  await test.step("エディタの右上のボタンは、カーソルの行のずれた先を、編集できる形で開く", async () => {
+    await workbench.treeItem(view, /^main\.c/u).click()
+    await expect(thread).toBeVisible()
+    await thread.getByRole("button", { name: "Close", exact: true }).click()
+    await workbench.activeEditorText.getByText("return tmp2;").click()
+    await workbench.editorAction("Open Current File").click()
+
+    await expectShiftedLine(editor.window, 4)
+    await workbench.type("EDITED")
+    await expect(workbench.activeEditorText).toContainText("EDITED")
+  })
 })

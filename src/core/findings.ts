@@ -1,20 +1,38 @@
 import { Array as Arr, Result } from "effect"
-import { hasLineBreak, offsetsOf, replaceLines, type Fix } from "./fix.ts"
-import { arrayOf, fail, nonEmptyString, object, oneOf, optional, parseJson, positiveInteger, string, type Read } from "./json-reader.ts"
-import type { Manifest, ManifestCriterion } from "./manifest.ts"
-import { readRegion } from "./parse-run.ts"
+import { hasLineBreak, offsetsOf, type Fix } from "./fix.ts"
+import {
+  array,
+  arrayOf,
+  fail,
+  nonEmptyString,
+  object,
+  oneOf,
+  onlyKeys,
+  optional,
+  parseJson,
+  positiveInteger,
+  string,
+  type JsonObject,
+  type Read
+} from "./json-reader.ts"
 import { describeLines, describeRanges, linesOutside } from "./line-range.ts"
-import type { ChangedLines } from "./patch.ts"
-import { isSafeRelativePath, normalizePath } from "./paths.ts"
-import { lineSpan, type Level, type Region } from "./review-run.ts"
+import { readRegion } from "./parse-run.ts"
+import type { PatchedFiles } from "./patch.ts"
+import { isAbsolutePath, isSafeRelativePath, normalizePath } from "./paths.ts"
+import { lineSpan, type Level, type Region, type ReviewKind } from "./review-run.ts"
 
 interface FileLocation {
   readonly side: "after" | undefined
   readonly path: string
 }
 
+interface CriterionRef {
+  readonly file: string
+  readonly title?: string
+}
+
 export interface FindingDraft {
-  readonly criterionId: string
+  readonly ruleId?: string
   readonly level: Level
   readonly message: string
   readonly location: FileLocation
@@ -23,30 +41,61 @@ export interface FindingDraft {
   readonly source: string
 }
 
-type FindingsResult =
-  | { readonly ok: true; readonly findings: ReadonlyArray<FindingDraft> }
-  | { readonly ok: false; readonly errors: ReadonlyArray<string> }
+export interface ParsedFindingsFile {
+  readonly criterion?: CriterionRef
+  readonly findings: ReadonlyArray<FindingDraft>
+  readonly source: string
+}
 
-const locationOf = (manifest: Manifest, file: unknown, path: string): Read<FileLocation> =>
+type Checked<A> = Result.Result<A, ReadonlyArray<string>>
+
+const FILE_KEYS = ["$schema", "criterion", "findings"]
+const CRITERION_KEYS = ["file", "title"]
+const FINDING_KEYS = ["file", "startLine", "startColumn", "endLine", "endColumn", "level", "message", "fix"]
+const FIX_KEYS = ["description", "lines"]
+const TITLE_LIMIT = 1024
+
+const readCriterionFile = (text: string, path: string): Read<string> => {
+  const file = normalizePath(text)
+
+  return isAbsolutePath(file) || isSafeRelativePath(file)
+    ? Result.succeed(file)
+    : fail(path, `観点ファイルを、ワークスペースからの相対パスか絶対パスで書いてください(${text})`)
+}
+
+const readCriterionTitle = (value: unknown, path: string): Read<string> =>
+  Result.flatMap(nonEmptyString(value, path), (text) =>
+    text.length <= TITLE_LIMIT ? Result.succeed(text) : fail(path, `${TITLE_LIMIT}文字を超えています`)
+  )
+
+const readCriterionRef = (value: unknown, path: string): Read<CriterionRef> =>
   Result.gen(function* () {
-    const text = yield* nonEmptyString(file, `${path}.file`)
-    const normalized = normalizePath(text)
+    const json = yield* object(value, path)
+    yield* onlyKeys(json, CRITERION_KEYS, path)
+    const file = yield* readCriterionFile(yield* nonEmptyString(json["file"], `${path}.file`), `${path}.file`)
+    const title = yield* optional(json["title"], (v) => readCriterionTitle(v, `${path}.title`))
 
-    if (!isSafeRelativePath(normalized)) {
-      return yield* fail(`${path}.file`, `ファイルを相対パスで書いてください(${text})`)
-    }
+    return { file, ...(title === undefined ? {} : { title }) }
+  })
 
-    return { side: manifest.kind === "diff" ? "after" : undefined, path: normalized }
+const readLocation = (kind: ReviewKind, value: unknown, path: string): Read<FileLocation> =>
+  Result.flatMap(nonEmptyString(value, path), (text) => {
+    const file = normalizePath(text)
+
+    return isSafeRelativePath(file)
+      ? Result.succeed({ side: kind === "diff" ? "after" : undefined, path: file })
+      : fail(path, `ファイルを相対パスで書いてください(${text})`)
   })
 
 const readFixLine = (value: unknown, path: string): Read<string> =>
   Result.flatMap(string(value, path), (line) =>
-    hasLineBreak(line) ? fail(path, "1つの要素に改行があります。1行を1つの要素に書いてください") : Result.succeed(line)
+    hasLineBreak(line) ? fail(path, "1つの要素に改行を含められません。1行を1つの要素として書いてください") : Result.succeed(line)
   )
 
 const readFix = (value: unknown, path: string): Read<Fix> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
+    yield* onlyKeys(json, FIX_KEYS, path)
 
     return {
       description: yield* nonEmptyString(json["description"], `${path}.description`),
@@ -54,38 +103,122 @@ const readFix = (value: unknown, path: string): Read<Fix> =>
     }
   })
 
-const readFinding = (manifest: Manifest, criterion: ManifestCriterion, value: unknown, path: string): Read<FindingDraft> =>
+const readFinding = (kind: ReviewKind, value: unknown, path: string): Read<FindingDraft> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
-    const location = yield* locationOf(manifest, json["file"], path)
+    yield* onlyKeys(json, FINDING_KEYS, path)
+    const location = yield* readLocation(kind, json["file"], `${path}.file`)
     yield* positiveInteger(json["startLine"], `${path}.startLine`)
     const fix = yield* optional(json["fix"], (v) => readFix(v, `${path}.fix`))
 
     return {
-      criterionId: criterion.id,
       level: (yield* optional(json["level"], (v) => oneOf(v, ["error", "warning", "note"], `${path}.level`))) ?? "warning",
       message: yield* nonEmptyString(json["message"], `${path}.message`),
       location,
       region: yield* readRegion(json, path),
       ...(fix === undefined ? {} : { fix }),
-      source: `${criterion.findings}: ${path}`
+      source: path
     }
   })
 
-const readLine = (manifest: Manifest, criterion: ManifestCriterion, line: string, path: string): Read<FindingDraft> =>
-  Result.flatMap(parseJson(line, path), (value) => readFinding(manifest, criterion, value, path))
-
-export const parseFindings = (manifest: Manifest, criterion: ManifestCriterion, text: string): FindingsResult => {
-  const lines = text.split("\n").flatMap((line, at) => (line.trim() === "" ? [] : [readLine(manifest, criterion, line, `${at + 1}行目`)]))
-
-  const [findings, errors] = Arr.separate(lines)
-
-  return errors.length > 0 ? { ok: false, errors } : { ok: true, findings }
+interface Envelope {
+  readonly criterion: CriterionRef | undefined
+  readonly items: ReadonlyArray<unknown>
 }
 
-export const outsideChangedLines = (changed: ChangedLines, finding: FindingDraft): ReadonlyArray<string> => {
+const readEnvelope = (json: JsonObject, sourceFile: string): Read<Envelope> =>
+  Result.gen(function* () {
+    yield* onlyKeys(json, FILE_KEYS, sourceFile)
+    const criterion = yield* optional(json["criterion"], (v) => readCriterionRef(v, `${sourceFile}: criterion`))
+    const items = yield* array(json["findings"], `${sourceFile}: findings`)
+
+    return { criterion, items }
+  })
+
+export const parseFindingsFile = (text: string, sourceFile: string, kind: ReviewKind): Checked<ParsedFindingsFile> => {
+  const envelope = Result.flatMap(
+    Result.flatMap(parseJson(text, sourceFile), (json) => object(json, sourceFile)),
+    (json) => readEnvelope(json, sourceFile)
+  )
+
+  if (Result.isFailure(envelope)) return Result.fail([envelope.failure])
+
+  const { criterion, items } = envelope.success
+
+  const [findings, errors] = Arr.separate(items.map((item, at) => readFinding(kind, item, `${sourceFile}: findings[${at}]`)))
+
+  return errors.length > 0
+    ? Result.fail(errors)
+    : Result.succeed({ ...(criterion === undefined ? {} : { criterion }), findings, source: sourceFile })
+}
+
+export interface CriterionInput extends CriterionRef {
+  readonly completed: boolean
+}
+
+type CombinedFindings =
+  | { readonly kind: "unruled"; readonly findings: ReadonlyArray<FindingDraft> }
+  | {
+      readonly kind: "ruled"
+      readonly criteria: ReadonlyArray<CriterionInput>
+      readonly findings: ReadonlyArray<FindingDraft>
+    }
+
+interface SourcedCriterion {
+  readonly criterion: CriterionInput
+  readonly source: string
+}
+
+const UNFINISHED_OPTION = "--unfinished-criterion"
+
+const finishedCriterion = ({ criterion, source }: ParsedFindingsFile): Read<SourcedCriterion> =>
+  criterion === undefined
+    ? fail(source, "観点のあるレビューでは、全ての指摘ファイルにcriterionを書いてください")
+    : Result.succeed({ criterion: { ...criterion, completed: true }, source: `${source}: criterion.file` })
+
+const unfinishedCriterion = (text: string): Read<SourcedCriterion> =>
+  Result.map(readCriterionFile(text, UNFINISHED_OPTION), (file) => ({
+    criterion: { file, completed: false },
+    source: UNFINISHED_OPTION
+  }))
+
+const repeatedCriteria = (criteria: ReadonlyArray<SourcedCriterion>): ReadonlyArray<string> => {
+  const files = criteria.map(({ criterion }) => criterion.file)
+
+  return files.flatMap((file, at) => (files.indexOf(file) === at ? [] : [`${criteria[at]?.source}: 観点ファイルが重複しています(${file})`]))
+}
+
+const findingsOf = ({ criterion, findings }: ParsedFindingsFile): ReadonlyArray<FindingDraft> =>
+  criterion === undefined ? findings : findings.map((finding) => ({ ...finding, ruleId: criterion.file }))
+
+const ruledFindings = (files: ReadonlyArray<ParsedFindingsFile>, unfinished: ReadonlyArray<string>): Checked<CombinedFindings> => {
+  const [sourced, unreadable] = Arr.separate([
+    ...files.map((file) => finishedCriterion(file)),
+    ...unfinished.map((text) => unfinishedCriterion(text))
+  ])
+
+  const errors = [...unreadable, ...repeatedCriteria(sourced)]
+
+  return errors.length > 0
+    ? Result.fail(errors)
+    : Result.succeed({
+        kind: "ruled",
+        criteria: sourced.map(({ criterion }) => criterion),
+        findings: files.flatMap((file) => findingsOf(file))
+      })
+}
+
+export const combineFindings = (files: ReadonlyArray<ParsedFindingsFile>, unfinished: ReadonlyArray<string>): Checked<CombinedFindings> => {
+  if (unfinished.length > 0 || files.some((file) => file.criterion !== undefined)) return ruledFindings(files, unfinished)
+
+  return files.length > 1
+    ? Result.fail(["--findings: 観点を使わないレビューでは、指摘ファイルを1つにまとめてください"])
+    : Result.succeed({ kind: "unruled", findings: files.flatMap((file) => file.findings) })
+}
+
+export const outsideChangedLines = (files: PatchedFiles, finding: FindingDraft): ReadonlyArray<string> => {
   const { path } = finding.location
-  const lines = changed.get(path)
+  const lines = files.get(path)?.added
 
   if (lines === undefined) {
     return [`${finding.source}: ${path}には変更された行がありません。差分のレビューでは、指摘を変更された行に付けます`]
@@ -100,13 +233,9 @@ export const outsideChangedLines = (changed: ChangedLines, finding: FindingDraft
       ]
 }
 
-export const fixOutsideSnapshot = (finding: FindingDraft, contents: string): ReadonlyArray<string> => {
-  if (finding.fix === undefined) return []
-
-  const span = lineSpan(finding.region)
-  const replacement = replaceLines(contents, span, finding.fix.lines)
-
-  return offsetsOf(contents, replacement.deletedRegion) === undefined
-    ? [`${finding.source}: ${finding.location.path}に${describeRanges([span])}行目がないので、修正案で置き換えられません`]
+export const outsideSnapshot = (finding: FindingDraft, contents: string): ReadonlyArray<string> =>
+  offsetsOf(contents, finding.region) === undefined
+    ? [
+        `${finding.source}: ${finding.location.path}に指摘の位置(${describeRanges([lineSpan(finding.region)])}行目)がありません。行と列は、ファイルの行数と各行の長さの範囲内に収めてください`
+      ]
     : []
-}

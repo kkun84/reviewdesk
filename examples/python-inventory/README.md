@@ -6,11 +6,11 @@
 
 ```text
 python-inventory/
-  review-criteria/           観点フォルダ。1ファイルが1観点
+  review-criteria/           観点のフォルダ。1ファイルが1観点
     naming.md                命名
     error-handling.md        エラー処理
     resource.md              リソースの解放
-    security/sql-injection.md  SQLインジェクション。サブフォルダの観点のidは security/sql-injection になる
+    security/sql-injection.md  SQLインジェクション。サブフォルダの観点IDは security/sql-injection になる
   src/inventory/             ファイルとフォルダのレビューの対象
     repository.py            4観点の問題を全部含む
     report.py                命名、エラー処理、リソースの問題を含む
@@ -35,7 +35,7 @@ python-inventory/
 
 | 観点                     | ファイル                      | 行     | 内容                                                   |
 | ------------------------ | ----------------------------- | ------ | ------------------------------------------------------ |
-| `naming`                 | `src/inventory/repository.py` | 30     | `x`は何を入れているかわからない                        |
+| `naming`                 | `src/inventory/repository.py` | 30     | `x`は何を入れているか分からない                        |
 | `naming`                 | `src/inventory/report.py`     | 8      | 1文字の名前`f`                                         |
 | `naming`                 | `src/inventory/report.py`     | 17     | `tmp2`は役割が読み取れない                             |
 | `error-handling`         | `src/inventory/repository.py` | 25〜26 | 例外を捕まえて`pass`で捨てている                       |

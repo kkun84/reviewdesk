@@ -27,7 +27,7 @@ describe("CHANGELOG.mdを読む", () => {
         "",
         "- 安定版に入った機能",
         "",
-        "[Unreleased]: https://github.com/kkun84/swarm-review/compare/v0.2.0...HEAD"
+        "[Unreleased]: https://github.com/kkun84/reviewdesk/compare/v0.2.0...HEAD"
       )
     )
 
@@ -58,7 +58,7 @@ describe("CHANGELOG.mdを読む", () => {
     ["2行にまたがる項目", changelog("## [Unreleased]", "### Added", "- 足した", "  続き"), "1行の項目だけ"],
     ["空の項目", changelog("## [Unreleased]", "### Added", "- "), "空の項目"],
     ["項目の無い種類", changelog("## [Unreleased]", "### Added"), "「### Added」に項目がありません"]
-  ])("%sと、問題として返す", (_name, text, problem) => {
+  ])("CHANGELOGに問題がある場合(%s)は、問題として返す", (_name, text, problem) => {
     expect(parseChangelog(text).problems.join("\n")).toContain(problem)
   })
 })

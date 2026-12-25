@@ -1,33 +1,51 @@
 import { Array as Arr, Result } from "effect"
-import { array, fail, nonEmptyString, object, oneOf, optional, parseJson, string, type JsonObject, type Read } from "./json-reader.ts"
-import { AFTER_DIR, BEFORE_DIR, CHANGES_FILE } from "./manifest.ts"
-import { isSafeRelativePath, isWorkspacePath, joinPath, normalizePath } from "./paths.ts"
+import {
+  array,
+  fail,
+  nonEmptyString,
+  object,
+  oneOf,
+  onlyKeys,
+  optional,
+  parseJson,
+  string,
+  type JsonObject,
+  type Read
+} from "./json-reader.ts"
+import type { PatchedFiles } from "./patch.ts"
+import { isSafeRelativePath, isWorkspacePath, normalizePath } from "./paths.ts"
 import {
   DIFF_STATUSES,
   diffPair,
   type DiffChange,
   type DiffPairOf,
-  type DiffBaseline,
   type DiffSide,
   type DiffState,
   type DiffStatus,
   type Revision
 } from "./review-run.ts"
+import { isAbsoluteUri, shareableUri } from "./uri.ts"
 
 export interface DiffSpec {
-  readonly before: DiffBaseline
+  readonly before: DiffState
   readonly after: DiffState
-  readonly folders: { readonly [side in DiffSide]: string }
   readonly changes: ReadonlyArray<DiffChange>
 }
 
-type DiffSpecResult = { readonly ok: true; readonly spec: DiffSpec } | { readonly ok: false; readonly errors: ReadonlyArray<string> }
+export type DiffFolders = { readonly [side in DiffSide]: string }
+
+type Checked<A> = Result.Result<A, ReadonlyArray<string>>
+
+const SPEC_KEYS = ["$schema", "before", "after", "changes"]
+const FOLDER_STATE_KEYS = ["folder", "label"]
+const REVISION_STATE_KEYS = ["repositoryUri", "revisionId", "branch", "label"]
+const CHANGE_KEYS = ["status", "before", "after"]
 
 export const readRevision = (json: JsonObject, path: string): Read<Revision> =>
   Result.gen(function* () {
     const repositoryUri = yield* nonEmptyString(json["repositoryUri"], `${path}.repositoryUri`)
 
-    if (!URL.canParse(repositoryUri)) {
+    if (!isAbsoluteUri(repositoryUri)) {
       return yield* fail(`${path}.repositoryUri`, `絶対URIではありません(${repositoryUri})`)
     }
 
@@ -43,33 +61,36 @@ const readLabel = (json: JsonObject, path: string): Read<{ readonly label?: stri
     (label) => (label === undefined || label === "" ? {} : { label })
   )
 
-const readWorkingTree = (value: unknown, path: string): Read<string> =>
+const readFolder = (value: unknown, path: string): Read<string> =>
   Result.flatMap(string(value, path), (text) => {
     const folder = normalizePath(text)
 
-    return isWorkspacePath(folder) ? Result.succeed(folder) : fail(path, `ワークスペースの中のフォルダを相対パスで書いてください(${text})`)
+    return isWorkspacePath(folder) ? Result.succeed(folder) : fail(path, `ワークスペース内のフォルダを相対パスで書いてください(${text})`)
   })
 
-const readBefore = (json: JsonObject): Read<DiffBaseline> =>
+const hasRevisionFields = (json: JsonObject): boolean =>
+  json["revisionId"] !== undefined || json["repositoryUri"] !== undefined || json["branch"] !== undefined
+
+const readDiffState = (value: unknown, path: string): Read<DiffState> =>
   Result.gen(function* () {
-    const revision = yield* readRevision(json, "before")
+    const json = yield* object(value, path)
+    const label = yield* readLabel(json, path)
 
-    return { ...(yield* readLabel(json, "before")), revision }
-  })
+    if (json["folder"] === undefined) {
+      yield* onlyKeys(json, REVISION_STATE_KEYS, path)
 
-const readAfter = (json: JsonObject): Read<DiffState> =>
-  Result.gen(function* () {
-    const label = yield* readLabel(json, "after")
+      const revision = yield* readRevision(json, path)
 
-    if (json["workingTree"] === undefined) {
-      return { ...label, revision: yield* readRevision(json, "after") }
+      return { ...label, revision: { ...revision, repositoryUri: shareableUri(revision.repositoryUri) } }
     }
 
-    if (json["revisionId"] !== undefined) {
-      return yield* fail("after", "workingTreeとrevisionIdは、どちらか一方だけを書きます")
+    if (hasRevisionFields(json)) {
+      return yield* fail(path, "folderとリビジョンの項目は、どちらか一方だけを書きます")
     }
 
-    return { ...label, workingTree: yield* readWorkingTree(json["workingTree"], "after.workingTree") }
+    yield* onlyKeys(json, FOLDER_STATE_KEYS, path)
+
+    return { ...label, folder: yield* readFolder(json["folder"], `${path}.folder`) }
   })
 
 const filePath = (value: unknown, path: string): Read<string | null> =>
@@ -80,7 +101,7 @@ const filePath = (value: unknown, path: string): Read<string | null> =>
 
         return isSafeRelativePath(normalized)
           ? Result.succeed(normalized)
-          : fail(path, `状態のフォルダの中のファイルを相対パスで書いてください(${text})`)
+          : fail(path, `状態のフォルダ内のファイルを相対パスで書いてください(${text})`)
       })
 
 const readStatusPair = <A>(
@@ -91,6 +112,7 @@ const readStatusPair = <A>(
 ): Read<DiffPairOf<A>> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
+    yield* onlyKeys(json, CHANGE_KEYS, path)
     const status = yield* oneOf(json["status"], DIFF_STATUSES, `${path}.status`)
     const before = yield* readSide(json["before"], `${path}.before`, "before")
     const after = yield* readSide(json["after"], `${path}.after`, "after")
@@ -106,44 +128,69 @@ const ONE_SIDED: ReadonlyMap<DiffStatus, string> = new Map([
 const readChange = (value: unknown, path: string): Read<DiffChange> =>
   readStatusPair(value, path, filePath, (status) => ONE_SIDED.get(status) ?? `${status}にはbeforeとafterの両方を書きます`)
 
-const duplicatedAfters = (changes: ReadonlyArray<DiffChange>): ReadonlyArray<string> => {
+const duplicatedAfters = (changes: ReadonlyArray<DiffChange>, sourceFile: string): ReadonlyArray<string> => {
   const afters = changes.map((change) => change.after)
 
   return changes.flatMap((change, at) =>
     change.after !== null && afters.indexOf(change.after) !== at
-      ? [`changes[${at}].after: 変更後の同じファイルが、2つ以上の変更にあります(${change.after})`]
+      ? [`${sourceFile}: changes[${at}].after: 変更後のファイルパスが複数の変更で重複しています(${change.after})`]
       : []
   )
 }
 
-const readSpec = (
-  json: JsonObject,
-  workDirectory: string
-): Read<Omit<DiffSpec, "changes"> & { readonly changes: ReadonlyArray<unknown> }> =>
+interface SpecHead extends Omit<DiffSpec, "changes"> {
+  readonly items: ReadonlyArray<unknown>
+}
+
+const readHead = (json: JsonObject, sourceFile: string): Read<SpecHead> =>
   Result.gen(function* () {
-    const before = yield* readBefore(yield* object(json["before"], "before"))
-    const after = yield* readAfter(yield* object(json["after"], "after"))
+    yield* onlyKeys(json, SPEC_KEYS, sourceFile)
 
     return {
-      before,
-      after,
-      folders: { before: joinPath(workDirectory, BEFORE_DIR), after: after.workingTree ?? joinPath(workDirectory, AFTER_DIR) },
-      changes: yield* array(json["changes"], "changes")
+      before: yield* readDiffState(json["before"], `${sourceFile}: before`),
+      after: yield* readDiffState(json["after"], `${sourceFile}: after`),
+      items: yield* array(json["changes"], `${sourceFile}: changes`)
     }
   })
 
-export const parseDiffSpec = (text: string, workDirectory: string): DiffSpecResult => {
-  const read = Result.flatMap(
-    Result.flatMap(parseJson(text, CHANGES_FILE), (json) => object(json, CHANGES_FILE)),
-    (json) => readSpec(json, workDirectory)
+export const parseDiffSpec = (text: string, sourceFile: string): Checked<DiffSpec> => {
+  const head = Result.flatMap(
+    Result.flatMap(parseJson(text, sourceFile), (json) => object(json, sourceFile)),
+    (json) => readHead(json, sourceFile)
   )
 
-  if (Result.isFailure(read)) {
-    return { ok: false, errors: [read.failure] }
+  if (Result.isFailure(head)) return Result.fail([head.failure])
+
+  const { items, ...states } = head.success
+  const [changes, unreadable] = Arr.separate(items.map((item, at) => readChange(item, `${sourceFile}: changes[${at}]`)))
+  const errors = unreadable.length > 0 ? unreadable : duplicatedAfters(changes, sourceFile)
+
+  return errors.length > 0 ? Result.fail(errors) : Result.succeed({ ...states, changes })
+}
+
+const sideFolder = (state: DiffState, extracted: string | undefined, side: DiffSide): Read<string> => {
+  const option = `--${side}-dir`
+
+  if (state.folder !== undefined) {
+    return extracted === undefined ? Result.succeed(state.folder) : fail(option, `${side}にfolderを指定した時は使えません`)
   }
 
-  const [changes, errors] = Arr.separate(read.success.changes.map((change, at) => readChange(change, `changes[${at}]`)))
-  const all = [...errors, ...duplicatedAfters(changes)]
+  return extracted === undefined
+    ? fail(option, `${side}にリビジョンを指定した時は、そのリビジョンを取り出したフォルダを指定してください`)
+    : Result.succeed(extracted)
+}
 
-  return all.length > 0 ? { ok: false, errors: all } : { ok: true, spec: { ...read.success, changes } }
+export const resolveDiffFolders = (spec: DiffSpec, extracted: Partial<DiffFolders>): Checked<DiffFolders> => {
+  const before = sideFolder(spec.before, extracted.before, "before")
+  const after = sideFolder(spec.after, extracted.after, "after")
+
+  return Result.isSuccess(before) && Result.isSuccess(after)
+    ? Result.succeed({ before: before.success, after: after.success })
+    : Result.fail(Arr.getFailures([before, after]))
+}
+
+export const unlistedPaths = (changes: ReadonlyArray<DiffChange>, files: PatchedFiles): ReadonlyArray<string> => {
+  const afters = new Set(changes.map((change) => change.after))
+
+  return [...files.keys()].filter((path) => !afters.has(path))
 }

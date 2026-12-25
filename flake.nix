@@ -1,5 +1,5 @@
 {
-  description = "Swarm Reviewの開発環境";
+  description = "Reviewdeskの開発環境";
 
   inputs.nixpkgs.url = "github:NixOS/nixpkgs/nixos-26.11";
 
@@ -25,11 +25,12 @@
           )
         );
 
-      # 素の開発環境とE2E用の環境で共通の道具。
+      # 素の開発環境とE2E用の環境で共通のツール。
       basePackages = pkgs: [
         pkgs.nodejs_24
         pkgs.pnpm_12
         pkgs.git
+        pkgs.python3
         pkgs.shellcheck
         pkgs.actionlint
       ];

@@ -17,6 +17,12 @@ export const isObject = (value: unknown): value is JsonObject => typeof value ==
 export const object = (value: unknown, path: string): Read<JsonObject> =>
   isObject(value) ? Result.succeed(value) : fail(path, "オブジェクトではありません")
 
+export const onlyKeys = (json: JsonObject, allowed: ReadonlyArray<string>, path: string): Read<void> => {
+  const unexpected = Object.keys(json).filter((key) => !allowed.includes(key))
+
+  return unexpected.length === 0 ? Result.void : fail(path, `知らない項目があります(${unexpected.join("、")})`)
+}
+
 export const array = (value: unknown, path: string): Read<ReadonlyArray<unknown>> =>
   Array.isArray(value) ? Result.succeed(value) : fail(path, "配列ではありません")
 
@@ -28,15 +34,18 @@ export const nonEmptyString = (value: unknown, path: string): Read<string> =>
 
 const UTC_DATE_TIME = /^\d{4}-\d{2}-\d{2}T\d{2}:\d{2}:\d{2}(?:\.\d+)?Z$/u
 
+export const UTC_DATE_TIME_EXPECTED = "UTCの日時(2026-12-13T07:35:03.000Zの形)ではありません"
+
+const SECONDS_END = "0000-00-00T00:00:00".length
+
+export const isUtcDateTime = (text: string): boolean => {
+  const time = UTC_DATE_TIME.test(text) ? Date.parse(text) : Number.NaN
+
+  return !Number.isNaN(time) && new Date(time).toISOString().startsWith(text.slice(0, SECONDS_END))
+}
+
 export const utcDateTime = (value: unknown, path: string): Read<string> =>
-  Result.flatMap(string(value, path), (text) =>
-    accept(
-      UTC_DATE_TIME.test(text) && !Number.isNaN(Date.parse(text)),
-      text,
-      path,
-      "UTCの日時(2026-12-13T07:35:03.000Z の形)ではありません"
-    )
-  )
+  Result.flatMap(string(value, path), (text) => accept(isUtcDateTime(text), text, path, UTC_DATE_TIME_EXPECTED))
 
 export const boolean = (value: unknown, path: string): Read<boolean> =>
   typeof value === "boolean" ? Result.succeed(value) : fail(path, "真偽値ではありません")
@@ -56,7 +65,9 @@ export const optional = <A>(value: unknown, read: (value: unknown) => Read<A>): 
 export const oneOf = <const A extends string>(value: unknown, choices: ReadonlyArray<A>, path: string): Read<A> => {
   const isChoice = (candidate: unknown): candidate is A => choices.some((choice) => choice === candidate)
 
-  return isChoice(value) ? Result.succeed(value) : fail(path, `${choices.join("、")}のどれでもありません`)
+  const expected = choices.length === 1 ? `${choices.join("")}ではありません` : `${choices.join("、")}のどれでもありません`
+
+  return isChoice(value) ? Result.succeed(value) : fail(path, expected)
 }
 
 const each = <A>(values: ReadonlyArray<unknown>, read: (value: unknown, at: number) => Read<A>): Read<ReadonlyArray<A>> => {

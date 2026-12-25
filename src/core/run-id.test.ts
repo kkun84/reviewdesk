@@ -2,7 +2,7 @@ import { describe, expect, it } from "vitest"
 import { runId, runIdTime } from "./run-id.ts"
 
 describe("runId", () => {
-  it("現地の開始時刻を秒までと、4桁の乱数を並べる", () => {
+  it("ローカルの開始時刻を秒までと、4桁の乱数を並べる", () => {
     expect(runId(new Date("2026-12-01T08:03:09.500Z"), 0x3fa)).toBe("20261201-170309-03fa")
   })
 

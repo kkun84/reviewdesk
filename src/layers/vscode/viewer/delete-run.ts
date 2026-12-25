@@ -1,11 +1,12 @@
 import * as vscode from "vscode"
 import { Effect } from "effect"
-import type { FileAccessFailed, NoWorkspaceFolder, NotARun } from "../../../services/errors.ts"
+import type { FileAccessFailed, NotARun } from "../../../services/errors.ts"
+import type { NoWorkspaceFolder } from "../command-errors.ts"
 import { checkRun, deleteRun } from "../../../services/history.ts"
 import { inFolder } from "../workspace.ts"
 
 const confirm = (message: string, detail: string, action: string): Effect.Effect<boolean> =>
-  Effect.promise(() => Promise.resolve(vscode.window.showWarningMessage(message, { modal: true, detail }, action))).pipe(
+  Effect.promise(() => vscode.window.showWarningMessage(message, { modal: true, detail }, action)).pipe(
     Effect.map((answer) => answer === action)
   )
 
@@ -40,7 +41,7 @@ export const confirmAndDeleteRun = (
 
       const deleted = yield* confirm(
         vscode.l10n.t("The review {0} could not be moved to the trash. Delete it permanently?", run.id),
-        vscode.l10n.t("You cannot undo this."),
+        vscode.l10n.t("The result file {0} is deleted. You cannot undo this.", run.file),
         vscode.l10n.t("Delete Permanently")
       )
 

@@ -15,7 +15,7 @@ describe("run", () => {
     expect(output).toContain("a.ts:1:1:")
     expect(output).toContain(OXLINT)
     expect(output).toContain("1 violation(s) found")
-    expect(output).toContain("docs/lint-history.md")
+    expect(output).toContain("プルリクエストの説明")
   })
 
   it("exits 0 for a clean file", () => {
