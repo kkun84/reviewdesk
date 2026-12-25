@@ -36,10 +36,12 @@ export type DiffFolders = { readonly [side in DiffSide]: string }
 
 type Checked<A> = Result.Result<A, ReadonlyArray<string>>
 
-const SPEC_KEYS = ["$schema", "before", "after", "changes"]
-const FOLDER_STATE_KEYS = ["folder", "label"]
-const REVISION_STATE_KEYS = ["repositoryUri", "revisionId", "branch", "label"]
-const CHANGE_KEYS = ["status", "before", "after"]
+export const CHANGES_FILE_KEYS = {
+  file: ["$schema", "before", "after", "changes"],
+  folder: ["folder", "label"],
+  revision: ["repositoryUri", "revisionId", "branch", "label"],
+  change: ["status", "before", "after"]
+}
 
 export const readRevision = (json: JsonObject, path: string): Read<Revision> =>
   Result.gen(function* () {
@@ -77,7 +79,7 @@ const readDiffState = (value: unknown, path: string): Read<DiffState> =>
     const label = yield* readLabel(json, path)
 
     if (json["folder"] === undefined) {
-      yield* onlyKeys(json, REVISION_STATE_KEYS, path)
+      yield* onlyKeys(json, CHANGES_FILE_KEYS.revision, path)
 
       const revision = yield* readRevision(json, path)
 
@@ -88,7 +90,7 @@ const readDiffState = (value: unknown, path: string): Read<DiffState> =>
       return yield* fail(path, "folderとリビジョンの項目は、どちらか一方だけを書きます")
     }
 
-    yield* onlyKeys(json, FOLDER_STATE_KEYS, path)
+    yield* onlyKeys(json, CHANGES_FILE_KEYS.folder, path)
 
     return { ...label, folder: yield* readFolder(json["folder"], `${path}.folder`) }
   })
@@ -112,7 +114,7 @@ const readStatusPair = <A>(
 ): Read<DiffPairOf<A>> =>
   Result.gen(function* () {
     const json = yield* object(value, path)
-    yield* onlyKeys(json, CHANGE_KEYS, path)
+    yield* onlyKeys(json, CHANGES_FILE_KEYS.change, path)
     const status = yield* oneOf(json["status"], DIFF_STATUSES, `${path}.status`)
     const before = yield* readSide(json["before"], `${path}.before`, "before")
     const after = yield* readSide(json["after"], `${path}.after`, "after")
@@ -144,7 +146,7 @@ interface SpecHead extends Omit<DiffSpec, "changes"> {
 
 const readHead = (json: JsonObject, sourceFile: string): Read<SpecHead> =>
   Result.gen(function* () {
-    yield* onlyKeys(json, SPEC_KEYS, sourceFile)
+    yield* onlyKeys(json, CHANGES_FILE_KEYS.file, sourceFile)
 
     return {
       before: yield* readDiffState(json["before"], `${sourceFile}: before`),
