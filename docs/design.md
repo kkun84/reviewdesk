@@ -334,7 +334,7 @@ rolldownを直接呼ぶ`scripts/build.ts`で、拡張機能のバンドルと、
 
 HTMLのビューアのコマンドの中身は、`viewer-commands.test.ts`が、`Clipboard`を差し替え、時計を`TestClock`にして確かめる。ページを離れる時の確認は、`viewer-leave-guard.test.ts`が、`HtmlSubscription.GlobalEvents`を差し替えて、書きかけの返信がある間だけイベントを受けることを確かめる。画面のテストで使い回す部品の探し方と、結果を開くまでの手順は、`layers/web/viewer/testing`に置く。fallowの`boundaries`では単体テストと同じ区分に入れ、本番のコードから読み込めないようにする。
 
-テストファイルごとにワーカーを作り直さない(`vitest.config.ts`の`isolate: false`)。作り直すと、`effect`などの読み込みがファイルの数だけ繰り返され、テストの時間の半分以上を占めていた。同じワーカーで動くファイルはモジュールの状態とグローバルを共有するので、テストが変えたグローバルと環境変数は、そのテストが元に戻す。Effectの既定の`ConfigProvider`は、最初に読んだ環境変数をプロセスが終わるまで使い回すので、環境変数を読むコマンドは、呼ばれるたびに`ConfigProvider.fromEnv()`を作って渡す。ワーカーは既定のプロセス(`forks`)のままにする。スレッドにすると、タイムゾーンを固定する`TZ`が効かない。Vitestの既定のワーカーの数はCPUの数より1つ少なく、2コアのCIでは1つになるので、`maxWorkers`を`100%`にする
+テストファイルごとにワーカーを作り直さない(`vitest.config.ts`の`isolate: false`)。作り直すと、`effect`などの読み込みがファイルの数だけ繰り返され、テストの時間の半分以上を占めていた。同じワーカーで動くファイルはモジュールの状態とグローバルを共有するので、テストが変えたグローバルと環境変数は、そのテストが元に戻す。Effectの既定の`ConfigProvider`は、最初に読んだ環境変数をプロセスが終わるまで使い回すので、環境変数を読むコマンドは、呼ばれるたびに`ConfigProvider.fromEnv()`を作って渡す。ワーカーは既定のプロセス(`forks`)のままにする。スレッドにすると、タイムゾーンを固定する`TZ`が効かない。Vitestの既定のワーカーの数はCPUの数より1つ少なく、2コアのCIでは1つになるので、CIでは`maxWorkers`を`100%`にする
 
 ### TanStack Oracles
 
